@@ -4,103 +4,103 @@ local Appearance=require "MewrenBandit/StationaryAppearance"
 local Mode=N.Stationary
 local R={views={},posts={}}
 N.StationaryRenderer=R
+
 local function token(e)
     return table.concat({tostring(e.appearanceRevision or 0),tostring(e.female),tostring(e.name)},":")
 end
 local function postKey(p)
     return math.floor(p.x)..":"..math.floor(p.y)..":"..math.floor(p.z)
 end
+local function displays(square)
+    return square and square:getLocalTemporaryObjects() or nil
+end
 local function detach(state)
-    local a=state.actor
-    if a then
-        a:setDoRender(false);a:setSceneCulled(true);a:removeFromSquare()
-    end
-    state.square=nil;state.culled=true;state.visible={}
+    local list=displays(state.square)
+    if list and state.model and list:contains(state.model) then list:remove(state.model) end
+    if state.model then state.model:setDoRender(false);state.model:setSquare(nil) end
+    state.square=nil;state.visible={};state.atlasReady=false
 end
 local function dispose(state)
     detach(state)
-    if state.actor then state.actor:removeFromWorld() end
-    state.actor=nil;state.configured=false
+    -- LocalTemporaryObjects are deliberately not world objects. Calling
+    -- removeFromWorld() here would touch global object processing for an object
+    -- that was never registered there.
+    state.model=nil;state.configured=false
 end
 function R.Reset()
     for _,state in pairs(R.views) do dispose(state) end
     R.views={};R.posts={}
 end
 local function attached(s)
-    return s and s.actor and s.square
-        and s.square:getStaticMovingObjects():contains(s.actor)
+    local list=displays(s and s.square)
+    return list and s.model and list:contains(s.model) or false
+end
+local function atlasReady(s)
+    if not attached(s) then return false end
+    local ok,atlas=pcall(function()return s.model:getAtlasTexture()end)
+    return ok and atlas~=nil
 end
 function R.IsReady(i,id)
     local s=R.views[id]
-    return s and s.configured and s.visible[i]==true and attached(s)
-        and s.actor:hasActiveModel() or false
+    return s and s.configured and s.visible[i]==true and atlasReady(s) or false
 end
 local function facing(e)
     local t,p=e.facing,e.position
     if not t or math.abs(t.x-p.x)+math.abs(t.y-p.y)<0.0001 then return math.pi/2 end
     return math.atan2(t.y-p.y,t.x-p.x)
 end
--- This is animation work on our own small display registry, never AI/recovery
--- polling. Wrap at +/-pi so turning across north takes the shortest path.
+-- A mannequin has eight native world directions. Interpolate the angle first,
+-- then advance through those directions so interaction never causes one large
+-- instantaneous flip.
 function R.Turn(current,target,dt)
     local delta=(target-current+math.pi)%(2*math.pi)-math.pi
     local step=Mode.turnRadiansPerSecond*math.max(0,math.min(dt,0.1))
     if math.abs(delta)<=step then return target,false end
     return current+(delta<0 and -step or step),true
 end
-local function bindPosition(s,e,square)
-    local a,p=s.actor,e.position
-    if s.square~=square or s.x~=p.x or s.y~=p.y or s.z~=p.z then
-        a:removeFromSquare()
-        a:setX(p.x);a:setY(p.y);a:setZ(p.z)
-        a:setLastX(p.x);a:setLastY(p.y);a:setLastZ(p.z)
-        a:setNextX(p.x);a:setNextY(p.y)
-        a:setCurrent(square);a:setSquare(square)
-        s.square=square;s.x=p.x;s.y=p.y;s.z=p.z
-    end
-    -- Keep this carrier in the square's native character render pass without
-    -- registering it in IsoCell's simulated/networked moving-object scheduler.
-    local displays=square:getStaticMovingObjects()
-    if not displays:contains(a) then displays:add(a) end
+local function direction(angle)
+    return IsoDirections.fromAngle(math.cos(angle),math.sin(angle))
 end
-local function configure(s,e)
-    local desc=Appearance.Build(e)
-    local a=s.actor
-    if not a then
-        if s.constructorAttempted then error("native constructor failed; restart required before another allocation") end
-        -- B42 IsoGameCharacter's (0,0,0) constructor deliberately does NOT add
-        -- the object to IsoCell's simulation/scheduler. Never construct at the
-        -- saved position: a normal IsoPlayer update includes input/network AI.
-        s.constructorAttempted=true
-        a=IsoPlayer.new(getCell(),desc,0,0,0);s.actor=a
-        if a:isLocalPlayer() or getCell():getObjectList():contains(a)
-            or getCell():getAddList():contains(a) then
-            s.unsupported=true;a:removeFromWorld()
-            error("native display constructor registered a simulated/local player")
-        end
-        a:removeFromSquare()
-        a:getHumanVisual():copyFrom(desc:getHumanVisual())
-    else
-        -- Initialization failures and appearance edits repair the SAME display.
-        a:getInventory():clear();a:setDescriptor(desc);a:setFemale(desc:isFemale())
-        a:getHumanVisual():copyFrom(desc:getHumanVisual());a:Dressup(desc)
-        a:resetModelNextFrame()
+local function bindPosition(s,e,square)
+    local p=e.position
+    if s.square~=square then
+        local old=displays(s.square)
+        if old and old:contains(s.model) then old:remove(s.model) end
+        s.model:setSquare(square);s.square=square
     end
-    -- Re-apply the complete display contract even after a partial failure.
-    -- Do not attach AIComponent with setNpc(): this object is a render carrier,
-    -- not a simulated NPC. It never joins player slots, network maps or updates.
-    a:setBlockMovement(true);a:setIgnoreMovement(true)
-    a:setSolid(false);a:setCollidable(false);a:setShootable(false)
-    -- Only this freshly allocated display has these flags. There are no
-    -- hit hooks, world scans, health writes or changes to an existing actor.
-    a:setNoDamage(true);a:setInvulnerable(true)
-    s.angle=s.angle or facing(e)
-    a:setTargetAndCurrentDirection(math.cos(s.angle),math.sin(s.angle))
-    s.token=token(e);s.configured=true;s.lastFrame=getTimestampMs()
+    local list=displays(square)
+    if not list:contains(s.model) then list:add(s.model) end
+    s.x=p.x;s.y=p.y;s.z=p.z
+end
+local function configure(s,e,square)
+    local desc=Appearance.Build(e)
+    local model=s.model
+    if not model then
+        if s.constructorAttempted then error("native static model constructor failed; restart required before another allocation") end
+        s.constructorAttempted=true
+        local spriteName=desc:isFemale() and "location_shop_mall_01_65" or "location_shop_mall_01_68"
+        local sprite=getSprite(spriteName)
+        if not sprite then error("native mannequin sprite unavailable: "..spriteName) end
+        -- IsoMannequin is a non-character IsoObject. It has no health, AI,
+        -- player slot, network ID, input update or combat hooks.
+        model=IsoMannequin.new(getCell(),square,sprite);s.model=model;s.square=square
+        local apiOK,apiWhy=pcall(function()return model:getAtlasTexture()end)
+        if not apiOK then error("native mannequin atlas API unavailable: "..tostring(apiWhy)) end
+    end
+    -- Reset the SAME model to a known human base, then copy the saved native
+    -- HumanVisual and clothing visuals used by the existing appearance editor.
+    model:setMannequinScriptName(desc:isFemale() and "FemaleWhite01" or "MaleWhite01")
+    model:getHumanVisual():copyFrom(desc:getHumanVisual())
+    local itemVisuals=ItemVisuals.new();desc:getItemVisuals(itemVisuals)
+    model:getWornItems():setFromItemVisuals(itemVisuals)
+    s.angle=s.angle or facing(e);s.direction=direction(s.angle)
+    model:rotate(s.direction)
+    model:setDoRender(true)
+    s.token=token(e);s.configured=true;s.lastFrame=getTimestampMs();s.atlasReady=false;s.atlasWaitingSince=nil
 end
 local function failure(s,why)
     detach(s);s.configured=false;s.nextAttempt=getTimestampMs()+Mode.retryMS
-    print("[WinterHomeNPC] WORLD_DISPLAY_RETRY service="..s.id.." delayMs="..Mode.retryMS.." reason="..tostring(why))
+    print("[WinterHomeNPC] WORLD_PROP_RETRY service="..s.id.." delayMs="..Mode.retryMS.." reason="..tostring(why))
 end
 local function ensure(e)
     if not isIngameState() or not getSpecificPlayer(0) or not e.logicalReady then return end
@@ -108,17 +108,16 @@ local function ensure(e)
     local square=getCell():getGridSquare(math.floor(p.x),math.floor(p.y),p.z)
     if not square then return end
     local s=R.views[e.id]
-    if not s then s={id=e.id,visible={},culled=true};R.views[e.id]=s end
+    if not s then s={id=e.id,visible={}};R.views[e.id]=s end
     if s.configured and s.token==token(e) then
         local ok,why=pcall(function()bindPosition(s,e,square)end)
         if not ok then failure(s,why) end
         return
     end
-    if s.unsupported then return end
     if getTimestampMs()<(s.nextAttempt or 0) then return end
-    local ok,why=pcall(function()configure(s,e);bindPosition(s,e,square)end)
+    local ok,why=pcall(function()configure(s,e,square);bindPosition(s,e,square)end)
     if not ok then failure(s,why);return end
-    print("[WinterHomeNPC] WORLD_DISPLAY_SUBMITTED service="..e.id.." renderer=world playerSlot=false networkRegistered=false (native acceptance pending)")
+    print("[WinterHomeNPC] WORLD_PROP_SUBMITTED service="..e.id.." renderer=mannequin temporary=true character=false (native acceptance pending)")
 end
 function R.Reconcile(entries)
     R.posts={}
@@ -129,7 +128,19 @@ function R.Reconcile(entries)
     end
 end
 function R.Recover()
-    if N.Client then for _,e in pairs(N.Client.entries) do ensure(e) end end
+    if not N.Client then return end
+    local now=getTimestampMs()
+    for id,e in pairs(N.Client.entries) do
+        local s=R.views[id]
+        if s and s.configured and s.atlasWaitingSince
+            and now-s.atlasWaitingSince>=Mode.retryMS then
+            -- Rebuild the SAME prop once per minute if the native body atlas
+            -- never completes. Do not create another model to hide the failure.
+            s.configured=false;s.nextAttempt=0
+            print("[WinterHomeNPC] WORLD_PROP_REPAIR service="..id.." reason=atlasPending sameObject=true")
+        end
+        ensure(e)
+    end
 end
 function R.OnSquare(square)
     local ids=R.posts[postKey({x=square:getX(),y=square:getY(),z=square:getZ()})]
@@ -145,40 +156,39 @@ function R.Draw()
                 local p=e.position
                 local square=e.logicalReady and getCell():getGridSquare(math.floor(p.x),math.floor(p.y),p.z)
                 if not square then detach(s);s.lastFrame=now;return end
-                if s.square~=square or s.x~=p.x or s.y~=p.y or s.z~=p.z then
-                    bindPosition(s,e,square)
-                end
-                local a=s.actor;local visible=false
+                if s.square~=square or s.x~=p.x or s.y~=p.y or s.z~=p.z then bindPosition(s,e,square) end
+                local model=s.model;local visible=false
                 for i=0,getNumActivePlayers()-1 do
                     local player=getSpecificPlayer(i)
                     local show=player and not player:isDead() and square:isCanSee(i) and N.Near(player,p,Mode.radius) or false
                     s.visible[i]=show;visible=visible or show
-                    a:setAlpha(i,show and 1 or 0);a:setTargetAlpha(i,show and 1 or 0)
+                    model:setAlpha(i,show and 1 or 0);model:setTargetAlpha(i,show and 1 or 0)
                 end
-                a:setDoRender(visible)
-                if s.culled==visible then a:setSceneCulled(not visible);s.culled=not visible end
+                model:setDoRender(visible)
                 local dt=(now-(s.lastFrame or now))/1000;s.lastFrame=now
-                if visible and a:hasActiveModel() and not isGamePaused() then
-                    local turning
-                    s.angle,turning=R.Turn(s.angle,facing(e),dt)
-                    a:setTargetAndCurrentDirection(math.cos(s.angle),math.sin(s.angle))
-                    a:setVariable("isTurning",turning)
-                    -- Actual B42 implementation updates animator/model/light
-                    -- only. Do NOT call update/preupdate/postupdate: those run
-                    -- player, network, movement and combat simulation.
-                    a:updateForServerGui()
+                if visible and not isGamePaused() then
+                    s.angle=R.Turn(s.angle,facing(e),dt)
+                    local nextDirection=direction(s.angle)
+                    if nextDirection~=s.direction then
+                        s.direction=nextDirection;model:rotate(nextDirection);s.atlasReady=false
+                    end
+                end
+                s.atlasReady=visible and atlasReady(s) or false
+                if s.atlasReady or not visible then
+                    s.atlasWaitingSince=nil
+                elseif not s.atlasWaitingSince then
+                    s.atlasWaitingSince=now
                 end
             end)
             if not ok then failure(s,why) end
         end
     end
 end
--- A single WORLD display per service, shared by all split-screen cameras.
--- No UI model, pixel projection, custom scale or camera-position smoothing.
+
+-- A single native map prop per service, shared by all split-screen cameras.
+-- LocalTemporaryObjects are rendered with map depth/lighting but are neither
+-- persisted nor registered as characters. Recovery only reattaches this object.
 Events.OnTick.Add(R.Draw)
--- Project Zomboid exposes this legacy event name exactly as LoadGridsquare
--- (lowercase "s", without an "On" prefix). Registering OnLoadGridSquare aborts
--- the whole renderer during client startup.
 Events.LoadGridsquare.Add(R.OnSquare)
 Events.EveryOneMinute.Add(R.Recover)
 Events.OnDisconnect.Add(R.Reset)
