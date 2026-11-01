@@ -70,7 +70,6 @@ local function configure(s,e)
             error("native display constructor registered a simulated/local player")
         end
         a:removeFromSquare()
-        a:setOnlineID(-1)
         a:getHumanVisual():copyFrom(desc:getHumanVisual())
     else
         -- Initialization failures and appearance edits repair the SAME display.
@@ -81,7 +80,6 @@ local function configure(s,e)
     -- Re-apply the complete display contract even after a partial failure.
     -- Do not attach AIComponent with setNpc(): this object is a render carrier,
     -- not a simulated NPC. It never joins player slots, network maps or updates.
-    a:setOnlineID(-1)
     a:setBlockMovement(true);a:setIgnoreMovement(true)
     a:setSolid(false);a:setCollidable(false);a:setShootable(false)
     -- Only this freshly allocated display has these flags. There are no
@@ -107,7 +105,7 @@ local function ensure(e)
     if getTimestampMs()<(s.nextAttempt or 0) then return end
     local ok,why=pcall(function()configure(s,e);bindPosition(s,e,square)end)
     if not ok then failure(s,why);return end
-    print("[WinterHomeNPC] WORLD_DISPLAY_SUBMITTED service="..e.id.." renderer=world playerSlot=false networkID=-1 (native acceptance pending)")
+    print("[WinterHomeNPC] WORLD_DISPLAY_SUBMITTED service="..e.id.." renderer=world playerSlot=false networkRegistered=false (native acceptance pending)")
 end
 function R.Reconcile(entries)
     R.posts={}
