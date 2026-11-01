@@ -1,0 +1,1 @@
+require "MewrenIntegrated/NPC/HitGuard"

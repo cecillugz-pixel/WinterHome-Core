@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "wh4_casino",
+  "title": "进来坐坐",
+  "contentVersion": 2,
+  "enabled": true,
+  "chapterId": "chapter_04",
+  "hiddenUntilStarted": true,
+  "content": {
+    "CN": "wh4_casino.CN.txt"
+  },
+  "trigger": {
+    "key": "meet",
+    "label": "与古斯塔夫交谈",
+    "type": "NPC_INTERACTION_STARTED",
+    "source": "npc",
+    "filters": {
+      "storyKey": "wh4_gustav"
+    },
+    "amount": 1
+  },
+  "tasks": [
+    "wh4_casino_01",
+    "wh4_casino_02",
+    "wh4_casino_03",
+    "wh4_casino_04",
+    "wh4_casino_05",
+    "wh4_casino_06",
+    "wh4_casino_07",
+    "wh4_casino_08",
+    "wh4_casino_09"
+  ]
+}

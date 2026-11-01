@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "wh4_casino_01",
+  "title": "进来坐坐",
+  "contentVersion": 3,
+  "enabled": true,
+  "content": {
+    "CN": "wh4_casino_01.CN.txt"
+  },
+  "story": "wh4_casino_01.CN.txt",
+  "objective": {
+    "key": "meet",
+    "label": "与古斯塔夫交谈，准备去找米娅",
+    "type": "NPC_DIALOGUE_CONFIRMED",
+    "source": "npc",
+    "filters": {
+      "storyKey": "wh4_gustav",
+      "dialogueId": "wh4_g01_introduction"
+    },
+    "amount": 1
+  },
+  "advanceAfterReward": true,
+  "rewards": [
+    {
+      "id": "coins",
+      "label": "冬日币",
+      "amount": 200,
+      "currency": "YeseMarket"
+    },
+    {
+      "id": "bonus",
+      "label": "奖励筹码",
+      "amount": 20,
+      "provider": "casino_bonus"
+    }
+  ]
+}

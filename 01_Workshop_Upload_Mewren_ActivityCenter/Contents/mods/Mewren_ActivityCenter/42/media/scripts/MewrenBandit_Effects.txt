@@ -1,0 +1,156 @@
+module MewrenBandit {
+sound ZSWeaponStuck {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/bandits_weapon_stuck.ogg,
+            distanceMin = 1,
+            distanceMax = 10, 
+            reverbFactor = 0.1, volume = 0.7, 
+        } 
+    }
+sound ZSHit1 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_hit1.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSHit2 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_hit2.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSHit3 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_hit3.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSMiss1 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_miss1.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSMiss2 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_miss2.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSMiss3 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_miss3.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSMiss4 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_miss4.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSMiss5 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_miss5.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSMiss6 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_miss6.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSMiss7 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_miss7.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSMiss8 {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/zs_miss8.wav, 
+            distanceMin = 1,
+            distanceMax = 5, 
+            reverbFactor = 0.1, volume = 0.1, 
+        } 
+    }
+sound ZSBreath_Male {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/male_breath.ogg, 
+            distanceMin = 1,
+            distanceMax = 4, 
+            reverbFactor = 0.1, volume = 0.6, 
+        } 
+    }
+sound ZSBreath_Female {
+        category = Object, 
+        loop = false
+        is3D = true,
+        clip { 
+            file = media/sound/female_breath.ogg, 
+            distanceMin = 1,
+            distanceMax = 4, 
+            reverbFactor = 0.1, volume = 0.6, 
+        } 
+    }
+}

@@ -1,0 +1,9 @@
+【问题】玩家反馈“打僵尸没伤害、还推不开”。
+【根因】用户提供的原版 projectzomboid JAR 内：
+1. zombie.Lua.Event.trigger: callbacks非空时执行全部监听器，最后固定返回true，回调各自return值不参与判断；callbacks为空时返回false。
+2. zombie.Lua.LuaHookManager.TriggerHook: 直接返回 Event.trigger 的布尔结果。
+3. zombie.characters.IsoGameCharacter: 受击函数在调用 TriggerHook("WeaponHitCharacter", ...) 后，若返回true，立即 fconst_0; freturn；同一方法在此前处理 isDoShove。
+因此：0.8.50的 NPC HitGuard 无条件注册 Hook.WeaponHitCharacter，无论回调返回false还是true，都会拦截全部僵尸/角色的该受击路径。
+【修复】删除 Hook.WeaponHitCharacter.Add(G.CancelWeaponHit) 及 CancelWeaponHit 函数。保留 Events.OnWeaponHitCharacter.Add(G.OnWeaponHitCharacter) 及 OnWeaponSwingHitPoint，二者不会触发LuaHookManager的全局短路。
+【验证】包内只改变一个运行期Lua文件，不更动FixedPost Hotfix1；代码库没有其他 Hook.WeaponHitCharacter 注册；保留原模组ID、工坊数据及其他业务源码不变。
+【风险】未完成真实B42.21多人测试；NPC历史遗留的身份、交互、倒地问题未承诺修复。仍须验证近战、推搡、枪械、NPC靠近与区块重载。

@@ -1,0 +1,715 @@
+{
+  "schemaVersion": 1,
+  "title": "古斯塔夫：进来坐坐",
+  "entry": "ordinary",
+  "entries": [
+    {
+      "node": "regular",
+      "when": [
+        {
+          "task": "wh4_casino_09",
+          "state": "claimed"
+        }
+      ]
+    },
+    {
+      "node": "g09_pending",
+      "when": [
+        {
+          "task": "wh4_casino_09",
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "node": "g09",
+      "when": [
+        {
+          "task": "wh4_casino_09",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "node": "g01_pending",
+      "when": [
+        {
+          "task": "wh4_casino_01",
+          "state": "completed"
+        },
+        {
+          "task": "wh4_casino_02",
+          "state": "inactive"
+        }
+      ]
+    },
+    {
+      "node": "intro",
+      "when": [
+        {
+          "task": "wh4_casino_01",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_02",
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_02",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_03",
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_03",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_04",
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_04",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_05",
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_05",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_06",
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_06",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_07",
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_07",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_08",
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "node": "during",
+      "when": [
+        {
+          "task": "wh4_casino_08",
+          "state": "active"
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "ordinary",
+      "text": "你好，我叫古斯塔夫，带商队的。里面的赌场是我和卡咪一起开的。",
+      "options": [
+        {
+          "id": "caravan",
+          "label": "你带商队的，怎么在这儿开起赌场了？",
+          "next": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "你以前一直带着那些牌桌？",
+          "next": "equipment_0"
+        },
+        {
+          "id": "bye",
+          "label": "回头见。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "intro",
+      "text": "[古斯塔夫正蹲在车边看轮胎。听见脚步，他拍掉手上的灰，站起身。]\n\n找赌场？没走错。我叫古斯塔夫，商队是我的，里面的设备也是我带来的。以前来过没有？",
+      "options": [
+        {
+          "id": "new",
+          "label": "听过，第一次来。",
+          "next": "intro_new"
+        },
+        {
+          "id": "known",
+          "label": "来过，没和你聊过。",
+          "next": "intro_known"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "intro_new",
+      "text": "那正好，今天给你介绍介绍。",
+      "options": [
+        {
+          "id": "visit",
+          "label": "那我现在方便进去吗？",
+          "next": "invitation"
+        },
+        {
+          "id": "caravan",
+          "label": "你带商队的，怎么在这儿开起赌场了？",
+          "next": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "你以前一直带着那些牌桌？",
+          "next": "equipment_0"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "intro_known",
+      "text": "认识我的机器，还不认识我？那今天得补上。",
+      "options": [
+        {
+          "id": "visit",
+          "label": "那我现在方便进去吗？",
+          "next": "invitation"
+        },
+        {
+          "id": "caravan",
+          "label": "你带商队的，怎么在这儿开起赌场了？",
+          "next": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "你以前一直带着那些牌桌？",
+          "next": "equipment_0"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "caravan_0",
+      "text": "我本来是来换汽油的，打算住一晚就走。卡咪过来看零件，风把车上的帆布掀起来了。她看见那些牌桌，零件也不挑了，先问我：你这东西还能不能用？",
+      "options": [
+        {
+          "id": "next",
+          "label": "你怎么说？",
+          "next": "caravan_1"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "caravan_1",
+      "text": "当然能用！不能用，我拉它们跑这么远干什么？她听完就带我来看房子。我一看，地方有了，电也有了，她还愿意一起干。那我还急着走什么？",
+      "options": [
+        {
+          "id": "next",
+          "label": "所以这里是你们合伙开的？",
+          "next": "caravan_2"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "caravan_2",
+      "text": "对。房子、材料、找人干活，都是卡咪张罗。我出设备，带伙计来装。她也投了东西，可不是给我白忙活的。你要夸这地方，记得也夸她两句。",
+      "options": [
+        {
+          "id": "visit",
+          "label": "那我现在方便进去吗？",
+          "topic": "invitation",
+          "when": [
+            {
+              "task": "wh4_casino_01",
+              "state": "active"
+            }
+          ]
+        },
+        {
+          "id": "caravan",
+          "label": "商队怎么开起赌场的？我还想听听。",
+          "topic": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "那些设备还跟着商队跑过哪些地方？",
+          "topic": "equipment_0"
+        },
+        {
+          "id": "bye",
+          "label": "我先进去看看。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "equipment_0",
+      "text": "带着。每次装车，伙计都问我，这回能不能把它们卖了。卖倒是能卖，买家出的那点钱，还不够我再找一套零件。",
+      "options": [
+        {
+          "id": "next",
+          "label": "他们是不想搬吧。",
+          "next": "equipment_1"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "equipment_1",
+      "text": "你看，这话不用我说。现在总算不用搬了，他们比我还盼着这赌场开下去。",
+      "options": [
+        {
+          "id": "visit",
+          "label": "那我现在方便进去吗？",
+          "topic": "invitation",
+          "when": [
+            {
+              "task": "wh4_casino_01",
+              "state": "active"
+            }
+          ]
+        },
+        {
+          "id": "caravan",
+          "label": "商队怎么开起赌场的？我还想听听。",
+          "topic": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "这些设备一直跟着商队？再给我讲讲。",
+          "topic": "equipment_0"
+        },
+        {
+          "id": "bye",
+          "label": "我先进去看看。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "invitation",
+      "text": "当然。柜台后面那位叫米娅，办卡、换筹码都找她。你说是我让你来的，她就知道了。",
+      "options": [
+        {
+          "id": "go",
+          "label": "好，那我进去找米娅。",
+          "event": {
+            "dialogueId": "wh4_g01_introduction"
+          },
+          "close": true,
+          "enabledWhen": [
+            {
+              "task": "wh4_casino_01",
+              "state": "active"
+            }
+          ]
+        },
+        {
+          "id": "bye",
+          "label": "我晚点再来。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "g01_pending",
+      "text": "米娅就在柜台后面。你说是我让你来的，她就知道了。",
+      "options": [
+        {
+          "id": "caravan",
+          "label": "你带商队的，怎么在这儿开起赌场了？",
+          "next": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "你以前一直带着那些牌桌？",
+          "next": "equipment_0"
+        },
+        {
+          "id": "bye",
+          "label": "好，我进去找她。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "during",
+      "text": "进去了吗？米娅在柜台。有什么不清楚的，直接问她。",
+      "options": [
+        {
+          "id": "caravan",
+          "label": "你带商队的，怎么在这儿开起赌场了？",
+          "next": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "你以前一直带着那些牌桌？",
+          "next": "equipment_0"
+        },
+        {
+          "id": "bye",
+          "label": "我再去找她。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "g09",
+      "text": "[古斯塔夫从车边转过身。]\n\n回来了？怎么样，我那几台老家伙还像回事吧？",
+      "options": [
+        {
+          "id": "fun",
+          "label": "地方不错，下回还来。",
+          "next": "g09_fun"
+        },
+        {
+          "id": "mia",
+          "label": "米娅比你讲得清楚。",
+          "next": "g09_mia"
+        },
+        {
+          "id": "old",
+          "label": "这些机器看着年头不短了。",
+          "next": "g09_old"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "g09_fun",
+      "text": "这话我爱听。你看，桌子擦干净，机器修好，人自然就愿意进来。早知道是这样，我该早点把它们卸下来。",
+      "options": [
+        {
+          "id": "future",
+          "label": "你以后就守着赌场，不跑商队了？",
+          "next": "future_0"
+        },
+        {
+          "id": "past",
+          "label": "米娅不太想说以前的事。",
+          "next": "mia_past_0",
+          "when": [
+            {
+              "flag": "mia_past_asked",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "label": "我先走了，有空再来。",
+          "next": "goodbye"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "g09_mia",
+      "text": "那当然，她天天在柜台跟人打交道。你问我，我能把机器拆给你看，讲规矩还是她讲得快。别告诉她，我刚夸过她。",
+      "options": [
+        {
+          "id": "future",
+          "label": "你以后就守着赌场，不跑商队了？",
+          "next": "future_0"
+        },
+        {
+          "id": "past",
+          "label": "米娅不太想说以前的事。",
+          "next": "mia_past_0",
+          "when": [
+            {
+              "flag": "mia_past_asked",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "label": "我先走了，有空再来。",
+          "next": "goodbye"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "g09_old",
+      "text": "旧归旧，该修的我都修过。开门前我蹲那儿听了一晚上，伙计都回去睡了。真要让客人玩到一半坏掉，那才叫丢人。",
+      "options": [
+        {
+          "id": "future",
+          "label": "你以后就守着赌场，不跑商队了？",
+          "next": "future_0"
+        },
+        {
+          "id": "past",
+          "label": "米娅不太想说以前的事。",
+          "next": "mia_past_0",
+          "when": [
+            {
+              "flag": "mia_past_asked",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "label": "我先走了，有空再来。",
+          "next": "goodbye"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "future_0",
+      "text": "怎么会？货还得运，零件还得找。赌场有人看着，我照样出去。不过这回，出门不用把屋里所有东西都装车。",
+      "options": [
+        {
+          "id": "next",
+          "label": "算是在这儿安家了？",
+          "next": "future_1"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "future_1",
+      "text": "我前几天叫人把门口那堆包装收了。伙计问我，下回搬家不用了？我说，先别替我惦记搬家。要是真又得走，我再找箱子。",
+      "options": [
+        {
+          "id": "next",
+          "label": "卡咪怎么说？",
+          "next": "future_2"
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "future_2",
+      "text": "她比我还忙，这儿缺材料，那儿等人手。赌场开了，她也没能闲下来。你以后碰见她就知道了，问一句，她能给你数出好几件没做完的事。",
+      "options": [
+        {
+          "id": "leave",
+          "label": "我先走了，有空再来。",
+          "topic": "goodbye",
+          "when": [
+            {
+              "task": "wh4_casino_09",
+              "state": "active"
+            }
+          ]
+        },
+        {
+          "id": "bye",
+          "label": "那我先进去了。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "mia_past_0",
+      "text": "那就别问了。她愿意讲的时候会讲。",
+      "when": [
+        {
+          "flag": "mia_past_asked",
+          "value": true
+        }
+      ],
+      "options": [
+        {
+          "id": "next",
+          "label": "我还以为你会知道。",
+          "next": "mia_past_1",
+          "when": [
+            {
+              "flag": "mia_past_asked",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "mia_past_1",
+      "text": "我知道的也不能替她说。你要问机器哪儿坏过，我倒能给你讲一下午。",
+      "when": [
+        {
+          "flag": "mia_past_asked",
+          "value": true
+        }
+      ],
+      "options": [
+        {
+          "id": "leave",
+          "label": "我先走了，有空再来。",
+          "topic": "goodbye",
+          "when": [
+            {
+              "task": "wh4_casino_09",
+              "state": "active"
+            }
+          ]
+        },
+        {
+          "id": "bye",
+          "label": "那我先进去了。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "goodbye",
+      "text": "行，路上留神。下回来别站门口，直接进去。",
+      "options": [
+        {
+          "id": "bye",
+          "label": "回头见。",
+          "event": {
+            "dialogueId": "wh4_g09_goodbye"
+          },
+          "close": true,
+          "enabledWhen": [
+            {
+              "task": "wh4_casino_09",
+              "state": "active"
+            }
+          ]
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "g09_pending",
+      "text": "行，路上留神。下回来别站门口，直接进去。",
+      "options": [
+        {
+          "id": "caravan",
+          "label": "你带商队的，怎么在这儿开起赌场了？",
+          "next": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "你以前一直带着那些牌桌？",
+          "next": "equipment_0"
+        },
+        {
+          "id": "bye",
+          "label": "下次见。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    },
+    {
+      "id": "regular",
+      "text": "又来了？今天玩什么，还是专门来听我吹牛的？",
+      "options": [
+        {
+          "id": "caravan",
+          "label": "你带商队的，怎么在这儿开起赌场了？",
+          "next": "caravan_0"
+        },
+        {
+          "id": "equipment",
+          "label": "你以前一直带着那些牌桌？",
+          "next": "equipment_0"
+        },
+        {
+          "id": "future",
+          "label": "你以后还跑商队吗？",
+          "next": "future_0"
+        },
+        {
+          "id": "bye",
+          "label": "今天先进去坐坐。",
+          "close": true
+        }
+      ],
+      "allowBack": false
+    }
+  ]
+}

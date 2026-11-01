@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "wh4_casino_06",
+  "title": "回来拿张票",
+  "contentVersion": 3,
+  "enabled": true,
+  "content": {
+    "CN": "wh4_casino_06.CN.txt"
+  },
+  "story": "wh4_casino_06.CN.txt",
+  "objective": {
+    "key": "talk",
+    "label": "与米娅谈过体验，接受这张刮刮乐",
+    "type": "NPC_DIALOGUE_CONFIRMED",
+    "source": "npc",
+    "filters": {
+      "storyKey": "wh4_mia",
+      "dialogueId": "wh4_g06_ticket_offer"
+    },
+    "amount": 1
+  },
+  "advanceAfterReward": true,
+  "rewards": [
+    {
+      "id": "ticket",
+      "label": "幸运刮刮乐",
+      "amount": 1,
+      "provider": "casino_ticket",
+      "bind": {
+        "ticketId": "wh4_casino_ticket"
+      }
+    }
+  ]
+}
