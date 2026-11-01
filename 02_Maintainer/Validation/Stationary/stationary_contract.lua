@@ -22,11 +22,15 @@ addZombiesInOutfit=forbidden;VirtualZombieManager={instance={createRealZombieNow
 WinterHomeNPCNativeBind=forbidden;WinterHomeNPCNativeUnbind=forbidden;WinterHomeNPCNativeStatus=forbidden
 Hook=setmetatable({},{__index=function()error("stationary mode accessed a combat Hook")end})
 local events={}
-Events=setmetatable({},{__index=function(t,name)
-    local value={Add=function(fn)events[name]=events[name] or {};table.insert(events[name],fn)end,
+-- Mirror actual B42 event names instead of fabricating every unknown lookup.
+-- This catches misspellings such as OnLoadGridSquare at module-load time.
+Events={}
+for _,name in ipairs({"EveryOneMinute","LoadGridsquare","OnClientCommand","OnDisconnect",
+    "OnFillWorldObjectContextMenu","OnGameStart","OnMainMenuEnter","OnPreUIDraw",
+    "OnServerCommand","OnServerStarted","OnTick","OnZombieUpdate"}) do
+    Events[name]={Add=function(fn)events[name]=events[name] or {};table.insert(events[name],fn)end,
         Remove=function()end}
-    t[name]=value;return value
-end})
+end
 local square={isCanSee=function()return canSee end,isFree=function()return false end}
 local props={}
 function square:getX()return 10 end
@@ -238,6 +242,9 @@ else
     function isoToScreenY()error("world renderer must not project to UI pixels")end
     local C=require "MewrenBandit/Client"
     local R=require "MewrenBandit/StationaryRenderer"
+    check(events.LoadGridsquare and #events.LoadGridsquare==1
+        and Events.OnLoadGridSquare==nil,
+        "renderer registers the exact B42 LoadGridsquare event name")
     local function snapshot(epoch,rev,entries)
         local e={id=definition.id,name=definition.name,lease=7,position=definition.position,
             logicalReady=true,appearanceRevision=rev or 2,brain={key=definition.id},facing={x=12,y=10.5}}

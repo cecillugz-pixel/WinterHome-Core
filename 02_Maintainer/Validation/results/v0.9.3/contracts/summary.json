@@ -1,0 +1,34 @@
+{
+  "root": "/workspace/WinterHome-Core",
+  "lua_files_parsed": 426,
+  "checks": [
+    {
+      "name": "runner_rejects_failure",
+      "exit_code": 1,
+      "passed": true,
+      "expected_failure_probe": true
+    },
+    {
+      "name": "server",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "name": "client",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "name": "appearance",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "name": "syntax",
+      "exit_code": 0,
+      "passed": true
+    }
+  ],
+  "native_rendering_tested": false,
+  "real_multiplayer_tested": false
+}

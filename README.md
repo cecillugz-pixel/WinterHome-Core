@@ -1,13 +1,13 @@
 # WinterHome-Core
 
-冬日之家**完整整合模组源码与资源**。当前版本 **0.9.2**，目标 Project Zomboid **Build 42.21.0**。
+冬日之家**完整整合模组源码与资源**。当前版本 **0.9.3**，目标 Project Zomboid **Build 42.21.0**。
 
 ## 直接下载（无需编译）
 
-- **[下载完整工坊包 v0.9.2（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-v0.9.2.zip)**：用于 Steam 创意工坊上传，包含整个整合模组。
+- **[下载完整工坊包 v0.9.3（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-v0.9.3.zip)**：用于 Steam 创意工坊上传，包含整个整合模组。
 - **[下载完整项目（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/main.zip)**：包含源码、资源、维护工具和部署说明。
 
-下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-v0.9.2` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
+下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-v0.9.3` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
 
 浏览器一般将 ZIP 保存到电脑的“下载”文件夹；按 `Ctrl+J` 可查看下载记录。若 GitHub 提示登录，请使用能够访问本仓库的账号。**安装时使用新的干净目录，整目录替换旧包，不能覆盖解压后残留旧 NPC 文件。** 游戏内表现仍待实服验收。
 
@@ -34,7 +34,7 @@ Workshop ID：`3817841960`；Mod ID：`Mewren_ActivityCenter`。基线为用户�
 
 显示载体借用 `IsoPlayer` 的人物模型，但不加入本地玩家槽、网络身份表或世界模拟队列，不调用人物输入、联网、生存、战斗或移动更新。只更新其原生动画/模型。保护标志只写入本模块自行创建的显示对象；没有全局受击 Hook、回血、普通僵尸操作或扫描。区块卸载、换装和失败修复复用同一显示对象；失败的原生构造器不重复分配。客户端和服务端均不需要 NPC Agent；原 SteamBridge 保留，玩家仍只需工坊。
 
-**0.9.2 是待客户端验收的显示修复版本。** 四项改动的接口证据、隔离边界与实测步骤见 [WORLD_DISPLAY.md](docs/WORLD_DISPLAY.md)。离线检查不能证明原生世界渲染、构造器全部副作用或长期多人行为已通过。请勿热重载。
+**0.9.3 修复了 0.9.2 客户端显示模块使用错误事件名而无法加载的问题。** 四项显示改动的接口证据、隔离边界与实测步骤见 [WORLD_DISPLAY.md](docs/WORLD_DISPLAY.md)。离线检查不能证明原生世界渲染、构造器全部副作用或长期多人行为已通过。请勿热重载。
 
 ## 检查与构建
 
