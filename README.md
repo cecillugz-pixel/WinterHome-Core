@@ -2,6 +2,15 @@
 
 冬日之家**完整整合模组源码与资源**。当前版本 **0.9.1**，目标 Project Zomboid **Build 42.21.0**。
 
+## 直接下载（无需编译）
+
+- **[下载完整工坊包 v0.9.1（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-v0.9.1.zip)**：用于 Steam 创意工坊上传，包含整个整合模组。
+- **[下载完整项目（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/main.zip)**：包含源码、资源、维护工具和部署说明。
+
+下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-v0.9.1` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
+
+浏览器一般将 ZIP 保存到电脑的“下载”文件夹；按 `Ctrl+J` 可查看下载记录。若 GitHub 提示登录，请使用能够访问本仓库的账号。**安装时使用新的干净目录，整目录替换旧包，不能覆盖解压后残留旧 NPC 文件。** 游戏内表现仍待实服验收。
+
 Workshop ID：`3817841960`；Mod ID：`Mewren_ActivityCenter`。基线为用户提供的 v0.8.57 Hotfix 2 完整分卷包。
 
 这里包含活动、每日/主线任务、签到、公告、交易站、公会、人物面板、排行、赌场、奖励桥、HUD，以及全部随包图片、声音、模型和纹理包。不是 NPC 示例工程。
