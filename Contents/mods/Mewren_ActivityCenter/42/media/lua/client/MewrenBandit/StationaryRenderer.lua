@@ -1,114 +1,170 @@
 if isServer() then return end
-require "ISUI/ISUI3DModel"
 local N=require "MewrenBandit/API"
 local Appearance=require "MewrenBandit/StationaryAppearance"
 local Mode=N.Stationary
-local R={views={}}
+local R={views={},posts={}}
 N.StationaryRenderer=R
-local function key(i,id)return tostring(i)..":"..id end
 local function token(e)
     return table.concat({tostring(e.appearanceRevision or 0),tostring(e.female),tostring(e.name)},":")
 end
-local function dispose(state)
-    if state.widget and state.widget.javaObject then
-        state.widget:setVisible(false)
-        if state.added then state.widget:removeFromUIManager() end
+local function postKey(p)
+    return math.floor(p.x)..":"..math.floor(p.y)..":"..math.floor(p.z)
+end
+local function detach(state)
+    local a=state.actor
+    if a then
+        a:setDoRender(false);a:setSceneCulled(true);a:removeFromSquare()
     end
-    state.widget=nil;state.descriptor=nil;state.configured=false;state.visible=false
-    state.added=false
+    state.square=nil;state.culled=true;state.visible={}
+end
+local function dispose(state)
+    detach(state)
+    if state.actor then state.actor:removeFromWorld() end
+    state.actor=nil;state.configured=false
 end
 function R.Reset()
     for _,state in pairs(R.views) do dispose(state) end
-    R.views={}
-end
-function R.Reconcile(entries)
-    for id,state in pairs(R.views) do
-        local e=entries[state.id]
-        if not e or state.token~=token(e) then dispose(state);R.views[id]=nil end
-    end
+    R.views={};R.posts={}
 end
 function R.IsReady(i,id)
-    local state=R.views[key(i,id)]
-    return state and state.configured==true and state.visible==true or false
-end
-local function noMouse()return false end
-local function create(state,e,now)
-    if now<(state.nextAttempt or 0) then return false end
-    state.nextAttempt=now+Mode.retryMS
-    local ok,why=pcall(function()
-        local desc=Appearance.Build(e)
-        local w=ISUI3DModel:new(0,0,Mode.modelWidth,Mode.modelHeight)
-        state.widget=w;state.descriptor=desc
-        w:initialise();w:instantiate()
-        -- These are the vanilla CharacterCreationAvatar/ISUI3DModel interfaces.
-        w:setSurvivorDesc(desc);w:setState("idle");w:setDirection(IsoDirections.S)
-        w:setIsometric(true);w:setDoRandomExtAnimations(false)
-        w:setZoom(Mode.modelZoom);w:setYOffset(0)
-        w:setWantMouseEvents(false);w:setAlwaysOnTop(false)
-        w.onMouseDown=noMouse;w.onMouseUp=noMouse;w.onMouseMove=noMouse
-        w.onMouseMoveOutside=noMouse;w.onMouseUpOutside=noMouse;w.onMouseWheel=noMouse
-        w:setVisible(false);w:addToUIManager();state.added=true;w:backMost()
-        state.direction=IsoDirections.S;state.configured=true
-    end)
-    if not ok then
-        dispose(state)
-        print("[WinterHomeNPC] STATIONARY_MODEL_RETRY service="..e.id
-            .." delayMs="..Mode.retryMS.." reason="..tostring(why))
-        return false
-    end
-    print("[WinterHomeNPC] STATIONARY_MODEL_SUBMITTED service="..e.id
-        .." humanDescriptor=true carrier=none (native rendering still requires ingame acceptance)")
-    return true
+    local s=R.views[id]
+    return s and s.configured and s.visible[i]==true and s.actor:hasActiveModel() or false
 end
 local function facing(e)
-    local p=e.position;local target=e.facing
-    if not target then return IsoDirections.S end
-    local dx,dy=target.x-p.x,target.y-p.y
-    local ax,ay=math.abs(dx),math.abs(dy)
-    if ax+ay<0.0001 then return IsoDirections.S end
-    if ax>ay*2.414214 then return dx>0 and IsoDirections.E or IsoDirections.W end
-    if ay>ax*2.414214 then return dy>0 and IsoDirections.S or IsoDirections.N end
-    if dx>0 then return dy>0 and IsoDirections.SE or IsoDirections.NE end
-    return dy>0 and IsoDirections.SW or IsoDirections.NW
+    local t,p=e.facing,e.position
+    if not t or math.abs(t.x-p.x)+math.abs(t.y-p.y)<0.0001 then return math.pi/2 end
+    return math.atan2(t.y-p.y,t.x-p.x)
+end
+-- This is animation work on our own small display registry, never AI/recovery
+-- polling. Wrap at +/-pi so turning across north takes the shortest path.
+function R.Turn(current,target,dt)
+    local delta=(target-current+math.pi)%(2*math.pi)-math.pi
+    local step=Mode.turnRadiansPerSecond*math.max(0,math.min(dt,0.1))
+    if math.abs(delta)<=step then return target,false end
+    return current+(delta<0 and -step or step),true
+end
+local function bindPosition(s,e,square)
+    local a,p=s.actor,e.position
+    if s.square~=square or s.x~=p.x or s.y~=p.y or s.z~=p.z then
+        a:removeFromSquare()
+        a:setX(p.x);a:setY(p.y);a:setZ(p.z)
+        a:setLastX(p.x);a:setLastY(p.y);a:setLastZ(p.z)
+        a:setNextX(p.x);a:setNextY(p.y)
+        a:setCurrent(square);a:setSquare(square);a:setMovingSquare(square)
+        s.square=square;s.x=p.x;s.y=p.y;s.z=p.z
+    end
+end
+local function configure(s,e)
+    local desc=Appearance.Build(e)
+    local a=s.actor
+    if not a then
+        if s.constructorAttempted then error("native constructor failed; restart required before another allocation") end
+        -- B42 IsoGameCharacter's (0,0,0) constructor deliberately does NOT add
+        -- the object to IsoCell's simulation/scheduler. Never construct at the
+        -- saved position: a normal IsoPlayer update includes input/network AI.
+        s.constructorAttempted=true
+        a=IsoPlayer.new(getCell(),desc,0,0,0);s.actor=a
+        if a:isLocalPlayer() or getCell():getObjectList():contains(a)
+            or getCell():getAddList():contains(a) then
+            s.unsupported=true;a:removeFromWorld()
+            error("native display constructor registered a simulated/local player")
+        end
+        a:removeFromSquare()
+        a:setOnlineID(-1)
+        a:getHumanVisual():copyFrom(desc:getHumanVisual())
+    else
+        -- Initialization failures and appearance edits repair the SAME display.
+        a:getInventory():clear();a:setDescriptor(desc);a:setFemale(desc:isFemale())
+        a:getHumanVisual():copyFrom(desc:getHumanVisual());a:Dressup(desc)
+        a:resetModelNextFrame()
+    end
+    -- Re-apply the complete display contract even after a partial failure.
+    -- Do not attach AIComponent with setNpc(): this object is a render carrier,
+    -- not a simulated NPC. It never joins player slots, network maps or updates.
+    a:setOnlineID(-1)
+    a:setBlockMovement(true);a:setIgnoreMovement(true)
+    a:setSolid(false);a:setCollidable(false);a:setShootable(false)
+    -- Only this freshly allocated display has these flags. There are no
+    -- hit hooks, world scans, health writes or changes to an existing actor.
+    a:setNoDamage(true);a:setInvulnerable(true)
+    s.angle=s.angle or facing(e)
+    a:setTargetAndCurrentDirection(math.cos(s.angle),math.sin(s.angle))
+    s.token=token(e);s.configured=true;s.lastFrame=getTimestampMs()
+end
+local function failure(s,why)
+    detach(s);s.configured=false;s.nextAttempt=getTimestampMs()+Mode.retryMS
+    print("[WinterHomeNPC] WORLD_DISPLAY_RETRY service="..s.id.." delayMs="..Mode.retryMS.." reason="..tostring(why))
+end
+local function ensure(e)
+    if not isIngameState() or not getSpecificPlayer(0) or not e.logicalReady then return end
+    local p=e.position
+    local square=getCell():getGridSquare(math.floor(p.x),math.floor(p.y),p.z)
+    if not square then return end
+    local s=R.views[e.id]
+    if not s then s={id=e.id,visible={},culled=true};R.views[e.id]=s end
+    if s.configured and s.token==token(e) then return end
+    if s.unsupported then return end
+    if getTimestampMs()<(s.nextAttempt or 0) then return end
+    local ok,why=pcall(function()configure(s,e);bindPosition(s,e,square)end)
+    if not ok then failure(s,why);return end
+    print("[WinterHomeNPC] WORLD_DISPLAY_SUBMITTED service="..e.id.." renderer=world playerSlot=false networkID=-1 (native acceptance pending)")
+end
+function R.Reconcile(entries)
+    R.posts={}
+    for id,s in pairs(R.views) do if not entries[id] then dispose(s);R.views[id]=nil end end
+    for id,e in pairs(entries) do
+        local k=postKey(e.position);R.posts[k]=R.posts[k] or {};R.posts[k][id]=true
+        ensure(e)
+    end
+end
+function R.Recover()
+    if N.Client then for _,e in pairs(N.Client.entries) do ensure(e) end end
+end
+function R.OnSquare(square)
+    local ids=R.posts[postKey({x=square:getX(),y=square:getY(),z=square:getZ()})]
+    if ids and N.Client then for id in pairs(ids) do local e=N.Client.entries[id];if e then ensure(e) end end end
 end
 function R.Draw()
-    -- Per-frame work is camera projection/drawing, not AI, health, or recovery.
-    -- Iterate only the small service snapshot; never fetch a zombie/world list.
-    for _,state in pairs(R.views) do
-        state.visible=false
-        if state.widget then state.widget:setVisible(false) end
-    end
     if not isIngameState() or not N.Client then return end
     local now=getTimestampMs()
-    for i=0,getNumActivePlayers()-1 do
-        local player=getSpecificPlayer(i)
-        if player and not player:isDead() then
-            local zoom=math.max(0.1,getCore():getZoom(i))
-            local left,top=getPlayerScreenLeft(i),getPlayerScreenTop(i)
-            local right,bottom=left+getPlayerScreenWidth(i),top+getPlayerScreenHeight(i)
-            for id,e in pairs(N.Client.entries) do
-                local body=N.Client.Body(e);local square=body and body:getSquare()
-                if e.logicalReady and square and square:isCanSee(i) and N.Near(player,e.position,Mode.radius) then
-                    local p=e.position
-                    local width,height=Mode.modelWidth/zoom,Mode.modelHeight/zoom
-                    local x=isoToScreenX(i,p.x,p.y,p.z)-width/2
-                    local y=isoToScreenY(i,p.x,p.y,p.z)-height*Mode.footFraction
-                    -- Keep a split-screen model wholly inside its own viewport.
-                    if x>=left and y>=top and x+width<=right and y+height<=bottom then
-                        local k=key(i,id);local state=R.views[k]
-                        if not state then state={id=id,token=token(e)};R.views[k]=state end
-                        if state.configured or create(state,e,now) then
-                            local w=state.widget
-                            w:setX(x);w:setY(y);w:setWidth(width);w:setHeight(height)
-                            local dir=facing(e)
-                            if dir~=state.direction then w:setDirection(dir);state.direction=dir end
-                            w:setVisible(true);state.visible=true
-                        end
-                    end
+    for id,s in pairs(R.views) do
+        local e=N.Client.entries[id]
+        if e and s.configured then
+            local ok,why=pcall(function()
+                local p=e.position
+                local square=e.logicalReady and getCell():getGridSquare(math.floor(p.x),math.floor(p.y),p.z)
+                if not square then detach(s);s.lastFrame=now;return end
+                bindPosition(s,e,square)
+                local a=s.actor;local visible=false
+                for i=0,getNumActivePlayers()-1 do
+                    local player=getSpecificPlayer(i)
+                    local show=player and not player:isDead() and square:isCanSee(i) and N.Near(player,p,Mode.radius) or false
+                    s.visible[i]=show;visible=visible or show
+                    a:setAlpha(i,show and 1 or 0);a:setTargetAlpha(i,show and 1 or 0)
                 end
-            end
+                a:setDoRender(visible)
+                if s.culled==visible then a:setSceneCulled(not visible);s.culled=not visible end
+                local dt=(now-(s.lastFrame or now))/1000;s.lastFrame=now
+                if visible and a:hasActiveModel() and not isGamePaused() then
+                    local turning
+                    s.angle,turning=R.Turn(s.angle,facing(e),dt)
+                    a:setTargetAndCurrentDirection(math.cos(s.angle),math.sin(s.angle))
+                    a:setVariable("isTurning",turning)
+                    -- Actual B42 implementation updates animator/model/light
+                    -- only. Do NOT call update/preupdate/postupdate: those run
+                    -- player, network, movement and combat simulation.
+                    a:updateForServerGui()
+                end
+            end)
+            if not ok then failure(s,why) end
         end
     end
 end
-Events.OnPreUIDraw.Add(R.Draw)
+-- A single WORLD display per service, shared by all split-screen cameras.
+-- No UI model, pixel projection, custom scale or camera-position smoothing.
+Events.OnTick.Add(R.Draw)
+Events.OnLoadGridSquare.Add(R.OnSquare)
+Events.EveryOneMinute.Add(R.Recover)
+Events.OnDisconnect.Add(R.Reset)
+Events.OnMainMenuEnter.Add(R.Reset)
 return R

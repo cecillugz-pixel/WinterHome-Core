@@ -1,6 +1,6 @@
-# NPC 来源与署名（0.9.1）
+# NPC 来源与署名（0.9.2）
 
-新版已经删除旧 Bandits 载体生成、战斗、保护、AI、血量同步及动画实现。固定展示模型使用原版 ISUI3DModel 和独立 SurvivorDesc。
+新版已经删除旧 Bandits 载体生成、战斗、保护、AI、血量同步及动画实现。固定展示从 UI 投影切换为独立 SurvivorDesc 和原版世界人物模型；不恢复旧 AI、受击 Hook 或僵尸载体。
 
 AppearanceSupport.lua 中的 Build 42 身体部位顺序和 RGB 颜色打包保持用户原包兼容数据，来源见下方原作者声明；不将这些内容宣称为原创。common/media/clothing/clothing.xml 仅保留旧服装注册数据，以维持存档中的原生身份映射，便于精确退役旧载体；没有用于新 NPC 的生成器、行为或保护逻辑。
 
