@@ -26,9 +26,14 @@ function R.Reset()
     for _,state in pairs(R.views) do dispose(state) end
     R.views={};R.posts={}
 end
+local function attached(s)
+    return s and s.actor and s.square
+        and s.square:getStaticMovingObjects():contains(s.actor)
+end
 function R.IsReady(i,id)
     local s=R.views[id]
-    return s and s.configured and s.visible[i]==true and s.actor:hasActiveModel() or false
+    return s and s.configured and s.visible[i]==true and attached(s)
+        and s.actor:hasActiveModel() or false
 end
 local function facing(e)
     local t,p=e.facing,e.position
@@ -50,9 +55,13 @@ local function bindPosition(s,e,square)
         a:setX(p.x);a:setY(p.y);a:setZ(p.z)
         a:setLastX(p.x);a:setLastY(p.y);a:setLastZ(p.z)
         a:setNextX(p.x);a:setNextY(p.y)
-        a:setCurrent(square);a:setSquare(square);a:setMovingSquare(square)
+        a:setCurrent(square);a:setSquare(square)
         s.square=square;s.x=p.x;s.y=p.y;s.z=p.z
     end
+    -- Keep this carrier in the square's native character render pass without
+    -- registering it in IsoCell's simulated/networked moving-object scheduler.
+    local displays=square:getStaticMovingObjects()
+    if not displays:contains(a) then displays:add(a) end
 end
 local function configure(s,e)
     local desc=Appearance.Build(e)
@@ -100,7 +109,11 @@ local function ensure(e)
     if not square then return end
     local s=R.views[e.id]
     if not s then s={id=e.id,visible={},culled=true};R.views[e.id]=s end
-    if s.configured and s.token==token(e) then return end
+    if s.configured and s.token==token(e) then
+        local ok,why=pcall(function()bindPosition(s,e,square)end)
+        if not ok then failure(s,why) end
+        return
+    end
     if s.unsupported then return end
     if getTimestampMs()<(s.nextAttempt or 0) then return end
     local ok,why=pcall(function()configure(s,e);bindPosition(s,e,square)end)
@@ -132,7 +145,9 @@ function R.Draw()
                 local p=e.position
                 local square=e.logicalReady and getCell():getGridSquare(math.floor(p.x),math.floor(p.y),p.z)
                 if not square then detach(s);s.lastFrame=now;return end
-                bindPosition(s,e,square)
+                if s.square~=square or s.x~=p.x or s.y~=p.y or s.z~=p.z then
+                    bindPosition(s,e,square)
+                end
                 local a=s.actor;local visible=false
                 for i=0,getNumActivePlayers()-1 do
                     local player=getSpecificPlayer(i)
