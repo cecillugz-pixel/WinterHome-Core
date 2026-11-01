@@ -1,0 +1,56 @@
+PASS old NPC automatic-load modules are absent rather than a second runtime
+PASS saved identity normalization preserves signed IDs and clears only hat bit
+PASS automatic legacy module loads register no damage/hit protection callbacks
+PASS legacy cache scans, projectiles and zombie takeover do not register
+[WinterHomeNPC] STATIONARY_CLIENT_LOADED renderer=world-display simulation=false Java=not-required
+PASS renderer registers the exact B42 LoadGridsquare event name
+[WinterHomeNPC] WORLD_PROP_RETRY service=casino.npc.1 delayMs=60000 reason=...Maintainer/Validation/Stationary/stationary_contract.lua:222: native visual initialization unavailable
+PASS partial native initialization is not reported as ready
+PASS render frames and identical snapshots cannot bypass minute retry
+[WinterHomeNPC] WORLD_PROP_SUBMITTED service=casino.npc.1 renderer=mannequin temporary=true character=false (native acceptance pending)
+PASS minute recovery repairs the SAME native model, not a new object
+PASS one model joins only the local temporary map-object list, not simulation or network queues
+PASS temporary-list membership without a generated native texture is not reported as interactive-ready
+[WinterHomeNPC] WORLD_PROP_REPAIR service=casino.npc.1 reason=atlasPending sameObject=true
+[WinterHomeNPC] WORLD_PROP_SUBMITTED service=casino.npc.1 renderer=mannequin temporary=true character=false (native acceptance pending)
+PASS minute recovery rebuilds the SAME prop when its native body texture remains pending
+PASS native texture completion enables interaction without reconstructing the model
+PASS model without temporary map-list membership is not considered interactive-ready
+[WinterHomeNPC] WORLD_PROP_REPAIR service=casino.npc.1 reason=atlasPending sameObject=true
+[WinterHomeNPC] WORLD_PROP_SUBMITTED service=casino.npc.1 renderer=mannequin temporary=true character=false (native acceptance pending)
+PASS minute recovery reattaches the SAME model to the temporary map-object list
+PASS world renderer uses the saved map square and has no UI overlay render event
+PASS ready visible display retains the original quick-access service entry
+PASS initial saved east-facing uses native world axes
+PASS camera/render frames retain one native map model without repositioning or resizing it
+PASS interaction advances through native directions instead of snapping to the final orientation
+PASS stepped native turn reaches the requested saved direction
+PASS turning across +/-180 degrees takes the shortest two-degree path
+PASS turn speed depends on elapsed time rather than frame count
+PASS paused game does not advance display rotation
+PASS service bindings remain plain anchors and never bind ordinary zombies
+PASS unchanged metadata retains the same native model
+PASS hidden square hides both world model and local interaction
+PASS visibility return reuses the same model
+PASS unloaded square detaches its local model
+PASS square reload reattaches the SAME native model
+[WinterHomeNPC] WORLD_PROP_SUBMITTED service=casino.npc.1 renderer=mannequin temporary=true character=false (native acceptance pending)
+PASS appearance revision updates the existing model without duplicate generation
+PASS single-player non-admin receives the original NPC management context-menu entry
+PASS multiplayer non-admin still cannot open NPC management
+PASS split-screen views share one world model rather than overlapping independent copies
+PASS original dialogue request/response path opens existing dialogue view
+PASS client migration never modifies ordinary zombie damage or lifetime
+PASS client retires only positively identified legacy carrier
+PASS client dedicated carrier retirement is idempotent
+[WinterHomeNPC] WORLD_PROP_SUBMITTED service=casino.npc.1 renderer=mannequin temporary=true character=false (native acceptance pending)
+PASS new server epoch releases the old temporary model and reconstructs from saved definition
+[WinterHomeNPC] STATIONARY_PROTOCOL_MISMATCH; update server and Workshop together
+PASS old zombie-server protocol cannot overwrite stationary state
+PASS admin deletion/interest removal disposes display and anchor
+[WinterHomeNPC] WORLD_PROP_RETRY service=casino.npc.1 delayMs=60000 reason=...Maintainer/Validation/Stationary/stationary_contract.lua:214: constructor failed before returning an object
+[WinterHomeNPC] WORLD_PROP_RETRY service=casino.npc.1 delayMs=60000 reason=.../42/media/lua/client/MewrenBandit/StationaryRenderer.lua:79: native static model constructor failed; restart required before another allocation
+PASS constructor exception does not allocate additional untrackable models on retry
+PASS stationary renderer never registers a player, moving character or network object
+PASS complete stationary runtime still has zero NPC hit callbacks
+PASS total=43 role=client (mocked PZ APIs; no native rendering or multiplayer acceptance)

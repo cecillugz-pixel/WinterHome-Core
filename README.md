@@ -1,13 +1,13 @@
 # WinterHome-Core
 
-冬日之家**完整整合模组源码与资源**。当前版本 **0.9.5**，目标 Project Zomboid **Build 42.21.0**。
+冬日之家**完整整合模组源码与资源**。当前版本 **0.9.6**，目标 Project Zomboid **Build 42.21.0**。
 
 ## 直接下载（无需编译）
 
-- **[下载完整工坊包 v0.9.5（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-v0.9.5.zip)**：用于 Steam 创意工坊上传，包含整个整合模组。
+- **[下载完整工坊包 v0.9.6（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-v0.9.6.zip)**：用于 Steam 创意工坊上传，包含整个整合模组。
 - **[下载完整项目（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/main.zip)**：包含源码、资源、维护工具和部署说明。
 
-下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-v0.9.5` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
+下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-v0.9.6` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
 
 浏览器一般将 ZIP 保存到电脑的“下载”文件夹；按 `Ctrl+J` 可查看下载记录。若 GitHub 提示登录，请使用能够访问本仓库的账号。**安装时使用新的干净目录，整目录替换旧包，不能覆盖解压后残留旧 NPC 文件。** 游戏内表现仍待实服验收。
 
@@ -30,11 +30,11 @@ Workshop ID：`3817841960`；Mod ID：`Mewren_ActivityCenter`。基线为用户�
 
 旧 NPC Vendor、生成、保护、血量同步、AI、加载入口和战斗动画已从发布树物理删除。现有 `MewrenBandit` 公共路径只接入当前实现，兼容原剧本、管理器和服务接口，没有并排运行第二套 NPC。
 
-服务器沿用 `MewrenBanditServices_v1` 的定义和坐标，校验权限、距离、用户、会话与票据。原管理菜单、换装、剧本和服务窗口保留。客户端从 UI 投影改为一个独立的原生世界人物显示载体，按世界坐标绘制；游戏处理原生尺寸、相机投影、灯光和前后排序，朝向按最短路径连续转动。
+服务器沿用 `MewrenBanditServices_v1` 的定义和坐标，校验权限、距离、用户、会话与票据。原管理菜单、换装、剧本和服务窗口保留。客户端把每个岗位显示为一个原生临时人形地图物件；游戏处理尺寸、相机投影、灯光和前后排序，朝向沿最短路径依次经过原生八方向。
 
-显示载体借用 `IsoPlayer` 的人物模型，但不加入本地玩家槽、网络身份表或世界模拟队列，不调用人物输入、联网、生存、战斗或移动更新。只更新其原生动画/模型。保护标志只写入本模块自行创建的显示对象；没有全局受击 Hook、回血、普通僵尸操作或扫描。区块卸载、换装和失败修复复用同一显示对象；失败的原生构造器不重复分配。客户端和服务端均不需要 NPC Agent；原 SteamBridge 保留，玩家仍只需工坊。
+显示对象使用 `IsoMannequin` 和格子的 `LocalTemporaryObjects`，不是玩家、僵尸或 AI，不加入玩家槽、人物模拟、网络身份或地图持久化，也没有生命值和保护标志。没有全局受击 Hook、回血、普通僵尸操作或扫描。区块卸载、换装和失败修复复用同一对象；原生人体纹理未生成时不会开放交互。客户端和服务端均不需要 NPC Agent；原 SteamBridge 保留，玩家仍只需工坊。
 
-**0.9.5 把站桩载体接入格子的静态人物绘制列表，并将真实绘制列表成员资格纳入交互就绪条件；0.9.4 的 Java 类型修复继续保留。** 四项显示改动的接口证据、隔离边界与实测步骤见 [WORLD_DISPLAY.md](docs/WORLD_DISPLAY.md)。离线检查不能证明原生世界渲染、构造器全部副作用或长期多人行为已通过。请勿热重载。
+**0.9.6 根据 0.9.5“列表就绪但仍无身体”的实测，完全移除脱离生命周期的 `IsoPlayer` 显示载体，改走原生临时地图物件通道。** 接口证据、隔离边界、八方向限制与实测步骤见 [WORLD_DISPLAY.md](docs/WORLD_DISPLAY.md)。离线检查不能证明目标客户端的最终渲染或长期多人行为已通过。请勿热重载。
 
 ## 检查与构建
 

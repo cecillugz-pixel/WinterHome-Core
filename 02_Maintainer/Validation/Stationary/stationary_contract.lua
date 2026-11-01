@@ -178,65 +178,55 @@ if role=="server" then
 else
     package.loaded["MewrenBandit/Nameplates"]={}
     package.loaded["MewrenBandit/QuickAccess"]={}
-    local buildCalls,actors,removed=0,0,0;local fail=true;local paused=false
-    local failConstructor=false;local registerConstructor=false
+    local buildCalls,models=0,0;local fail=true;local paused=false
+    local failConstructor=false
     local function list()
         local values={}
         return {contains=function(_,v)return values[v]==true end,
             add=function(_,v)values[v]=true end,remove=function(_,v)values[v]=nil end}
     end
-    local moving=list();local static=list();local objects=list();local queued=list()
+    local temporary=list();local objects=list();local queued=list()
     function cell:getObjectList()return objects end
     function cell:getAddList()return queued end
-    function square:getMovingObjects()return moving end
-    function square:getStaticMovingObjects()return static end
+    function square:getLocalTemporaryObjects()return temporary end
     function isGamePaused()return paused end
     package.loaded["MewrenBandit/StationaryAppearance"]={Build=function(e)
         buildCalls=buildCalls+1
-        return {id=e.id,isFemale=function()return e.female==true end,getHumanVisual=function()return {}end}
+        return {id=e.id,isFemale=function()return e.female==true end,
+            getHumanVisual=function()return {}end,getItemVisuals=function(_,out)out.loaded=true end}
     end}
     ISUI3DModel={new=forbidden}
-    local carriers={}
-    IsoPlayer={new=function(c,desc,x,y,z)
-        assert(c==cell and x==0 and y==0 and z==0,"display must be born outside simulation")
-        actors=actors+1
+    ItemVisuals={new=function()return {}end}
+    local dirs={}
+    for _,name in ipairs({"E","SE","S","SW","W","NW","N","NE"})do
+        dirs[name]={name=name};dirs[#dirs+1]=dirs[name]
+    end
+    IsoDirections=dirs
+    function IsoDirections.fromAngle(x,y)
+        local index=math.floor((math.atan2(y,x)+math.pi/8)/(math.pi/4)+8)%8+1
+        return dirs[index]
+    end
+    function getSprite(name)return {name=name}end
+    local mannequins={}
+    IsoMannequin={new=function(c,q,sprite)
+        assert(c==cell and q==square and sprite,"static model needs a loaded square and native sprite")
+        models=models+1
         if failConstructor then error("constructor failed before returning an object")end
-        local a={desc=desc,writes=0,vars={},alpha={}};carriers[#carriers+1]=a
-        if registerConstructor then objects:add(a)end
-        function a:isLocalPlayer()return false end
-        function a:getHumanVisual()return {copyFrom=function()
+        local m={square=q,sprite=sprite,alpha={},atlas=nil};mannequins[#mannequins+1]=m
+        function m:setSquare(v)self.square=v end
+        function m:setDoRender(v)self.render=v;if v and not self.atlas and not self.atlasBlocked then self.atlas={}end end
+        function m:setAlpha(i,v)self.alpha[i]=v end
+        function m:setTargetAlpha()end
+        function m:setMannequinScriptName(v)self.script=v end
+        function m:getHumanVisual()return {copyFrom=function()
             if fail then error("native visual initialization unavailable")end
+            self.visualCopied=true
         end}end
-        function a:getInventory()return {clear=function()end}end
-        function a:removeFromSquare()moving:remove(self);static:remove(self);self.square=nil end
-        function a:removeFromWorld()removed=removed+1;objects:remove(self);queued:remove(self)end
-        function a:setSceneCulled(v)self.active=not v end
-        function a:hasActiveModel()return self.active==true end
-        function a:setCurrent(q)self.square=q end
-        function a:setSquare(q)self.square=q end
-        function a:setDescriptor(d)self.desc=d end
-        function a:setInvulnerable(v)
-            if fail then error("native display configuration unavailable")end
-            self.invulnerable=v
-        end
-        function a:setTargetAndCurrentDirection(x,y)self.angle=math.atan2(y,x)end
-        function a:setVariable(k,v)self.vars[k]=v end
-        function a:setAlpha(i,v)self.alpha[i]=v end
-        function a:setTargetAlpha()end
-        function a:setDoRender(v)self.render=v end
-        function a:setX(v)self.x=v;self.writes=self.writes+1 end
-        function a:setY(v)self.y=v;self.writes=self.writes+1 end
-        function a:setZ(v)self.z=v;self.writes=self.writes+1 end
-        function a:updateForServerGui()self.frames=(self.frames or 0)+1 end
-        for _,method in ipairs({"setFemale","Dressup","resetModelNextFrame","setBlockMovement",
-            "setIgnoreMovement","setSolid","setCollidable","setShootable","setNoDamage",
-            "setLastX","setLastY","setLastZ","setNextX","setNextY"})do a[method]=function()end end
-        -- The renderer may not invoke player simulation, AI, health correction,
-        -- network registration, pixel positioning, custom scale or Steam data.
-        for _,method in ipairs({"update","preupdate","postupdate","setNpc","setOnlineID","setMovingSquare",
-            "setHealth","setScale",
-            "setPlayerNum","setUsername","getSteamID","getModData"})do a[method]=forbidden end
-        return a
+        function m:getWornItems()return {setFromItemVisuals=function(_,v)self.items=v end}end
+        function m:rotate(v)self.direction=v;self.atlas=nil end
+        function m:getAtlasTexture()return self.atlas end
+        m.addToWorld=forbidden;m.removeFromWorld=forbidden
+        return m
     end}
     function isoToScreenX()error("world renderer must not project to UI pixels")end
     function isoToScreenY()error("world renderer must not project to UI pixels")end
@@ -252,61 +242,68 @@ else
             retiredCarriers={["201"]=true},retiredLegacy={["303"]=legacy.id}}
     end
     C.Receive("snapshot",snapshot());R.Draw()
-    check(actors==1 and not R.IsReady(0,definition.id),"partial native initialization is not reported as ready")
+    check(models==1 and not R.IsReady(0,definition.id),"partial native initialization is not reported as ready")
     for i=1,100 do now=i;C.Receive("snapshot",snapshot());R.Draw()end
-    check(actors==1 and buildCalls==1,"render frames and identical snapshots cannot bypass minute retry")
+    check(models==1 and buildCalls==1,"render frames and identical snapshots cannot bypass minute retry")
     fail=false;now=60000;R.Recover();R.Draw()
-    local state=R.views[definition.id];local actor=state.actor
-    check(actors==1 and R.IsReady(0,definition.id),"minute recovery repairs the SAME native display, not a new actor")
-    check(not objects:contains(actor) and not queued:contains(actor) and not moving:contains(actor)
-        and static:contains(actor),
-        "one display joins only the static character draw list, not simulation or network queues")
-    static:remove(actor);R.Draw()
+    local state=R.views[definition.id];local model=state.model
+    check(models==1 and R.IsReady(0,definition.id),"minute recovery repairs the SAME native model, not a new object")
+    check(not objects:contains(model) and not queued:contains(model) and temporary:contains(model),
+        "one model joins only the local temporary map-object list, not simulation or network queues")
+    model.atlasBlocked=true;model.atlas=nil;now=now+1;R.Draw()
+    check(not R.IsReady(0,definition.id),
+        "temporary-list membership without a generated native texture is not reported as interactive-ready")
+    local repairBuilds=buildCalls;now=now+60000;R.Recover();R.Draw()
+    check(models==1 and state.model==model and buildCalls==repairBuilds+1 and not R.IsReady(0,definition.id),
+        "minute recovery rebuilds the SAME prop when its native body texture remains pending")
+    model.atlasBlocked=false;R.Draw()
+    check(R.IsReady(0,definition.id),"native texture completion enables interaction without reconstructing the model")
+    temporary:remove(model);R.Draw()
     check(not R.IsReady(0,definition.id) and #C.Nearby(p)==0,
-        "active model without static draw-list membership is not considered interactive-ready")
+        "model without temporary map-list membership is not considered interactive-ready")
     now=now+60000;R.Recover();R.Draw()
-    check(static:contains(actor) and actors==1 and R.IsReady(0,definition.id),
-        "minute recovery reattaches the SAME display to the static draw list")
-    check(not events.OnPreUIDraw and actor.x==10.5 and actor.y==10.5 and actor.z==0,
-        "world renderer owns native coordinates and has no UI overlay render event")
+    check(temporary:contains(model) and models==1 and R.IsReady(0,definition.id),
+        "minute recovery reattaches the SAME model to the temporary map-object list")
+    check(not events.OnPreUIDraw and state.x==10.5 and state.y==10.5 and state.z==0,
+        "world renderer uses the saved map square and has no UI overlay render event")
     check(#C.Nearby(p)==1,"ready visible display retains the original quick-access service entry")
-    check(math.abs(actor.angle)<0.00001,"initial saved east-facing uses native world axes")
-    local writes=actor.writes
+    check(state.direction==IsoDirections.E,"initial saved east-facing uses native world axes")
     for i=1,10 do now=now+20;R.Draw()end
-    check(actor.writes==writes and actors==1,"camera/render frames never reposition or resize the world model")
+    check(models==1 and state.model==model and temporary:contains(model),
+        "camera/render frames retain one native map model without repositioning or resizing it")
     C.entries[definition.id].facing={x=10.5,y=9}
     now=now+50;R.Draw()
-    check(actor.angle<0 and actor.angle>-math.pi/2 and actor.vars.isTurning,
-        "interaction starts a continuous turn instead of snapping to the final orientation")
+    check(state.angle<0 and state.angle>-math.pi/2 and state.direction~=IsoDirections.N,
+        "interaction advances through native directions instead of snapping to the final orientation")
     for i=1,20 do now=now+50;R.Draw()end
-    check(math.abs(actor.angle+math.pi/2)<0.00001 and not actor.vars.isTurning,
-        "continuous turn reaches the requested direction and leaves turn animation state")
+    check(math.abs(state.angle+math.pi/2)<0.00001 and state.direction==IsoDirections.N,
+        "stepped native turn reaches the requested saved direction")
     local across=R.Turn(math.rad(179),math.rad(-179),0.01)
     check(across>math.rad(179),"turning across +/-180 degrees takes the shortest two-degree path")
     local a,b=0,0
     for i=1,10 do a=R.Turn(a,math.pi,0.02)end
     for i=1,4 do b=R.Turn(b,math.pi,0.05)end
     check(math.abs(a-b)<0.00001,"turn speed depends on elapsed time rather than frame count")
-    paused=true;local before=actor.angle
+    paused=true;local before=state.angle
     C.entries[definition.id].facing={x=12,y=10.5};now=now+50;R.Draw();paused=false
-    check(actor.angle==before,"paused game does not advance display animation or rotation")
+    check(state.angle==before,"paused game does not advance display rotation")
     check(type(C.Body(C.entries[definition.id]))=="table" and N.Binding(zombie(400))==nil,
         "service bindings remain plain anchors and never bind ordinary zombies")
     C.Receive("snapshot",snapshot());R.Draw()
-    check(actors==1 and removed==0,"unchanged metadata retains the same native display")
+    check(models==1 and state.model==model,"unchanged metadata retains the same native model")
     canSee=false;R.Draw()
-    check(not R.IsReady(0,definition.id) and #C.Nearby(p)==0 and actor.alpha[0]==0,
+    check(not R.IsReady(0,definition.id) and #C.Nearby(p)==0 and model.alpha[0]==0,
         "hidden square hides both world model and local interaction")
     canSee=true;R.Draw()
-    check(actors==1 and R.IsReady(0,definition.id),"visibility return reuses the same display")
+    check(models==1 and R.IsReady(0,definition.id),"visibility return reuses the same model")
     loaded=false;R.Draw()
-    check(not static:contains(actor) and not R.IsReady(0,definition.id),"unloaded square detaches its display")
+    check(not temporary:contains(model) and not R.IsReady(0,definition.id),"unloaded square detaches its local model")
     loaded=true;R.OnSquare(square);R.Draw()
-    check(static:contains(actor) and actors==1 and R.IsReady(0,definition.id),
-        "square reload reattaches the SAME native display")
+    check(temporary:contains(model) and models==1 and R.IsReady(0,definition.id),
+        "square reload reattaches the SAME native model")
     C.Receive("snapshot",snapshot("one",3));R.Draw()
-    check(actors==1 and removed==0 and R.views[definition.id].actor==actor,
-        "appearance revision updates the existing display without duplicate generation")
+    check(models==1 and R.views[definition.id].model==model,
+        "appearance revision updates the existing model without duplicate generation")
     local menuOptions={};local menu={addOption=function(_,label,who,fn)
         menuOptions[#menuOptions+1]={label=label,player=who,callback=fn}
     end}
@@ -321,7 +318,7 @@ else
     p.getAccessLevel=oldAccess
     local oldCount=getNumActivePlayers
     getNumActivePlayers=function()return 2 end;R.Draw()
-    check(actors==1 and state.actor==actor and actor.alpha[0]==1 and actor.alpha[1]==1,
+    check(models==1 and state.model==model and model.alpha[0]==1 and model.alpha[1]==1,
         "split-screen views share one world model rather than overlapping independent copies")
     getNumActivePlayers=oldCount
     local shown=0
@@ -336,22 +333,19 @@ else
     local old=zombie(201);C.RetireLegacy(old);C.RetireLegacy(old)
     check(old.removed==1,"client dedicated carrier retirement is idempotent")
     C.Receive("snapshot",snapshot("two",3));R.Draw()
-    check(actors==2 and removed==1,"new server epoch releases the old display and reconstructs from saved definition")
+    check(models==2 and not temporary:contains(model),
+        "new server epoch releases the old temporary model and reconstructs from saved definition")
     C.Receive("snapshot",{entries={},epoch="two"})
     check(C.entries[definition.id]~=nil,"old zombie-server protocol cannot overwrite stationary state")
     C.Receive("snapshot",snapshot("two",3,{}))
     check(next(R.views)==nil and next(C.bodies)==nil,"admin deletion/interest removal disposes display and anchor")
-    failConstructor=true;local beforeActors=actors
+    failConstructor=true;local beforeModels=models
     C.Receive("snapshot",snapshot("three",3));R.Draw()
     failConstructor=false;now=now+60000;R.Recover();R.Draw()
-    check(actors==beforeActors+1 and not R.IsReady(0,definition.id),
-        "constructor exception does not allocate additional untrackable actors on retry")
-    registerConstructor=true
-    C.Receive("snapshot",snapshot("four",3));R.Draw();registerConstructor=false
-    local rejected=R.views[definition.id].actor;local rejectedCount=actors
-    now=now+60000;R.Recover();R.Draw()
-    check(not objects:contains(rejected) and actors==rejectedCount and not R.IsReady(0,definition.id),
-        "unexpected simulated constructor is removed and cannot become a displayed or retried player")
+    check(models==beforeModels+1 and not R.IsReady(0,definition.id),
+        "constructor exception does not allocate additional untrackable models on retry")
+    check(not objects:contains(R.views[definition.id].model) and not queued:contains(R.views[definition.id].model),
+        "stationary renderer never registers a player, moving character or network object")
     R.Reset()
 
 end
