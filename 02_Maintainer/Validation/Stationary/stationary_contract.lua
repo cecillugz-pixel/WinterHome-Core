@@ -224,7 +224,6 @@ else
         function a:setAlpha(i,v)self.alpha[i]=v end
         function a:setTargetAlpha()end
         function a:setDoRender(v)self.render=v end
-        function a:setOnlineID(v)self.onlineID=v end
         function a:setX(v)self.x=v;self.writes=self.writes+1 end
         function a:setY(v)self.y=v;self.writes=self.writes+1 end
         function a:setZ(v)self.z=v;self.writes=self.writes+1 end
@@ -234,7 +233,7 @@ else
             "setLastX","setLastY","setLastZ","setNextX","setNextY"})do a[method]=function()end end
         -- The renderer may not invoke player simulation, AI, health correction,
         -- network registration, pixel positioning, custom scale or Steam data.
-        for _,method in ipairs({"update","preupdate","postupdate","setNpc","setHealth","setScale",
+        for _,method in ipairs({"update","preupdate","postupdate","setNpc","setOnlineID","setHealth","setScale",
             "setPlayerNum","setUsername","getSteamID","getModData"})do a[method]=forbidden end
         return a
     end}
@@ -258,8 +257,8 @@ else
     fail=false;now=60000;R.Recover();R.Draw()
     local state=R.views[definition.id];local actor=state.actor
     check(actors==1 and R.IsReady(0,definition.id),"minute recovery repairs the SAME native display, not a new actor")
-    check(not objects:contains(actor) and not queued:contains(actor) and moving:contains(actor)
-        and actor.onlineID==-1,"one display joins only its square draw list, not simulation or network queues")
+    check(not objects:contains(actor) and not queued:contains(actor) and moving:contains(actor),
+        "one display joins only its square draw list, not simulation or network queues")
     check(not events.OnPreUIDraw and actor.x==10.5 and actor.y==10.5 and actor.z==0,
         "world renderer owns native coordinates and has no UI overlay render event")
     check(#C.Nearby(p)==1,"ready visible display retains the original quick-access service entry")
