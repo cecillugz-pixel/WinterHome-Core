@@ -1,0 +1,11 @@
+{
+  "Tooltip_YeseMarket.VehicleTicket": "在空旷位置右键使用，生成购买时绑定的车辆。",
+  "Tooltip_YeseMarket.VehicleRepairTool": "在车辆信息界面对受损部件右键使用。",
+  "Tooltip_YeseMarket.VehicleSkinTool": "一次性道具。靠近车辆右键，选择要更换的涂装。",
+  "Tooltip_KnoxGamble_RouletteTable": "A casino roulette table with a wheel,\na betting layout and a full chip tray.\nRight-click it to play roulette.",
+  "Tooltip_KnoxGamble_SlotMachine": "A 1993 three-reel slot machine\nwith a progressive jackpot.\nNeeds electricity: the grid, or a generator.\nRight-click it to play.",
+  "Tooltip_KnoxGamble_Dartboard": "A Knox Gamble dartboard. Hang it on a wall,\nstand about 2 tiles in front with 3 darts,\nand right-click it. Practise for Aiming XP,\nor play Around the Clock or 501\nfor fun or for cash.",
+  "Tooltip_KnoxGamble_PokerTable": "A casino poker table with a padded rail\nand the Knox Gamble felt.\nSeats six around it.",
+  "Tooltip_KnoxGamble_PrizeWheel": "The Knox Prize Wheel: free spins every week\nfor cash, plaques, scratch tickets\nand a rare jackpot. Needs power.",
+  "Tooltip_KnoxGamble_CrapsTable": "A casino craps table with high walls\nand the Knox Gamble layout.\nPlayers stand at the rail."
+}

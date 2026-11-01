@@ -1,0 +1,79 @@
+module YeseMarket
+{
+    model VehicleTicketGround
+    {
+        mesh = YeseMarketIconCard,
+        texture = Item_VehicleTicket,
+        scale = 1.0,
+        attachment world
+        {
+            offset = 0.0 -0.01 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model VehicleRepairToolGround
+    {
+        mesh = YeseMarketIconCard,
+        texture = Item_VehicleRepairTool,
+        scale = 1.0,
+        attachment world
+        {
+            offset = 0.0 -0.01 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model VehicleSkinToolGround
+    {
+        mesh = YeseMarketIconCard,
+        texture = Item_VehicleSkinTool,
+        scale = 1.0,
+        attachment world
+        {
+            offset = 0.0 -0.01 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    item VehicleTicket
+    {
+        DisplayCategory = Tool,
+        ItemType = base:normal,
+        Weight = 0.01,
+        Icon = VehicleTicket,
+        DisplayName = Vehicle Voucher,
+        StaticModel = VehicleTicketGround,
+        WorldStaticModel = VehicleTicketGround,
+        Tooltip = Tooltip_YeseMarket.VehicleTicket,
+    }
+
+    item VehicleRepairTool
+    {
+        DisplayCategory = Tool,
+        ItemType = base:drainable,
+        Weight = 0.01,
+        UseDelta = 0.1,
+        UseWhileEquipped = false,
+        cantBeConsolided = true,
+        Icon = VehicleRepairTool,
+        DisplayName = Universal Repair Tool,
+        StaticModel = VehicleRepairToolGround,
+        WorldStaticModel = VehicleRepairToolGround,
+        Tooltip = Tooltip_YeseMarket.VehicleRepairTool,
+    }
+
+    item VehicleSkinTool
+    {
+        DisplayCategory = Tool,
+        ItemType = base:normal,
+        Weight = 0.01,
+        cantBeConsolided = true,
+        Icon = VehicleSkinTool,
+        DisplayName = Vehicle Skin Kit,
+        StaticModel = VehicleSkinToolGround,
+        WorldStaticModel = VehicleSkinToolGround,
+        Tooltip = Tooltip_YeseMarket.VehicleSkinTool,
+    }
+
+}

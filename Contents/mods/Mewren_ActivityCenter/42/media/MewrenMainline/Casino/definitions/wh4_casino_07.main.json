@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "wh4_casino_07",
+  "title": "刮开这张票",
+  "contentVersion": 3,
+  "enabled": true,
+  "content": {
+    "CN": "wh4_casino_07.CN.txt"
+  },
+  "story": "wh4_casino_07.CN.txt",
+  "objective": {
+    "key": "scratch",
+    "label": "实际刮完本次领取的指定体验票",
+    "type": "CASINO_TICKET_SCRATCHED",
+    "source": "casino",
+    "amount": 1,
+    "rewardTaskId": "wh4_casino_06",
+    "rewardSlotId": "ticket",
+    "requireBindings": {
+      "ticketId": "wh4_casino_ticket"
+    }
+  },
+  "advanceAfterReward": true,
+  "rewards": [
+    {
+      "id": "coins",
+      "label": "冬日币",
+      "amount": 50,
+      "currency": "YeseMarket"
+    }
+  ]
+}
