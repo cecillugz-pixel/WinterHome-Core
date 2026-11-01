@@ -2,9 +2,9 @@
 
 ## 交付物
 
-`WinterHome_Workshop_v0.9.6.zip` 是完整工坊项目，不需要叠加之前的 NPC 补丁。解压后项目文件夹应直接包含 `Contents`、`preview.png` 和 `workshop.txt`。
+`WinterHome_Workshop_v0.9.7.zip` 是完整工坊项目，不需要叠加之前的 NPC 补丁。解压后项目文件夹应直接包含 `Contents`、`preview.png` 和 `workshop.txt`。
 
-`WinterHome_Integrated_v0.9.6.zip` 包含完整项目与维护资料，其中 `01_Workshop_Upload_Mewren_ActivityCenter` 也是同一份完整工坊目录。
+`WinterHome_Integrated_v0.9.7.zip` 包含完整项目与维护资料，其中 `01_Workshop_Upload_Mewren_ActivityCenter` 也是同一份完整工坊目录。
 
 ## 替换与上传
 
@@ -18,7 +18,7 @@
 
 ## 迁移
 
-原定义、名字、服装、服务分配、剧情键、进度和坐标继续使用。服务身份仍是原保存定义，不绑定僵尸或网络玩家 ID。客户端临时人形物件不进入人物模拟、网络或地图保存；区块不可用时脱离临时列表，返回后复用同一物件。换装和初始化失败也修复同一个显示对象。
+原定义、名字、服装、服务分配、剧情键、进度和坐标继续使用。服务身份仍是原保存定义，不绑定僵尸或网络玩家 ID。客户端只创建 UI 人物模型；不可见时隐藏，返回后复用，初始化失败每分钟重试。
 
 旧载体仅通过自身创建/更新通知，凭专属登记身份或“精确旧标签＋保存身份”退役；不遍历全图，不按外观清怪，不全局写普通僵尸保护标志。极早期人台只在已保存岗位的格子加载时凭精确服务标签退役；启动时仅检查已知岗位一次。普通人台保持不变。
 
@@ -28,14 +28,14 @@
 
 ## 首轮游戏验收
 
-1. 检查 `PACKAGE=v0.9.6-integrated`、`STATIONARY_SERVER_LOADED`、`STATIONARY_CLIENT_LOADED`。`WORLD_PROP_SUBMITTED` 只表示提交了显示配置，不能代替目视确认。
+1. 检查 `PACKAGE=v0.9.7-integrated`、`STATIONARY_SERVER_LOADED`、`STATIONARY_CLIENT_LOADED renderer=ui-overlay`。`UI_MODEL_READY` 只表示 UI 模型初始化完成，不能代替目视确认。
 2. 到原 NPC 坐标核对性别、衣服、名字、无血污、待机、转向、对话与至少一个真实服务。
-3. 对普通僵尸测试近战、推搡和枪械实际伤害；展示 NPC 是无生命的地图物件，不应进入人物攻击目标。
+3. 对普通僵尸测试近战、推搡和枪械实际伤害；展示 NPC 只是 UI，不进入人物攻击目标。
 4. 测试卸载区块再返回、重登、重启及多个观察者，核对身份、剧情进度、账户与配置保留。
 5. 测试改名、换装、创建、删除，以及家具、墙、玻璃、夜间、缩放和分屏的显示取舍。
 
 失败时将同一次客户端 `console.txt` 与对应服务端日志配对。历史 Hotfix 资料在 `02_Maintainer/history/v0.8.57`，不作为新版部署指令。
 
-## 0.9.6 临时人形物件验收
+## 0.9.7 UI 人物模型验收
 
 按 [WORLD_DISPLAY.md](WORLD_DISPLAY.md) 的步骤验收，同时复查单机非管理员右键“NPC 管理”、换装、原有对话和服务。原生效果未在此云环境完成实测，不以离线检查代替。

@@ -62,9 +62,10 @@ def validate(output):
                             "WinterHomeNPCNative", "VirtualZombieManager", "addZombiesInOutfit"]:
                 check(not re.search(pattern, text), "Retired NPC behavior in " + str(p.relative_to(mod)) + ": " + pattern)
     renderer = (mod / "42/media/lua/client/MewrenBandit/StationaryRenderer.lua").read_text(encoding="utf-8-sig")
-    check("IsoMannequin.new" in renderer and "getLocalTemporaryObjects" in renderer,
-          "Stationary renderer must use a native temporary map prop")
-    for forbidden in ["IsoPlayer.new", "getStaticMovingObjects", "hasActiveModel", "addToWorld()"]:
+    check("ISUI3DModel:new" in renderer and "Events.OnPreUIDraw.Add" in renderer,
+          "Stationary renderer must use the accepted UI overlay model")
+    for forbidden in ["IsoPlayer.new", "IsoMannequin.new", "getStaticMovingObjects",
+                      "getLocalTemporaryObjects", "hasActiveModel", "addToWorld()"]:
         check(forbidden not in renderer, "Stationary renderer still uses rejected character lifecycle: " + forbidden)
     for p in mod.rglob("*.json"):
         try:

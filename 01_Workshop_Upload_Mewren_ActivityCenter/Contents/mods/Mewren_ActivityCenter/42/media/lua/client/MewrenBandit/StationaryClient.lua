@@ -202,5 +202,5 @@ Events.OnGameStart.Add(function()
     sync()
 end)
 Events.EveryOneMinute.Add(sync)
-print("[WinterHomeNPC] STATIONARY_CLIENT_LOADED renderer=world-display simulation=false Java=not-required")
+print("[WinterHomeNPC] STATIONARY_CLIENT_LOADED renderer=ui-overlay simulation=false Java=not-required")
 return C
