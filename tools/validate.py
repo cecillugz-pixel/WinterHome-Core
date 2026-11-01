@@ -60,6 +60,14 @@ def validate(output):
                             r"setHealth\s*\(", r"setInvulnerable\s*\(", r"setNoDamage\s*\(",
                             r"setAvoidDamage\s*\(", r"getZombieList\s*\(", "MCBandit", "MCZombie",
                             "WinterHomeNPCNative", "VirtualZombieManager", "addZombiesInOutfit"]:
+                # Only the privately allocated, unsimulated world display may
+                # receive these two flags. All other modules remain forbidden.
+                if p.relative_to(mod).as_posix() == "42/media/lua/client/MewrenBandit/StationaryRenderer.lua" and pattern in {
+                        r"setInvulnerable\s*\(", r"setNoDamage\s*\("}:
+                    check(len(re.findall(r"a:" + pattern, text)) == 1
+                          and "a=IsoPlayer.new(getCell(),desc,0,0,0);s.actor=a" in text,
+                          "Display protection must apply once to its privately allocated actor")
+                    continue
                 check(not re.search(pattern, text), "Retired NPC behavior in " + str(p.relative_to(mod)) + ": " + pattern)
     for p in mod.rglob("*.json"):
         try:

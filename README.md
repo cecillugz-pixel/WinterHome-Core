@@ -1,13 +1,13 @@
 # WinterHome-Core
 
-冬日之家**完整整合模组源码与资源**。当前版本 **0.9.1**，目标 Project Zomboid **Build 42.21.0**。
+冬日之家**完整整合模组源码与资源**。当前版本 **0.9.2**，目标 Project Zomboid **Build 42.21.0**。
 
 ## 直接下载（无需编译）
 
-- **[下载完整工坊包 v0.9.1（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-v0.9.1.zip)**：用于 Steam 创意工坊上传，包含整个整合模组。
+- **[下载完整工坊包 v0.9.2（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-v0.9.2.zip)**：用于 Steam 创意工坊上传，包含整个整合模组。
 - **[下载完整项目（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/main.zip)**：包含源码、资源、维护工具和部署说明。
 
-下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-v0.9.1` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
+下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-v0.9.2` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
 
 浏览器一般将 ZIP 保存到电脑的“下载”文件夹；按 `Ctrl+J` 可查看下载记录。若 GitHub 提示登录，请使用能够访问本仓库的账号。**安装时使用新的干净目录，整目录替换旧包，不能覆盖解压后残留旧 NPC 文件。** 游戏内表现仍待实服验收。
 
@@ -30,11 +30,11 @@ Workshop ID：`3817841960`；Mod ID：`Mewren_ActivityCenter`。基线为用户�
 
 旧 NPC Vendor、生成、保护、血量同步、AI、加载入口和战斗动画已从发布树物理删除。现有 `MewrenBandit` 公共路径只接入当前实现，兼容原剧本、管理器和服务接口，没有并排运行第二套 NPC。
 
-服务器沿用 `MewrenBanditServices_v1` 的定义和坐标，校验权限、距离、用户、会话与票据。客户端用原版 `ISUI3DModel` 和独立 `SurvivorDesc` 显示人物、请求待机动画与保存的朝向。
+服务器沿用 `MewrenBanditServices_v1` 的定义和坐标，校验权限、距离、用户、会话与票据。原管理菜单、换装、剧本和服务窗口保留。客户端从 UI 投影改为一个独立的原生世界人物显示载体，按世界坐标绘制；游戏处理原生尺寸、相机投影、灯光和前后排序，朝向按最短路径连续转动。
 
-模型没有血量、命中目标、碰撞、AI、库存或尸体。客户端和服务端均不需要 NPC Agent；原 SteamBridge 保留，玩家仍只需工坊。旧服装注册与只读身份识别仅用于存档兼容和迁移，不生成实体。
+显示载体借用 `IsoPlayer` 的人物模型，但不加入本地玩家槽、网络身份表或世界模拟队列，不调用人物输入、联网、生存、战斗或移动更新。只更新其原生动画/模型。保护标志只写入本模块自行创建的显示对象；没有全局受击 Hook、回血、普通僵尸操作或扫描。区块卸载、换装和失败修复复用同一显示对象；失败的原生构造器不重复分配。客户端和服务端均不需要 NPC Agent；原 SteamBridge 保留，玩家仍只需工坊。
 
-**模型是显示层投影，不是原生世界角色。** 原生显示、遮挡、动态照明、脚底对齐、缩放、普通僵尸实弹和长期多人表现尚未在目标游戏验收；离线通过不等于实服成功。
+**0.9.2 是待客户端验收的显示修复版本。** 四项改动的接口证据、隔离边界与实测步骤见 [WORLD_DISPLAY.md](docs/WORLD_DISPLAY.md)。离线检查不能证明原生世界渲染、构造器全部副作用或长期多人行为已通过。请勿热重载。
 
 ## 检查与构建
 
