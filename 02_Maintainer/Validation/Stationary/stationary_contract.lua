@@ -185,10 +185,11 @@ else
         return {contains=function(_,v)return values[v]==true end,
             add=function(_,v)values[v]=true end,remove=function(_,v)values[v]=nil end}
     end
-    local moving=list();local objects=list();local queued=list()
+    local moving=list();local static=list();local objects=list();local queued=list()
     function cell:getObjectList()return objects end
     function cell:getAddList()return queued end
     function square:getMovingObjects()return moving end
+    function square:getStaticMovingObjects()return static end
     function isGamePaused()return paused end
     package.loaded["MewrenBandit/StationaryAppearance"]={Build=function(e)
         buildCalls=buildCalls+1
@@ -207,13 +208,12 @@ else
             if fail then error("native visual initialization unavailable")end
         end}end
         function a:getInventory()return {clear=function()end}end
-        function a:removeFromSquare()moving:remove(self);self.square=nil end
+        function a:removeFromSquare()moving:remove(self);static:remove(self);self.square=nil end
         function a:removeFromWorld()removed=removed+1;objects:remove(self);queued:remove(self)end
         function a:setSceneCulled(v)self.active=not v end
         function a:hasActiveModel()return self.active==true end
-        function a:setMovingSquare(q)moving:add(self)end
         function a:setCurrent(q)self.square=q end
-        function a:setSquare(q)end
+        function a:setSquare(q)self.square=q end
         function a:setDescriptor(d)self.desc=d end
         function a:setInvulnerable(v)
             if fail then error("native display configuration unavailable")end
@@ -233,7 +233,8 @@ else
             "setLastX","setLastY","setLastZ","setNextX","setNextY"})do a[method]=function()end end
         -- The renderer may not invoke player simulation, AI, health correction,
         -- network registration, pixel positioning, custom scale or Steam data.
-        for _,method in ipairs({"update","preupdate","postupdate","setNpc","setOnlineID","setHealth","setScale",
+        for _,method in ipairs({"update","preupdate","postupdate","setNpc","setOnlineID","setMovingSquare",
+            "setHealth","setScale",
             "setPlayerNum","setUsername","getSteamID","getModData"})do a[method]=forbidden end
         return a
     end}
@@ -257,8 +258,15 @@ else
     fail=false;now=60000;R.Recover();R.Draw()
     local state=R.views[definition.id];local actor=state.actor
     check(actors==1 and R.IsReady(0,definition.id),"minute recovery repairs the SAME native display, not a new actor")
-    check(not objects:contains(actor) and not queued:contains(actor) and moving:contains(actor),
-        "one display joins only its square draw list, not simulation or network queues")
+    check(not objects:contains(actor) and not queued:contains(actor) and not moving:contains(actor)
+        and static:contains(actor),
+        "one display joins only the static character draw list, not simulation or network queues")
+    static:remove(actor);R.Draw()
+    check(not R.IsReady(0,definition.id) and #C.Nearby(p)==0,
+        "active model without static draw-list membership is not considered interactive-ready")
+    now=now+60000;R.Recover();R.Draw()
+    check(static:contains(actor) and actors==1 and R.IsReady(0,definition.id),
+        "minute recovery reattaches the SAME display to the static draw list")
     check(not events.OnPreUIDraw and actor.x==10.5 and actor.y==10.5 and actor.z==0,
         "world renderer owns native coordinates and has no UI overlay render event")
     check(#C.Nearby(p)==1,"ready visible display retains the original quick-access service entry")
@@ -292,9 +300,9 @@ else
     canSee=true;R.Draw()
     check(actors==1 and R.IsReady(0,definition.id),"visibility return reuses the same display")
     loaded=false;R.Draw()
-    check(not moving:contains(actor) and not R.IsReady(0,definition.id),"unloaded square detaches its display")
+    check(not static:contains(actor) and not R.IsReady(0,definition.id),"unloaded square detaches its display")
     loaded=true;R.OnSquare(square);R.Draw()
-    check(moving:contains(actor) and actors==1 and R.IsReady(0,definition.id),
+    check(static:contains(actor) and actors==1 and R.IsReady(0,definition.id),
         "square reload reattaches the SAME native display")
     C.Receive("snapshot",snapshot("one",3));R.Draw()
     check(actors==1 and removed==0 and R.views[definition.id].actor==actor,
