@@ -185,6 +185,7 @@ function C.BuildMenu(playerNum,menu,worldObjects,test)
 end
 
 require "MewrenBandit/QuickAccess"
+Events.OnFillWorldObjectContextMenu.Add(C.BuildMenu)
 Events.OnServerCommand.Add(function(module,cmd,args)if module==N.MODULE then C.Receive(cmd,args) end end)
 Events.OnTick.Add(C.Tick)
 Events.OnZombieUpdate.Add(C.RetireLegacy)
