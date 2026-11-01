@@ -163,7 +163,10 @@ end
 -- A single WORLD display per service, shared by all split-screen cameras.
 -- No UI model, pixel projection, custom scale or camera-position smoothing.
 Events.OnTick.Add(R.Draw)
-Events.OnLoadGridSquare.Add(R.OnSquare)
+-- Project Zomboid exposes this legacy event name exactly as LoadGridsquare
+-- (lowercase "s", without an "On" prefix). Registering OnLoadGridSquare aborts
+-- the whole renderer during client startup.
+Events.LoadGridsquare.Add(R.OnSquare)
 Events.EveryOneMinute.Add(R.Recover)
 Events.OnDisconnect.Add(R.Reset)
 Events.OnMainMenuEnter.Add(R.Reset)
