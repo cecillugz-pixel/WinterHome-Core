@@ -1,12 +1,9 @@
 -- Generic NPC service contract. Historical entity and protocol keys stay unchanged.
-require "MewrenBandit/NativeShared"
-local Identity=require "MewrenBandit/CarrierIdentity"
-local Roster=require "MewrenBandit/FixedRoster"
 MewrenNPC=MewrenNPC or {}
 local N=MewrenNPC
 N.MODULE="MewrenBanditService"
-N.VERSION="0.8.57"
-N.FixedRoster=Roster
+N.VERSION="0.9.1-stationary"
+N.Stationary=require "MewrenBandit/StationaryMode"
 N.Services=N.Services or {}
 N.Views=N.Views or {}
 -- Older casino adapters check this table before registering services.
@@ -77,54 +74,13 @@ function N.ValidName(value)
 end
 function N.RegisterView(key,view) N.Views[key]=view end
 function N.Binding(body)
-    local client=N.Client
-    if not client or not body then return nil end
-    local id=MCBanditUtils.GetZombieID(body)
-    if Roster.retired[Identity.IDKey(id)] then return nil end
-    local binding=client.onlineEntries and client.onlineEntries[body:getOnlineID()]
-    if binding and (id==0 or id==binding.bodyID) then return binding end
-    local persistent=client.persistentEntries and client.persistentEntries[Identity.IDKey(id)]
-    if persistent and persistent.carrierIdentityVersion==Identity.VERSION then return persistent end
-    return Roster.Body(body)
+    local e=type(body)=="table" and body.stationaryAnchor and body.definition
+    return e and N.Client and N.Client.entries[e.id]==e and e or nil
 end
 function N.Brain(body)
-    if not body then return nil end
-    local binding=isClient() and N.Binding(body)
-    if binding then
-        -- The service snapshot is self-contained. Delayed/replaced GMD cluster
-        -- tables can never strip the NPC or delay its original saved appearance.
-        if type(binding.brain)=="table" and binding.brain.key==binding.id and binding.brain.id==binding.bodyID then
-            return binding.brain
-        end
-        local cluster=GetMCBanditClusterData(binding.bodyID)
-        local brain=cluster and cluster[binding.bodyID]
-        if brain and brain.key==binding.id then return brain end
-        local cached=MCBanditBrain.Get(body)
-        if cached and cached.key==binding.id and cached.id==binding.bodyID then return cached end
-        return nil -- authoritative cluster packet has not arrived yet
-    end
-    local id=MCBanditUtils.GetZombieID(body)
-    if not isClient() and N.Server and N.Server.db then
-        local owner=Identity.Owner(N.Server.db,body)
-        if owner and N.Server.db.entries[owner] then return N.Server.FindBrain(owner) end
-    end
-    if isClient() and Roster.retired[Identity.IDKey(id)] then return nil end
-    if isClient() and not Roster.retired[Identity.IDKey(id)] then
-        local cached=MCBanditBrain.Get(body)
-        if type(cached)=="table" and Identity.IsService(cached.key) and cached.id==id and not cached.servicePending then return cached end
-    end
-    local cluster=GetMCBanditClusterData(id)
-    local brain=cluster and cluster[id]
-    if type(brain)=="table" and Identity.IsService(brain.key) then
-        -- Dedicated server-authored identities can bind on a cold login before
-        -- the nearby snapshot. Generic legacy outfit IDs remain insufficient.
-        if brain.serviceIdentityVersion==Identity.VERSION and brain.id==id
-            and not Roster.retired[Identity.IDKey(id)] then return brain end
-        local cached=MCBanditBrain.Get(body)
-        if cached and cached.key==brain.key and cached.id==id then return cached end
-        return isClient() and Roster.Provisional(body) or nil
-    end
-    if isClient() then return Roster.Provisional(body) or (type(brain)=="table" and brain or nil) end
-    return type(brain)=="table" and brain or nil
+    if type(body)~="table" or not body.stationaryAnchor then return nil end
+    local d=body.definition
+    if d.brain then return d.brain end
+    return N.Server and N.Server.FindBrain(d.id) or nil
 end
 return N

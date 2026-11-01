@@ -119,23 +119,8 @@ function Panel:prerender()
     if self.message then self:drawTextCentre(self.message,self.width/2,self.height-70,1,.65,.4,1,UIFont.Small) end
 end
 local function legacyDescriptor(desc,outfit)
-    desc:setFemale(false)
+    require("MewrenBandit/AppearanceSupport").LoadLegacy(desc,outfit,false)
     desc:setForename("");desc:setSurname("")
-    local hv=desc:getHumanVisual();hv:setSkinTextureIndex(0);hv:setBodyHairIndex(-1)
-    hv:setHairModel(MCBandit.GetHairStyle(false,1) or "");hv:setBeardModel(MCBandit.GetBeardStyle(false,1) or "")
-    local c=MCBandit.GetHairColor(1);local color=ImmutableColor.new(c.r,c.g,c.b,1)
-    hv:setHairColor(color);hv:setBeardColor(color)
-    desc:getWornItems():clear()
-    for _,loc in ipairs(MCBanditCompatibility.GetBodyLocationsOrdered()) do
-        local kind=outfit.clothing and outfit.clothing[loc]
-        local item=kind and instanceItem(kind)
-        if item and item:getClothingItem() then
-            if outfit.tint and outfit.tint[loc] then
-                local tint=MCBanditUtils.dec2rgb(outfit.tint[loc]);item:getVisual():setTint(ImmutableColor.new(tint.r,tint.g,tint.b,1))
-            end
-            desc:setWornItem(item:getBodyLocation() or item:canBeEquipped(),item)
-        end
-    end
 end
 function E.Open(owner,appearance,name,onSave)
     local player=owner.player

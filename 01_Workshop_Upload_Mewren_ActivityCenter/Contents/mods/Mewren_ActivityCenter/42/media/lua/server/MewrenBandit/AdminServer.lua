@@ -189,10 +189,6 @@ function M.Command(player,args)
         local body,brain=S.Body(d.id);brain=brain or S.FindBrain(d.id)
         if brain then
             S.ApplyDefinition(d,brain)
-            if body then
-                require("MewrenBandit/FixedPost").Apply(body,brain)
-            end
-            TransmitMCBanditCluster(brain.id)
         end
         result(player,"updated",d.id)
     elseif d and args.operation=="remove" then

@@ -1,2 +1,45 @@
 # WinterHome-Core
-冬日之家服务器自研核心：统一维护玩法系统、Lua模组、Java Agent、配置与开发文档。
+
+冬日之家**完整整合模组源码与资源**。当前版本 **0.9.1**，目标 Project Zomboid **Build 42.21.0**。
+
+Workshop ID：`3817841960`；Mod ID：`Mewren_ActivityCenter`。基线为用户提供的 v0.8.57 Hotfix 2 完整分卷包。
+
+这里包含活动、每日/主线任务、签到、公告、交易站、公会、人物面板、排行、赌场、奖励桥、HUD，以及全部随包图片、声音、模型和纹理包。不是 NPC 示例工程。
+
+## 目录
+
+| 路径 | 内容 |
+|---|---|
+| `01_Workshop_Upload_Mewren_ActivityCenter/` | 完整工坊上传目录，含 Contents、预览与 workshop.txt |
+| `02_Maintainer/` | 维护、验证、来源与历史基线 |
+| `03_Functions/` | 整合包功能清单 |
+| `tools/` | 完整性检查、原包差异审计、可重复打包 |
+| `docs/` | 部署及未解决项 |
+| `dist/` | 构建产物，不提交 Git |
+
+## 固定展示 NPC
+
+旧 NPC Vendor、生成、保护、血量同步、AI、加载入口和战斗动画已从发布树物理删除。现有 `MewrenBandit` 公共路径只接入当前实现，兼容原剧本、管理器和服务接口，没有并排运行第二套 NPC。
+
+服务器沿用 `MewrenBanditServices_v1` 的定义和坐标，校验权限、距离、用户、会话与票据。客户端用原版 `ISUI3DModel` 和独立 `SurvivorDesc` 显示人物、请求待机动画与保存的朝向。
+
+模型没有血量、命中目标、碰撞、AI、库存或尸体。客户端和服务端均不需要 NPC Agent；原 SteamBridge 保留，玩家仍只需工坊。旧服装注册与只读身份识别仅用于存档兼容和迁移，不生成实体。
+
+**模型是显示层投影，不是原生世界角色。** 原生显示、遮挡、动态照明、脚底对齐、缩放、普通僵尸实弹和长期多人表现尚未在目标游戏验收；离线通过不等于实服成功。
+
+## 检查与构建
+
+需要 Python 3.9+，以及 Lua 5.3/5.4 或 LuaTeX。无需 JDK 或 NPC Agent。
+
+```sh
+python tools/validate.py
+python tools/build.py
+```
+
+`dist/` 生成完整工坊 ZIP、完整项目交付 ZIP、文件清单与 SHA-256。构建会检查内部 require、数据和资源、旧 NPC 清理、其他玩法保留，并执行契约及 Lua 语法检查。ZIP 使用固定元数据以便重打包复核。
+
+部署见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)，验证边界见 [VALIDATION.md](docs/VALIDATION.md)。**请使用干净的新工坊目录，不能覆盖解压后留下旧 Lua。** 不改变原条目 ID、可见性，也不自动发布 Steam。
+
+完整 v0.8.57 原包作为独立导入提交保存在 Git 历史。`02_Maintainer/history/v0.8.57/baseline_manifest.json` 记录所有输入文件 SHA-256；审计工具核对非 NPC 文件的保留情况。
+
+原包仅提供 `common/java/Mewren_ActivityCenter_SteamBridge.jar`，没有该组件的原 Java 源文件。仓库保留原二进制和校验值，不伪造源码，也不宣称能从源码重建该组件。其他实际提供的源码、资源及声明均已纳入。

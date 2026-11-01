@@ -193,11 +193,11 @@ function I.Show(player,num,data)
  N.Client.interacting=true;N.Client.interactionWindow=panel
  if not I.loggedOpen then
   I.loggedOpen=true
-  print("[WinterHomeNPC 1.3.0] Dialogue window opened: MAC_NPCDialogue -> MML_JournalStyle.shell.")
+  print("[WinterHomeNPC 0.9.1] Dialogue window opened: MAC_NPCDialogue -> MML_JournalStyle.shell.")
  end
  return panel
 end
 function I.Open(player,num,id)N.Client.RequestDialogue(player,id)end
 Events.OnGameStart.Add(function()for _,p in pairs(I.panels)do p:Close()end;I.panels={}end)
-print("[WinterHomeNPC 1.3.0] Shared dialogue window loaded: MewrenActivity/Journal/MAC_NPCDialogue.")
+print("[WinterHomeNPC 0.9.1] Shared dialogue window loaded: MewrenActivity/Journal/MAC_NPCDialogue.")
 return I

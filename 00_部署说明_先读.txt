@@ -1,24 +1,16 @@
-【Hotfix 2｜普通僵尸伤害与推搡紧急修复】
-问题：玩家反馈普通僵尸不掉血、无法推开。已核对用户提供的原版 JAR：LuaHookManager.TriggerHook 的返回值只取决于是否注册任何监听器，不读取回调返回值；IsoGameCharacter受击函数接收到 true 后直接返回零伤害，普通攻击与推搡都受影响。
-修改：仅从 HitGuard.lua 删除 NPC 保护模块注册的全局 Hook.WeaponHitCharacter；继续保留普通事件 OnWeaponHitCharacter 中针对实际NPC的条件保护，及 Hotfix1 的 FixedPost Java 非法成员访问修复。
-部署：必须完整退出客户端并重启服务器以注销此前已注册的Hook；仅热更新Lua不够。保留原 SteamBridge、工坊ID、存档，不加载 NPCGuard Java Agent。
-注意：这是基于引擎字节码和静态回归确认的根因修复，尚未在实际多人服验证；旧NPC交互、倒地问题仍可能存在。首次验收请先以普通僵尸近战、推搡、枪械为准。
+冬日之家综合模组 0.9.1
 
-冬日之家综合模组 v0.8.57（NPC行为回退至 v0.8.50）
+本目录是完整整合项目，不是 NPC 专项补丁。工坊上传目录：
+01_Workshop_Upload_Mewren_ActivityCenter
 
-基础：用户提供的 v0.8.56 完整工坊包；除 NPC 专用代码与显示版本标识外，其余功能保留 v0.8.56 实现。
-NPC：覆盖使用用户提供的 v0.8.50 原版 NPC 保护、绑定、区块载体恢复、交互代码。未继承 v0.8.51～0.8.56 的 NPC Java Agent、NativeGuard、Lifecycle 补回/轮询逻辑。
+Mod ID Mewren_ActivityCenter、Workshop ID 3817841960 不变。
+NPC 已替换为固定坐标人形展示；旧僵尸载体、保护、AI、血量同步与旧动画已退出。
+活动、任务、交易、公会、赌场、HUD、图片、声音、模型和原 SteamBridge 保留。
 
-【部署步骤】
-1. 停服并备份当前完整存档、配置、模组目录和 Pterodactyl 启动参数。
-2. 以本包 01_Workshop_Upload_Mewren_ActivityCenter 整目录替换并上传至原创意工坊条目：Workshop ID 3817841960 / Mod ID Mewren_ActivityCenter。保留原模组 ID，不能与单独旧 Mewren_NPC 模组同时加载。
-3. 在 Pterodactyl Java 启动参数或 ProjectZomboid64.json 中，删除【仅 NPC 相关】的 -javaagent:/home/container/WinterHome_NPCGuard.jar（路径可能不同，检查是否指向 WinterHome_NPCGuard.jar）。如需保持配置整洁，可停服后删除服务端手工安装的该 JAR。
-4. 【不要删除】原有 Mewren_ActivityCenter_SteamBridge.jar 或它的 JVM/Steam 身份桥启动参数；交易、签到、剧情及会员身份依赖原桥。
-5. 完整重启服务器；玩家需获得新版工坊并重启游戏。检查日志出现 WinterHomeNPC 0.8.57 / PACKAGE=v0.8.57-integrated，且不应再要求 NPCGuard ready。
+先阅读 docs/DEPLOYMENT.md，再用完整新目录替换旧目录。不能覆盖解压后留下已删除的旧 Lua。
+仅移除 NPCGuard 专用参数，保留原 SteamBridge、身份、存档、封禁等其他组件。
+备份实际存档与外部配置，完整重启服务器和客户端。玩家只需工坊。
 
-【注意与验收】
-- 本版是“其他功能保持v0.8.56，NPC行为回退到v0.8.50”的组合包，并非对 NPC 功能的重新修复。v0.8.50 曾有被打倒、枪械目标筛选不完整、交互不稳定及区块重载的历史反馈，不能保证NPC完全无敌或永久可用。
-- 本次不清空任何服务端数据，也不做自动迁移。v0.8.56 已记录的 retired/carrierGeneration/replacementPending 数据不会主动删除；旧版 NPC 逻辑可能无法自动恢复后续版本生成的缺失载体。
-- 首先在备份存档上检查：普通僵尸近战/枪击能扣血并死亡、NPC受击不会影响普通僵尸、NPC名称/交互、区块出入；再检查交易站、赌场、公会、任务等。
-- 如需回退存档，必须由管理员另行恢复对应版本的备份，切勿以回退模组包代替存档回滚。
-- 没有真实 B42.21.0 多人游戏环境，交付只代表压缩包和源码范围验证，并非实服功能验收。
+已完成离线与打包验证；未完成目标游戏显示、实弹和长期多人验收。
+模型没有碰撞和完整世界遮挡，详见 docs/VALIDATION.md。
+历史 Hotfix 资料在 02_Maintainer/history/v0.8.57，不作为新版部署说明。

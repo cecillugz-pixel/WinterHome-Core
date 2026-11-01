@@ -1,7 +1,7 @@
 -- Plain data boundary around the game's SurvivorDesc/HumanVisual/ItemVisual APIs.
 -- No player object, world spawn, item transfer or character-creation state transition.
 local N=require "MewrenBandit/API"
-local Clean=require "MewrenBandit/CleanAppearance"
+local Support=require "MewrenBandit/AppearanceSupport"
 local R={}
 local stubble={"Base.M_Hair_Stubble","Base.M_Beard_Stubble","Base.F_Hair_Stubble"}
 local function finite(v,lo,hi)
@@ -104,13 +104,13 @@ function R.WithLegacyClothes(previous,outfit)
     if not previous or previous.schema~=2 then return outfit end
     local desc=SurvivorFactory.CreateSurvivor();R.LoadDescriptor(desc,previous)
     desc:getWornItems():clear()
-    for _,loc in ipairs(MCBanditCompatibility.GetBodyLocationsOrdered()) do
+    for _,loc in ipairs(Support.BodyLocations()) do
         local kind=outfit.clothing and outfit.clothing[loc]
         local item=kind and instanceItem(kind)
         if item and item:getClothingItem() then
             local tint=outfit.tint and outfit.tint[loc]
             if tint then
-                local c=MCBanditUtils.dec2rgb(tint);item:getVisual():setTint(immutable(c))
+                local c=Support.IntegerToRGB(tint);item:getVisual():setTint(immutable(c))
             end
             desc:setWornItem(item:getBodyLocation() or item:canBeEquipped(),item)
         end
@@ -149,90 +149,5 @@ function R.LoadDescriptor(desc,a)
             desc:setWornItem(item:getBodyLocation() or item:canBeEquipped(),item)
         end
     end
-end
--- Finish the carrier's deferred vanilla outfit BEFORE installing our visuals.
--- Model creation/streaming must not replay its original Naked outfit afterwards.
--- Use the raw existing ID (including engine flags), never allocate a new identity.
-function R.PrepareCarrier(body)
-    local hv=body:getHumanVisual()
-    if not hv then return false end
-    if not body:isPersistentOutfitInit() then
-        local id=body:getPersistentOutfitID()
-        -- MP online-ID binding can arrive before the outfit ID. It already
-        -- proves service ownership; still show the saved appearance meanwhile.
-        if id and id~=0 then body:dressInPersistentOutfitID(id)
-        else body:setPersistentOutfitID(id or 0,true) end
-    end
-    hv:setOutfit(nil)
-    return true
-end
-local function sameColor(actual,expected)
-    -- Network colors can be quantized to bytes.
-    return actual and math.abs(actual:getRedFloat()-expected.r)<0.005
-        and math.abs(actual:getGreenFloat()-expected.g)<0.005
-        and math.abs(actual:getBlueFloat()-expected.b)<0.005
-end
--- Inspect live data, not a saved "already applied" flag. A later vanilla packet
--- can replace clothing/hair without changing the server's appearance revision.
-function R.Matches(body,a)
-    if not body:isPersistentOutfitInit() or body:isFemale()~=a.female then return false end
-    local hv=body:getHumanVisual()
-    if not hv or hv:getSkinTexture()~=MCBandit.GetSkinTexture(a.female,a.skinIndex+1)
-        or hv:getSkinTextureIndex()~=a.skinIndex or hv:getBodyHairIndex()~=a.bodyHair
-        or (hv:getHairModel() or "")~=a.hairModel or (hv:getBeardModel() or "")~=a.beardModel
-        or not sameColor(hv:getHairColor(),a.hairColor)
-        or not sameColor(hv:getBeardColor(),a.beardColor) then return false end
-    for _,id in ipairs(stubble) do
-        local wanted=false
-        for _,saved in ipairs(a.bodyVisuals) do if saved==id then wanted=true;break end end
-        if hv:hasBodyVisualFromItemType(id)~=wanted then return false end
-    end
-    local visuals=body:getItemVisuals()
-    if visuals:size()~=#a.items then return false end
-    for i,row in ipairs(a.items) do
-        local v=visuals:get(i-1)
-        if v:getItemType()~=row.item then return false end
-        local ci=v:getClothingItem()
-        if not ci or not sameColor(v:getTint(ci),row.tint)
-            or math.abs(v:getHue(ci)-row.hue)>0.005
-            or (row.baseTexture>=0 and v:getBaseTexture()~=row.baseTexture)
-            or (row.textureChoice>=0 and v:getTextureChoice()~=row.textureChoice)
-            or (v:getDecal(ci) or "")~=row.decal then return false end
-    end
-    return true
-end
--- Legacy appearances do not contain native hair/texture fields. Remember their
--- successfully applied live shape locally so later empty/replaced outfits heal.
-function R.Stamp(body)
-    local hv=body:getHumanVisual();if not hv then return nil end
-    local visuals=body:getItemVisuals()
-    local fields={tostring(body:isFemale()),hv:getSkinTexture() or "",
-        hv:getHairModel() or "",hv:getBeardModel() or "",tostring(visuals:size())}
-    for i=0,visuals:size()-1 do fields[#fields+1]=visuals:get(i):getItemType() or "" end
-    return table.concat(fields,"\n")
-end
--- Run only after the established Bandits bind. Keep its carrier, identity and health.
-function R.Apply(body,a)
-    -- Resolve all assets first. A temporarily unavailable item must not erase
-    -- the current outfit or be recorded as a successful naked appearance.
-    local prepared={}
-    for _,row in ipairs(a.items) do
-        local item=instanceItem(row.item)
-        if not item or not item:getClothingItem() then return false,"clothing unavailable: "..row.item end
-        local v=ItemVisual.new();v:copyFrom(visual(item,row));v:setInventoryItem(nil)
-        prepared[#prepared+1]=v
-    end
-    if not R.PrepareCarrier(body) then return false,"carrier outfit not ready" end
-    body:setFemaleEtc(a.female)
-    local hv=body:getHumanVisual();bodyVisual(hv,a)
-    hv:setSkinTextureName(MCBandit.GetSkinTexture(a.female,a.skinIndex+1))
-    body:getWornItems():clear();local visuals=body:getItemVisuals();visuals:clear()
-    -- WornItems in the vanilla descriptor are already in Human body-location order.
-    for _,v in ipairs(prepared) do visuals:add(v) end
-    voice(body:getDescriptor(),a)
-    Clean.Apply(body,true)
-    body:resetModel()
-    body:resetModelNextFrame()
-    return true
 end
 return R

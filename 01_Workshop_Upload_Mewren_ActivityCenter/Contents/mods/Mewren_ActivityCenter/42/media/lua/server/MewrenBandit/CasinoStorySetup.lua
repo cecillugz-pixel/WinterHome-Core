@@ -55,7 +55,7 @@ function Setup.Place(player,args)
     local pos=N.Position(args.position)
     if not pos or not N.Near(player,pos,8) then return end
     local sq=getCell():getGridSquare(math.floor(pos.x),math.floor(pos.y),pos.z)
-    if not sq or not sq:isFree(false) then S.Send(player,"result",{reason="invalid_test_position"});return end
+    if not sq then S.Send(player,"result",{reason="invalid_test_position"});return end
     local role=roles[args.role]
     local oldSpawn=S.Spawn
     -- Apply the fixed woman's visual before the existing creator first spawns her.
