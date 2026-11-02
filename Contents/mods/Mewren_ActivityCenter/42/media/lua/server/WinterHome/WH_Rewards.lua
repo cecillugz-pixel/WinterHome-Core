@@ -1,0 +1,79 @@
+if isClient and isClient() then return end
+local W=require 'WinterHome/WH_Progress'
+local F=require 'WinterHome/WH_Config'
+local Store=require 'WinterHome/WH_Store'
+local R={}
+WinterHomeRewards=R
+local function rollover(id,receipts)
+ if receipts.week==W.week() then return end
+ receipts.pendingArchive=receipts.pendingArchive or {}
+ for tier,claim in pairs(receipts.claimed or {}) do
+  if claim.status=='pending' then receipts.pendingArchive[tostring(receipts.week)..':'..tier]=claim end
+ end
+ receipts.week=W.week();receipts.claimed={};Store.save('packs_'..id,receipts)
+end
+function R.packs(player)
+ local cfg=F.reload();local activity=MewrenGuildServer and MewrenGuildServer.weeklyActivity(player) or 0
+ local id=W.bind(player);local receipts=id and Store.load('packs_'..id,{week=W.week(),claimed={}})
+ if receipts then rollover(id,receipts) end
+ local rows={}
+ for i,p in ipairs(cfg.packs) do rows[i]={threshold=p.threshold,unlocked=activity>=p.threshold,claimed=receipts and receipts.claimed[tostring(i)]~=nil,configured=#p.items>0} end
+ return rows
+end
+function R.claimPack(player,tier)
+ if type(tier)~='number' or tier%1~=0 or tier<1 or tier>3 then return false,'invalid_tier' end
+ local id=W.bind(player);if not id then return false,'identity_pending' end
+ if not MewrenGuild or not MewrenGuild.playerFaction(player) then return false,'no_guild' end
+ local p=F.reload().packs[tier]
+ if not p or #p.items==0 then return false,'reward_unconfigured' end
+ if MewrenGuildServer.weeklyActivity(player)<p.threshold then return false,'tier_locked' end
+ local receipts=Store.load('packs_'..id,{week=W.week(),claimed={}})
+ rollover(id,receipts)
+ local key=tostring(tier)
+ if receipts.claimed[key] then return false,receipts.claimed[key].status=='done' and 'already_claimed' or 'review_required' end
+ -- Validate entire bundle before starting. Uncertain partial grants stay locked.
+ for _,item in ipairs(p.items) do if not getScriptManager():FindItem(item.type) then return false,'missing_item' end end
+ local inv=player:getInventory();if not inv then return false,'inventory_unavailable' end
+ receipts.claimed[key]={status='pending',items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)}
+ Store.save('packs_'..id,receipts)
+ for _,item in ipairs(p.items) do
+  for i=1,item.count do
+   local object=inv:AddItem(item.type)
+   if not object then return false,'review_required' end
+   if YeseMarketServer and YeseMarketServer.SyncInventoryAdd then YeseMarketServer.SyncInventoryAdd(player,object)
+   elseif isServer() and sendAddItemToContainer then sendAddItemToContainer(inv,object) end
+  end
+ end
+ receipts.claimed[key].status='done';Store.save('packs_'..id,receipts);return true
+end
+local T=require 'MewrenActivity/MAC_Transport'
+local function reply(player,ok,code)
+ T.reply(player,'WinterHomeProgress','honor',{ok=ok,code=code,honor=W.honor(player),packs=R.packs(player),serverTime=getTimestamp()})
+end
+local rates=setmetatable({},{__mode='k'})
+local function command(module,cmd,player,args)
+ if module~='WinterHomeProgress' or not player then return end
+ local at=getTimestampMs();if rates[player] and at-rates[player]<250 then return end;rates[player]=at
+ args=type(args)=='table' and args or {}
+ local ok,success,code=pcall(function()
+  W.rotate()
+  if cmd=='displays' then
+   T.reply(player,'WinterHomeProgress','displays',require('WinterHome/WH_Display').build(player));return true
+  end
+  if cmd=='status' then return true end
+  if cmd=='equip' then return W.equip(player,args.key,args.category) end
+  if cmd=='pack' then return R.claimPack(player,args.tier) end
+  if cmd=='claim' and type(args.key)=='string' and #args.key<64 then
+   local h=W.honor(player);local t=h and h.titles[args.key]
+   local rewards=F.reload().weeklyRewards
+   local amount=t and rewards[t.board] and rewards[t.board][tostring(t.rank)]
+   return W.claim(player,args.key,amount)
+  end
+  return false,'invalid_request'
+ end)
+ if not ok then print('[WinterHome] reward request failed: '..tostring(success));success=false;code='storage_or_delivery_error' end
+ reply(player,success,code)
+end
+T.registerServer('WinterHomeProgress',command,function()F.reload(true)end)
+Events.OnClientCommand.Add(command)
+return R

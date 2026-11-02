@@ -1,7 +1,0 @@
-/dist/
-__pycache__/
-*.py[cod]
-.winterhome-patch-backups/
-.env
-.env.*
-!.env.example

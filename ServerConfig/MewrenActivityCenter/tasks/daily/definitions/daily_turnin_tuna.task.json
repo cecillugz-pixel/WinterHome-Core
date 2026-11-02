@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_turnin_tuna",
+  "section": "daily",
+  "title": "金枪鱼罐头储备",
+  "enabled": true,
+  "category": "DELIVERY",
+  "weight": 1,
+  "exclusiveGroup": "canned_food_reserve",
+  "content": {
+    "CN": "daily_turnin_tuna.CN.txt"
+  },
+  "objective": {
+    "type": "TURN_IN_ITEM",
+    "items": [
+      "Base.TunaTin"
+    ],
+    "target": 1,
+    "consume": true,
+    "acceptStock": true,
+    "acceptPurchased": true,
+    "submitMode": "PARTIAL_UP_TO_TARGET",
+    "itemLabel": "未开封金枪鱼罐头"
+  },
+  "rewards": {
+    "guildReputation": 0
+  }
+}

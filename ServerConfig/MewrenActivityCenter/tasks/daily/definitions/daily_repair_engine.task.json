@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_repair_engine",
+  "section": "daily",
+  "title": "引擎检修",
+  "enabled": true,
+  "category": "CRAFT",
+  "weight": 1,
+  "exclusiveGroup": "vehicle_maintenance",
+  "content": {
+    "CN": "daily_repair_engine.CN.txt"
+  },
+  "objective": {
+    "type": "VEHICLE_REPAIR",
+    "target": 10,
+    "countUnit": "CONDITION_GAIN",
+    "partLabel": "引擎",
+    "parts": [
+      "Engine"
+    ]
+  },
+  "rewards": {
+    "guildReputation": 0
+  }
+}

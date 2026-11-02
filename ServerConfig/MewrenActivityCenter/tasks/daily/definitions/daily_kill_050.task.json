@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_kill_050",
+  "section": "daily",
+  "title": "日常清剿",
+  "enabled": true,
+  "category": "COMBAT",
+  "weight": 1,
+  "exclusiveGroup": "kill_unrestricted",
+  "content": {
+    "CN": "daily_kill_050.CN.txt"
+  },
+  "objective": {
+    "type": "KILL_ZOMBIE",
+    "target": 50,
+    "source": "PERSONAL_DAY_DELTA",
+    "spawnExtraZombies": false
+  },
+  "rewards": {
+    "guildReputation": 20
+  }
+}

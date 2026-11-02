@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "weeklyRewards": {
+    "kills": {},
+    "survival": {},
+    "guild": {}
+  },
+  "packs": [
+    {
+      "threshold": 1000,
+      "items": []
+    },
+    {
+      "threshold": 2000,
+      "items": []
+    },
+    {
+      "threshold": 3000,
+      "items": []
+    }
+  ]
+}

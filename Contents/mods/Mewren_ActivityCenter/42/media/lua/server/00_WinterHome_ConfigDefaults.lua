@@ -1,0 +1,46 @@
+-- Workshop-first installation: supply external editable defaults automatically.
+-- Existing players' task state, wallets, identity bindings and unrelated configs
+-- are never traversed or copied. Old daily config/definition edits are backed up.
+if isClient and isClient() then return end
+local F=require 'MewrenActivity/Tasks/MAT_Config'
+local J=require 'MewrenActivity/Tasks/MAT_JSON'
+local B={}
+function B.install()
+ local manifest=assert(F.read('media/WinterHomeDefaults/manifest.json',true),'missing bundled configuration manifest')
+ for _,path in ipairs(J.decode(manifest).files) do
+  assert(not path:find('..',1,true) and (path:sub(1,#'MewrenActivityCenter/tasks/daily/')=='MewrenActivityCenter/tasks/daily/' or path:sub(1,11)=='WinterHome/'),'invalid default path')
+  if not F.read(path,false,true) then
+   local content=assert(F.read('media/WinterHomeDefaults/'..path,true),'missing bundled default '..path)
+   F.write(path,content)
+  end
+ end
+ local base='MewrenActivityCenter/tasks/daily/'
+ local raw=F.read(base..'config.json',false,true)
+ local config=J.decode(raw)
+ local changed=config.daily.taskCount~=7 or config.daily.maxRewardClaims~=3
+ if changed then
+  local backup='WinterHome/migration-backups/daily-config.json'
+  if not F.read(backup,false,true) then F.write(backup,raw) end
+  config.daily.taskCount=7;config.daily.maxRewardClaims=3
+  F.write(base..'config.json',J.encode(config))
+ end
+ local files=listFilesInZomboidLuaDirectory(base..'definitions')
+ if files then for i=0,files:size()-1 do
+  local name=tostring(files:get(i)):gsub('\\','/'):match('([^/]+)$')
+  if name and name:match('^[%w_%-]+%.task%.json$') then
+   local path=base..'definitions/'..name;local original=F.read(path,false,true)
+   if original then
+    local def=J.decode(original);local desired=def.category=='COMBAT' and 20 or 0
+    if not def.rewards or def.rewards.guildReputation==nil then
+     local backup='WinterHome/migration-backups/'..name
+     if not F.read(backup,false,true) then F.write(backup,original) end
+     def.rewards=def.rewards or {};def.rewards.guildReputation=desired;F.write(path,J.encode(def))
+    end
+   end
+  end
+ end end
+ return true
+end
+local ok,err=pcall(B.install)
+if not ok then print('[WinterHome] configuration installation incomplete; restart resumes safely: '..tostring(err)) end
+return B
