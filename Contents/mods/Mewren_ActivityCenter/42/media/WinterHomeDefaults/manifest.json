@@ -80,6 +80,6 @@
     "MewrenActivityCenter/tasks/daily/texts/daily_turnin_tree_branch.CN.txt",
     "MewrenActivityCenter/tasks/daily/texts/daily_turnin_tuna.CN.txt",
     "WinterHome/config.json",
-    "WinterHome/titles.json"
+    "Titles/titles.json"
   ]
 }

@@ -14,7 +14,7 @@ function S.reload(force)
  local ok,candidate,signature=pcall(function()
   local raw=F.read('WinterHome/config.json',false,true)
   if not raw then return nil end
-  local titleRaw=F.read('WinterHome/titles.json',false,true)
+  local titleRaw=F.read('Titles/titles.json',false,true)
   local signature=raw..'\n'..(titleRaw or '')
   if backup.signature==signature then S.error=nil;return nil end
   local cfg=J.decode(raw)

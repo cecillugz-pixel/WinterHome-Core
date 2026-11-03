@@ -16,10 +16,10 @@ print('PASS progression config: explicit missing currency fields, ranks 4-10, ho
 local defs=require 'WinterHome/WH_TitleDefinitions'
 local titles=J.decode(J.encode(defs.defaults))
 files['WinterHome/config.json']=J.encode(cfg)
-files['WinterHome/titles.json']=J.encode({schemaVersion=1,titles=titles})
+files['Titles/titles.json']=J.encode({schemaVersion=1,titles=titles})
 local updated=F.reload(true);assert(updated.titles.kills[1].name=='杀戮之王')
 titles.kills[1].name='新名称';titles.kills[1].bonus=.2
-files['WinterHome/titles.json']=J.encode({schemaVersion=1,titles=titles})
+files['Titles/titles.json']=J.encode({schemaVersion=1,titles=titles})
 assert(F.reload(true).titles.kills[1].name=='新名称','titles file alone must invalidate reload signature')
 assert(F.current.titles.kills[1].bonus==.2)
 print('PASS separate titles.json hot reload detects name/property changes without requiring weekly reward config edits')

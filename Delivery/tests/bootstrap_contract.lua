@@ -26,3 +26,9 @@ assert(J.decode(files[task]).rewards.guildReputation==20)
 assert(files['WinterHome/migration-backups/daily-config.json'])
 assert(files['MewrenActivityCenter/tasks/daily/state/untouched.json']=='sentinel')
 print('PASS Workshop bundled defaults: fresh install, repeat boot idempotence, old config backup and 7/3 migration, configured reputation, player state untouched')
+
+local customized=files['Titles/titles.json']:gsub('杀戮之王','保留自定义名称')
+files['Titles/titles.json']=nil;files['WinterHome/titles.json']=customized
+B.install();assert(files['Titles/titles.json']==customized and files['WinterHome/titles.json']==customized)
+files['Titles/titles.json']='existing target sentinel';B.install();assert(files['Titles/titles.json']=='existing target sentinel')
+print('PASS title folder migration: legacy customization copied before defaults, original retained, existing Titles configuration never overwritten')

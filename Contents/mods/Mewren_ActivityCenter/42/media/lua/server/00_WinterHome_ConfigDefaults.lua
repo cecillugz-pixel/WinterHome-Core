@@ -6,9 +6,14 @@ local F=require 'MewrenActivity/Tasks/MAT_Config'
 local J=require 'MewrenActivity/Tasks/MAT_JSON'
 local B={}
 function B.install()
+ -- Preserve an operator's existing title definitions before installing defaults.
+ if not F.read('Titles/titles.json',false,true) then
+  local legacy=F.read('WinterHome/titles.json',false,true)
+  if legacy then F.write('Titles/titles.json',legacy) end
+ end
  local manifest=assert(F.read('media/WinterHomeDefaults/manifest.json',true),'missing bundled configuration manifest')
  for _,path in ipairs(J.decode(manifest).files) do
-  assert(not path:find('..',1,true) and (path:sub(1,#'MewrenActivityCenter/tasks/daily/')=='MewrenActivityCenter/tasks/daily/' or path:sub(1,11)=='WinterHome/'),'invalid default path')
+  assert(not path:find('..',1,true) and (path:sub(1,#'MewrenActivityCenter/tasks/daily/')=='MewrenActivityCenter/tasks/daily/' or path:sub(1,11)=='WinterHome/' or path=='Titles/titles.json'),'invalid default path')
   if not F.read(path,false,true) then
    local content=assert(F.read('media/WinterHomeDefaults/'..path,true),'missing bundled default '..path)
    F.write(path,content)
