@@ -138,7 +138,8 @@ function View:rebuild()
     if daily and data then
         ly=math.max(ly+self:px(10),self.list.height-self:px(76))
         local allowed=(data.rerolls or 0)<1 and data.day~=nil and (tonumber(data.claims) or 0)<(tonumber(data.maxClaims) or 3) and not data.pending
-        ly=self:navRow(self.list,{y=ly,title=getText(allowed and 'IGUI_WH_reroll' or 'IGUI_WH_rerollUsed'),locked=not allowed,url=allowed and 'daily://reroll' or nil})
+        Journal.button(self.list,allowed and 'daily://reroll' or nil,self:px(8),ly,self.list.contentWidth-self:px(16),self:px(36),getText(allowed and 'IGUI_WH_reroll' or 'IGUI_WH_rerollUsed'),not allowed,false)
+        ly=ly+self:px(36)
         Journal.caption(self.list,getText('IGUI_WH_rerollHint'),self:px(8),ly+self:px(6),14,colors.TextMuted,self.list.contentWidth-self:px(16))
         ly=ly+self:px(28)
     end

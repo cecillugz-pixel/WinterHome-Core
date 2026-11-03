@@ -61,6 +61,7 @@ function LB.NextCharacter(text,index)
 end
 
 function LB.SafeText(key, fallback)
+    if type(key)~="string" or key=="" then return fallback or "" end
     local value = nil
     if getText then
         local ok, result = pcall(getText, key)

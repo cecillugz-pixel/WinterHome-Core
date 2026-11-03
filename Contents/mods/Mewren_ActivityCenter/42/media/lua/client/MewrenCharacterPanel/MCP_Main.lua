@@ -287,7 +287,8 @@ function Window:renderOverview(pane)
     local button=self.titleSelect
     button:setX(sx+102);button:setY(hy+37);button:setWidth(sw-102);button:setHeight(34)
     button.mcpLabel=label..(self.readOnly and '' or '  ▾');button:setEnable(not self.readOnly)
-    button:setVisible(hy+37>=0 and hy+71<=pane.height)
+    button:setVisible(not self.readOnly and hy+37>=0 and hy+71<=pane.height)
+    if self.readOnly then Theme.write(pane,Theme.fit(label,sw-102,UIFont.Medium,19),sx+sw,hy+44,19,Colors.text,'right',UIFont.Medium) end
     local badges=honor and honor.badges or {}
     local my=hy+82
     local hoverBadge

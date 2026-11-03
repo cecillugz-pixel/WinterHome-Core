@@ -287,7 +287,7 @@ function Window:setSnapshot(snapshot)
         local definitions=self.mode=='weekly' and {
             {key='weeklyKills',labelKey='IGUI_WH_weeklyKills',valueKey='IGUI_MewrenLeaderboard_Value_Kills',format='integer'},
             {key='weeklySurvival',labelKey='IGUI_WH_weeklySurvival',valueKey='IGUI_MewrenLeaderboard_Value_Time',format='hours'},
-            {key='weeklyGuild',labelKey='IGUI_WH_weeklyGuild',format='integer',entity='guild'},
+            {key='weeklyGuild',labelKey='IGUI_WH_weeklyGuild',nameKey='IGUI_MewrenLeaderboard_Column_Guild',valueKey='IGUI_MewrenGuild_ReputationLabel',format='integer',entity='guild'},
         } or snapshot.metrics
         for _, def in ipairs(definitions) do
             table.insert(self.metricDefs, def)
@@ -429,7 +429,7 @@ function Window:prerender()
     if metric.entity == "guild" then
         local nameX,_,ownerX,_,membersRight,levelRight,reputationRight=guildColumns(self.mainW)
         drawRight(self,getText('IGUI_MewrenGuild_ReputationLabel'),left+reputationRight,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b)
-        self:drawText(text(metric.nameKey,getText("IGUI_MewrenGuild_V021_d9481d323e58")),left+nameX,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
+        self:drawText(text(metric.nameKey or "IGUI_MewrenLeaderboard_Column_Guild",getText("IGUI_MewrenGuild_V021_d9481d323e58")),left+nameX,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
         self:drawText(text("IGUI_MewrenLeaderboard_Column_GuildLeader",getText("IGUI_MewrenLeaderboard_Column_GuildLeader")),left+ownerX,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
         drawRight(self,text("IGUI_MewrenLeaderboard_Column_GuildMembers",getText("IGUI_MewrenLeaderboard_Column_GuildMembers")),left+membersRight,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b)
         drawRight(self,text("IGUI_MewrenLeaderboard_Value_GuildLevel",getText("IGUI_MewrenGuild_SummaryLevel")),left+levelRight,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b)

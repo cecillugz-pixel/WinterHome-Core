@@ -1,5 +1,5 @@
 {
-  "delivery": "R5-guild-load-order-fix",
+  "delivery": "R6-profile-daily-controls",
   "version": "0.9.7",
   "base_commit": "22496ee811a07a18c68bb8fbd199b41ba858ac6f",
   "native_game_tested": false,

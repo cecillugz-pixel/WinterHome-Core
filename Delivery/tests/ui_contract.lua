@@ -4,7 +4,9 @@ local root=assert(arg[1]);local base=root..'/01_Workshop_Upload_Mewren_ActivityC
 package.path=base..'client/?.lua;'..base..'shared/?.lua;'..package.path
 local J=require 'MewrenActivity/Tasks/MAT_JSON'
 local f=assert(io.open(base..'shared/Translate/CN/IG_UI.json'));local strings=J.decode(f:read('*a'));f:close()
+local invalidTranslationCalls=0
 function getText(key,...)
+ if type(key)~="string" or key=="" then invalidTranslationCalls=invalidTranslationCalls+1;error("nil translation key")end
  local s=strings[key] or key
  for i,v in ipairs({...})do s=s:gsub('%%'..i,function()return tostring(v)end)end
  return s
@@ -118,7 +120,11 @@ for _,size in ipairs({{1920,1080},{1366,768},{1024,720}})do
  for _,draw in ipairs(win.profilePane.draws)do if draw.kind=='text' then assert(not forbidden[draw.text],'removed profile row or medal caption still rendered')end end
  assert(win.titleSelect.enable and win.titleSelect.mcpLabel:find('击杀榜冠军',1,true))
  H.titleMenu(win.titleSelect);assert(#menu.options==2,'only claimed, active top-three titles appear')
- win.readOnly=true;win.viewPlayer=subject;win:selectPageById('overview');win.profilePane:prerender();assert(not win.titleSelect.enable)
+ win.readOnly=true;win.viewPlayer=subject;win:selectPageById('overview');win.profilePane:prerender();assert(not win.titleSelect.enable and not win.titleSelect.visible)
+ subject._mcpProfile={honor={titles={other={board='guild',rank=2,claimed=true,expires=at+1000}},equipped={title='other'},badges={}}}
+ win.profilePane.draws={};win.profilePane:prerender();assert(not win.titleSelect.visible)
+ local plain=false;for _,draw in ipairs(win.profilePane.draws)do if draw.text==getText('IGUI_WH_title_guild2')then plain=true end end;assert(plain,'other player equipped title must render as plain text')
+ subject._mcpProfile=nil
  win:selectPageById('traits');assert(win.traits.visible and not win.profilePane.visible and not win.equipment.visible)
 end
 print('PASS real profile window: three tabs, one owned-title selector, original favourite-weapon field, equal medal sizes, bounded/scrollable layout and read-only controls at three resolutions')
@@ -134,6 +140,10 @@ for _,size in ipairs({{920,660},{760,560}})do
  assert(b.modeButtons.total.x+b.modeButtons.total.width==b.width/2 and b.modeButtons.weekly.x==b.width/2)
  b:setSnapshot({metrics=MewrenLeaderboard.Metrics,boards={},weeklyBoards={}});assert(#b.metricDefs==7)
  b:onMode(b.modeButtons.weekly);assert(#b.metricDefs==3 and b.claimButton.x==b.sidebarX and b.claimButton.y>b.tabButtons[3].y+b.tabButtons[3].height)
+ b:onTab({internal='weeklyGuild'});b:prerender()
+ b.snapshot.weeklyBoards.weeklyGuild={rows={{rank=1,guildName='Guild',owner='owner',memberCount=5,level=2,value=2000}},selfRow={rank=1,guildName='Guild',owner='owner',memberCount=5,level=2,value=2000},status='ready'}
+ b:refreshList();b:prerender();b.list:doDrawItem(0,b.list.items[1],false)
+ assert(MewrenLeaderboard.SafeText(nil,'Guild')=='Guild' and MewrenLeaderboard.SafeText('','Guild')=='Guild' and invalidTranslationCalls==0)
  b:prerender();assert(b.claimButton.enable);b:onClaimAll();assert(sent[#sent].cmd=='claimAll')
  H.claimPending=false;b:onMode(b.modeButtons.total);assert(not b.claimButton.visible)
 end
@@ -191,7 +201,7 @@ function DailyBase:drawHeader()end
 function DailyBase:drawGoal(_,_,y)return y+30 end
 function DailyBase:drawRewards(rows)self.lastRewards=rows end
 function DailyBase:drawPrimary(label,url,disabled)self.primary={label=label,url=url,disabled=disabled}end
-local Journal={Base=DailyBase,story=function(t)return t.body end,rich=function()return 20 end,section=function(_,y)return y+28 end,caption=function()end}
+local Journal={Base=DailyBase,story=function(t)return t.body end,rich=function()return 20 end,section=function(_,y)return y+28 end,caption=function()end,button=function(p,url,x,y,w,h,label,disabled)p.lastButton={url=url,label=label,disabled=disabled} end}
 package.loaded['MewrenActivity/MAC_TaskJournal']=Journal
 local Daily=require 'MewrenActivity/Tasks/MAT_Client'
 local owner=U:new(0,0,1100,550);owner.section='daily';Daily.attach(owner)
@@ -201,10 +211,12 @@ receive('MewrenTaskCenter','status',{error='storage_error',tasks={},claims=0})
 local tasks={}
 for i=1,7 do tasks[i]={id='task'..i,title='task '..i,body='body',category=i==1 and 'COMBAT' or 'CRAFT',objective={type='KILL_ZOMBIE',target=10},progress=0,rewards={guildReputation=i==1 and 20 or 0}}end
 receive('MewrenTaskCenter','status',{day=100,seq=1,tasks=tasks,claims=0,maxClaims=3,rerolls=0,reward=50})
+assert(view.list.lastButton.label=='随机每日任务' and not view.list.lastButton.disabled and view.list.lastButton.url=='daily://reroll')
 assert(#view.lastRewards==2 and view.lastRewards[1].amount==50 and view.lastRewards[2].amount==20)
 view:action('daily://select/task2');assert(#view.lastRewards==1 and view.lastRewards[1].amount==50)
 view:action('daily://reroll');assert(sent[#sent].cmd=='reroll')
 receive('MewrenTaskCenter','status',{day=100,seq=2,tasks=tasks,claims=0,maxClaims=3,rerolls=1,reward=50})
+assert(view.list.lastButton.label=='今日不可用' and view.list.lastButton.disabled and view.list.lastButton.url==nil)
 local before=#sent;view:action('daily://reroll');assert(#sent==before)
 print('PASS real daily client: seven-task status, saved combat 50+20 reward cards, non-combat currency only, disabled second reroll and missing-config/storage-error snapshot does not crash')
 -- Actual overhead renderer: cache online lookup per packet, show both players,
