@@ -1,3 +1,9 @@
+待发布｜统一普通僵尸与特感的权威击杀计数
+- 普通僵尸和全部 WHZI 特感共用服务端击杀归属、死亡提交与生命令牌去重；同一生命只计一次，对象池新生命可重新计数。
+- 命中阶段锁存在线玩家和稳定 specialType，死亡阶段不再依赖服装；保留 KILL_BOSS_ZOMBIE，并新增 KILL_SPECIAL_ZOMBIE、specialType/specialTypes 与 excludeSpecial。
+- 市场确认击杀模式仍观察原生命中，新增 MewrenActivityKillFeed.notePlayerDamage，供会自行写入血量的特感在致死前统一登记。
+- 增加普通、Boss、未来特感、重复死亡和对象池复用离线回归；仍需 B42.21.0 多人专服验收。
+
 0.9.1｜完整整合：固定展示 NPC 与仓库化
 - 基于用户提供的 v0.8.57 Hotfix2 完整包，所有原分卷条目通过原 CRC、大小与路径校验。
 - 删除旧 NPC Vendor/AI、生成、保护、血量同步、加载入口、战斗动画与专用音效；原公共交互/剧情/服务接口接入当前坐标展示。

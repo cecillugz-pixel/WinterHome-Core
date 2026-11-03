@@ -33,6 +33,7 @@ syntax.write_text("local files=" + "{" + ",".join(json.dumps(str(p), ensure_asci
 cases = [("server", [str(here / "stationary_contract.lua"), str(root), "server"]),
          ("client", [str(here / "stationary_contract.lua"), str(root), "client"]),
          ("appearance", [str(here / "stationary_appearance_contract.lua"), str(root)]),
+         ("special_kills", [str(here / "special_kill_contract.lua"), str(root)]),
          ("syntax", [str(syntax)])]
 results = []
 failure_probe = out / "intentional_failure.lua"

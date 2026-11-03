@@ -44,13 +44,26 @@ function R.publish(player,zombie)
     if not R.marketEnabled() or not player or not zombie then return end
     dispatch("confirmed",player,zombie)
 end
-MewrenActivityKillFeed={publish=function(player,zombie) return R.publish(player,zombie) end}
+-- Optional one-line bridge for any special mod that mutates HP inside its own
+-- callback. Calling this before setHealth/damage guarantees attribution is
+-- latched even if death fires synchronously before later event listeners.
+function R.notePlayerDamage(player,zombie)
+    if not player or not zombie then return false end
+    dispatch("hit",zombie,player)
+    return true
+end
+MewrenActivityKillFeed={
+    publish=function(player,zombie) return R.publish(player,zombie) end,
+    notePlayerDamage=function(player,zombie) return R.notePlayerDamage(player,zombie) end,
+}
 
--- Legacy fallback stays available for old market versions/standalone servers.
--- When the market publishes confirmed kills, these native handlers are inert.
+-- Creation and hit observation stay active in both modes. They never increment
+-- progress; consumers use them only to latch this incarnation's owner/type
+-- before a custom damage handler can synchronously kill the zombie. Only the
+-- death submission switches between native fallback and confirmed market feed.
 if Events.OnZombieCreate then
     Events.OnZombieCreate.Add(function(zombie)
-        if not R.marketEnabled() then dispatch("create",zombie) end
+        dispatch("create",zombie)
     end)
 end
 if Events.OnZombieDead then
@@ -62,12 +75,12 @@ else
 end
 if Events.OnHitZombie then
     Events.OnHitZombie.Add(function(zombie,attacker)
-        if not R.marketEnabled() then dispatch("hit",zombie,attacker) end
+        dispatch("hit",zombie,attacker)
     end)
 end
 if Events.OnWeaponHitCharacter then
     Events.OnWeaponHitCharacter.Add(function(attacker,target,...)
-        if not R.marketEnabled() then dispatch("weaponHit",attacker,target,...) end
+        dispatch("weaponHit",attacker,target,...)
     end)
 end
 return R

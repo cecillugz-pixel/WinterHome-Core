@@ -33,4 +33,22 @@ function M.isBoss(zombie)
     return md.bossZombie == true
 end
 
+-- Stable, provider-neutral special identity for campaign kill filters. WHZI
+-- clears both fields on every pooled entity incarnation, so they are safer than
+-- re-reading an outfit from a corpse. The legacy Boss adapter remains a final
+-- compatibility fallback for independently spawned Boss zombies.
+local function validType(value)
+    return type(value) == "string" and value ~= "" and #value <= 80
+        and value:match("^[%w_.%-]+$") ~= nil
+end
+
+function M.specialType(zombie)
+    local md = read(zombie, "getModData")
+    if not md or md.ProjectALifeOwned == true then return nil end
+    if validType(md.WHZI_specialType) then return md.WHZI_specialType end
+    if validType(md.WHZI_ExternalOwner) then return md.WHZI_ExternalOwner end
+    if M.isBoss(zombie) then return "BossZombie" end
+    return nil
+end
+
 return M

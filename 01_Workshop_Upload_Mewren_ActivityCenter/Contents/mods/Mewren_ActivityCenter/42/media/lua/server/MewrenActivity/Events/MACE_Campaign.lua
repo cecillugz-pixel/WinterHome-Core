@@ -1,7 +1,7 @@
 local Transport=require "MewrenActivity/MAC_Transport"
 require "MewrenActivity/Events/MACE_Core"
 require "MewrenActivity/Events/MACE_Behavior"
-local Boss = require "MewrenActivity/Events/MACE_Boss"
+local Special = require "MewrenActivity/Events/MACE_Boss"
 local R = require "MewrenActivity/Events/MACE_Rewards"
 MACE_Campaign = MACE_Campaign or {}
 local M = MACE_Campaign
@@ -10,14 +10,15 @@ local B = MACE_Behavior
 local Daily=require "MewrenActivity/Events/MACE_DailyGoals"
 local Inventory=require "MewrenActivity/MAC_ActionInventory"
 local behaviorTypes = {}
-local hasBossGoals = false
 local hasKillGoals = false
 local definitions, data, grant = {}, nil, nil
-local countedZombieKeys, countedZombieOrder = {}, {}
-local countedZombieCursor, countedZombieCount = 1, 0
-local COUNTED_ZOMBIE_LIMIT = 512
-local KILLER_KEY = "NoticeBoardActivitiesKillPlayerKey"
-local COUNTED_KEY = "NoticeBoardActivitiesKillCounted"
+local countedLifeKeys, countedLifeOrder = {}, {}
+local countedLifeCursor, countedLifeCount, lifeSerial = 1, 0, 0
+local COUNTED_LIFE_LIMIT = 4096
+local KILLER_KEY = "MewrenActivityCampaignKillPlayerKey"
+local COUNTED_KEY = "MewrenActivityCampaignKillCounted"
+local LIFE_KEY = "MewrenActivityCampaignKillLife"
+local SPECIAL_KEY = "MewrenActivityCampaignKillSpecialType"
 
 local function validLabel(v)
     if type(v) == "string" then return v ~= "" and #v <= 240 end
@@ -26,6 +27,25 @@ local function validLabel(v)
 end
 local function itemId(v)
     return type(v) == "string" and #v <= 120 and v:match("^[%w_]+%.[%w_]+$") ~= nil
+end
+local function validSpecialType(v)
+    return type(v)=="string" and v~="" and #v<=80 and v:match("^[%w_.%-]+$")~=nil
+end
+local function validateSpecialFilter(goal,path,checkValue)
+    local forms=(goal.specialType~=nil and 1 or 0)+(goal.specialTypes~=nil and 1 or 0)
+    checkValue(forms==1,path,"exactly one of specialType/specialTypes required")
+    if goal.specialType~=nil then
+        checkValue(validSpecialType(goal.specialType),path..".specialType","invalid special type")
+        return
+    end
+    checkValue(type(goal.specialTypes)=="table" and #goal.specialTypes>=1 and #goal.specialTypes<=16,
+        path..".specialTypes","1..16 special types required")
+    local seen={}
+    for i,value in ipairs(goal.specialTypes) do
+        checkValue(validSpecialType(value) and not seen[value],path..".specialTypes["..i.."]",
+            "invalid or duplicate special type")
+        seen[value]=true
+    end
 end
 local function areaOK(a)
     if type(a) ~= "table" then return false end
@@ -87,6 +107,7 @@ function M.validate(list, validateRewards)
                     and validLabel(goal.label), gp, getText("IGUI_WinterHome0844_d209d4190d7a"))
                 goalIds[goal.id] = true
                 check(goal.type == "KILL_ZOMBIE" or goal.type == "KILL_BOSS_ZOMBIE"
+                    or goal.type == "KILL_SPECIAL_ZOMBIE"
                     or goal.type == "TURN_IN" or goal.type == "DAILY_GOALS" or B.types[goal.type], gp .. ".type", "unsupported goal")
                 check(C.integer(goal.personalTarget, 1, 10000000), gp .. ".personalTarget", "positive integer required")
                 if e.mode == "GLOBAL" then
@@ -97,8 +118,12 @@ function M.validate(list, validateRewards)
                     Daily.validate(goal,gp,check,C,B)
                 elseif B.types[goal.type] then
                     B.validate(goal,gp,check)
-                elseif goal.type == "KILL_ZOMBIE" or goal.type == "KILL_BOSS_ZOMBIE" then
+                elseif goal.type == "KILL_ZOMBIE" or goal.type == "KILL_BOSS_ZOMBIE"
+                    or goal.type == "KILL_SPECIAL_ZOMBIE" then
                     check(goal.area == nil or areaOK(goal.area), gp .. ".area", "invalid area")
+                    check(goal.excludeBoss==nil or type(goal.excludeBoss)=="boolean",gp..".excludeBoss","boolean required")
+                    check(goal.excludeSpecial==nil or type(goal.excludeSpecial)=="boolean",gp..".excludeSpecial","boolean required")
+                    if goal.type=="KILL_SPECIAL_ZOMBIE" then validateSpecialFilter(goal,gp,check) end
                 else
                     check(goal.area == nil or areaOK(goal.area), gp .. ".area", "invalid delivery area")
                     check(goal.submitMode == "CAP_PERSONAL" or goal.submitMode == "ALL",
@@ -143,7 +168,6 @@ end
 function M.configure(newDefinitions, savedData, grantFunction)
     definitions, data, grant = newDefinitions, savedData, grantFunction
     behaviorTypes={}
-    hasBossGoals=false
     hasKillGoals=false
     for _,e in pairs(definitions) do
         if e.enabled then for _,stage in ipairs(e.stages) do
@@ -152,11 +176,11 @@ function M.configure(newDefinitions, savedData, grantFunction)
                 if goal.type=="DAILY_GOALS" then
                     for _,requirement in ipairs(goal.requirements) do
                         if requirement.type=="PRIZE_WHEEL_SPIN" then B.indexInterest(behaviorTypes,requirement)
-                        else hasKillGoals=true;hasBossGoals=true end
+                        else hasKillGoals=true end
                     end
                 end
-                if goal.type == "KILL_BOSS_ZOMBIE" then hasBossGoals=true end
-                if goal.type == "KILL_ZOMBIE" or goal.type == "KILL_BOSS_ZOMBIE" then
+                if goal.type == "KILL_ZOMBIE" or goal.type == "KILL_BOSS_ZOMBIE"
+                    or goal.type == "KILL_SPECIAL_ZOMBIE" then
                     hasKillGoals=true
                 end
             end
@@ -428,56 +452,59 @@ local function onlinePlayerForAccount(account)
     end
     return nil
 end
-local function safeMethodValue(object, method)
-    if not object or not object[method] then return nil end
-    local ok,value=pcall(function() return object[method](object) end)
-    if ok then return value end
-end
-local function validZombieId(value)
-    local id=tonumber(value)
-    if not id or id<0 then return nil end
-    return tostring(math.floor(id))
-end
-local function zombieKey(zombie)
-    local id=validZombieId(safeMethodValue(zombie,"getOnlineID"))
-    if id then return "online:"..id end
-    id=validZombieId(safeMethodValue(zombie,"getObjectID"))
-    if id then return "object:"..id end
-    id=validZombieId(safeMethodValue(zombie,"getID"))
-    if id then return "id:"..id end
-    local hash=safeMethodValue(zombie,"hashCode")
-    if hash~=nil then return "hash:"..tostring(hash) end
-    local x=tonumber(safeMethodValue(zombie,"getX")) or 0
-    local y=tonumber(safeMethodValue(zombie,"getY")) or 0
-    local z=tonumber(safeMethodValue(zombie,"getZ")) or 0
-    return string.format("pos:%d:%d:%d",math.floor(x*10),math.floor(y*10),math.floor(z))
-end
 local function zombieModData(zombie)
     if not zombie or not zombie.getModData then return nil end
     local ok,value=pcall(function() return zombie:getModData() end)
     if ok and value then return value end
 end
-local function rememberCountedZombieKey(key)
-    if countedZombieCount<COUNTED_ZOMBIE_LIMIT then
-        countedZombieCount=countedZombieCount+1
-        countedZombieOrder[countedZombieCount]=key
+local function ensureLifeToken(modData)
+    local token=modData and modData[LIFE_KEY]
+    if type(token)=="string" and token~="" and #token<=160 then return token end
+    if not modData then return nil end
+    lifeSerial=lifeSerial+1
+    token=tostring(getTimestamp())..":"..tostring(lifeSerial)
+    modData[LIFE_KEY]=token
+    return token
+end
+local function rememberCountedLife(key)
+    if countedLifeCount<COUNTED_LIFE_LIMIT then
+        countedLifeCount=countedLifeCount+1
+        countedLifeOrder[countedLifeCount]=key
         return
     end
-    local old=countedZombieOrder[countedZombieCursor]
-    if old then countedZombieKeys[old]=nil end
-    countedZombieOrder[countedZombieCursor]=key
-    countedZombieCursor=countedZombieCursor%COUNTED_ZOMBIE_LIMIT+1
+    local old=countedLifeOrder[countedLifeCursor]
+    if old then countedLifeKeys[old]=nil end
+    countedLifeOrder[countedLifeCursor]=key
+    countedLifeCursor=countedLifeCursor%COUNTED_LIFE_LIMIT+1
 end
 local function zombieAlreadyCounted(zombie)
-    local key=zombieKey(zombie)
-    if countedZombieKeys[key] then return true end
-    countedZombieKeys[key]=true
-    rememberCountedZombieKey(key)
     local modData=zombieModData(zombie)
-    if not modData then return false end
-    if modData[COUNTED_KEY] then return true end
+    if not modData then return true end
+    local key=ensureLifeToken(modData)
+    if modData[COUNTED_KEY] or countedLifeKeys[key] then return true end
     modData[COUNTED_KEY]=true
+    countedLifeKeys[key]=true
+    rememberCountedLife(key)
     return false
+end
+local function specialTypeOf(zombie,modData)
+    local value=modData and modData[SPECIAL_KEY]
+    if validSpecialType(value) then return value end
+    value=Special.specialType(zombie)
+    if validSpecialType(value) and modData then modData[SPECIAL_KEY]=value end
+    return validSpecialType(value) and value or nil
+end
+
+-- A pooled native object starts a fresh life here. Attribution and dedup state
+-- must never survive into its next incarnation.
+function M.onZombieCreate(zombie)
+    local modData=zombieModData(zombie)
+    if not modData then return end
+    modData[KILLER_KEY]=nil
+    modData[COUNTED_KEY]=nil
+    modData[SPECIAL_KEY]=nil
+    modData[LIFE_KEY]=nil
+    ensureLifeToken(modData)
 end
 
 -- Match YeseMarket's multiplayer kill ownership: remember the last player
@@ -489,17 +516,22 @@ function M.onHitZombie(zombie, attacker)
     if not data or not hasKillGoals or not zombie or not kindOf(attacker,"IsoPlayer") then return end
     local account=accountOf(attacker)
     local modData=zombieModData(zombie)
-    if account and modData then modData[KILLER_KEY]=account end
+    if account and modData then
+        ensureLifeToken(modData)
+        modData[KILLER_KEY]=account
+        specialTypeOf(zombie,modData)
+    end
 end
 
--- The Boss Zombie applies its own weapon damage in OnWeaponHitCharacter.
--- Remember the same player marker at that native event as well, but count
--- only from OnZombieDead. Ordinary zombies retain their original hit path.
-function M.onBossWeaponHit(attacker, target)
-    if not data or not hasBossGoals or not kindOf(target,"IsoZombie")
-        or not kindOf(attacker,"IsoPlayer") or not Boss.isBoss(target) then return end
+-- Custom specials may apply or finish damage inside OnWeaponHitCharacter and
+-- may not emit OnHitZombie. Latch every valid player/zombie pair here; death is
+-- still the sole counting point, so observing both native events is harmless.
+function M.onWeaponHit(attacker, target)
+    if not data or not hasKillGoals or not kindOf(target,"IsoZombie")
+        or not kindOf(attacker,"IsoPlayer") then return end
     M.onHitZombie(target, attacker)
 end
+M.onBossWeaponHit=M.onWeaponHit -- compatibility for older integration code
 
 -- Match YeseMarket's multiplayer death path: only a death carrying a valid
 -- OnHitZombie player marker is attributed and counted.
@@ -518,7 +550,7 @@ function M.recordBehavior(player,kind,identifier,amount,now)
                 local contributed=false
                 for _,goal in ipairs(stage.goals) do
                     if goal.type=="DAILY_GOALS" then
-                        if addDaily(r,stage,goal,account,kind,false,now,amount) then changed,contributed=true,true end
+                        if addDaily(r,stage,goal,account,kind,nil,now,amount) then changed,contributed=true,true end
                     elseif B.matches(goal,kind,identifier,player) then
                         add(e,r,stage,goal,account,amount)
                         changed,contributed=true,true
@@ -535,11 +567,27 @@ function M.recordBehavior(player,kind,identifier,amount,now)
     return changed
 end
 
+local function requestedSpecial(goal,specialType)
+    if goal.type=="KILL_BOSS_ZOMBIE" then return specialType=="BossZombie" end
+    if goal.type~="KILL_SPECIAL_ZOMBIE" or not specialType then return false end
+    if goal.specialType~=nil then return specialType==goal.specialType end
+    for _,value in ipairs(goal.specialTypes or {}) do if value==specialType then return true end end
+    return false
+end
+local function killGoalMatches(goal,specialType)
+    if goal.type=="KILL_ZOMBIE" then
+        return not (goal.excludeSpecial and specialType~=nil)
+            and not (goal.excludeBoss and specialType=="BossZombie")
+    end
+    return requestedSpecial(goal,specialType)
+end
 local function recordAttributedDeath(account,zombie)
     if not data or not hasKillGoals or not account or not zombie then return end
     local x,y,z=positionOf(zombie)
     if not x then return end
-    local boss = hasBossGoals and Boss.isBoss(zombie)
+    local modData=zombieModData(zombie)
+    if not modData or zombieAlreadyCounted(zombie) then return end
+    local specialType=specialTypeOf(zombie,modData)
     local now=getTimestamp()
     for _,e in pairs(definitions) do
         if e.enabled and now>=e.startAt and now<e.endAt then
@@ -549,9 +597,9 @@ local function recordAttributedDeath(account,zombie)
             if stage and now>=at then
                 for _,goal in ipairs(stage.goals) do
                     if goal.type=="DAILY_GOALS" then
-                        addDaily(r,stage,goal,account,"KILL",boss,now,1)
+                        addDaily(r,stage,goal,account,"KILL",specialType,now,1)
                         updatePersonal(e,r,account,now,stage)
-                    elseif (goal.type=="KILL_ZOMBIE" or (goal.type=="KILL_BOSS_ZOMBIE" and boss))
+                    elseif killGoalMatches(goal,specialType)
                         and inside(goal.area,x,y,z) then
                         addDeath(r,stage,goal,account)
                         updatePersonal(e,r,account,now,stage)
@@ -566,9 +614,9 @@ end
 function M.onConfirmedKill(player,zombie)
     if not data or not hasKillGoals or not zombie then return end
     local account=accountOf(player)
-    if not account then return end
-    -- The market already checks the last hitter, verifies the online player,
-    -- and deduplicates the zombie before publishing the confirmed kill.
+    if not account or not onlinePlayerForAccount(account) then return end
+    -- Keep our own life-token dedup even when the market also deduplicates. It
+    -- makes a runtime feed-mode transition incapable of double counting.
     recordAttributedDeath(account,zombie)
 end
 
@@ -578,10 +626,6 @@ function M.onZombieDead(zombie)
     local account=modData and modData[KILLER_KEY] or nil
     if not account or not onlinePlayerForAccount(account) then
         if modData then modData[KILLER_KEY]=nil end
-        return
-    end
-    if zombieAlreadyCounted(zombie) then
-        modData[KILLER_KEY]=nil
         return
     end
     modData[KILLER_KEY]=nil
