@@ -4,10 +4,10 @@
 
 ## 直接下载（无需编译）
 
-- **[下载完整工坊包 v0.9.7（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-v0.9.7.zip)**：用于 Steam 创意工坊上传，包含整个整合模组。
+- **[下载最新完整工坊包（固定链接）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-latest.zip)**：用于 Steam 创意工坊上传，包含整个整合模组；每次发布都会更新此固定链接对应的内容。
 - **[下载完整项目（ZIP）](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/main.zip)**：包含源码、资源、维护工具和部署说明。
 
-下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-v0.9.7` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
+下载后在电脑上对 ZIP 选择“全部解压”。工坊包解压出的 `WinterHome-Core-workshop-latest` 文件夹内直接包含 `Contents`、`preview.png` 和 `workshop.txt`，选择这个文件夹上传工坊即可。完整项目中的相同上传目录是 `01_Workshop_Upload_Mewren_ActivityCenter/`。
 
 浏览器一般将 ZIP 保存到电脑的“下载”文件夹；按 `Ctrl+J` 可查看下载记录。若 GitHub 提示登录，请使用能够访问本仓库的账号。**安装时使用新的干净目录，整目录替换旧包，不能覆盖解压后残留旧 NPC 文件。** 游戏内表现仍待实服验收。
 
