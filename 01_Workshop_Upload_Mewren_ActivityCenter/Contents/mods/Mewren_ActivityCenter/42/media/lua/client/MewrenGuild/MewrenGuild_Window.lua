@@ -869,7 +869,11 @@ function W:renderHome(m,canvas)
     section(canvas,growth,getText('IGUI_WH_weekActivity'),'growth')
     local activity=tonumber(data().weeklyActivity) or 0
     local packs=Honor.packs or {}
-    local max=packs[3] and packs[3].threshold or 3000
+    if not packs[1] or not packs[2] or not packs[3] then
+        write(canvas,getText('IGUI_MewrenActivity_Loading'),growth.x+22,growth.y+47,'dim',18,growth.w-44)
+        return
+    end
+    local max=packs[3].threshold
     local compactGrowth=growth.h<230
     local ruleSize=compactGrowth and 16 or 18
     write(canvas,getText('IGUI_WH_activityRule'),growth.x+22,growth.y+47,'gold',ruleSize,growth.w-44)
@@ -882,7 +886,7 @@ function W:renderHome(m,canvas)
     bar(canvas,bx,ay+6,bw,activity/max,7)
     canvas:drawRectBorder(bx,ay+6,bw,7,.8,P.Action.r,P.Action.g,P.Action.b)
     for i=1,3 do
-        local threshold=packs[i] and packs[i].threshold or i*1000
+        local threshold=packs[i].threshold
         local tick=bx+bw*threshold/max
         fill(canvas,tick,ay+5,1,12,P.Action)
         write(canvas,number(threshold),tick,ay+23,'gold',15,72,'center')
@@ -892,7 +896,7 @@ function W:renderHome(m,canvas)
     divider(canvas,growth.x+18,ty-10,growth.w-36)
     local tw=(growth.w-36)/3
     for i=1,3 do
-        local pack=packs[i];local threshold=pack and pack.threshold or i*1000
+        local pack=packs[i];local threshold=pack.threshold
         local x=growth.x+18+(i-1)*tw
         if i>1 then fill(canvas,x,ty,1,74,P.BorderSoft,.65) end
         write(canvas,getText('IGUI_WH_tier'..i)..'  '..number(activity)..' / '..number(threshold),x+12,ty+3,'light',17,tw-125)

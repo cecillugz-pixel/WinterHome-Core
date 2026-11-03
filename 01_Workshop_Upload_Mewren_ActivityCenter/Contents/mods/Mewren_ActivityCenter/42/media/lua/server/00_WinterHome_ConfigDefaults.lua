@@ -31,6 +31,21 @@ function B.install()
    F.write(migration,J.encode({version=7}))
   end
  end
+ -- Migrate only the old default resource thresholds, preserving pack contents,
+ -- customized thresholds, currency rules and all existing weekly claim receipts.
+ local packMigration='WinterHome/guild-pack-thresholds-v2.json'
+ if not F.read(packMigration,false,true) then
+  local raw=F.read('WinterHome/config.json',false,true)
+  if raw then
+   local cfg=J.decode(raw);local packs=cfg.packs
+   if type(packs)=='table' and #packs==3 and packs[1].threshold==1000 and packs[2].threshold==2000 and packs[3].threshold==3000 then
+    F.write('WinterHome/migration-backups/guild-pack-thresholds-pre-v2.json',raw)
+    packs[2].threshold=2500;packs[3].threshold=5000
+    F.write('WinterHome/config.json',J.encode(cfg))
+   end
+   F.write(packMigration,J.encode({version=2}))
+  end
+ end
  local base='MewrenActivityCenter/tasks/daily/' 
  local raw=F.read(base..'config.json',false,true)
  local config=J.decode(raw)

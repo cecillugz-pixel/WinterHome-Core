@@ -307,7 +307,7 @@ at=W.ends(awardWeek+1);assert(next(Display.build(viewer).entries)==nil)
 print('PASS authoritative overhead protocol exposes exactly one equipped title and removes it at the next Beijing Monday')
 -- All three tiers use hot configuration and independent per-account receipts.
 local active=0
-cfg.packs={{threshold=1000,items={{type='Base.TestItem',count=2}}},{threshold=2000,items={{type='Base.TestItem',count=2}}},{threshold=3000,items={{type='Base.TestItem',count=2}}}}
+cfg.packs={{threshold=1000,items={{type='Base.TestItem',count=2}}},{threshold=2500,items={{type='Base.TestItem',count=2}}},{threshold=5000,items={{type='Base.TestItem',count=2}}}}
 MewrenGuildServer.weeklyActivity=function()return active end
 MewrenGuild.playerFaction=function(p)return not p.leftGuild end
 package.loaded['WinterHome/WH_Rewards']=nil;Rewards=require 'WinterHome/WH_Rewards'
@@ -317,8 +317,10 @@ function bundle:getInventory()return inv end
 active=999;assert(not Rewards.packs(bundle)[1].unlocked)
 active=1000;assert(Rewards.packs(bundle)[1].unlocked and not Rewards.packs(bundle)[2].unlocked)
 assert(Rewards.claimPack(bundle,1) and inv.count==2);assert(not Rewards.claimPack(bundle,1))
-active=2000;assert(Rewards.packs(bundle)[2].unlocked and not Rewards.packs(bundle)[3].unlocked)
-active=3000;assert(Rewards.packs(bundle)[3].unlocked)
+active=2499;assert(not Rewards.packs(bundle)[2].unlocked)
+active=2500;assert(Rewards.packs(bundle)[2].unlocked and not Rewards.packs(bundle)[3].unlocked)
+active=4999;assert(not Rewards.packs(bundle)[3].unlocked)
+active=5000;assert(Rewards.packs(bundle)[3].unlocked)
 inv.failAt=4;assert(not Rewards.claimPack(bundle,2));assert(Rewards.packs(bundle)[2].status=='pending')
 local beforeRetry=inv.count;assert(not Rewards.claimPack(bundle,2));assert(inv.count==beforeRetry)
 local pendingWeek=W.week();at=W.ends(pendingWeek);active=0

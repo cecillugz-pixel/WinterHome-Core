@@ -32,3 +32,18 @@ files['Titles/titles.json']=nil;files['WinterHome/titles.json']=customized
 B.install();assert(files['Titles/titles.json']==customized and files['WinterHome/titles.json']==customized)
 files['Titles/titles.json']='existing target sentinel';B.install();assert(files['Titles/titles.json']=='existing target sentinel')
 print('PASS title folder migration: legacy customization copied before defaults, original retained, existing Titles configuration never overwritten')
+
+local path='WinterHome/config.json'
+local progression=J.decode(files[path])
+assert(progression.packs[1].threshold==1000 and progression.packs[2].threshold==2500 and progression.packs[3].threshold==5000)
+progression.packs[2].threshold=2000;progression.packs[3].threshold=3000
+progression.packs[2].items={{type='Base.Plank',count=2}}
+files[path]=J.encode(progression);files['WinterHome/guild-pack-thresholds-v2.json']=nil
+files['WinterHome/packs_player_0.json']='existing weekly claim receipt'
+B.install();local migrated=J.decode(files[path])
+assert(migrated.packs[2].threshold==2500 and migrated.packs[3].threshold==5000 and migrated.packs[2].items[1].count==2)
+assert(files['WinterHome/packs_player_0.json']=='existing weekly claim receipt')
+local snapshot=files[path];B.install();assert(files[path]==snapshot)
+migrated.packs[2].threshold=2800;files[path]=J.encode(migrated);files['WinterHome/guild-pack-thresholds-v2.json']=nil
+B.install();assert(J.decode(files[path]).packs[2].threshold==2800)
+print('PASS resource thresholds: new defaults 1000/2500/5000, old defaults migrate once, contents and claims preserved, customized values retained')
