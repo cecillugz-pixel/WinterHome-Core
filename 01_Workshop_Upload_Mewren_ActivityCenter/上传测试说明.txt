@@ -1,5 +1,0 @@
-冬日之家 R12 完整工坊模组
-
-保留Workshop ID/Mod ID，服务端与客户端更新同版并完整重启。无需清档。
-公会周活跃配置单独提供，本模组不生成该配置。请另行手动安装到服务器 Zomboid/Lua/MewrenGuild/WeeklyActivity/config.json。
-详细说明见 Delivery/R12-分离配置说明.md。

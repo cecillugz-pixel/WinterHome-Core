@@ -1,8 +1,0 @@
-PASS original schema-2 descriptor preserves saved gender, hair and skin
-PASS authoritative service name and saved voice are retained
-PASS isolated model descriptor and clothing start clean without health or stain repair loops
-PASS building a display never edits persisted appearance data
-PASS legacy clothing format still produces a female human descriptor
-PASS each view owns its descriptor; no player descriptor is borrowed
-PASS missing clothing is a visible initialization failure rather than successful naked presentation
-PASS total=7 (descriptor API mocks; no asset/render acceptance)
