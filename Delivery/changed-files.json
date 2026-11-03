@@ -524,8 +524,8 @@
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Client.lua",
     "change": "modified",
-    "bytes": 6590,
-    "sha256": "6f74f3bf9e327d571363b710c4e7501fd3aafd935375b6bad9739098613ce183"
+    "bytes": 6602,
+    "sha256": "a6ffed481c494adbcc06196228d724e83d700366046c2f7141332d2a34cae0f0"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_NativeUI.lua",
@@ -600,6 +600,12 @@
     "sha256": "1d16eec1b450f2699e5ef2099f7c72b46f56ee01bc5a1724ae3a78ebfb3dc392"
   },
   {
+    "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
+    "change": "added",
+    "bytes": 41743,
+    "sha256": "90701127448602f27dec6bfeb4b6eeef4a51c0ea56224f841ab1fe71959f6b51"
+  },
+  {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Guild.lua",
     "change": "modified",
     "bytes": 5981,
@@ -650,8 +656,8 @@
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Rewards.lua",
     "change": "added",
-    "bytes": 5637,
-    "sha256": "313ae32962dd3fbf82e7033336e58c18b4a27d08fee82d506b54cd879770fa0c"
+    "bytes": 6104,
+    "sha256": "a7890b473a797c961d37892b15669fcc39a9acc8e61dc57934b89d4e15851760"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Store.lua",
@@ -678,10 +684,10 @@
     "sha256": "e6a4c78d518ddb861424ee18526363a2a3a1160aa1f625e28482321da3be1cd5"
   },
   {
-    "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Backend.lua",
+    "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild_Backend.lua",
     "change": "modified",
-    "bytes": 41668,
-    "sha256": "a808e3909964753968053582cc63bae0db74d147a92c719113a947cfd5adf794"
+    "bytes": 399,
+    "sha256": "77570203f4692b76498914c341faea9b8add9816b93d16e4a51724e010e6ab79"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard/MewrenLeaderboard_Shared.lua",
@@ -692,14 +698,14 @@
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
     "change": "modified",
-    "bytes": 269188,
-    "sha256": "382b2af7f8847cc41f0aa8bfb1bdb73e7052ac7a8b92b82b8717b3ea41eabfd5"
+    "bytes": 269275,
+    "sha256": "68329d7ae53ad6cbc73fff57ccd16c02064984e85fbceb87b2cf91fcd6ced7d6"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
     "change": "modified",
-    "bytes": 269337,
-    "sha256": "66d15895a41abc5bc00d7f5bbe9c84bbcaedd1b79bde43c906ad1b7db6c9a8f3"
+    "bytes": 269428,
+    "sha256": "25cee4682b19c02d8ffc7fe461f1f0284e486e882a108bbee3ed822dca270dfb"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHome/Honors/bronze_castle.png",
@@ -726,6 +732,12 @@
     "sha256": "6fd9b59748de64efd5ccb3fac0e7c97a58704d0529018888f0005813b0a602fc"
   },
   {
+    "path": "Delivery/R5-加载故障修复.md",
+    "change": "added",
+    "bytes": 1460,
+    "sha256": "5372c3ad027021f7f6c4e73d4ccde3501428e6015bf2e3c3a5fa8ed3f9eefba5"
+  },
+  {
     "path": "Delivery/Satou参考说明.md",
     "change": "added",
     "bytes": 679,
@@ -746,8 +758,8 @@
   {
     "path": "Delivery/build-info.json",
     "change": "added",
-    "bytes": 376,
-    "sha256": "53958b3005096939e5b5414935d9b55762b4d0483edb6a82b306382f01f1dd40"
+    "bytes": 379,
+    "sha256": "4526e5fa1035d197c10a4c415c41121acadb552985f0932576527691f8839b81"
   },
   {
     "path": "Delivery/changed-files.json",
@@ -768,14 +780,20 @@
   {
     "path": "Delivery/tests/contracts.lua",
     "change": "added",
-    "bytes": 20533,
-    "sha256": "04728227eaa2d8c2e050c2132ae1c1c1087c5e51e8b1fa0df2a75c0f49b32455"
+    "bytes": 21598,
+    "sha256": "0f2e18c5191dbbb26fd6eaa67b1b207687874a2346889c6cad89521d32d2aef4"
   },
   {
     "path": "Delivery/tests/guild_contract.lua",
     "change": "added",
     "bytes": 8264,
     "sha256": "9484fd05ff6d961a202cc5d7bc8334da8f759b9489bba280bce5294c76eac88a"
+  },
+  {
+    "path": "Delivery/tests/loading_contract.lua",
+    "change": "added",
+    "bytes": 1089,
+    "sha256": "4327d675cdda0e81c56f3369814aa4e87b74264e3aed25cc5a98024912666722"
   },
   {
     "path": "Delivery/tests/native_profile_contract.lua",
@@ -841,7 +859,7 @@
     "path": "Delivery/validation/contracts/syntax_current_run.lua",
     "change": "added",
     "bytes": 68590,
-    "sha256": "085c42e6717ec9e3dc38c00b7518df927d743efefc9d987563bd91e570805da5"
+    "sha256": "e456c0494661eab35a8e3bd900768a6181f66738db52c67d3e0d65828a3d06f6"
   },
   {
     "path": "Delivery/validation/guild_contract.log",
@@ -852,8 +870,14 @@
   {
     "path": "Delivery/validation/integration-audit.json",
     "change": "added",
-    "bytes": 281585,
-    "sha256": "5f66a628f8ecc19472012389497585619e2024d2facd123fb0a548a7cdd68707"
+    "bytes": 281994,
+    "sha256": "b838bda1260b7e50e463d4a4d9c68a9f91f753e001dd8d82c2cc3c61b799c752"
+  },
+  {
+    "path": "Delivery/validation/loading_contract.log",
+    "change": "added",
+    "bytes": 151,
+    "sha256": "9f43305ab052d1c002a5cadddeb475b0f5a069715674afdb8b698195fffb089f"
   },
   {
     "path": "Delivery/validation/native_profile_contract.log",
@@ -864,8 +888,8 @@
   {
     "path": "Delivery/validation/progression-contracts.log",
     "change": "added",
-    "bytes": 1992,
-    "sha256": "f631fc817f2bb6bfb47b1feead4147c165aee5137a3f2a5e8eafd021943a7bd0"
+    "bytes": 2138,
+    "sha256": "ab19020366b7613c8b3e20c1944269fe7c2b386ba998c8391733697feb19f3ba"
   },
   {
     "path": "Delivery/validation/progression_config_contract.log",
@@ -888,8 +912,8 @@
   {
     "path": "Delivery/validation/validation-summary.json",
     "change": "added",
-    "bytes": 523,
-    "sha256": "d0b5561d468ea1f689145d40a46d1be6429a1e1cce1438a1eaf76b4991cd4a77"
+    "bytes": 558,
+    "sha256": "f0268e5f3b0b71100d0bb7293ff77078bc7f7f1b2575fb12068d608e9e605d27"
   },
   {
     "path": "Delivery/交付说明.md",
@@ -1386,7 +1410,12 @@
   {
     "path": "上传测试说明.txt",
     "change": "added",
-    "bytes": 3666,
-    "sha256": "6beb45502cb554d77a7731e7f16cca95f599b28c56c38ae0a73346fc6c5f7167"
+    "bytes": 5127,
+    "sha256": "718dfea33d401e988e135c2ca48ad3048759a226504f91b18d2e66625c457e06"
+  },
+  {
+    "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Backend.lua",
+    "change": "moved_to_server",
+    "destination": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua"
   }
 ]

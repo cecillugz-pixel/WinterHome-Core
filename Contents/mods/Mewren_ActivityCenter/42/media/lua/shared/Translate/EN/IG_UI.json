@@ -3685,5 +3685,6 @@
   "IGUI_WH_result_storage_or_delivery_error": "Storage or delivery failed; contact an administrator",
   "IGUI_WH_result_partial_claim": "Some rewards were claimed; retry the rest or contact an administrator.",
   "IGUI_WH_reviewPending": "Review pending",
-  "IGUI_WH_badgeCount": "Awarded %1 times"
+  "IGUI_WH_badgeCount": "Awarded %1 times",
+  "IGUI_WH_result_guild_unavailable": "Guild service is not ready. Please retry shortly."
 }

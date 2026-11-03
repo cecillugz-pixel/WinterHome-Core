@@ -3685,5 +3685,6 @@
   "IGUI_WH_result_storage_or_delivery_error": "存档或发放失败，请联系管理员核账",
   "IGUI_WH_result_partial_claim": "部分奖励已领取，其余奖励暂未发放，请稍后重试或联系管理员核账。",
   "IGUI_WH_reviewPending": "待核账",
-  "IGUI_WH_badgeCount": "累计获得：%1 次"
+  "IGUI_WH_badgeCount": "累计获得：%1 次",
+  "IGUI_WH_result_guild_unavailable": "公会服务尚未就绪，请稍后重试。"
 }

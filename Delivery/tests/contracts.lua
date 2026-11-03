@@ -328,3 +328,16 @@ assert(receipts.pendingArchive[pendingWeek..':2'].status=='pending' and next(rec
 active=3000;inv.failAt=nil;assert(Rewards.claimPack(bundle,1))
 bundle.leftGuild=true;assert(not Rewards.claimPack(bundle,3))
 print('PASS all three configured pack thresholds, independent weekly tier locks, partial item-delivery failure locked without retry duplication, pending journal retained across Monday and ex-member rejection')
+-- Real reported failure: half-initialized guild registry and reply-time faults.
+local liveGuild=MewrenGuildServer;MewrenGuildServer={}
+local responseCode
+package.loaded['MewrenActivity/MAC_Transport'].reply=function(_,_,_,payload)responseCode=payload.code end
+local rewardCommand
+Events.OnClientCommand.Add=function(fn)rewardCommand=fn end
+package.loaded['WinterHome/WH_Rewards']=nil;Rewards=require 'WinterHome/WH_Rewards'
+local rows,why=Rewards.packs(bundle);assert(#rows==0 and why=='guild_unavailable')
+for i=1,100 do at=at+1;assert(pcall(rewardCommand,'WinterHomeProgress','status',bundle,{}));assert(responseCode=='guild_unavailable')end
+local originalHonor=W.honor;W.honor=function()error('injected reply ledger failure')end
+at=at+1;assert(pcall(rewardCommand,'WinterHomeProgress','status',bundle,{}));assert(responseCode=='storage_or_delivery_error')
+W.honor=originalHonor;MewrenGuildServer=liveGuild
+print('PASS reported half-initialized guild: 100 repeated status requests return unavailable without Lua exceptions; reply ledger failures are protected')

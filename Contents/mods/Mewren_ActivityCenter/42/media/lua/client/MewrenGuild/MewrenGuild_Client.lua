@@ -16,7 +16,7 @@ function C.send(command,args)
  else
   -- Single player uses exactly the same operations as multiplayer, in-process.
   if not (MewrenGuildServer and MewrenGuildServer.process) then
-   pcall(require,'MewrenGuild_Backend')
+   pcall(require,'MewrenGuild/MewrenGuild_Backend')
   end
   if MewrenGuildServer and MewrenGuildServer.process then
    local success,err=pcall(MewrenGuildServer.process,player,command,args or {})

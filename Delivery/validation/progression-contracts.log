@@ -16,3 +16,4 @@ PASS one-key claim partial configuration and later hot-configured currency: comp
 PASS dual-slot test data migrates to one equipped title while retaining every owned title and permanent badge count
 PASS authoritative overhead protocol exposes exactly one equipped title and removes it at the next Beijing Monday
 PASS all three configured pack thresholds, independent weekly tier locks, partial item-delivery failure locked without retry duplication, pending journal retained across Monday and ex-member rejection
+PASS reported half-initialized guild: 100 repeated status requests return unavailable without Lua exceptions; reply ledger failures are protected

@@ -13,7 +13,9 @@ local function rollover(id,receipts)
  receipts.week=W.week();receipts.claimed={};Store.save('packs_'..id,receipts)
 end
 function R.packs(player)
- local cfg=F.reload();local activity=MewrenGuildServer and MewrenGuildServer.weeklyActivity(player) or 0
+ local guild=MewrenGuildServer
+ if type(guild)~='table' or type(guild.weeklyActivity)~='function' then return {},'guild_unavailable' end
+ local cfg=F.reload();local activity=guild.weeklyActivity(player)
  local id=W.bind(player);local receipts=id and Store.load('packs_'..id,{week=W.week(),claimed={}})
  if receipts then rollover(id,receipts) end
  local rows={}
@@ -21,6 +23,7 @@ function R.packs(player)
  return rows
 end
 function R.claimPack(player,tier)
+ if type(MewrenGuildServer)~='table' or type(MewrenGuildServer.weeklyActivity)~='function' then return false,'guild_unavailable' end
  if type(tier)~='number' or tier%1~=0 or tier<1 or tier>3 then return false,'invalid_tier' end
  local id=W.bind(player);if not id then return false,'identity_pending' end
  if not MewrenGuild or not MewrenGuild.playerFaction(player) then return false,'no_guild' end
@@ -48,7 +51,12 @@ function R.claimPack(player,tier)
 end
 local T=require 'MewrenActivity/MAC_Transport'
 local function reply(player,ok,code,results)
- T.reply(player,'WinterHomeProgress','honor',{ok=ok,code=code,honor=W.honor(player),packs=R.packs(player),serverTime=getTimestamp(),results=results})
+ local safe,payload=pcall(function()
+  local packs,unavailable=R.packs(player)
+  return {ok=ok and not unavailable,code=unavailable or code,honor=W.honor(player),packs=packs,serverTime=getTimestamp(),results=results}
+ end)
+ if not safe then payload={ok=false,code='storage_or_delivery_error',packs={},serverTime=getTimestamp()} end
+ T.reply(player,'WinterHomeProgress','honor',payload)
 end
 function R.claimAll(player)
  local h=W.honor(player);if not h then return false,'identity_pending',{} end

@@ -14,5 +14,6 @@
   "ui_contract_exit_code": 0,
   "progression_config_contract_exit_code": 0,
   "native_profile_contract_exit_code": 0,
+  "loading_contract_exit_code": 0,
   "passed": true
 }

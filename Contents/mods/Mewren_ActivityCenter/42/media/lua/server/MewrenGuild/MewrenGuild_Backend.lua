@@ -3,7 +3,6 @@ require 'MewrenGuild_Shared'
 MewrenGuildServer=MewrenGuildServer or {}
 local S=MewrenGuildServer
 if S._booted then return end
-S._booted=true
 local G=MewrenGuild
 local W=require 'WinterHome/WH_Progress'
 require 'WinterHome/WH_Rewards'
@@ -823,3 +822,6 @@ end
 reloadShop(true)
 if Events.OnServerStarted then Events.OnServerStarted.Add(function()reloadShop(true)end) end
 print('[MewrenGuild] service initialized; native Faction + persistent ModData')
+
+-- Publish readiness only after every operation and handler is installed.
+S._booted=true
