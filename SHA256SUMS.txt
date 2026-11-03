@@ -1,0 +1,2 @@
+38a5419dd76db7c6591d680ff43155fee7cd482278273d931a30a5741710e197  WinterHome_Workshop_v0.9.7.zip
+2535ddd703d836ae336b67a3794e3b0db216dc20b9f75ded80d9fa212dc15e61  WinterHome_Integrated_v0.9.7.zip
