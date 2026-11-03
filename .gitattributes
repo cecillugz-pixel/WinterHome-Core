@@ -1,8 +1,0 @@
-# Preserve the original integrated mod's exact bytes on Windows and Linux.
-* -text
-*.png binary
-*.ogg binary
-*.wav binary
-*.glb binary
-*.pack binary
-*.jar binary
