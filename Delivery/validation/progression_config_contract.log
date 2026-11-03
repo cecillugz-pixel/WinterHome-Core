@@ -1,5 +1,6 @@
 [WinterHome] retaining last valid config: ...tyCenter/42/media/lua/shared/MewrenActivity/MAC_JSON.lua:9: JSON character 1: expected value
-[WinterHome] retaining last valid config: ...ivityCenter/42/media/lua/server/WinterHome/WH_Config.lua:32: invalid resource tier
-[WinterHome] retaining last valid config: ...ivityCenter/42/media/lua/server/WinterHome/WH_Config.lua:22: invalid reward rank
+[WinterHome] retaining last valid config: ...ivityCenter/42/media/lua/server/WinterHome/WH_Config.lua:35: invalid resource tier
+[WinterHome] retaining last valid config: ...ivityCenter/42/media/lua/server/WinterHome/WH_Config.lua:25: invalid reward rank
 [WinterHome] retaining last valid config: ...tyCenter/42/media/lua/shared/MewrenActivity/MAC_JSON.lua:9: JSON character 1: expected value
 PASS progression config: explicit missing currency fields, ranks 4-10, hot-updated pack thresholds/items, corrupt JSON/invalid ranks/thresholds retain last valid config across reload and reboot
+PASS separate titles.json hot reload detects name/property changes without requiring weekly reward config edits

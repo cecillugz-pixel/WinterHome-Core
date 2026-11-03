@@ -364,3 +364,20 @@ for rank=1,10 do
  assert(not Rewards.claimAll(user));assert(mewMoney==mewBefore+expected*2)
 end
 print('PASS approved ranks 1-10 in both personal boards pay Mew Coins 200/150/100/50; guild ranks 1-3 pay Winter Coins 500/400/300 independently; repeat claims do not pay twice')
+-- Existing ownership follows live title definitions without new acquisition rules.
+approved.titles=copy(require('WinterHome/WH_TitleDefinitions').defaults)
+local hotUser=player('76561198040000001','currency1')
+assert(W.equip(hotUser,'kills'))
+package.loaded['WinterHome/WH_Effects']=nil;local liveEffects=require 'WinterHome/WH_Effects'
+local winterBefore,mewBefore=money,mewMoney
+approved.titles.kills[1].name='测试称号';approved.titles.kills[1].bonus=.25;approved.titles.kills[1].color={r=.2,g=.3,b=.4}
+local hotHonor=W.honor(hotUser)
+assert(hotHonor.titles.kills.name=='测试称号' and liveEffects.forPlayer(hotUser).damage==.25)
+assert(W.publicHonor(hotUser).titles.kills.color.r==.2 and W.publicHonor(hotUser).titles.kills.color.a==1)
+approved.titles.kills[1].enabled=false
+assert(liveEffects.forPlayer(hotUser).damage==0 and not W.equip(hotUser,'kills'))
+assert(W.honor(hotUser).titles.kills.claimed)
+approved.titles.kills[1].enabled=true
+assert(liveEffects.forPlayer(hotUser).damage==.25)
+assert(not Rewards.claimAll(hotUser) and money==winterBefore and mewMoney==mewBefore)
+print('PASS live title name/color/bonus/enable changes affect existing equipped titles without changing ownership, expiry, acquisition rules or payment receipts')

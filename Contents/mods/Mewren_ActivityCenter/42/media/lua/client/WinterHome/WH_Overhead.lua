@@ -46,9 +46,10 @@ function Layer:render()
    local y=isoToScreenY(0,target:getX(),target:getY(),target:getZ())-((target.getOffsetY and target:getOffsetY() or 0)+128)/zoom
    local nameH=target.getUserNameHeight and target:getUserNameHeight() or height
    y=y-math.max(height,nameH)-height-8
-   local label=getText(title.labelKey)
+   local label=title.name or getText(title.labelKey)
+   local color=title.color or {r=.88,g=.74,b=.46}
    self:drawTextCentre(label,x+1,y+1,0,0,0,.95,font)
-   self:drawTextCentre(label,x,y,.88,.74,.46,1,font)
+   self:drawTextCentre(label,x,y,color.r,color.g,color.b,1,font)
   end
  end
 end

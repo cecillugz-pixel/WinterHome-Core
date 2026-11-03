@@ -480,10 +480,16 @@
     "sha256": "fd5c57791f2883b9545de8a263e85b3cb3ea5c259ab46bb06cce5f877195e3c1"
   },
   {
+    "path": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/WinterHome/titles.json",
+    "change": "added",
+    "bytes": 1790,
+    "sha256": "ade72628132097482264997f6c19990851f3ae8f67a10c9ed685d304887d6f59"
+  },
+  {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/manifest.json",
     "change": "added",
-    "bytes": 6225,
-    "sha256": "9ad26abaada581c1c82fdf894a4fe6e2a6aa51af13f1faf00a0b52cdb6efc6b4"
+    "bytes": 6255,
+    "sha256": "3918dcbf3d1c1dd92b433d10b51522ff3ee97f8ce90671f876475bdae54198ac"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_JournalStyle.lua",
@@ -500,8 +506,8 @@
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_Main.lua",
     "change": "modified",
-    "bytes": 17537,
-    "sha256": "43967dd78129d573b85b4067369cf4c97a41ca5408bd9353b122e4832b6eb65a"
+    "bytes": 17587,
+    "sha256": "4d5075201f50340209771e9b869cc3a7b8bf1f9bd79ce8dceb3694e030e2c53e"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_NativeUI.lua",
@@ -522,10 +528,16 @@
     "sha256": "adabffbec897552f2aa76e0025fe4deb0dc41b33113fa86677cadc3c6f616350"
   },
   {
+    "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_Theme.lua",
+    "change": "modified",
+    "bytes": 7198,
+    "sha256": "c50930fc3cf1a17bf4fb34049a524645e58b88accdb19f2acecfe371292628f5"
+  },
+  {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Client.lua",
     "change": "modified",
-    "bytes": 6600,
-    "sha256": "f116913be3c7a65ed105dbf7e6ed91812076a86cfaaf682a024ac8a967a5eb61"
+    "bytes": 6660,
+    "sha256": "280f7eaab073130969e59f8cd8017dd501416e5a8c2eea45ff0c8984c4754489"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_NativeUI.lua",
@@ -560,14 +572,14 @@
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua",
     "change": "added",
-    "bytes": 4139,
-    "sha256": "b8860d69bcd480bb8a63d89f4016e8bac94afa9efd103f814bf22148603629f0"
+    "bytes": 4448,
+    "sha256": "66f74fb5bf39fa87062982a859847f1e6a0ec583ca3567eee0d208df6f21a38f"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua",
     "change": "added",
-    "bytes": 2997,
-    "sha256": "d6172ba162718a7ecc839811e750b3388b8cd657221985331f2dbcc4caf4e64f"
+    "bytes": 3073,
+    "sha256": "c7d50e7e3acaed9facb4069588da6c9ea653c96531c1970c285b8c9997ef4d91"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/00_WinterHome_ConfigDefaults.lua",
@@ -626,26 +638,26 @@
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
     "change": "added",
-    "bytes": 2282,
-    "sha256": "7a61e5b3b2370113b6e51d86c2f63d17e1d9326cd2d284b3f464978d511c8b86"
+    "bytes": 3379,
+    "sha256": "d5f792bc66e6b5579cc5d635f792ffb38ccc6d2c5d6f557963ae3b1b55deceb4"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Display.lua",
     "change": "added",
-    "bytes": 1520,
-    "sha256": "de5d4e7b04ed0e570cf6e73d5f39b8fe7d155a57e0e40c4868a2799963e74cd7"
+    "bytes": 1601,
+    "sha256": "23822ba8b81d92007cfb40752bde215fe4d6479d3c142a32abebd19f145ebc13"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Effects.lua",
     "change": "added",
-    "bytes": 1924,
-    "sha256": "9beeed18a6ee16a86fce79de9ab688d1eff0dc5c2c6e11bbe1008309d3798ede"
+    "bytes": 1899,
+    "sha256": "448bba5dd0bd8a9ee30e0ca836c367d636ede86e013a82b1669755997a65698e"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
     "change": "added",
-    "bytes": 11482,
-    "sha256": "faefbed5b316e1258be746546d55b45acd11504a11046ca4576db693a66fe048"
+    "bytes": 12003,
+    "sha256": "2e0d14fe7977ef971ed94902d97bbaa32de985314f3defd552ddaaefcc85e860"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua",
@@ -698,14 +710,20 @@
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
     "change": "modified",
-    "bytes": 269248,
-    "sha256": "228006548a73d7906d7e35b81ca0120bc31e4d88b6e1fd10bc1d3daf4c79c0bb"
+    "bytes": 269221,
+    "sha256": "dad432735305b0a75af1095cd63040357e700758896dd9a50231dc928c02d348"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
     "change": "modified",
-    "bytes": 269408,
-    "sha256": "193b2330fbce4d76449f77f17a006ff6bc847c5227436be4ed6d1d51545d7aab"
+    "bytes": 269444,
+    "sha256": "96aefa8498b34b9951e89af1c451cfc525635585d9987e1a4ec68d3260b3c9f2"
+  },
+  {
+    "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHome/WH_TitleDefinitions.lua",
+    "change": "added",
+    "bytes": 845,
+    "sha256": "cb5f03a7bdd9f7dba2a9e01a69615ecf3f6ce970eb8af788fe9124fbf3214544"
   },
   {
     "path": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHome/Honors/bronze_castle.png",
@@ -750,6 +768,12 @@
     "sha256": "2ee4640ad44ac1de93f1c15545baef1b136a3d77124bd7e98f393142704896bd"
   },
   {
+    "path": "Delivery/R8-称号热更新.md",
+    "change": "added",
+    "bytes": 1522,
+    "sha256": "9458d91ee98bf6824a9aace6d42e2fb2a67b69101d4d2d80ec11c87f36af04fe"
+  },
+  {
     "path": "Delivery/Satou参考说明.md",
     "change": "added",
     "bytes": 679,
@@ -770,8 +794,8 @@
   {
     "path": "Delivery/build-info.json",
     "change": "added",
-    "bytes": 353,
-    "sha256": "fc9bccb45d5cea20e7126b6942852276e6d251f2f2f1edd949df0cc4d22cc870"
+    "bytes": 346,
+    "sha256": "36ecb2b3847279df03f7fb901a43ca1b784eb8f3048ea3a2466e3d078b028b9b"
   },
   {
     "path": "Delivery/changed-files.json",
@@ -792,8 +816,8 @@
   {
     "path": "Delivery/tests/contracts.lua",
     "change": "added",
-    "bytes": 23290,
-    "sha256": "5b8e77d567ec11c490f01f8ea4991a77cc602a7d741c6b11924f45c796141c0f"
+    "bytes": 24542,
+    "sha256": "975f2fa4cdd585bf6ed21a3ee82347007f22bc2f06fdf33588e7e43941a8861a"
   },
   {
     "path": "Delivery/tests/guild_contract.lua",
@@ -816,14 +840,14 @@
   {
     "path": "Delivery/tests/progression_config_contract.lua",
     "change": "added",
-    "bytes": 1666,
-    "sha256": "04d0f2b73fe017812bd66a9d86063987bbb20b8ccfa9a70eb7b70b8e0d6b23fb"
+    "bytes": 2374,
+    "sha256": "0fc1170eb18be3412ee9c37de588398afa77753b5aefd45a510de6b4c79381de"
   },
   {
     "path": "Delivery/tests/ui_contract.lua",
     "change": "added",
-    "bytes": 20197,
-    "sha256": "16a6cc43be2500f6954892fa10a75d72b09341a58a4404c5d888c7de0f64b20d"
+    "bytes": 20211,
+    "sha256": "35cd0b37396f440ec1c77e54aa70554c89f682dc762513268faaed92a5d3c5bf"
   },
   {
     "path": "Delivery/validation/bootstrap-contract.log",
@@ -859,19 +883,19 @@
     "path": "Delivery/validation/contracts/summary.json",
     "change": "added",
     "bytes": 618,
-    "sha256": "4da4d6c2cbbdb76ccf844d374316fc68b9699e55a7df026915332fd40091dcd4"
+    "sha256": "669e3d76b529d413e4bb03ffd3e0ab968d69143311a51f372bb1cdf21b242c85"
   },
   {
     "path": "Delivery/validation/contracts/syntax.log",
     "change": "added",
     "bytes": 22,
-    "sha256": "899a8305c9666fd79315edabeacfd757827140951443b10e7de7087055aafce2"
+    "sha256": "3debe4bc4e19e0b5c4ed76eff3b95af8ba78c160439b1fd3591ef25725db0cd1"
   },
   {
     "path": "Delivery/validation/contracts/syntax_current_run.lua",
     "change": "added",
-    "bytes": 68590,
-    "sha256": "e456c0494661eab35a8e3bd900768a6181f66738db52c67d3e0d65828a3d06f6"
+    "bytes": 68751,
+    "sha256": "8de172f508bc18d701a85bc6a2c10d4feef26c11a00acd0990c9d6ec3cd5ce3a"
   },
   {
     "path": "Delivery/validation/guild_contract.log",
@@ -882,8 +906,8 @@
   {
     "path": "Delivery/validation/integration-audit.json",
     "change": "added",
-    "bytes": 282322,
-    "sha256": "485244e0c8a1349d41e54099fb2c14dcf1c3b76aaf7e786b2d96515258cfe630"
+    "bytes": 282759,
+    "sha256": "cc53d808894b5d452acbe76dc29047c120d63e343e1d86516fcff37a694ef424"
   },
   {
     "path": "Delivery/validation/loading_contract.log",
@@ -900,14 +924,14 @@
   {
     "path": "Delivery/validation/progression-contracts.log",
     "change": "added",
-    "bytes": 2308,
-    "sha256": "3b0bb2a95bcdff1b0f2d7e1c5bced857dc565a6d58a8470a07170d40eb37ccc1"
+    "bytes": 2462,
+    "sha256": "97a87b108a02f6ed47e45581f744b559e130cc196bb3db4a903796dbb926dd94"
   },
   {
     "path": "Delivery/validation/progression_config_contract.log",
     "change": "added",
-    "bytes": 724,
-    "sha256": "f0f5565a4a3f3aac7579c07a9bffc4e048416509000ac3798f4d662ce7e6dd05"
+    "bytes": 836,
+    "sha256": "b5a0b3a04ac0368a77eb566bf539a621d811d5e1357d45127fe50ddee57bfa4d"
   },
   {
     "path": "Delivery/validation/supplied-config-contract.log",
@@ -925,7 +949,7 @@
     "path": "Delivery/validation/validation-summary.json",
     "change": "added",
     "bytes": 558,
-    "sha256": "f0268e5f3b0b71100d0bb7293ff77078bc7f7f1b2575fb12068d608e9e605d27"
+    "sha256": "946e067f24d74b72578c3088d6293be85db2019450437207c4b6ebfb232dca47"
   },
   {
     "path": "Delivery/交付说明.md",
@@ -1414,6 +1438,12 @@
     "sha256": "fd5c57791f2883b9545de8a263e85b3cb3ea5c259ab46bb06cce5f877195e3c1"
   },
   {
+    "path": "ServerConfig/WinterHome/titles.json",
+    "change": "added",
+    "bytes": 1790,
+    "sha256": "ade72628132097482264997f6c19990851f3ae8f67a10c9ed685d304887d6f59"
+  },
+  {
     "path": "ServerConfig/WinterHome/配置说明.txt",
     "change": "added",
     "bytes": 596,
@@ -1422,7 +1452,7 @@
   {
     "path": "上传测试说明.txt",
     "change": "added",
-    "bytes": 7257,
-    "sha256": "a2942332323d5e8205f298b99c0a9facc3f87a44ad82ca67767a7fb1dd6fd7a9"
+    "bytes": 8780,
+    "sha256": "c703defe484038d5efd3ab15ea0e7867d807fbac26768a5983c8a8a916a124cb"
   }
 ]

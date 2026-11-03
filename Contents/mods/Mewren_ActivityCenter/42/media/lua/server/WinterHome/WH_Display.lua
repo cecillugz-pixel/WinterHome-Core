@@ -19,10 +19,10 @@ function D.build(viewer)
   local h=W.honor(player);if not h then return end
   local lines={}
   local key=h.equipped.title;local title=key and h.titles[key]
-  if title and title.claimed and title.rank<=3 then lines[1]={labelKey='IGUI_WH_title_'..title.board..title.rank,expiresAt=title.expires} end
+  if title and title.claimed and title.rank<=3 and title.enabled~=false then lines[1]={labelKey='IGUI_WH_title_'..title.board..title.rank,expiresAt=title.expires,name=title.name,color=title.color} end
   if #lines>0 then entries[tostring(player:getOnlineID())]={lines=lines} end
  end
  if players then for i=0,players:size()-1 do add(players:get(i)) end else add(viewer) end
- return {session=D.session,sequence=D.sequence,serverTime=getTimestamp(),entries=entries}
+ return {session=D.session,sequence=D.sequence,serverTime=getTimestamp(),entries=entries,honor=W.honor(viewer)}
 end
 return D

@@ -79,6 +79,7 @@
     "MewrenActivityCenter/tasks/daily/texts/daily_turnin_small_sheet.CN.txt",
     "MewrenActivityCenter/tasks/daily/texts/daily_turnin_tree_branch.CN.txt",
     "MewrenActivityCenter/tasks/daily/texts/daily_turnin_tuna.CN.txt",
-    "WinterHome/config.json"
+    "WinterHome/config.json",
+    "WinterHome/titles.json"
   ]
 }

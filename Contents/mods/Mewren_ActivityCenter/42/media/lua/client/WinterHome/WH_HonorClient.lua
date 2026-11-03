@@ -12,7 +12,7 @@ function H.serverNow()
  return H.serverTime and H.serverTime+math.max(0,(getTimestampMs()-H.receivedAt)/1000) or getTimestamp()
 end
 function H.available(t)
- return t and t.rank<=3 and t.claimed and t.expires>H.serverNow()
+ return t and t.enabled~=false and t.rank<=3 and t.claimed and t.expires>H.serverNow()
 end
 function H.equipped(h)
  h=h or H.honor
@@ -20,6 +20,7 @@ function H.equipped(h)
  local title=key and h.titles and h.titles[key]
  if H.available(title) then return title,key end
 end
+function H.titleName(t)return t.name or getText('IGUI_WH_title_'..t.board..t.rank)end
 function H.titleMenu(button)
  local menu=ISContextMenu.get(0,button:getAbsoluteX(),button:getAbsoluteY()+button:getHeight())
  local keys={}
@@ -27,7 +28,7 @@ function H.titleMenu(button)
  table.sort(keys)
  for _,key in ipairs(keys) do
   local t=H.honor.titles[key]
-  local option=menu:addOption(getText('IGUI_WH_title_'..t.board..t.rank),nil,function()H.send('equip',{key=key})end)
+  local option=menu:addOption(H.titleName(t),nil,function()H.send('equip',{key=key})end)
   option.notAvailable=H.honor.equipped.title==key
  end
  if #keys==0 then local o=menu:addOption(getText('IGUI_WH_noOwnedTitles'),nil,nil);o.notAvailable=true end
@@ -43,7 +44,10 @@ function H.receive(module,command,args)
  if type(args)~='table' then return end
  if module=='WinterHomeProgress' and command=='displays' then
   if H.displays and H.displays.session==args.session and args.sequence<=H.displays.sequence then return end
-  H.displays=args;H.displaysAt=getTimestampMs();return
+  H.displays=args;H.displaysAt=getTimestampMs()
+  if args.honor and (not H.honor.revision or not args.honor.revision or args.honor.revision>=H.honor.revision) then H.honor=args.honor end
+  if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
+  return
  end
  if module=='WinterHomeProgress' and command=='honor' or module=='MewrenServerLeaderboard' and command=='snapshot' then
   local h=args.honor

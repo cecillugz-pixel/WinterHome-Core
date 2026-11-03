@@ -1,6 +1,7 @@
 local F=require 'MewrenActivity/Tasks/MAT_Config'
 local J=require 'MewrenActivity/Tasks/MAT_JSON'
 local Store=require 'WinterHome/WH_Store'
+local Titles=require 'WinterHome/WH_TitleDefinitions'
 local S={current={weeklyRewards={kills={},survival={},guild={}},packs={}}}
 local backup=Store.load('config_valid',{})
 if backup.config then S.current=backup.config end
@@ -13,7 +14,9 @@ function S.reload(force)
  local ok,candidate,signature=pcall(function()
   local raw=F.read('WinterHome/config.json',false,true)
   if not raw then return nil end
-  if backup.signature==raw then S.error=nil;return nil end
+  local titleRaw=F.read('WinterHome/titles.json',false,true)
+  local signature=raw..'\n'..(titleRaw or '')
+  if backup.signature==signature then S.error=nil;return nil end
   local cfg=J.decode(raw)
   assert(cfg.schemaVersion==1 and type(cfg.weeklyRewards)=='table' and type(cfg.packs)=='table','invalid progression config')
   for _,board in ipairs({'kills','survival','guild'}) do
@@ -35,7 +38,20 @@ function S.reload(force)
     assert(type(item.type)=='string' and item.type:match('^[%w_]+%.[%w_]+$') and integer(item.count,1,100),'invalid resource item')
    end
   end
-  return cfg,raw
+  local titleDocument=titleRaw and J.decode(titleRaw)
+  if titleDocument then assert(titleDocument.schemaVersion==1,'invalid title schema') end
+  cfg.titles=titleDocument and titleDocument.titles or Titles.defaults
+  assert(type(cfg.titles)=='table','invalid title definitions')
+  for _,board in ipairs({'kills','survival','guild'}) do
+   local rows=cfg.titles[board];assert(type(rows)=='table' and #rows==3,'three titles per board required')
+   for _,t in ipairs(rows) do
+    assert(type(t.name)=='string' and #t.name>0 and #t.name<=96 and not t.name:find('[%c<>]'),'invalid title name')
+    assert(type(t.enabled)=='boolean' and type(t.bonus)=='number' and t.bonus>=0 and t.bonus<=1,'invalid title properties')
+    assert(type(t.color)=='table','invalid title color')
+    for _,channel in ipairs({'r','g','b'}) do local v=t.color[channel];assert(type(v)=='number' and v>=0 and v<=1,'invalid title color') end
+   end
+  end
+  return cfg,signature
  end)
  if ok and candidate then backup.config=candidate;backup.signature=signature;Store.save('config_valid',backup);S.current=candidate;S.error=nil
  elseif not ok then S.error=tostring(candidate);print('[WinterHome] retaining last valid config: '..S.error) end

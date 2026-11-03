@@ -2,14 +2,15 @@ if isClient and isClient() then return end
 local W=require 'WinterHome/WH_Progress'
 local E={}
 WinterHomeTitleEffects=E
-local values={kills={0.10,0.07,0.05},survival={0.10,0.07,0.05},guild={0.05,0.04,0.03}}
+
 function E.forPlayer(player)
  local result={damage=0,endurance=0,xp=0}
  local h=W.honor(player);if not h then return result end
  for _,key in pairs(h.equipped or {}) do
   local title=h.titles[key]
   if title and title.claimed and title.expires>getTimestamp() then
-   local bonus=values[title.board] and values[title.board][title.rank] or 0
+   local definition=W.titleDefinition(title.board,title.rank)
+   local bonus=definition and definition.enabled and definition.bonus or 0
    local field=({kills='damage',survival='endurance',guild='xp'})[title.board]
    if field then result[field]=bonus end
   end

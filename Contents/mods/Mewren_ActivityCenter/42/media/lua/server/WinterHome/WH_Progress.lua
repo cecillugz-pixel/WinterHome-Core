@@ -164,11 +164,18 @@ function W.snapshot(player)
  end
  return boards,id and W.honor(player) or nil
 end
+function W.titleDefinition(board,rank)
+ local cfg=require('WinterHome/WH_Config').reload()
+ return require('WinterHome/WH_TitleDefinitions').get(cfg.titles,board,rank)
+end
 function W.honorForId(id)
  if not id then return nil end
  local h=C.copy(honors(id))
  h.revision=h.seq;h.applied=nil;h.seq=nil;h.offlineApplied=nil
- for key,t in pairs(h.titles) do if t.expires<=now() then h.titles[key]=nil end end
+ for key,t in pairs(h.titles) do
+  if t.expires<=now() then h.titles[key]=nil
+  else local d=W.titleDefinition(t.board,t.rank);if d then t.name=d.name;t.color=C.copy(d.color);t.color.a=1;t.enabled=d.enabled;t.bonus=d.bonus end end
+ end
  local key=h.equipped.title
  if key and not h.titles[key] then h.equipped={} end
  return h
@@ -179,7 +186,7 @@ function W.publicHonorForId(id)
  local out={badges=h.badges,equipped={},titles={}}
  local key=h.equipped.title;local t=key and h.titles[key]
  if t and t.claimed and t.rank<=3 then
-  out.equipped.title=key;out.titles[key]={board=t.board,rank=t.rank,claimed=true,expires=t.expires}
+  out.equipped.title=key;out.titles[key]={board=t.board,rank=t.rank,claimed=true,expires=t.expires,name=t.name,color=t.color,enabled=t.enabled,bonus=t.bonus}
  end
  return out
 end
@@ -191,6 +198,8 @@ function W.equip(player,key,category)
  if key=='' then return false,'invalid_request' end
  local t=h.titles[key]
  if not t or not t.claimed or t.rank>3 or t.expires<=now() then return false,'title_unavailable' end
+ local definition=W.titleDefinition(t.board,t.rank)
+ if not definition or not definition.enabled then return false,'title_unavailable' end
  h.equipped={title=key};Store.save('honor_'..id,h);return true,'equipped'
 end
 -- Unconfigured currency remains explicit and blocks payment; no invented amount.
