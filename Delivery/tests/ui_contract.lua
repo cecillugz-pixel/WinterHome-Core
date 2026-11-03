@@ -83,6 +83,7 @@ T.border=T.rect;T.panel=T.rect;T.frame=T.rect
 function T.button(b,label)b.mcpLabel=label end
 function T.header()end;function T.closeButton()end
 package.loaded['MewrenCharacterPanel/MCP_Theme']=T
+package.loaded['MewrenCharacterPanel/MCP_NativeUI']={hideTooltip=function()end,showTooltip=function()end}
 local MCP=require 'MewrenCharacterPanel/MCP_Core'
 local P={skills=function()return {},207 end,traits=function()return {}end,profession=function()return 'Veteran' end}
 package.loaded['MewrenCharacterPanel/MCP_Profile']=P
@@ -108,11 +109,13 @@ for _,size in ipairs({{1920,1080},{1366,768},{1024,720}})do
  win:prerender();win.profilePane:prerender()
  local seen={};local lastBadgeY=0
  for _,draw in ipairs(win.profilePane.draws)do
-  if draw.kind=='texture' then seen[draw.path]=draw.w;lastBadgeY=math.max(lastBadgeY,draw.y+draw.h+55)end
+  if draw.kind=='texture' then seen[draw.path]=draw.w;lastBadgeY=math.max(lastBadgeY,draw.y+draw.h+28)end
  end
  local count,diameter=0
  for _,d in pairs(seen)do count=count+1;assert(not diameter or diameter==d);diameter=d end
- assert(count==3 and lastBadgeY<=math.max(win.profilePane.height,708),'medals must fit the scrollable content')
+ assert(count==3 and lastBadgeY<=math.max(win.profilePane.height,664),'medals must fit the scrollable content')
+ local forbidden={[getText('IGUI_WH_characterName')]=true,[getText('IGUI_WinterHome0844_26594e5a6385')]=true,[getText('IGUI_WinterHome0844_16b7568de479')]=true,[getText('IGUI_WinterHome0844_3dc7ac2ded05')]=true,[getText('IGUI_WH_personalTop3')]=true,[getText('IGUI_WH_personalTop10')]=true,[getText('IGUI_WH_guildTop3')]=true}
+ for _,draw in ipairs(win.profilePane.draws)do if draw.kind=='text' then assert(not forbidden[draw.text],'removed profile row or medal caption still rendered')end end
  assert(win.titleSelect.enable and win.titleSelect.mcpLabel:find('击杀榜冠军',1,true))
  H.titleMenu(win.titleSelect);assert(#menu.options==2,'only claimed, active top-three titles appear')
  win.readOnly=true;win.viewPlayer=subject;win:selectPageById('overview');win.profilePane:prerender();assert(not win.titleSelect.enable)

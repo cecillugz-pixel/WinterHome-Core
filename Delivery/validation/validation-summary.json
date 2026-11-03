@@ -1,6 +1,6 @@
 {
   "version": "0.9.7",
-  "lua_files": 436,
+  "lua_files": 437,
   "json_files": 83,
   "xml_files": 1,
   "bridge_sha256": "c3591272adccfa75cae7d59be37b365bfa3d31a60eed3a38962bbc6bb80a6799",
@@ -13,5 +13,6 @@
   "guild_contract_exit_code": 0,
   "ui_contract_exit_code": 0,
   "progression_config_contract_exit_code": 0,
+  "native_profile_contract_exit_code": 0,
   "passed": true
 }

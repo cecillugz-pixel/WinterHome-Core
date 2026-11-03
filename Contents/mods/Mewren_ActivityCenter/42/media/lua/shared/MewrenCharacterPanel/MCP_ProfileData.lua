@@ -75,7 +75,7 @@ function D.capture(player)
         for i=0,perks:size()-1 do
             local perk=perks:get(i)
             if perk and perk:getParent() and perk:getParent()~=Perks.None then
-                data.skills[tostring(perk:getId())]={level=D.call(player,"getPerkLevel",perk) or 0,xp=D.call(xp,"getXP",perk) or 0,boost=D.call(xp,"getPerkBoost",perk) or 0}
+                data.skills[tostring(D.call(perk,"getId") or perk)]={level=D.call(player,"getPerkLevel",perk) or 0,xp=D.call(xp,"getXP",perk) or 0,boost=D.call(xp,"getPerkBoost",D.call(perk,"getType") or perk) or 0,multiplier=D.call(xp,"getMultiplier",D.call(perk,"getType") or perk) or 0}
             end
         end
     end
@@ -169,10 +169,11 @@ function D.preview(data)
     end
     local subject={_mcpProfile=data,previewDescriptor=descriptor}
     function subject:getUsername() return data.username end
-    function subject:getPerkLevel(perk) local row=data.skills[tostring(perk:getId())];return row and row.level or 0 end
+    function subject:getPerkLevel(perk) local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.level or 0 end
     function subject:getXp() return {
- getXP=function(_,perk)local row=data.skills[tostring(perk:getId())];return row and row.xp or 0 end,
- getPerkBoost=function(_,perk)local row=data.skills[tostring(perk:getId())];return row and row.boost or 0 end} end
+ getXP=function(_,perk)local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.xp or 0 end,
+ getPerkBoost=function(_,perk)local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.boost or 0 end,
+ getMultiplier=function(_,perk)local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.multiplier or 0 end} end
     function subject:getDescriptor() return {getForename=function()return data.characterName or '' end,getSurname=function()return '' end,getCharacterProfession=function() return D.resolve(CharacterProfession,data.profession) end} end
     function subject:getCharacterTraits() return {getKnownTraits=function() return D.list(traits) end} end
     function subject:hasTrait() return true end

@@ -3621,7 +3621,7 @@
   "IGUI_WH_weeklySurvival": "Weekly survival",
   "IGUI_WH_weeklyGuild": "Weekly guild reputation",
   "IGUI_WH_reroll": "Reroll unfinished tasks (once daily)",
-  "IGUI_WH_honor": "Honors and rewards",
+  "IGUI_WH_honor": "Honors",
   "IGUI_WH_characterName": "Character name",
   "IGUI_WH_badges": "Badges: top 3 / top 10 / guild top 3",
   "IGUI_WH_personal": "Personal title",
@@ -3684,5 +3684,6 @@
   "IGUI_WH_result_market_unavailable": "Currency service unavailable or wallet full",
   "IGUI_WH_result_storage_or_delivery_error": "Storage or delivery failed; contact an administrator",
   "IGUI_WH_result_partial_claim": "Some rewards were claimed; retry the rest or contact an administrator.",
-  "IGUI_WH_reviewPending": "Review pending"
+  "IGUI_WH_reviewPending": "Review pending",
+  "IGUI_WH_badgeCount": "Awarded %1 times"
 }

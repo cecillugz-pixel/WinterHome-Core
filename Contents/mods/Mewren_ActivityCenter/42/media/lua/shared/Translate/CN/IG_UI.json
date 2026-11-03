@@ -3621,7 +3621,7 @@
   "IGUI_WH_weeklySurvival": "个人生存榜",
   "IGUI_WH_weeklyGuild": "公会声望榜",
   "IGUI_WH_reroll": "重抽未完成任务（每日一次）",
-  "IGUI_WH_honor": "荣誉与周奖励",
+  "IGUI_WH_honor": "荣誉",
   "IGUI_WH_characterName": "人物姓名",
   "IGUI_WH_badges": "徽章：个人前三/前十/公会前三",
   "IGUI_WH_personal": "个人称号",
@@ -3684,5 +3684,6 @@
   "IGUI_WH_result_market_unavailable": "货币服务不可用或账户容量不足",
   "IGUI_WH_result_storage_or_delivery_error": "存档或发放失败，请联系管理员核账",
   "IGUI_WH_result_partial_claim": "部分奖励已领取，其余奖励暂未发放，请稍后重试或联系管理员核账。",
-  "IGUI_WH_reviewPending": "待核账"
+  "IGUI_WH_reviewPending": "待核账",
+  "IGUI_WH_badgeCount": "累计获得：%1 次"
 }
