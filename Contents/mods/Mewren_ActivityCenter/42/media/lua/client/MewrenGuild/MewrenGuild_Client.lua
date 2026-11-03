@@ -128,7 +128,7 @@ Events.AddXP.Add(function(character,perk,amount)
  local key=honor and honor.equipped and honor.equipped.title
  local title=key and honor.titles and honor.titles[key]
  if title and title.board=='guild' and title.claimed and title.expires>(WinterHomeHonorClient and WinterHomeHonorClient.serverNow() or getTimestamp()) then
-  bonus=bonus+(({2,1,0.5})[title.rank] or 0)
+  bonus=bonus+(({5,4,3})[title.rank] or 0)
  end
  if bonus<=0 then return end
  local ok,xp=pcall(function() return character:getXp() end)

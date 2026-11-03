@@ -3,7 +3,7 @@
   "preserved_count": 1224,
   "modified_count": 42,
   "removed_count": 566,
-  "added_count": 221,
+  "added_count": 222,
   "unexpected_changes": [],
   "modified": [
     "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/00_MewrenBanditClient.lua",
@@ -726,6 +726,7 @@
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R4-个人面板修订.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R5-加载故障修复.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R6-控件修订.md",
+    "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R7-奖励与称号.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/Satou参考说明.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/UI_FINAL_SPEC.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/acceptance.md",

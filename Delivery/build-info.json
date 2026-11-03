@@ -1,5 +1,5 @@
 {
-  "delivery": "R6-profile-daily-controls",
+  "delivery": "R7-approved-rewards-titles",
   "version": "0.9.7",
   "base_commit": "22496ee811a07a18c68bb8fbd199b41ba858ac6f",
   "native_game_tested": false,
@@ -11,7 +11,6 @@
   ],
   "title_slots": 1,
   "missing_live_configuration": [
-    "weeklyRewards amounts",
     "resource pack items"
   ]
 }

@@ -2,7 +2,7 @@ if isClient and isClient() then return end
 local W=require 'WinterHome/WH_Progress'
 local E={}
 WinterHomeTitleEffects=E
-local values={kills={0.02,0.015,0.01},survival={0.02,0.015,0.01},guild={0.02,0.01,0.005}}
+local values={kills={0.10,0.07,0.05},survival={0.10,0.07,0.05},guild={0.05,0.04,0.03}}
 function E.forPlayer(player)
  local result={damage=0,endurance=0,xp=0}
  local h=W.honor(player);if not h then return result end

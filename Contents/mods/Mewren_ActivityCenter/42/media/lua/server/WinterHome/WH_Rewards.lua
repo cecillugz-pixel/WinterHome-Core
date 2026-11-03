@@ -65,11 +65,11 @@ function R.claimAll(player)
  end
  table.sort(keys)
  local results,success,failed,unconfigured={},false,false,false
- local cfg=F.reload().weeklyRewards
+ local config=F.reload();local cfg=config.weeklyRewards
  for _,key in ipairs(keys) do
   local t=h.titles[key];local amount=cfg[t.board] and cfg[t.board][tostring(t.rank)]
   if amount==false then amount=nil end
-  local safe,ok,code=pcall(W.claim,player,key,amount)
+  local safe,ok,code=pcall(W.claim,player,key,amount,config.weeklyCurrencies and config.weeklyCurrencies[t.board])
   results[#results+1]={board=t.board,rank=t.rank,ok=safe and ok==true,code=safe and code or 'storage_or_delivery_error'}
   success=success or (safe and ok==true)
   failed=failed or not(safe and ok==true);unconfigured=unconfigured or code=='currency_unconfigured'
@@ -98,7 +98,7 @@ local function command(module,cmd,player,args)
    local rewards=F.reload().weeklyRewards
    local amount=t and rewards[t.board] and rewards[t.board][tostring(t.rank)]
    if amount==false then amount=nil end
-   return W.claim(player,args.key,amount)
+   return W.claim(player,args.key,amount,F.reload().weeklyCurrencies and F.reload().weeklyCurrencies[t.board])
   end
   return false,'invalid_request'
  end)

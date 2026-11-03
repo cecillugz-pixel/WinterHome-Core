@@ -214,8 +214,8 @@ function instanceof(object,kind)return object and object.kind==kind end
 q.kind='IsoPlayer'
 local zombie={kind='IsoZombie',health=10,getHealth=function(z)return z.health end,setHealth=function(z,n)z.health=n end}
 local Effects=require 'WinterHome/WH_Effects'
-assert(Effects.forPlayer(q).damage==0.02)
-Effects.onWeaponHit(q,zombie,nil,nil,10);assert(math.abs(zombie.health-9.8)<0.0000001)
+assert(Effects.forPlayer(q).damage==0.10)
+Effects.onWeaponHit(q,zombie,nil,nil,10);assert(math.abs(zombie.health-9.0)<0.0000001)
 local human={kind='IsoPlayer',health=10,getHealth=zombie.getHealth,setHealth=zombie.setHealth}
 Effects.onWeaponHit(q,human,nil,nil,10);assert(human.health==10)
 assert(not W.equip(q,''));assert(not W.equip(q,titleKey,'personal'))
@@ -224,8 +224,8 @@ assert(W.claim(q,survivalKey,0));assert(W.equip(q,survivalKey))
 CharacterStat={ENDURANCE='endurance'}
 local stats={value=0.5,get=function(s)return s.value end,set=function(s,_,value)s.value=value end}
 function q:getStats()return stats end
-Effects.sampleEndurance(q);stats.value=0.6;Effects.sampleEndurance(q);assert(math.abs(stats.value-0.602)<0.0000001)
-Effects.sampleEndurance(q);assert(math.abs(stats.value-0.602)<0.0000001)
+Effects.sampleEndurance(q);stats.value=0.6;Effects.sampleEndurance(q);assert(math.abs(stats.value-0.610)<0.0000001)
+Effects.sampleEndurance(q);assert(math.abs(stats.value-0.610)<0.0000001)
 at=W.ends(startWeek+1);assert(Effects.forPlayer(q).endurance==0)
 print('PASS equipped percentage damage only against zombies, endurance recovery without feedback, expiry stops effects')
 -- Review is admin-only, requires fresh receipt sequence and records audit intent.
@@ -341,3 +341,26 @@ local originalHonor=W.honor;W.honor=function()error('injected reply ledger failu
 at=at+1;assert(pcall(rewardCommand,'WinterHomeProgress','status',bundle,{}));assert(responseCode=='storage_or_delivery_error')
 W.honor=originalHonor;MewrenGuildServer=liveGuild
 print('PASS reported half-initialized guild: 100 repeated status requests return unavailable without Lua exceptions; reply ledger failures are protected')
+-- Final operator amounts and two distinct existing currencies.
+local cf=assert(io.open(root..'/01_Workshop_Upload_Mewren_ActivityCenter/ServerConfig/WinterHome/config.json'))
+local approved=JSON.decode(cf:read('*a'));cf:close()
+package.loaded['WinterHome/WH_Config']={reload=function()return approved end}
+package.loaded['WinterHome/WH_Rewards']=nil;Rewards=require 'WinterHome/WH_Rewards'
+local mewMoney=0
+YeseMarketServer.MAX_ACCOUNT_BALANCE=1000000000
+YeseMarketServer.GetMewCoins=function()return mewMoney end
+YeseMarketServer.AddMewCoins=function(_,amount,reason)assert(reason:find('WinterHome weekly',1,true));mewMoney=mewMoney+amount;return true,mewMoney end
+for rank=1,10 do
+ local user=player('765611980400000'..string.format('%02d',rank),'currency'..rank)
+ local ledger=require('WinterHome/WH_Store').load('honor_'..user.steam,{badges={},titles={},equipped={},applied={},equipmentVersion=2})
+ ledger.titles={kills={board='kills',rank=rank,claimed=false,expires=at+10000},survival={board='survival',rank=rank,claimed=false,expires=at+10000}}
+ if rank<=3 then ledger.titles.guild={board='guild',rank=rank,claimed=false,expires=at+10000}end
+ require('WinterHome/WH_Store').save('honor_'..user.steam,ledger)
+ local winterBefore,mewBefore=money,mewMoney
+ assert(Rewards.claimAll(user))
+ local expected=({200,150,100})[rank] or 50
+ assert(mewMoney==mewBefore+expected*2)
+ assert(money==winterBefore+(({500,400,300})[rank] or 0))
+ assert(not Rewards.claimAll(user));assert(mewMoney==mewBefore+expected*2)
+end
+print('PASS approved ranks 1-10 in both personal boards pay Mew Coins 200/150/100/50; guild ranks 1-3 pay Winter Coins 500/400/300 independently; repeat claims do not pay twice')

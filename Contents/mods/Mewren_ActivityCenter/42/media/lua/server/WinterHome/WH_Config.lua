@@ -23,6 +23,9 @@ function S.reload(force)
     assert(amount==false or integer(amount,0,100000000),'invalid currency amount')
    end
   end
+  if cfg.weeklyCurrencies then
+   for _,board in ipairs({'kills','survival','guild'}) do assert(cfg.weeklyCurrencies[board]=='YeseMarket' or cfg.weeklyCurrencies[board]=='MewCoins','invalid weekly currency') end
+  end
   assert(#cfg.packs==3,'three resource tiers required')
   local previous=0
   for _,pack in ipairs(cfg.packs) do

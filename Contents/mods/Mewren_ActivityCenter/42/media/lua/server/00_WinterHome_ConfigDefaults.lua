@@ -14,7 +14,19 @@ function B.install()
    F.write(path,content)
   end
  end
- local base='MewrenActivityCenter/tasks/daily/'
+ local migration='WinterHome/weekly-rewards-r7.json'
+ if not F.read(migration,false,true) then
+  local raw=F.read('WinterHome/config.json',false,true)
+  if raw then
+   local cfg=J.decode(raw)
+   local bundled=J.decode(assert(F.read('media/WinterHomeDefaults/WinterHome/config.json',true)))
+   F.write('WinterHome/migration-backups/weekly-rewards-pre-r7.json',raw)
+   cfg.weeklyRewards=bundled.weeklyRewards;cfg.weeklyCurrencies=bundled.weeklyCurrencies
+   F.write('WinterHome/config.json',J.encode(cfg))
+   F.write(migration,J.encode({version=7}))
+  end
+ end
+ local base='MewrenActivityCenter/tasks/daily/' 
  local raw=F.read(base..'config.json',false,true)
  local config=J.decode(raw)
  local changed=config.daily.taskCount~=7 or config.daily.maxRewardClaims~=3

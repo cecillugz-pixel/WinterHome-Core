@@ -195,7 +195,7 @@ function W.equip(player,key,category)
 end
 -- Unconfigured currency remains explicit and blocks payment; no invented amount.
 -- Ambiguous external payments are locked for operator reconciliation.
-function W.claim(player,key,amount)
+function W.claim(player,key,amount,currency)
  local id=W.bind(player);if not id then return false,'identity_pending' end
  if type(key)~='string' then return false,'invalid_request' end
  local h=honors(id);local t=h.titles[key]
@@ -205,11 +205,20 @@ function W.claim(player,key,amount)
  if amount==nil then t.claimed=true;t.currencyUnconfigured=true;Store.save('honor_'..id,h);return true,'currency_unconfigured' end
  if type(amount)~='number' or amount<0 or amount~=math.floor(amount) then return false,'reward_unconfigured' end
  local m=YeseMarketServer
- if amount>0 and (not m or not m.PlayerData or not m.AddCoins or not m.CoinRoom or m.CoinRoom(player)<amount) then return false,'market_unavailable' end
+ currency=currency or 'YeseMarket'
+ if currency~='YeseMarket' and currency~='MewCoins' then return false,'reward_unconfigured' end
+ local mew=currency=='MewCoins'
+ local function balance()return mew and m.GetMewCoins(player) or m.PlayerData(player).coins end
  if amount>0 then
-  t.pending={before=m.PlayerData(player).coins,amount=amount};Store.save('honor_'..id,h)
-  pcall(m.AddCoins,player,amount)
-  if m.PlayerData(player).coins~=t.pending.before+amount then return false,'review_required' end
+  if not m then return false,'market_unavailable' end
+  if mew then
+   if type(m.GetMewCoins)~='function' or type(m.AddMewCoins)~='function' or type(m.MAX_ACCOUNT_BALANCE)~='number' then return false,'market_unavailable' end
+   if m.MAX_ACCOUNT_BALANCE-balance()<amount then return false,'market_unavailable' end
+  elseif not m.PlayerData or not m.AddCoins or not m.CoinRoom or m.CoinRoom(player)<amount then return false,'market_unavailable' end
+  t.pending={before=balance(),amount=amount,currency=currency};Store.save('honor_'..id,h)
+  if mew then pcall(m.AddMewCoins,player,amount,'WinterHome weekly '..key,'weekly-settlement')
+  else pcall(m.AddCoins,player,amount) end
+  if balance()~=t.pending.before+amount then return false,'review_required' end
  end
  t.claimed=true;t.currencyUnconfigured=nil;t.pending=nil;Store.save('honor_'..id,h)
  if m and m.SendPlayerState then m.SendPlayerState(player) end

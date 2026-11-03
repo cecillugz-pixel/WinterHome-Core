@@ -2,33 +2,33 @@
   "schemaVersion": 1,
   "weeklyRewards": {
     "kills": {
-      "1": false,
-      "2": false,
-      "3": false,
-      "4": false,
-      "5": false,
-      "6": false,
-      "7": false,
-      "8": false,
-      "9": false,
-      "10": false
+      "1": 200,
+      "2": 150,
+      "3": 100,
+      "4": 50,
+      "5": 50,
+      "6": 50,
+      "7": 50,
+      "8": 50,
+      "9": 50,
+      "10": 50
     },
     "survival": {
-      "1": false,
-      "2": false,
-      "3": false,
-      "4": false,
-      "5": false,
-      "6": false,
-      "7": false,
-      "8": false,
-      "9": false,
-      "10": false
+      "1": 200,
+      "2": 150,
+      "3": 100,
+      "4": 50,
+      "5": 50,
+      "6": 50,
+      "7": 50,
+      "8": 50,
+      "9": 50,
+      "10": 50
     },
     "guild": {
-      "1": false,
-      "2": false,
-      "3": false
+      "1": 500,
+      "2": 400,
+      "3": 300
     }
   },
   "packs": [
@@ -44,5 +44,10 @@
       "threshold": 3000,
       "items": []
     }
-  ]
+  ],
+  "weeklyCurrencies": {
+    "kills": "MewCoins",
+    "survival": "MewCoins",
+    "guild": "YeseMarket"
+  }
 }
