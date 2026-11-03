@@ -76,7 +76,7 @@ package.loaded['MewrenActivity/MAC_Transport']={send=function(_,module,cmd,args)
 local H=require 'WinterHome/WH_HonorClient'
 H.serverTime=at;H.receivedAt=at*1000
 H.honor={revision=1,badges={personalTop3=5,personalTop10=10,guildTop3=3},titles={a={board='kills',rank=1,claimed=true,expires=at+1000},b={board='survival',rank=2,claimed=true,expires=at+1000},c={board='kills',rank=4,claimed=true,expires=at+1000},d={board='guild',rank=1,claimed=false,expires=at+1000}},equipped={title='a'}}
-H.packs={{threshold=1000,items={},configured=false,unlocked=false},{threshold=2000,items={},configured=false,unlocked=false},{threshold=3000,items={},configured=false,unlocked=false}}
+H.packs={{threshold=1000,items={},configured=false,unlocked=false},{threshold=2500,items={},configured=false,unlocked=false},{threshold=5000,items={},configured=false,unlocked=false}}
 local c={r=.7,g=.6,b=.4,a=1};local colors=setmetatable({},{__index=function()return c end})
 local T={colors=colors,measure=function(s,_,size)return width(s,size or 18)end,fit=function(s)return tostring(s)end,wrap=function(s)return {s}end}
 function T.write(ui,s,x,y,...)ui:drawText(s,x,y)end

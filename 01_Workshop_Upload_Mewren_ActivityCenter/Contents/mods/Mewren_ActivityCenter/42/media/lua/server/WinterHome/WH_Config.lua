@@ -2,9 +2,14 @@ local F=require 'MewrenActivity/Tasks/MAT_Config'
 local J=require 'MewrenActivity/Tasks/MAT_JSON'
 local Store=require 'WinterHome/WH_Store'
 local Titles=require 'WinterHome/WH_TitleDefinitions'
+local PACK_FILE='MewrenGuild/WeeklyActivity/config.json'
 local S={current={weeklyRewards={kills={},survival={},guild={}},packs={}}}
 local backup=Store.load('config_valid',{})
-if backup.config then S.current=backup.config end
+if backup.config then
+ S.current=backup.config
+ -- Never resurrect old bundled pack defaults from an earlier config cache.
+ if backup.packSource~=PACK_FILE then S.current.packs={} end
+end
 local last=-100
 local function integer(n,lo,hi)return type(n)=='number' and n==math.floor(n) and n>=lo and n<=hi end
 function S.reload(force)
@@ -15,10 +20,11 @@ function S.reload(force)
   local raw=F.read('WinterHome/config.json',false,true)
   if not raw then return nil end
   local titleRaw=F.read('Titles/titles.json',false,true)
-  local signature=raw..'\n'..(titleRaw or '')
+  local packRaw=F.read(PACK_FILE,false,true)
+  local signature='separate-weekly-activity-v1\n'..raw..'\n'..(titleRaw or '')..'\n'..(packRaw or '')
   if backup.signature==signature then S.error=nil;return nil end
   local cfg=J.decode(raw)
-  assert(cfg.schemaVersion==1 and type(cfg.weeklyRewards)=='table' and type(cfg.packs)=='table','invalid progression config')
+  assert(cfg.schemaVersion==1 and type(cfg.weeklyRewards)=='table','invalid progression config')
   for _,board in ipairs({'kills','survival','guild'}) do
    assert(type(cfg.weeklyRewards[board])=='table','missing weekly currency configuration')
    for rank,amount in pairs(cfg.weeklyRewards[board]) do
@@ -29,7 +35,14 @@ function S.reload(force)
   if cfg.weeklyCurrencies then
    for _,board in ipairs({'kills','survival','guild'}) do assert(cfg.weeklyCurrencies[board]=='YeseMarket' or cfg.weeklyCurrencies[board]=='MewCoins','invalid weekly currency') end
   end
-  assert(#cfg.packs==3,'three resource tiers required')
+  -- Missing external file disables resource rewards; do not create a file,
+  -- import legacy packs, or invent thresholds/items. Other features stay live.
+  cfg.packs={}
+  if packRaw then
+   local document=J.decode(packRaw)
+   assert(document.schemaVersion==1 and type(document.packs)=='table' and #document.packs==3,'three resource tiers required')
+   cfg.packs=document.packs
+  end
   local previous=0
   for _,pack in ipairs(cfg.packs) do
    assert(integer(pack.threshold,1,100000000) and pack.threshold>previous and type(pack.items)=='table','invalid resource tier')
@@ -53,7 +66,7 @@ function S.reload(force)
   end
   return cfg,signature
  end)
- if ok and candidate then backup.config=candidate;backup.signature=signature;Store.save('config_valid',backup);S.current=candidate;S.error=nil
+ if ok and candidate then backup.config=candidate;backup.signature=signature;backup.packSource=PACK_FILE;Store.save('config_valid',backup);S.current=candidate;S.error=nil
  elseif not ok then S.error=tostring(candidate);print('[WinterHome] retaining last valid config: '..S.error) end
  return S.current
 end

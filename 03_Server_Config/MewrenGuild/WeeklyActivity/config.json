@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "packs": [
+    {
+      "threshold": 1000,
+      "items": [
+        {
+          "type": "Base.M9A4_cat",
+          "count": 1
+        },
+        {
+          "type": "Base.9mmClip",
+          "count": 1
+        },
+        {
+          "type": "Base.Bullets9mmBox",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "threshold": 2500,
+      "items": [
+        {
+          "type": "Base.mp5_cat",
+          "count": 1
+        },
+        {
+          "type": "Base.9mmClip25",
+          "count": 1
+        },
+        {
+          "type": "Base.Bullets9mmBox",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "threshold": 5000,
+      "items": [
+        {
+          "type": "Base.HK416_cat",
+          "count": 1
+        },
+        {
+          "type": "Base.556Clip",
+          "count": 1
+        },
+        {
+          "type": "Base.556Box",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

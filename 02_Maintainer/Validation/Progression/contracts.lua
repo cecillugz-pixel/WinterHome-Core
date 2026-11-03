@@ -322,7 +322,7 @@ active=2500;assert(Rewards.packs(bundle)[2].unlocked and not Rewards.packs(bundl
 active=4999;assert(not Rewards.packs(bundle)[3].unlocked)
 active=5000;assert(Rewards.packs(bundle)[3].unlocked)
 -- Validate the actual shipped firearm reward configuration through real claims.
-local configFile=assert(io.open(root..'/01_Workshop_Upload_Mewren_ActivityCenter/ServerConfig/WinterHome/config.json'))
+local configFile=assert(io.open(root..'/03_Server_Config/MewrenGuild/WeeklyActivity/config.json'))
 local configured=JSON.decode(configFile:read('*a'));configFile:close()
 local priorPacks=cfg.packs;cfg.packs=configured.packs
 local gunUser=player('76561198030000002','gunrewards')

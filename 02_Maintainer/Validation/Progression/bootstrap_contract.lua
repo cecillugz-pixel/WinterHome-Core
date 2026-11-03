@@ -33,27 +33,15 @@ B.install();assert(files['Titles/titles.json']==customized and files['WinterHome
 files['Titles/titles.json']='existing target sentinel';B.install();assert(files['Titles/titles.json']=='existing target sentinel')
 print('PASS title folder migration: legacy customization copied before defaults, original retained, existing Titles configuration never overwritten')
 
-local path='WinterHome/config.json'
-local progression=J.decode(files[path])
-assert(progression.packs[1].threshold==1000 and progression.packs[2].threshold==2500 and progression.packs[3].threshold==5000)
-progression.packs[2].threshold=2000;progression.packs[3].threshold=3000
-progression.packs[2].items={{type='Base.Plank',count=2}}
-files[path]=J.encode(progression);files['WinterHome/guild-pack-thresholds-v2.json']=nil
+local path='MewrenGuild/WeeklyActivity/config.json'
+assert(files[path]==nil,'mod must not auto-create guild weekly activity config')
+assert(J.decode(files['WinterHome/config.json']).packs==nil,'weekly currency defaults must not bundle resource rewards')
+files[path]='operator supplied config sentinel'
 files['WinterHome/packs_player_0.json']='existing weekly claim receipt'
-B.install();local migrated=J.decode(files[path])
-assert(migrated.packs[2].threshold==2500 and migrated.packs[3].threshold==5000 and migrated.packs[2].items[1].count==2)
+B.install()
+assert(files[path]=='operator supplied config sentinel')
 assert(files['WinterHome/packs_player_0.json']=='existing weekly claim receipt')
-local snapshot=files[path];B.install();assert(files[path]==snapshot)
-migrated.packs[2].threshold=2800;files[path]=J.encode(migrated);files['WinterHome/guild-pack-thresholds-v2.json']=nil
-B.install();assert(J.decode(files[path]).packs[2].threshold==2800)
-print('PASS resource thresholds: new defaults 1000/2500/5000, old defaults migrate once, contents and claims preserved, customized values retained')
-
-local legacy=J.decode(files[path]);legacy.packs[1].items={};legacy.packs[3].items={}
-files[path]=J.encode(legacy);files['WinterHome/guild-pack-firearms-v1.json']=nil
-B.install();local armed=J.decode(files[path])
-assert(armed.packs[1].items[1].type=='Base.M9A4_cat' and armed.packs[1].items[3].count==2)
-assert(armed.packs[2].items[1].type=='Base.Plank' and armed.packs[2].threshold==2800)
-assert(armed.packs[3].items[1].type=='Base.HK416_cat' and armed.packs[3].items[3].type=='Base.556Box')
-assert(files['WinterHome/packs_player_0.json']=='existing weekly claim receipt')
-local before=files[path];B.install();assert(files[path]==before)
-print('PASS firearm pack migration: fill empty tiers only, preserve customized rewards/thresholds and claims, repeat startup is idempotent')
+for path in pairs(files) do
+ assert(not path:find('guild%-pack%-thresholds') and not path:find('guild%-pack%-firearms'),'removed pack migrations must not run')
+end
+print('PASS manual-only guild weekly configuration: no generated file, no embedded resource defaults, no legacy pack migration, operator config and claim receipts untouched')

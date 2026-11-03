@@ -1,0 +1,15 @@
+公会周活跃独立配置（配合R12及后续核心模组）
+
+将包内MewrenGuild/WeeklyActivity子目录合并到服务器Zomboid/Lua/MewrenGuild下。
+最终文件路径：Zomboid/Lua/MewrenGuild/WeeklyActivity/config.json
+不要覆盖MewrenGuild整个目录，也不要放入创意工坊Contents。
+配置只放服务器。首次部署R12后完整重启；之后编辑此JSON约15秒热更新。
+未安装时奖励不可领取，模组不会自动生成此文件。
+
+1000：M9A4手枪1把＋匹配弹匣1个＋9mm弹药2盒。
+2500：MP5冲锋枪1把＋匹配弹匣1个＋9mm弹药2盒。
+5000：HK416步枪1把＋匹配弹匣1个＋5.56弹药2盒。
+各档每成员每周一次，累计解锁；修改配置不重置已领取状态。
+
+枪械依赖ModernFirearmsSystem；需服务端与客户端另行安装完整枪械模组。
+本包不含枪械素材或枪械运行代码。

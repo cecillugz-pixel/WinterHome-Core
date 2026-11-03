@@ -610,7 +610,7 @@ function W:visibleChildren()
         local pack=Honor.packs[i]
         local claimable=pack and pack.unlocked and pack.configured and not pack.claimed and not Honor.packPending
         button:setEnable(claimable==true);button.accent=claimable==true
-        button:setTitle(getText(pack and pack.status=='pending' and 'IGUI_WH_reviewPending' or pack and pack.claimed and 'IGUI_WH_packClaimed' or pack and pack.unlocked and not pack.configured and 'IGUI_WH_rewardUnconfigured' or pack and pack.unlocked and 'IGUI_WH_claim' or 'IGUI_WH_tierLocked'))
+        button:setTitle(getText(not pack and 'IGUI_WH_rewardUnconfigured' or pack and pack.status=='pending' and 'IGUI_WH_reviewPending' or pack and pack.claimed and 'IGUI_WH_packClaimed' or pack and pack.unlocked and not pack.configured and 'IGUI_WH_rewardUnconfigured' or pack and pack.unlocked and 'IGUI_WH_claim' or 'IGUI_WH_tierLocked'))
         button.tooltip=getText('IGUI_WH_packLimit')
     end
     self.homePane:setVisible(self.view=='home' and m~=nil)
@@ -870,7 +870,7 @@ function W:renderHome(m,canvas)
     local activity=tonumber(data().weeklyActivity) or 0
     local packs=Honor.packs or {}
     if not packs[1] or not packs[2] or not packs[3] then
-        write(canvas,getText('IGUI_MewrenActivity_Loading'),growth.x+22,growth.y+47,'dim',18,growth.w-44)
+        write(canvas,getText('IGUI_WH_rewardUnconfigured'),growth.x+22,growth.y+47,'dim',18,growth.w-44)
         return
     end
     local max=packs[3].threshold

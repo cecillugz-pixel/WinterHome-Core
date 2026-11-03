@@ -1,5 +1,5 @@
 {
-  "delivery": "R11-earned-badges-only",
+  "delivery": "R12-separated-guild-weekly-config",
   "version": "0.9.7",
   "merged_main": "c78f6cb24bab4184696c7bc7004d72f75e5b25a6",
   "native_game_tested": false,
@@ -10,8 +10,10 @@
     "traits"
   ],
   "title_slots": 1,
-  "missing_live_configuration": [
-    "resource pack items"
+  "missing_live_configuration": [],
+  "includes_admin_title_removal": true,
+  "manual_config_files": [
+    "MewrenGuild/WeeklyActivity/config.json"
   ],
-  "includes_admin_title_removal": true
+  "guild_weekly_config_generated": false
 }

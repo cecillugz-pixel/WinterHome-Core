@@ -485,8 +485,8 @@
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/WinterHome/config.json",
       "status": "added",
-      "bytes": 765,
-      "sha256": "fd5c57791f2883b9545de8a263e85b3cb3ea5c259ab46bb06cce5f877195e3c1"
+      "bytes": 580,
+      "sha256": "4fbe0c4e8f5d8b8114c59358451b59550133d898fc6f4d19e9ce1e5186e956e4"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/manifest.json",
@@ -557,8 +557,8 @@
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Window.lua",
       "status": "modified",
-      "bytes": 67176,
-      "sha256": "8f7e124fc7b51fa1003d11b364f84c5374c1bcf70c56aa228f97260aad35cafa"
+      "bytes": 67343,
+      "sha256": "59adc6eabd572b61df48bffd2c6dfad78bc224539d76317c2fb03c3361db8d82"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Client.lua",
@@ -671,8 +671,8 @@
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
       "status": "added",
-      "bytes": 3375,
-      "sha256": "64aa90bdb5be88968c9ee6ec83a8206e3dee772b49ea262e468c1b3c378ba8c4"
+      "bytes": 3999,
+      "sha256": "4f4770c12833efd2a34e6d8d4156c0e78953e102e36b666c993da0d5b85916cc"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Display.lua",
@@ -793,6 +793,12 @@
       "sha256": "4b8b3ba3239d86017f2cff1ad204e1c4a49fd5afe0bb79a08ca534308962a430"
     },
     {
+      "path": "Delivery/R12-分离配置说明.md",
+      "status": "added",
+      "bytes": 2832,
+      "sha256": "053a43fd7ff0a620d80616cce568e44704f55eb9004dd3b4430836c29f136ceb"
+    },
+    {
       "path": "Delivery/R4-个人面板修订.md",
       "status": "added",
       "bytes": 2498,
@@ -849,8 +855,8 @@
     {
       "path": "Delivery/build-info.json",
       "status": "added",
-      "bytes": 389,
-      "sha256": "71fe995528855c6969679077fd284782915e5392153c41ed39b318454dfa5d22"
+      "bytes": 490,
+      "sha256": "bfe350c97e10cae81b207702594ae0861265877e664be6f2a8404318720c5779"
     },
     {
       "path": "Delivery/changed-files.json",
@@ -865,8 +871,8 @@
     {
       "path": "Delivery/tests/bootstrap_contract.lua",
       "status": "added",
-      "bytes": 2433,
-      "sha256": "244458e9fc208cc5ebd7f41f4a1e88fb99ae87f877bbc0b5f8d78ff7441c6cc6"
+      "bytes": 3297,
+      "sha256": "36a98b6b065eb3915982b936e8a1d6d26d3c2b878ceb9e485ac0312a2946c65d"
     },
     {
       "path": "Delivery/tests/config_contract.lua",
@@ -877,8 +883,8 @@
     {
       "path": "Delivery/tests/contracts.lua",
       "status": "added",
-      "bytes": 24542,
-      "sha256": "975f2fa4cdd585bf6ed21a3ee82347007f22bc2f06fdf33588e7e43941a8861a"
+      "bytes": 26329,
+      "sha256": "ec3ae4806fef9af2a41addb3f9fd41d18c5a10255a950662b9e9158a4653ffa4"
     },
     {
       "path": "Delivery/tests/guild_contract.lua",
@@ -901,14 +907,14 @@
     {
       "path": "Delivery/tests/progression_config_contract.lua",
       "status": "added",
-      "bytes": 2366,
-      "sha256": "6e00fb82341e25f0ccbc978f9bd72930f2379a6331d7fe5fe54554e8a7928ba3"
+      "bytes": 3531,
+      "sha256": "dc127940d9852eff3bfe09a10364a7e80bfe7d233d175e721de5d9086bbd20c0"
     },
     {
       "path": "Delivery/tests/ui_contract.lua",
       "status": "added",
       "bytes": 22535,
-      "sha256": "d932a5ce38c2f409913a218504313b5e5d5c57db5e5f69e7d1e317c09f6a3c02"
+      "sha256": "3303e10d3f2ac34ff7038e859570b4f2468bec30ad61f415258ef8861c78229e"
     },
     {
       "path": "Delivery/validation/admin_titles_contract.log",
@@ -919,8 +925,8 @@
     {
       "path": "Delivery/validation/bootstrap-contract.log",
       "status": "added",
-      "bytes": 296,
-      "sha256": "9bff762036f51adf94429434267fd414dcf299bbccb93b9c8158517cd60f4e11"
+      "bytes": 462,
+      "sha256": "0685cd4f0aea1b798b8da0a11015f4c11a4935abb40363614d069a29c9ad0c97"
     },
     {
       "path": "Delivery/validation/contracts/appearance.log",
@@ -979,8 +985,8 @@
     {
       "path": "Delivery/validation/integration-audit.json",
       "status": "added",
-      "bytes": 283189,
-      "sha256": "d3989f2afd115ae1280d1082d361bb403b891fd08c42cda101e3fe07ad5a55e9"
+      "bytes": 283272,
+      "sha256": "30a6bd0620364a82d15e44bd9c8b7c7083b5fdb15644e2216dddd324d039f60e"
     },
     {
       "path": "Delivery/validation/loading_contract.log",
@@ -997,14 +1003,14 @@
     {
       "path": "Delivery/validation/progression-contracts.log",
       "status": "added",
-      "bytes": 2462,
-      "sha256": "97a87b108a02f6ed47e45581f744b559e130cc196bb3db4a903796dbb926dd94"
+      "bytes": 2623,
+      "sha256": "70b3c1ba528b32cfc9b80b22f239a3115575f6870ac58418f0184778377e337e"
     },
     {
       "path": "Delivery/validation/progression_config_contract.log",
       "status": "added",
-      "bytes": 836,
-      "sha256": "b5a0b3a04ac0368a77eb566bf539a621d811d5e1357d45127fe50ddee57bfa4d"
+      "bytes": 1041,
+      "sha256": "faae2149ed8e6ad74d6de4ebcd42600a1f01e1ce56230af7f82ac6b4a2af7e37"
     },
     {
       "path": "Delivery/validation/supplied-config-contract.log",
@@ -1513,21 +1519,22 @@
     {
       "path": "ServerConfig/WinterHome/config.json",
       "status": "added",
-      "bytes": 765,
-      "sha256": "fd5c57791f2883b9545de8a263e85b3cb3ea5c259ab46bb06cce5f877195e3c1"
+      "bytes": 580,
+      "sha256": "4fbe0c4e8f5d8b8114c59358451b59550133d898fc6f4d19e9ce1e5186e956e4"
     },
     {
       "path": "ServerConfig/WinterHome/配置说明.txt",
       "status": "added",
-      "bytes": 596,
-      "sha256": "d34712089f39101ea9ea6ecd65dabc69e0b05d2afe3600a47e831c5f043e1742"
+      "bytes": 445,
+      "sha256": "13fa3296f70a85aed5d861ca6c4f4d1ed2f536f444c097677e3a51500a2751a8"
     },
     {
       "path": "上传测试说明.txt",
       "status": "added",
-      "bytes": 318,
-      "sha256": "6f64c9d8f3ad971b31490265bbc974340062c1055efc9b5ddc8f2fd74c697600"
+      "bytes": 339,
+      "sha256": "fd8c1cbc20d3a032c7b144b978e5e4afffe816bc05981b46376ad8991165c2b2"
     }
   ],
-  "revision": "R11"
+  "revision": "R12",
+  "external_config_root": "03_Server_Config"
 }
