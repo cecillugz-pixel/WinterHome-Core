@@ -100,4 +100,27 @@ Campaign.onZombieDead(ordinary)
 counts=row.dailyPlayers[player.account]["0"].counts
 check(counts.ordinary==2,"pooled zombie's new life was not countable")
 
+-- The same shared create/death route must reset the leaderboard consumer too.
+local lbPlayer={class="IsoPlayer",getUsername=function()return "tester"end,
+    getZombieKills=function()return 0 end,getHoursSurvived=function()return 1 end,isDead=function()return false end}
+local lbEntry={};local lbKills=0
+local tracker=require("MewrenLeaderboard/MewrenLeaderboard_KillTracker").new({
+    safeCall=function(o,k,...)if o and type(o[k])=="function" then return o[k](o,...)end end,
+    cleanNumber=function(v)return tonumber(v) or 0 end,nameOk=function(v)return v=="tester"end,
+    entry=function()return lbEntry end,eligible=function()return true end,changed=function()end,
+    onlinePlayer=function()return lbPlayer end,onKill=function()lbKills=lbKills+1 end,
+})
+local reused=zombie(nil);reused.md.otherModuleMarker="preserved"
+tracker:onZombieCreate(reused);tracker:onHitZombie(reused,lbPlayer);tracker:onZombieDead(reused);tracker:onZombieDead(reused)
+check(lbKills==1,"leaderboard duplicate death counted twice")
+tracker:onZombieCreate(reused)
+check(reused.md.otherModuleMarker=="preserved","leaderboard create hook changed another module's state")
+tracker:onHitZombie(reused,lbPlayer);tracker:onZombieDead(reused);tracker:onZombieDead(reused)
+check(lbKills==2 and lbEntry.killState.total==2,"leaderboard pooled second life was not counted once")
+local noHit=zombie(nil);tracker:onZombieCreate(noHit);tracker:onZombieDead(noHit)
+check(lbKills==2,"leaderboard new life retained an old owner without a hit")
+local f=assert(io.open(repo.."server/MewrenLeaderboard/MewrenLeaderboard_Server.lua"))
+local source=f:read("*a");f:close()
+check(source:find("onCreate=function(zombie)killsTracker:onZombieCreate(zombie)end",1,true),"shared kill router is not wired to leaderboard lifecycle reset")
+
 print("PASS total="..total)

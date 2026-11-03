@@ -754,6 +754,7 @@ else
 end
 local KillRouter=require 'MewrenActivity/MAC_KillRouter'
 KillRouter.subscribe('leaderboard',{
+    onCreate=function(zombie)killsTracker:onZombieCreate(zombie)end,
     onHit=function(zombie,attacker)killsTracker:onHitZombie(zombie,attacker)end,
     onWeaponHit=function(attacker,target)killsTracker:onWeaponHitCharacter(attacker,target)end,
     onDead=function(zombie)killsTracker:onZombieDead(zombie)end,

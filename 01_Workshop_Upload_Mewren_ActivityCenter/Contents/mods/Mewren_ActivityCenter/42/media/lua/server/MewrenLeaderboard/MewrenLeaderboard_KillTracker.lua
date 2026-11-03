@@ -102,6 +102,15 @@ function M.new(context)
         end
     end
 
+    function tracker:onZombieCreate(zombie)
+        if not kindOf(zombie, "IsoZombie") then return end
+        local data = call(zombie, "getModData")
+        if not data then return end
+        -- A pooled zombie is a new life. Keep player totals and other modules'
+        -- markers intact; reset only this tracker's per-zombie state.
+        data[OWNER_KEY], data[LIFE_KEY], data[COUNTED_KEY] = nil, nil, nil
+    end
+
     function tracker:onHitZombie(zombie, attacker)
         if not kindOf(zombie, "IsoZombie") or not kindOf(attacker, "IsoPlayer") then return end
         local data = call(zombie, "getModData")
