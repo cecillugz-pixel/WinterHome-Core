@@ -1,7 +1,7 @@
 {
-  "delivery": "R10-unified-main",
+  "delivery": "R11-earned-badges-only",
   "version": "0.9.7",
-  "merged_main": "ed547bec8c3fad1fc4cec78a5e7bfb4fa5d10bb0",
+  "merged_main": "c78f6cb24bab4184696c7bc7004d72f75e5b25a6",
   "native_game_tested": false,
   "steam_published": false,
   "original_tabs_preserved": [

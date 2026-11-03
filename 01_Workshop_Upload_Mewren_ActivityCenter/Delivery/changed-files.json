@@ -509,8 +509,8 @@
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_Main.lua",
       "status": "modified",
-      "bytes": 18226,
-      "sha256": "ba93b1a2a47ae0b4fc3ea4db19a7344fbc30abeb8a0573c37ee0f92a667ca907"
+      "bytes": 18284,
+      "sha256": "7d1dcb801d81a8271d623008244af4f8af2f880f7b5cb18d427571a9d92a74d3"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_NativeUI.lua",
@@ -787,6 +787,12 @@
       "sha256": "4bc7c8c23bec12dc43b4b349ba33e51c39c6531d87fcba24fe926c3980533cf9"
     },
     {
+      "path": "Delivery/R11-徽章显示修订.md",
+      "status": "added",
+      "bytes": 598,
+      "sha256": "4b8b3ba3239d86017f2cff1ad204e1c4a49fd5afe0bb79a08ca534308962a430"
+    },
+    {
       "path": "Delivery/R4-个人面板修订.md",
       "status": "added",
       "bytes": 2498,
@@ -843,8 +849,8 @@
     {
       "path": "Delivery/build-info.json",
       "status": "added",
-      "bytes": 383,
-      "sha256": "516a8f6d015b5ddeadb893764db49ec57ad8eef0496d2a951d0f7e5c71673e84"
+      "bytes": 389,
+      "sha256": "71fe995528855c6969679077fd284782915e5392153c41ed39b318454dfa5d22"
     },
     {
       "path": "Delivery/changed-files.json",
@@ -901,8 +907,8 @@
     {
       "path": "Delivery/tests/ui_contract.lua",
       "status": "added",
-      "bytes": 21780,
-      "sha256": "837395454a0ed12afb914b01a664800ba58fe59e00bd31e965918d283a0616d0"
+      "bytes": 22535,
+      "sha256": "d932a5ce38c2f409913a218504313b5e5d5c57db5e5f69e7d1e317c09f6a3c02"
     },
     {
       "path": "Delivery/validation/admin_titles_contract.log",
@@ -973,8 +979,8 @@
     {
       "path": "Delivery/validation/integration-audit.json",
       "status": "added",
-      "bytes": 282827,
-      "sha256": "64befa535efaaaccafa9467b21621b4cd53b0c1d329e604ce15dc6d8e5f3e88f"
+      "bytes": 283189,
+      "sha256": "d3989f2afd115ae1280d1082d361bb403b891fd08c42cda101e3fe07ad5a55e9"
     },
     {
       "path": "Delivery/validation/loading_contract.log",
@@ -1519,8 +1525,9 @@
     {
       "path": "上传测试说明.txt",
       "status": "added",
-      "bytes": 271,
-      "sha256": "73dc1ae79f96c5b4a253f1c339054bcb70970d3c744060a764a815d1f7ce2c8a"
+      "bytes": 318,
+      "sha256": "6f64c9d8f3ad971b31490265bbc974340062c1055efc9b5ddc8f2fd74c697600"
     }
-  ]
+  ],
+  "revision": "R11"
 }

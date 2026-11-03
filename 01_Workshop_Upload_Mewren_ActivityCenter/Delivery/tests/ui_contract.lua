@@ -124,7 +124,22 @@ for _,size in ipairs({{1920,1080},{1366,768},{1024,720}})do
  subject._mcpProfile={honor={titles={other={board='guild',rank=2,claimed=true,expires=at+1000}},equipped={title='other'},badges={}}}
  win.profilePane.draws={};win.profilePane:prerender();assert(not win.titleSelect.visible)
  local plain=false;for _,draw in ipairs(win.profilePane.draws)do if draw.text==getText('IGUI_WH_title_guild2')then plain=true end end;assert(plain,'other player equipped title must render as plain text')
+ for _,draw in ipairs(win.profilePane.draws)do
+  assert(draw.kind~='texture','unearned profile medals must be hidden')
+  assert(draw.text~='×0','zero badge counts must be hidden')
+ end
  subject._mcpProfile=nil
+ win.readOnly=false;win:selectPageById('overview')
+ local savedBadges=H.honor.badges
+ H.honor.badges={personalTop3=0,personalTop10=2}
+ win.profilePane.draws={};win.profilePane:prerender()
+ local earned=0;local shownCount=false
+ for _,draw in ipairs(win.profilePane.draws)do
+  if draw.kind=='texture' then earned=earned+1;assert(draw.path:find('silver_wolf',1,true)) end
+  assert(draw.text~='×0');if draw.text=='×2' then shownCount=true end
+ end
+ assert(earned==1 and shownCount,'only an earned medal and its positive count should render')
+ H.honor.badges=savedBadges
  win:selectPageById('traits');assert(win.traits.visible and not win.profilePane.visible and not win.equipment.visible)
 end
 print('PASS real profile window: three tabs, one owned-title selector, original favourite-weapon field, equal medal sizes, bounded/scrollable layout and read-only controls at three resolutions')

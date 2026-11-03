@@ -306,12 +306,15 @@ function Window:renderOverview(pane)
     local hoverBadge
     local mx,myMouse=pane:getMouseX(),pane:getMouseY()
     for i,spec in ipairs({{'gold_eagle','personalTop3'},{'silver_wolf','personalTop10'},{'bronze_castle','guildTop3'}}) do
-      local cx=sx+sw*(i-.5)/3;local texture=medal(spec[1])
-      if texture then pane:drawTextureScaled(texture,cx-diameter/2,my,diameter,diameter,1,1,1,1) end
-      Theme.write(pane,'×'..tostring(badges[spec[2]] or 0),cx,my+diameter+8,19,Colors.text,'center')
-      local dx,dy=mx-cx,myMouse-(my+diameter/2)
-      if pane:isMouseOver() and myMouse>=0 and myMouse<pane.height and dx*dx+dy*dy<=(diameter/2)^2 then
-       hoverBadge={label=getText('IGUI_WH_'..spec[2]),count=badges[spec[2]] or 0}
+      local count=tonumber(badges[spec[2]]) or 0
+      if count>0 then
+       local cx=sx+sw*(i-.5)/3;local texture=medal(spec[1])
+       if texture then pane:drawTextureScaled(texture,cx-diameter/2,my,diameter,diameter,1,1,1,1) end
+       Theme.write(pane,'×'..tostring(count),cx,my+diameter+8,19,Colors.text,'center')
+       local dx,dy=mx-cx,myMouse-(my+diameter/2)
+       if pane:isMouseOver() and myMouse>=0 and myMouse<pane.height and dx*dx+dy*dy<=(diameter/2)^2 then
+        hoverBadge={label=getText('IGUI_WH_'..spec[2]),count=count}
+       end
       end
     end
     pane:clearStencilRect()
