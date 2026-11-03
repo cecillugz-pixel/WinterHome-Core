@@ -2,6 +2,8 @@
 -- Three pages only. No original character window replacement.
 require "ISUI/ISPanel"
 require "ISUI/ISButton"
+local Honor=require "WinterHome/WH_HonorClient"
+local ProfileData=require "MewrenCharacterPanel/MCP_ProfileData"
 local Profile=require "MewrenCharacterPanel/MCP_Profile"
 local Pages=require "MewrenCharacterPanel/MCP_ProfilePages"
 require "MewrenCharacterPanel/MCP_EquipmentPanel"
@@ -90,7 +92,7 @@ function Window:createChildren()
     self.dragHeader.onMouseUp=endDrag;self.dragHeader.onMouseUpOutside=endDrag
     self:addChild(self.dragHeader)
     self.tabs = {}
-    local labels = {{tr('Overview',getText('IGUI_WinterHome0844_a33db5730556')),'overview'},{getText('IGUI_WH_equipment'),'equipment'},{tr('Skills',getText('IGUI_YeseMarket_SkillRestore_ListSkill')),'skills'},{getText('IGUI_WH_protection'),'protection'},{getText('IGUI_WH_status'),'status'}}
+    local labels = {{tr("Overview",getText("IGUI_WinterHome0844_a33db5730556")),"overview"},{tr("Skills",getText("IGUI_YeseMarket_SkillRestore_ListSkill")),"skills"},{tr("Traits",getText("IGUI_WinterHome0844_28d364dc4653")),"traits"}}
     self.headerBottom=98
     local tabW=self.width<900 and 112 or 138
     local tabX=24
@@ -110,14 +112,22 @@ function Window:createChildren()
     self.skills:initialise(); self.skills:instantiate(); self:addChild(self.skills)
     self.traits = Pages.Traits:new(18,self.bodyTop,self.width-36,self.bodyHeight)
     self.traits:initialise(); self.traits:instantiate(); self:addChild(self.traits)
-    self.protection=Pages.Protection:new(18,self.bodyTop,self.width-36,self.bodyHeight)
-    self.protection:initialise();self.protection:instantiate();self:addChild(self.protection)
     local preferred=MCP.EquipmentPanel.preferredWidth(self.bodyHeight)
     local leftW=math.min(preferred,self.width-52-300)
     self.rightX=18+leftW+16
     self.rightW=self.width-self.rightX-18
     self.equipment = MCP.EquipmentPanel:new(18,self.bodyTop,leftW,self.bodyHeight,self)
     self.equipment:initialise(); self.equipment:instantiate(); self:addChild(self.equipment)
+    self.profilePane=ISPanel:new(self.rightX,self.bodyTop,self.rightW,self.bodyHeight)
+    local pane=self.profilePane;pane:initialise();pane:instantiate();pane.background=false;pane.scrollY=0
+    pane.prerender=function(p)self:renderOverview(p)end
+    pane.onMouseWheel=function(p,delta)p.scrollY=math.max(0,math.min(p.maxScroll or 0,p.scrollY-delta*32));return true end
+    self:addChild(pane)
+    self.titleSelect=ISButton:new(0,0,100,34,'',self,function(window)
+        if not window.readOnly then Honor.titleMenu(window.titleSelect) end
+    end)
+    self.titleSelect:initialise();self.titleSelect:instantiate();pane:addChild(self.titleSelect)
+    Theme.button(self.titleSelect,'',false,true)
     self:selectPageById("overview")
 end
 
@@ -151,19 +161,18 @@ end
 function Window:selectPageById(page)
     self.current = page
     local ready=not self.readOnly or self.viewPlayer~=nil
-    self.equipment:setVisible((page == "overview" or page == "equipment") and ready)
-    if page == "overview" or page == "equipment" then self.equipment.needsRefresh = true
+    self.equipment:setVisible((page == "overview") and ready)
+    if page == "overview" then self.equipment.needsRefresh = true
     else self.equipment:deactivate() end
-    self.protection:setVisible(page=='protection' and ready)
-    if page=='protection' and ready then self.protection:refresh(self:getSubject()) end
+    self.profilePane:setVisible(page=='overview' and ready)
     self.skills:setVisible(page == "skills" and ready)
-    self.traits:setVisible(page == "status" and ready)
+    self.traits:setVisible(page == "traits" and ready)
     for _,b in ipairs(self.tabs) do
         b.mcpActive=b.internal==page
     end
-    if page == "overview" or page == "equipment" then self:refreshOverview() end
+    if page == "overview" then self:refreshOverview() end
     if page == "skills" then self:refreshSkills() end
-    if page == "status" then self:refreshTraits() end
+    if page == "traits" then self:refreshTraits() end
 end
 
 function Window:refreshSkills()
@@ -181,7 +190,7 @@ function Window:update()
             self.frameCounter = 0
             if self.current == "overview" then self:refreshOverview()
             elseif self.current == "skills" then self:refreshSkills()
-            elseif self.current == "status" then self:refreshTraits() end
+            elseif self.current == "traits" then self:refreshTraits() end
         end
     end
 
@@ -225,61 +234,76 @@ function Window:prerender()
         end
         return
     end
-    if self.current ~= "overview" and self.current ~= "equipment" then return end
-    local player = self:getSubject()
-    if not player then return end
-    local y,rightX,rightW=self.bodyTop,self.rightX,self.rightW
-    Theme.panel(self,rightX,y,rightW,self.bodyHeight)
-    local cached = self.overviewCache or {}
-    local infoTitle=self.readOnly and (self.profileStatus or tr("CharInfo",getText("IGUI_WinterHome0844_d09365a73af4"))) or tr("CharInfo",getText("IGUI_WinterHome0844_d09365a73af4"))
-    Theme.write(self,Theme.fit(infoTitle,rightW-44,UIFont.Medium,25),rightX+22,y+17,25,Colors.text,nil,UIFont.Medium)
-    Theme.rect(self,rightX+22,y+51,28,2,Colors.action,.85)
-    local sx,sw = rightX+22,rightW-44
-    local hp = tonumber(try(function() return player:getBodyDamage():getHealth() end))
-    if hp then hp=math.max(0,math.min(100,math.floor(hp+0.5))) end
-    gauge(self,sx,y+76,sw,vanillaText("IGUI_XP_Health",tr("Health",getText("IGUI_WinterHome0844_aa18b6dcd893"))),hp,Colors.health)
-    gauge(self,sx,y+137,sw,vanillaText("IGUI_StatsAndBody_Endurance",tr("Endurance",getText("IGUI_WinterHome0844_1eb7b22d6585"))),getEndurance(player),Colors.endurance)
-    local weight = try(function() return player:getNutrition():getWeight() end)
-    local inventoryWeight = try(function() return player:getInventory():getCapacityWeight() end)
-    local maxWeight = try(function() return player:getMaxWeight() end)
-    local strength = try(function() return player:getPerkLevel(Perks.Strength) end,"-")
-    local fitness = try(function() return player:getPerkLevel(Perks.Fitness) end,"-")
-    local invLabel = inventoryWeight and maxWeight
-        and string.format("%.1f / %.1f",inventoryWeight,maxWeight) or "-"
-    local rows = {
-        {tr("Account","ID"),username(player)},
-        {tr("SurvivalTime",getText("IGUI_WinterHome0844_b194d285c3dd")),formatDuration(try(function() return player:getHoursSurvived() end,0))},
-        {tr("ZombieKills",getText("IGUI_WinterHome0844_6b97c2473cee")),tostring(try(function() return player:getZombieKills() end,"-"))},
-        {tr("TraitCount",getText("IGUI_WinterHome0844_7cbf5e3a8523")),tostring(cached.traits or "-")},
-        {tr("BodyWeight",getText("IGUI_WinterHome0844_38f7c7e22faf")),weight and string.format("%.1f",weight) or "-"},
-        {tr("CarryWeight",getText("IGUI_WinterHome0844_26594e5a6385")),invLabel},
-        {tr("Strength",getText("IGUI_WinterHome0844_16b7568de479")),tostring(strength).."/10",true},
-        {tr("Fitness",getText("IGUI_WinterHome0844_3dc7ac2ded05")),tostring(fitness).."/10",true},
-    }
-    -- The reference's faction field is shown only with actual faction data.
-    local factionName
-    if self.readOnly then factionName=player._mcpProfile and player._mcpProfile.guild
-    else
-        local faction=try(function() return Faction.getPlayerFaction(player) end)
-        factionName=faction and try(function() return faction:getName() end)
-    end
-    if factionName then table.insert(rows,2,{tr("Guild",getText("IGUI_MewrenGuild_V021_7db8305de448")),tostring(factionName)}) end
+end
+
+local medalTextures={}
+local function medal(name)
+ if medalTextures[name]==nil then medalTextures[name]=getTexture('media/textures/WinterHome/Honors/'..name..'.png') or false end
+ return medalTextures[name]
+end
+function Window:renderOverview(pane)
+    local player=self:getSubject();if not player then return end
+    local contentH=math.max(pane.height,708)
+    pane.maxScroll=math.max(0,contentH-pane.height);pane.scrollY=math.min(pane.scrollY or 0,pane.maxScroll)
+    local x,y,w=0,-pane.scrollY,pane.width
+    Theme.panel(pane,0,0,w,pane.height)
+    pane:setStencilRect(1,1,w-2,pane.height-2)
+    local sx,sw=20,w-40
+    Theme.write(pane,tr('CharInfo',getText('IGUI_WinterHome0844_d09365a73af4')),sx,y+16,24,Colors.text,nil,UIFont.Medium)
+    Theme.rect(pane,sx,y+48,28,2,Colors.action,.85)
+    local hp=tonumber(try(function()return player:getBodyDamage():getHealth()end))
+    hp=hp and math.max(0,math.min(100,math.floor(hp+.5)))
+    gauge(pane,sx,y+63,sw,vanillaText('IGUI_XP_Health',getText('IGUI_WinterHome0844_aa18b6dcd893')),hp,Colors.health)
+    gauge(pane,sx,y+114,sw,vanillaText('IGUI_StatsAndBody_Endurance',getText('IGUI_WinterHome0844_1eb7b22d6585')),getEndurance(player),Colors.endurance)
+    local weight=try(function()return player:getNutrition():getWeight()end)
+    local carry=try(function()return player:getInventory():getCapacityWeight()end)
+    local maxWeight=try(function()return player:getMaxWeight()end)
+    local faction=not self.readOnly and try(function()return Faction.getPlayerFaction(player)end)
+    local guild=self.readOnly and player._mcpProfile and player._mcpProfile.guild or faction and try(function()return faction:getName()end)
     local descriptor=player:getDescriptor()
-    table.insert(rows,2,{getText('IGUI_WH_characterName'),tostring(try(function()return descriptor:getForename()..' '..descriptor:getSurname()end,'-'))})
-    local honor=player._mcpProfile and player._mcpProfile.honor or (WinterHomeHonorClient and WinterHomeHonorClient.honor)
-    if honor then
-        local b=honor.badges or {}
-        rows[#rows+1]={getText('IGUI_WH_badges'),string.format('%d / %d / %d',b.personalTop3 or 0,b.personalTop10 or 0,b.guildTop3 or 0)}
-        for _,category in ipairs({'personal','guild'}) do
-            local key=honor.equipped and honor.equipped[category]
-            local t=key and honor.titles and honor.titles[key]
-            rows[#rows+1]={getText('IGUI_WH_'..category),t and getText('IGUI_WH_title_'..t.board..t.rank) or '-'}
-        end
+    local name=try(function()return descriptor:getForename()..' '..descriptor:getSurname()end,'-')
+    local weapon=self.readOnly and player._mcpProfile and player._mcpProfile.favouriteWeapon or ProfileData.favouriteWeapon(player)
+    local rows={
+      {tr('Account','ID'),username(player)},
+      {getText('IGUI_WH_characterName'),name},
+      {tr('Guild',getText('IGUI_MewrenGuild_V021_7db8305de448')),guild or '-'},
+      {tr('SurvivalTime',getText('IGUI_WinterHome0844_b194d285c3dd')),formatDuration(try(function()return player:getHoursSurvived()end,0))},
+      {tr('ZombieKills',getText('IGUI_WinterHome0844_6b97c2473cee')),tostring(try(function()return player:getZombieKills()end,'-'))},
+      {getText('IGUI_WH_favouriteWeapon'),weapon or '-'},
+      {tr('TraitCount',getText('IGUI_WinterHome0844_7cbf5e3a8523')),tostring(self.overviewCache.traits or '-')},
+      {tr('BodyWeight',getText('IGUI_WinterHome0844_38f7c7e22faf')),weight and string.format('%.1f',weight) or '-'},
+      {tr('CarryWeight',getText('IGUI_WinterHome0844_26594e5a6385')),carry and maxWeight and string.format('%.1f / %.1f',carry,maxWeight) or '-'},
+      {tr('Strength',getText('IGUI_WinterHome0844_16b7568de479')),tostring(try(function()return player:getPerkLevel(Perks.Strength)end,'-'))..'/10',true},
+      {tr('Fitness',getText('IGUI_WinterHome0844_3dc7ac2ded05')),tostring(try(function()return player:getPerkLevel(Perks.Fitness)end,'-'))..'/10',true},
+    }
+    local rowH=math.min(30,math.floor((contentH-470)/#rows))
+    local py=y+168
+    for _,row in ipairs(rows) do propertyRow(pane,sx,py,sw,rowH,row[1],row[2],row[3]);py=py+rowH end
+    local honor=self.readOnly and player._mcpProfile and player._mcpProfile.honor or not self.readOnly and Honor.honor
+    local title=honor and Honor.equipped(honor)
+    local hy=py+16
+    Theme.rect(pane,1,hy-8,w-2,1,Colors.border,.6)
+    Theme.write(pane,getText('IGUI_WH_honor'),sx,hy,23,Colors.text,nil,UIFont.Medium)
+    Theme.rect(pane,sx,hy+30,28,2,Colors.action,.85)
+    Theme.write(pane,getText('IGUI_WH_equipTitle'),sx,hy+44,19,Colors.muted)
+    local label=title and getText('IGUI_WH_title_'..title.board..title.rank) or getText('IGUI_WH_notEquipped')
+    local button=self.titleSelect
+    button:setX(sx+102);button:setY(hy+37);button:setWidth(sw-102);button:setHeight(34)
+    button.mcpLabel=label..(self.readOnly and '' or '  ▾');button:setEnable(not self.readOnly)
+    button:setVisible(hy+37>=0 and hy+71<=pane.height)
+    local badges=honor and honor.badges or {}
+    local diameter=math.min(124,math.floor(sw/3)-18)
+    local my=hy+90
+    for i,spec in ipairs({{'gold_eagle','personalTop3'},{'silver_wolf','personalTop10'},{'bronze_castle','guildTop3'}}) do
+      local cx=sx+sw*(i-.5)/3;local texture=medal(spec[1])
+      if texture then pane:drawTextureScaled(texture,cx-diameter/2,my,diameter,diameter,1,1,1,1) end
+      Theme.write(pane,getText('IGUI_WH_'..spec[2]),cx,my+diameter+7,18,Colors.text,'center')
+      Theme.write(pane,'×'..tostring(badges[spec[2]] or 0),cx,my+diameter+31,19,Colors.text,'center')
     end
-    local py=y+211
-    local rowH=math.min(58,math.floor((self.bodyHeight-225)/#rows))
-    for _,row in ipairs(rows) do
-        propertyRow(self,sx,py,sw,rowH,row[1],row[2],row[3]);py=py+rowH
+    pane:clearStencilRect()
+    if pane.maxScroll>0 then
+      local thumb=math.max(24,pane.height*pane.height/contentH)
+      Theme.rect(pane,w-4,1+(pane.height-thumb-2)*pane.scrollY/pane.maxScroll,3,thumb,Colors.action,.7)
     end
 end
 
@@ -300,6 +324,7 @@ function MCP.open()
         MCP.window:addToUIManager()
     end
     if MCP.window.readOnly then MCP.window:resetTarget(false) end
+    Honor.send("status")
     MCP.window:setVisible(true)
     MCP.window:bringToTop()
     MCP.window:selectPageById(MCP.window.current or "overview")

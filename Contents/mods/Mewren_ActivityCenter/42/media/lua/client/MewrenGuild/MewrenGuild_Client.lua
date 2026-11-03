@@ -125,9 +125,9 @@ Events.AddXP.Add(function(character,perk,amount)
  local f=G.playerFaction(p)
  local bonus=(m and f and G.factionName(f)==m.name) and G.bonus(m.reputation) or 0
  local honor=WinterHomeHonorClient and WinterHomeHonorClient.honor
- local key=honor and honor.equipped and honor.equipped.guild
+ local key=honor and honor.equipped and honor.equipped.title
  local title=key and honor.titles and honor.titles[key]
- if title and title.claimed and title.expires>getTimestamp() then
+ if title and title.board=='guild' and title.claimed and title.expires>(WinterHomeHonorClient and WinterHomeHonorClient.serverNow() or getTimestamp()) then
   bonus=bonus+(({2,1,0.5})[title.rank] or 0)
  end
  if bonus<=0 then return end

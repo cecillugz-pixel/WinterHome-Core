@@ -22,7 +22,7 @@ function P.skills(player)
             local base=tonumber(perk:getTotalXpForLevel(level)) or 0
             local goal=level<10 and tonumber(perk:getTotalXpForLevel(level+1)) or base
             group.rows[#group.rows+1]={id=tostring(perk:getId()),name=tostring(perk:getName()),
-                level=level,xp=xp,base=base,goal=goal,
+                level=level,xp=xp,base=base,goal=goal,boost=tonumber(safe(function()return player:getXp():getPerkBoost(perk)end)) or 0,
                 progress=level>=10 and 1 or math.max(0,math.min(1,(xp-base)/math.max(1,goal-base)))}
             total=total+level
         end

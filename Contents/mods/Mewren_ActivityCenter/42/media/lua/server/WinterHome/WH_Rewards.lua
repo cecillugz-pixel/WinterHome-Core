@@ -17,7 +17,7 @@ function R.packs(player)
  local id=W.bind(player);local receipts=id and Store.load('packs_'..id,{week=W.week(),claimed={}})
  if receipts then rollover(id,receipts) end
  local rows={}
- for i,p in ipairs(cfg.packs) do rows[i]={threshold=p.threshold,unlocked=activity>=p.threshold,claimed=receipts and receipts.claimed[tostring(i)]~=nil,configured=#p.items>0} end
+ for i,p in ipairs(cfg.packs) do rows[i]={threshold=p.threshold,unlocked=activity>=p.threshold,claimed=receipts and receipts.claimed[tostring(i)]~=nil,status=receipts and receipts.claimed[tostring(i)] and receipts.claimed[tostring(i)].status,configured=#p.items>0,items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)} end
  return rows
 end
 function R.claimPack(player,tier)
@@ -47,32 +47,55 @@ function R.claimPack(player,tier)
  receipts.claimed[key].status='done';Store.save('packs_'..id,receipts);return true
 end
 local T=require 'MewrenActivity/MAC_Transport'
-local function reply(player,ok,code)
- T.reply(player,'WinterHomeProgress','honor',{ok=ok,code=code,honor=W.honor(player),packs=R.packs(player),serverTime=getTimestamp()})
+local function reply(player,ok,code,results)
+ T.reply(player,'WinterHomeProgress','honor',{ok=ok,code=code,honor=W.honor(player),packs=R.packs(player),serverTime=getTimestamp(),results=results})
+end
+function R.claimAll(player)
+ local h=W.honor(player);if not h then return false,'identity_pending',{} end
+ local keys={};for key,t in pairs(h.titles or {}) do
+  if not t.claimed or t.currencyUnconfigured then keys[#keys+1]=key end
+ end
+ table.sort(keys)
+ local results,success,failed,unconfigured={},false,false,false
+ local cfg=F.reload().weeklyRewards
+ for _,key in ipairs(keys) do
+  local t=h.titles[key];local amount=cfg[t.board] and cfg[t.board][tostring(t.rank)]
+  if amount==false then amount=nil end
+  local safe,ok,code=pcall(W.claim,player,key,amount)
+  results[#results+1]={board=t.board,rank=t.rank,ok=safe and ok==true,code=safe and code or 'storage_or_delivery_error'}
+  success=success or (safe and ok==true)
+  failed=failed or not(safe and ok==true);unconfigured=unconfigured or code=='currency_unconfigured'
+ end
+ local code=#keys==0 and 'no_rewards' or failed and (success and 'partial_claim' or 'claim_failed') or unconfigured and 'currency_unconfigured' or 'claim_complete'
+ return success,code,results
 end
 local rates=setmetatable({},{__mode='k'})
 local function command(module,cmd,player,args)
  if module~='WinterHomeProgress' or not player then return end
- local at=getTimestampMs();if rates[player] and at-rates[player]<250 then return end;rates[player]=at
+ local at=getTimestampMs();rates[player]=rates[player] or {}
+ local bucket=(cmd=='status' or cmd=='displays') and cmd or 'action'
+ if rates[player][bucket] and at-rates[player][bucket]<250 then return end;rates[player][bucket]=at
  args=type(args)=='table' and args or {}
- local ok,success,code=pcall(function()
+ local ok,success,code,results=pcall(function()
   W.rotate()
   if cmd=='displays' then
    T.reply(player,'WinterHomeProgress','displays',require('WinterHome/WH_Display').build(player));return true
   end
   if cmd=='status' then return true end
   if cmd=='equip' then return W.equip(player,args.key,args.category) end
+  if cmd=='claimAll' then return R.claimAll(player) end
   if cmd=='pack' then return R.claimPack(player,args.tier) end
   if cmd=='claim' and type(args.key)=='string' and #args.key<64 then
    local h=W.honor(player);local t=h and h.titles[args.key]
    local rewards=F.reload().weeklyRewards
    local amount=t and rewards[t.board] and rewards[t.board][tostring(t.rank)]
+   if amount==false then amount=nil end
    return W.claim(player,args.key,amount)
   end
   return false,'invalid_request'
  end)
  if not ok then print('[WinterHome] reward request failed: '..tostring(success));success=false;code='storage_or_delivery_error' end
- reply(player,success,code)
+ reply(player,success,code,results)
 end
 T.registerServer('WinterHomeProgress',command,function()F.reload(true)end)
 Events.OnClientCommand.Add(command)

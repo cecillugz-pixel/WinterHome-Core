@@ -1,5 +1,5 @@
 -- Display protocol informed by the supplied SatouTitles v1.2.0 client:
--- server epoch, session+sequence, online IDs and independent expiry per line.
+-- server epoch, session+sequence, online IDs and one equipped title per account.
 -- No reference admin/grant endpoint or unavailable server stub is imported.
 if isClient and isClient() then return end
 local W=require 'WinterHome/WH_Progress'
@@ -18,10 +18,8 @@ function D.build(viewer)
   end
   local h=W.honor(player);if not h then return end
   local lines={}
-  for _,category in ipairs({'personal','guild'}) do
-   local key=h.equipped[category];local title=key and h.titles[key]
-   if title and title.claimed then lines[#lines+1]={category=category,labelKey='IGUI_WH_title_'..title.board..title.rank,expiresAt=title.expires} end
-  end
+  local key=h.equipped.title;local title=key and h.titles[key]
+  if title and title.claimed and title.rank<=3 then lines[1]={labelKey='IGUI_WH_title_'..title.board..title.rank,expiresAt=title.expires} end
   if #lines>0 then entries[tostring(player:getOnlineID())]={lines=lines} end
  end
  if players then for i=0,players:size()-1 do add(players:get(i)) end else add(viewer) end

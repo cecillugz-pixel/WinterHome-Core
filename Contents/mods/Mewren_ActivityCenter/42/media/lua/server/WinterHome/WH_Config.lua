@@ -18,7 +18,10 @@ function S.reload(force)
   assert(cfg.schemaVersion==1 and type(cfg.weeklyRewards)=='table' and type(cfg.packs)=='table','invalid progression config')
   for _,board in ipairs({'kills','survival','guild'}) do
    assert(type(cfg.weeklyRewards[board])=='table','missing weekly currency configuration')
-   for _,amount in pairs(cfg.weeklyRewards[board]) do assert(integer(amount,0,100000000),'invalid currency amount') end
+   for rank,amount in pairs(cfg.weeklyRewards[board]) do
+    local n=tonumber(rank);assert(n and n%1==0 and n>=1 and n<=(board=='guild' and 3 or 10),'invalid reward rank')
+    assert(amount==false or integer(amount,0,100000000),'invalid currency amount')
+   end
   end
   assert(#cfg.packs==3,'three resource tiers required')
   local previous=0

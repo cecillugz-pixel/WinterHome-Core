@@ -64,3 +64,11 @@ local function onServerCommand(module, command, args)
     end
 end
 Events.OnServerCommand.Add(onServerCommand)
+
+local lastRefresh=0
+Events.OnTick.Add(function()
+ local win=LB.Window
+ if not win or not win:getIsVisible() then return end
+ local at=getTimestampMs()
+ if at-lastRefresh>=10000 then lastRefresh=at;requestSnapshot() end
+end)

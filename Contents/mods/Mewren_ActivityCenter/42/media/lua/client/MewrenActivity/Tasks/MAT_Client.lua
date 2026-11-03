@@ -19,6 +19,7 @@ local actedAt=-10000
 local actionSerial,pendingAction=0,nil
 local function tx(key,...) return getText("IGUI_MewrenTasks_"..key,...) end
 local messages={
+ reroll_used=getText('IGUI_WH_rerollUsed'),rerolled=getText('IGUI_WH_rerolled'),
  daily_empty=tx("DailyEmpty"),
  steam_pending=tx("SteamPending"),steam_bridge_missing=tx("SteamBridgeMissing"),pool_unavailable=tx("PoolUnavailable"),
  storage_error=tx("StorageError"),stale_day=tx("StaleDay"),
@@ -73,7 +74,7 @@ function View:clearFeedback()
 end
 function View:action(url)
     if url=='daily://reroll' then
-        if data and not data.pending then send('reroll',{day=data.day}) end
+        if data and not data.pending and (data.rerolls or 0)<1 and data.day~=nil and (tonumber(data.claims) or 0)<(tonumber(data.maxClaims) or 3) then send('reroll',{day=data.day}) end
         return
     end
     local id=type(url)=="string" and url:match("^daily://select/([%w_%-]+)$")
@@ -97,7 +98,10 @@ function View:drawDaily(task)
     y=Journal.section(p,y+self:px(8),tx("GoalHeading"),getText("IGUI_MewrenJournal_Progress")..(done and "1 / 1" or "0 / 1"))
     y=self:drawGoal(p,{label=goalLabel(task),current=task.progress,target=objective.target},y,
         canAct(task,"submit") and ("task://submit/"..task.id) or nil)
-    self:drawRewards({{label=getText("IGUI_MewrenJournal_DailyCurrency"),amount=data.reward or 0,currency="YeseMarket"}})
+    local rewards={{label=getText('IGUI_MewrenJournal_DailyCurrency'),amount=data.reward or 0,currency='YeseMarket'}}
+    local rep=task.rewards and tonumber(task.rewards.guildReputation) or 0
+    if rep>0 then rewards[#rewards+1]={label=getText('IGUI_MewrenGuild_ReputationLabel'),amount=rep,provider='guildReputation'} end
+    self:drawRewards(rewards)
     local ready=canAct(task,"claim")
     local label=task.claimed and tx("RewardClaimed")
         or (task.state=="ENDED" or (tonumber(data.claims) or 0)>=(tonumber(data.maxClaims) or 3)) and tx("QuotaExhausted")
@@ -122,9 +126,7 @@ function View:rebuild()
         local quota=tx("TodayRewardQuota",tostring(data and data.claims or 0),tostring(data and data.maxClaims or 3))
         Journal.caption(self.list,quota,self:px(8),self:px(5),16,colors.Action,self.list.contentWidth-self:px(16))
         ly=self:px(36)
-        if data and (data.rerolls or 0)<1 and data.claims<data.maxClaims then
-            ly=self:navRow(self.list,{y=ly,title=getText('IGUI_WH_reroll'),url='daily://reroll'})+self:px(14)
-        end
+
     end
     -- Seven daily tasks form one list; icon state follows reward collection.
     for _,task in ipairs(tasks)do
@@ -132,6 +134,13 @@ function View:rebuild()
             icon=Rewards.dailyIcon(task,data),done=task.claimed,locked=Rewards.dailyInactive(task,data),
             notice=Rewards.daily(task,data),url="daily://select/"..task.id})
         ly=ly+self:px(14)
+    end
+    if daily and data then
+        ly=math.max(ly+self:px(10),self.list.height-self:px(76))
+        local allowed=(data.rerolls or 0)<1 and data.day~=nil and (tonumber(data.claims) or 0)<(tonumber(data.maxClaims) or 3) and not data.pending
+        ly=self:navRow(self.list,{y=ly,title=getText(allowed and 'IGUI_WH_reroll' or 'IGUI_WH_rerollUsed'),locked=not allowed,url=allowed and 'daily://reroll' or nil})
+        Journal.caption(self.list,getText('IGUI_WH_rerollHint'),self:px(8),ly+self:px(6),14,colors.TextMuted,self.list.contentWidth-self:px(16))
+        ly=ly+self:px(28)
     end
     local y=0
     if chosen then y=self:drawDaily(chosen)

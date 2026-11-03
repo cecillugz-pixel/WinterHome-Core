@@ -122,10 +122,11 @@ function Skills:render()
         or MCP.text("NextLevelXP",getText("IGUI_WinterHome0844_6ce190a122f9")).."  "..string.format("%.0f / %.0f",math.max(0,r.xp-r.base),math.max(0,r.goal-r.base))
     local width=math.min(self.width-12,math.max(T.measure(line,UIFont.Small,18),T.measure(r.name,UIFont.Small,21))+28)
     local x=math.max(4,math.min(self:getMouseX()+16,self.width-width-4))
-    local y=math.max(42,math.min(self:getMouseY()+22,self.height-76))
-    T.frame(self,x,y,width,72)
+    local y=math.max(42,math.min(self:getMouseY()+22,self.height-105))
+    T.frame(self,x,y,width,102)
     T.write(self,r.name,x+14,y+10,21,C.action)
     T.write(self,line,x+14,y+40,18,C.text)
+    T.write(self,getText('IGUI_WH_skillBoost',tostring(r.boost or 0)),x+14,y+70,18,C.muted)
 end
 
 local Traits=ISPanel:derive("MCPTraitIcons")
@@ -231,37 +232,5 @@ function Traits:onMouseWheel(delta)
         self.detailScroll=math.max(0,math.min(self.detailMax or 0,(self.detailScroll or 0)-delta*2))
     else self.scrollY=math.max(0,math.min(self.maxScroll or 0,self.scrollY-delta*48)) end
     return true
-end
-local Protection=ISPanel:derive('MCPProtection')
-Pages.Protection=Protection
-function Protection:new(x,y,w,h)
- local o=ISPanel.new(self,x,y,w,h);o.rows={};o.background=false;o.scrollY=0;return o
-end
-function Protection:refresh(player)
- self.rows={}
- if player and player._mcpProfile then self.rows=player._mcpProfile.protection or {};return end
- if player and BodyPartType and BodyPartType.MAX then
-  for i=0,BodyPartType.ToIndex(BodyPartType.MAX)-1 do
-   self.rows[#self.rows+1]={index=i,scratch=player:getBodyPartClothingDefense(i,false,false),bite=player:getBodyPartClothingDefense(i,true,false),bullet=player:getBodyPartClothingDefense(i,false,true)}
-  end
- end
-end
-function Protection:onMouseWheel(delta)
- self.scrollY=math.max(0,math.min(math.max(0,#self.rows*32-self.height+64),self.scrollY-delta*32));return true
-end
-function Protection:prerender()
- T.panel(self,0,0,self.width,self.height)
- T.write(self,getText('IGUI_WH_protectionColumns'),20,16,22,C.action)
- self:setStencilRect(0,55,self.width,self.height-55)
- for i,row in ipairs(self.rows) do
-  local y=58+(i-1)*32-self.scrollY
-  if y+32>=55 and y<self.height then
-   local part=BodyPartType.FromIndex(row.index)
-   local name=BodyPartType.getDisplayName and BodyPartType.getDisplayName(part) or tostring(part)
-   T.write(self,name,22,y,19,C.text)
-   T.write(self,string.format('%.1f%% / %.1f%% / %.1f%%',row.scratch or 0,row.bite or 0,row.bullet or 0),self.width-24,y,19,C.text,'right')
-  end
- end
- self:clearStencilRect()
 end
 return Pages

@@ -18,7 +18,16 @@ function W.bind(player)
 end
 function W.accountForName(name)return identities().users[name]end
 local function honors(id)
- return Store.load('honor_'..id,{badges={personalTop3=0,personalTop10=0,guildTop3=0},applied={},titles={},equipped={}})
+ local h=Store.load('honor_'..id,{badges={personalTop3=0,personalTop10=0,guildTop3=0},applied={},titles={},equipped={}})
+ h.titles=h.titles or {};h.equipped=h.equipped or {}
+ if h.equipmentVersion~=2 then
+  -- Older test builds allowed two slots. Keep personal first, then guild;
+  -- preserve ownership of every title and all permanent badge counts.
+  local key=h.equipped.title or h.equipped.personal or h.equipped.guild
+  h.equipped=key and {title=key} or {};h.equipmentVersion=2
+  Store.save('honor_'..id,h)
+ end
+ return h
 end
 -- Stable secondary ordering only affects display, never the shared rank.
 function W.rank(records,field)
@@ -40,12 +49,13 @@ local function award(id,board,week,rank)
  if board=='guild' then h.badges.guildTop3=h.badges.guildTop3+1
  elseif rank<=3 then h.badges.personalTop3=h.badges.personalTop3+1
  elseif rank<=10 then h.badges.personalTop10=h.badges.personalTop10+1 end
- if rank<=3 then
-  h.titles[key]={board=board,rank=rank,expires=W.ends(week+1),claimed=false}
+ if rank<=10 then
+  -- Reward entitlements for personal places 4-10 carry no title.
+  h.titles[key]={board=board,rank=rank,hasTitle=rank<=3,expires=W.ends(week+1),claimed=false}
  end
  h.applied[board]=week
  -- Only current award entitlements are kept, never detailed historical boards.
- for k,t in pairs(h.titles) do if t.expires<=now() then h.titles[k]=nil end end
+ for k,t in pairs(h.titles) do if t.expires<=now() and not t.pending then h.titles[k]=nil end end
  Store.save('honor_'..id,h)
 end
 local function offlineKey(name)
@@ -56,7 +66,7 @@ local function offlineAward(name,week,rank)
  local h=Store.load(key,{badges={guildTop3=0},applied={}})
  if (h.applied.guild or -1)>=week then return end
  h.badges.guildTop3=h.badges.guildTop3+1;h.applied.guild=week
- h.title={board='guild',rank=rank,expires=W.ends(week+1),claimed=false,week=week}
+ h.title={board='guild',rank=rank,hasTitle=true,expires=W.ends(week+1),claimed=false,week=week}
  Store.save(key,h)
 end
 function W.resolveOffline(name,id)
@@ -131,42 +141,63 @@ function W.reputation(guildId,amount,info,token)
  if token then row.tokens[token]=true end
  d.guilds[guildId]=row;Store.save('weeks',d);return row.reputation
 end
+function W.updateGuildInfo(id,info)
+ W.rotate();local d=db();local row=d.guilds[id]
+ if not row then return end
+ for key,value in pairs(info) do row[key]=value end
+ Store.save('weeks',d)
+end
 function W.guildActivity(id)W.rotate();local row=db().guilds[id];return row and row.reputation or 0 end
 function W.snapshot(player)
  W.rotate();local d=db();local id=W.bind(player);local boards={}
  for _,spec in ipairs({{'weeklyKills','kills',d.players},{'weeklySurvival','seconds',d.players},{'weeklyGuild','reputation',d.guilds}}) do
   local rows,selfRow={},nil
+  local faction=spec[1]=='weeklyGuild' and MewrenGuild and MewrenGuild.playerFaction(player)
+  local myGuild=faction and MewrenGuild.factionName(faction)
   for i,row in ipairs(W.rank(spec[3],spec[2])) do
    row.value=spec[2]=='seconds' and row.value/3600 or row.value
    row.tokens=nil;row.members=nil;row.unresolved=nil
-   if row.id==id then selfRow=row end
+   if (myGuild and row.guildName==myGuild) or (spec[1]~='weeklyGuild' and row.id==id) then selfRow=row end
    if i<=20 then rows[#rows+1]=row end
   end
-  boards[spec[1]]={rows=rows,selfRow=selfRow,status='ready'}
+  boards[spec[1]]={rows=rows,selfRow=selfRow,status='ready',viewerHasGuild=myGuild~=nil}
  end
  return boards,id and W.honor(player) or nil
 end
 function W.honorForId(id)
  if not id then return nil end
  local h=C.copy(honors(id))
- h.applied=nil;h.seq=nil;h.offlineApplied=nil
+ h.revision=h.seq;h.applied=nil;h.seq=nil;h.offlineApplied=nil
  for key,t in pairs(h.titles) do if t.expires<=now() then h.titles[key]=nil end end
- for category,key in pairs(h.equipped) do if not h.titles[key] then h.equipped[category]=nil end end
+ local key=h.equipped.title
+ if key and not h.titles[key] then h.equipped={} end
  return h
 end
 function W.honor(player)return W.honorForId(W.bind(player)) end
+function W.publicHonorForId(id)
+ local h=W.honorForId(id);if not h then return nil end
+ local out={badges=h.badges,equipped={},titles={}}
+ local key=h.equipped.title;local t=key and h.titles[key]
+ if t and t.claimed and t.rank<=3 then
+  out.equipped.title=key;out.titles[key]={board=t.board,rank=t.rank,claimed=true,expires=t.expires}
+ end
+ return out
+end
+function W.publicHonor(player)return W.publicHonorForId(W.bind(player)) end
 function W.equip(player,key,category)
- local id=W.bind(player);if not id or (category~='personal' and category~='guild') then return false end
+ local id=W.bind(player);if not id or type(key)~='string' then return false,'invalid_request' end
+ if category and category~='title' then return false,'invalid_request' end
  local h=honors(id)
- if key=='' then h.equipped[category]=nil;Store.save('honor_'..id,h);return true end
+ if key=='' then return false,'invalid_request' end
  local t=h.titles[key]
- if not t or not t.claimed or t.expires<=now() or (t.board=='guild')~=(category=='guild') then return false end
- h.equipped[category]=key;Store.save('honor_'..id,h);return true
+ if not t or not t.claimed or t.rank>3 or t.expires<=now() then return false,'title_unavailable' end
+ h.equipped={title=key};Store.save('honor_'..id,h);return true,'equipped'
 end
 -- Unconfigured currency remains explicit and blocks payment; no invented amount.
 -- Ambiguous external payments are locked for operator reconciliation.
 function W.claim(player,key,amount)
  local id=W.bind(player);if not id then return false,'identity_pending' end
+ if type(key)~='string' then return false,'invalid_request' end
  local h=honors(id);local t=h.titles[key]
  if not t or t.expires<=now() then return false,'expired' end
  if t.claimed and not t.currencyUnconfigured then return false,'already_claimed' end

@@ -1,6 +1,7 @@
 if isClient and isClient() then return end
 require "MewrenLeaderboard_Shared"
 
+local Store=require 'WinterHome/WH_Store'
 local LB = MewrenLeaderboard
 LB.Guild = LB.Guild or {}
 local Guild = LB.Guild
@@ -34,7 +35,8 @@ local function reputationOf(data, name, owner)
             end
         end
     end
-    local n = tonumber(type(m) == "table" and m.reputation) or 0
+    local record=type(m)=='table' and m.progressId and Store.load(m.progressId,{reputation=m.reputation or 0})
+    local n=tonumber(record and record.reputation or type(m)=='table' and m.reputation) or 0
     if n ~= n or n == math.huge or n == -math.huge then n = 0 end
     return math.floor(math.max(0, n))
 end

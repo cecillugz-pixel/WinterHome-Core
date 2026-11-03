@@ -115,7 +115,7 @@ local function status(player,code,result,attentionOnly)
     for _,task in ipairs(row.tasks) do
         local d=task.definition
         tasks[#tasks+1]={id=d.id,title=d.title,body=d.body,category=d.category,
-            objective=d.objective,progress=task.progress,claimed=task.claimed,state=C.state(row,task)}
+            objective=d.objective,rewards=C.copy(d.rewards or {}),progress=task.progress,claimed=task.claimed,state=C.state(row,task)}
     end
     local response={day=row.day,seq=row.seq,tasks=tasks,claims=row.claims,maxClaims=row.rules.maxRewardClaims,
         rerolls=row.rerolls or 0,reward=row.rules.reward.amount,pending=row.pending~=nil,error=code,result=result,refreshCaption=getText("IGUI_MewrenTasks_RefreshCaption")}

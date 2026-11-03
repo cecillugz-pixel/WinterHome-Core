@@ -1,37 +1,85 @@
+-- Shared display/request state. Rewards are claimed in the weekly board only.
+if isServer() and not isClient() then return end
 require 'ISUI/ISContextMenu'
-local H={}
+local Transport=require 'MewrenActivity/MAC_Transport'
+local H={packs={},honor={badges={},titles={},equipped={}},receivedAt=0}
 WinterHomeHonorClient=H
 function H.send(command,args)
- if isClient() then sendClientCommand('WinterHomeProgress',command,args or {})
- else triggerEvent('OnClientCommand','WinterHomeProgress',command,getPlayer(),args or {}) end
+ local p=getSpecificPlayer(0)
+ if p then Transport.send(p,'WinterHomeProgress',command,args or {}) end
 end
-function H.menu()
- H.send('status')
- local menu=ISContextMenu.get(0,getMouseX(),getMouseY())
- local h=H.honor or {titles={},equipped={}}
- local keys={};for key in pairs(h.titles or {}) do keys[#keys+1]=key end;table.sort(keys)
+function H.serverNow()
+ return H.serverTime and H.serverTime+math.max(0,(getTimestampMs()-H.receivedAt)/1000) or getTimestamp()
+end
+function H.available(t)
+ return t and t.rank<=3 and t.claimed and t.expires>H.serverNow()
+end
+function H.equipped(h)
+ h=h or H.honor
+ local key=h and h.equipped and h.equipped.title
+ local title=key and h.titles and h.titles[key]
+ if H.available(title) then return title,key end
+end
+function H.titleMenu(button)
+ local menu=ISContextMenu.get(0,button:getAbsoluteX(),button:getAbsoluteY()+button:getHeight())
+ local keys={}
+ for key,t in pairs(H.honor and H.honor.titles or {}) do if H.available(t) then keys[#keys+1]=key end end
+ table.sort(keys)
  for _,key in ipairs(keys) do
-  local title=h.titles[key]
-  local category=title.board=='guild' and 'guild' or 'personal'
-  local label=getText('IGUI_WH_title_'..title.board..title.rank)
-  if not title.claimed or title.currencyUnconfigured then
-   menu:addOption(getText('IGUI_WH_claim')..' '..label,nil,function()H.send('claim',{key=key})end)
-  end
-  if title.claimed then
-   local equipped=h.equipped[category]==key
-   menu:addOption(getText('IGUI_WH_'..(equipped and 'unequip' or 'equip'))..' '..label,nil,function()
-    H.send('equip',{category=category,key=equipped and '' or key})
-   end)
-  end
+  local t=H.honor.titles[key]
+  local option=menu:addOption(getText('IGUI_WH_title_'..t.board..t.rank),nil,function()H.send('equip',{key=key})end)
+  option.notAvailable=H.honor.equipped.title==key
  end
- for i,p in ipairs(H.packs or {}) do
-  local option=menu:addOption(getText('IGUI_WH_pack')..' '..i..' ('..p.threshold..')',nil,function()H.send('pack',{tier=i})end)
-  option.notAvailable=not p.unlocked or p.claimed or not p.configured
+ if #keys==0 then local o=menu:addOption(getText('IGUI_WH_noOwnedTitles'),nil,nil);o.notAvailable=true end
+end
+function H.claimable()
+ local n=0
+ for _,t in pairs(H.honor and H.honor.titles or {}) do
+  if t.expires>H.serverNow() and (not t.claimed or t.currencyUnconfigured) and not t.pending then n=n+1 end
+ end
+ return n
+end
+function H.receive(module,command,args)
+ if type(args)~='table' then return end
+ if module=='WinterHomeProgress' and command=='displays' then
+  if H.displays and H.displays.session==args.session and args.sequence<=H.displays.sequence then return end
+  H.displays=args;H.displaysAt=getTimestampMs();return
+ end
+ if module=='WinterHomeProgress' and command=='honor' or module=='MewrenServerLeaderboard' and command=='snapshot' then
+  local h=args.honor
+  if h and (not H.honor.revision or not h.revision or h.revision>=H.honor.revision) then H.honor=h end
+  if args.packs then H.packs=args.packs end
+  if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
+  if args.code then
+   H.lastCode=args.code;H.results=args.results
+   if H.packPending and MewrenGuildClient then
+    local text=getText('IGUI_WH_result_'..args.code)
+    MewrenGuildClient.notice=text~='IGUI_WH_result_'..args.code and text or getText('IGUI_WH_result_claim_complete')
+   end
+  end
+  if command=='honor' then H.claimPending=false;H.packPending=false end
+  if MewrenLeaderboard and MewrenLeaderboard.Window and MewrenLeaderboard.Window.updateClaim then MewrenLeaderboard.Window:updateClaim() end
+  if MewrenGuildClient and MewrenGuildClient.window then MewrenGuildClient.window:visibleChildren() end
  end
 end
-Events.OnServerCommand.Add(function(module,command,args)
- if module=='WinterHomeProgress' and command=='honor' then
-  H.honor=args.honor;H.packs=args.packs;H.lastCode=args.code
- elseif module=='MewrenServerLeaderboard' and command=='snapshot' then H.honor=args.honor end
+Transport.registerClient('WinterHomeProgress',H.receive)
+Events.OnServerCommand.Add(H.receive)
+local lastStatus,lastDisplay=-10000,-10000
+Events.OnTick.Add(function()
+ if not getSpecificPlayer(0) then return end
+ local at=getTimestampMs()
+ local panel=MewrenCharacterPanel and MewrenCharacterPanel.window
+ local guild=MewrenGuildClient and MewrenGuildClient.window
+ local board=MewrenLeaderboard and MewrenLeaderboard.Window
+ local visible=panel and panel:getIsVisible() or guild and guild:getIsVisible() or board and board:getIsVisible()
+ if visible and at-lastStatus>=3000 then lastStatus=at;H.send('status') end
+ if at-lastDisplay>=2500 then lastDisplay=at;H.send('displays') end
 end)
+local function reset()
+ H.honor={badges={},titles={},equipped={}};H.packs={};H.displays=nil;H.serverTime=nil;H.lastCode=nil
+ H.claimPending=false;H.packPending=false;lastStatus=-10000;lastDisplay=-10000
+end
+if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
+if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then reset();H.send('status') end end)end
 Events.OnGameStart.Add(function()H.send('status')end)
+return H

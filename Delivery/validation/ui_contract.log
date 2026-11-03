@@ -1,0 +1,6 @@
+PASS real profile window: three tabs, one owned-title selector, original favourite-weapon field, equal medal sizes, bounded/scrollable layout and read-only controls at three resolutions
+PASS real leaderboard: outer-window centered seam, original seven total metrics, three weekly metrics, sidebar one-key claim and mode visibility
+PASS real guild window: bonus inside identity, dedicated weekly activity explanation, tier states and scroll viewport at three resolutions
+ALL UI CONTRACTS PASSED (stubbed native UI; real game rendering still required)
+PASS real daily client: seven-task status, saved combat 50+20 reward cards, non-combat currency only, disabled second reroll and missing-config/storage-error snapshot does not crash
+PASS real overhead client: self and other players display, invisible/expired targets filtered and online list cached per server packet rather than per frame

@@ -154,6 +154,13 @@ end
 W.refreshGuilds=function(rows)
  for id,row in pairs(rows) do
   local f=G.factionByName(row.guildName)
+  if not f or meta(f).progressId~=id then
+   local factions=Faction and Faction.getFactions and Faction.getFactions()
+   if factions then for i=0,factions:size()-1 do
+    local candidate=factions:get(i)
+    if meta(candidate).progressId==id then f=candidate;break end
+   end end
+  end
   if f then
    local m=meta(f)
    if m.progressId==id then for k,v in pairs(guildInfo(f,m)) do row[k]=v end
@@ -366,6 +373,7 @@ local function reply(player,ok,message)
  end
 end
 local function syncNative(f,removed)
+ if not removed then local m=meta(f);W.updateGuildInfo(m.progressId,guildInfo(f,m)) end
  if f.syncFaction and not removed then
   local ok,err=pcall(function() f:syncFaction() end)
   if not ok then print('[MewrenGuild] faction sync failed: '..tostring(err)) end
@@ -538,6 +546,7 @@ function S.finishDonation(id,donations)
  return true
 end
 local function process(player,command,args)
+ W.rotate()
  args=type(args)=='table' and args or {}
  if command=='sync' then reply(player,true,'');return end
  local user=G.username(player)
