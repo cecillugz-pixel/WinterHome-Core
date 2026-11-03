@@ -4,6 +4,7 @@ require "MewrenLeaderboard_Guild"
 local KillTracker = require "MewrenLeaderboard_KillTracker"
 
 local W=require 'WinterHome/WH_Progress'
+local WinterConfig=require 'WinterHome/WH_Config'
 local Effects=require 'WinterHome/WH_Effects'
 local LB = MewrenLeaderboard
 LB.Server = LB.Server or {}
@@ -988,8 +989,18 @@ local function buildSnapshot(selfName, viewerExcluded, player)
             })
         end
     end
+    local progression=WinterConfig.reload()
+    local rewardInfo={rewards={},currencies={}}
+    for _,board in ipairs({'kills','survival','guild'}) do
+        rewardInfo.rewards[board]={}
+        for rank,amount in pairs(progression.weeklyRewards[board] or {}) do
+            if type(amount)=='number' or amount==false then rewardInfo.rewards[board][tostring(rank)]=amount end
+        end
+        rewardInfo.currencies[board]=progression.weeklyCurrencies and progression.weeklyCurrencies[board] or nil
+    end
     return {
         weeklyBoards = select(1,W.snapshot(player)),
+        weeklyRewardInfo = rewardInfo,
         honor = W.honor(player),
         version = LB.VERSION,
         topLimit = LB.TOP_LIMIT,

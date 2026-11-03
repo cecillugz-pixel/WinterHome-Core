@@ -111,7 +111,7 @@ def validate(output):
         result["bootstrap_exit_code"]=bootstrap.returncode
         check(bootstrap.returncode==0,"Workshop automatic configuration bootstrap failed")
     if not failures:
-        for name in ("guild_contract", "ui_contract", "progression_config_contract", "native_profile_contract", "loading_contract", "admin_titles_contract"):
+        for name in ("guild_contract", "ui_contract", "progression_config_contract", "native_profile_contract", "loading_contract", "admin_titles_contract", "casino_ticket_contract"):
             contract = subprocess.run([shutil.which("texlua") or shutil.which("lua") or "texlua", str(root / ("02_Maintainer/Validation/Progression/" + name + ".lua")), str(root)], capture_output=True, text=True)
             (output / (name + ".log")).write_text(contract.stdout + contract.stderr, encoding="utf-8")
             result[name + "_exit_code"] = contract.returncode

@@ -68,9 +68,11 @@ function ISTextEntryBox:new(text,x,y,w,h)local o=U.new(self,x,y,w,h);o.text=text
 ISScrollingListBox=U:derive('ISScrollingListBox')
 for _,name in ipairs({'ISPanel','ISButton','ISTextEntryBox','ISScrollingListBox','ISUIElement'})do package.loaded['ISUI/'..name]=true end
 local menu
-ISContextMenu={get=function()
- menu={options={},addOption=function(self,label,target,callback)local opt={label=label,callback=callback,target=target};self.options[#self.options+1]=opt;return opt end};return menu
-end};package.loaded['ISUI/ISContextMenu']=true
+local function newMenu()
+ return {options={},addOption=function(self,label,target,callback)local opt={label=label,callback=callback,target=target};self.options[#self.options+1]=opt;return opt end,
+  addSubMenu=function(_,option,submenu)option.subMenu=submenu end}
+end
+ISContextMenu={get=function()menu=newMenu();return menu end,getNew=function()return newMenu()end};package.loaded['ISUI/ISContextMenu']=true
 local sent={}
 package.loaded['MewrenActivity/MAC_Transport']={send=function(_,module,cmd,args)sent[#sent+1]={module=module,cmd=cmd,args=args}end,registerClient=function()end}
 local H=require 'WinterHome/WH_HonorClient'
@@ -145,12 +147,12 @@ end
 print('PASS real profile window: three tabs, one owned-title selector, original favourite-weapon field, equal medal sizes, bounded/scrollable layout and read-only controls at three resolutions')
 -- Actual admin control, request menu and confirmation callback.
 screen.w,screen.h=1920,1080;MCP.window=nil;MCP.open();local adminWindow=MCP.window
-adminWindow.profilePane:prerender();assert(not adminWindow.removeTitle.visible)
+adminWindow.profilePane:prerender();assert(not adminWindow.adminTitle.visible)
 subject.getAccessLevel=function()return 'moderator'end
-adminWindow.profilePane:prerender();assert(not adminWindow.removeTitle.visible)
+adminWindow.profilePane:prerender();assert(not adminWindow.adminTitle.visible)
 subject.getAccessLevel=function()return 'admin'end
-adminWindow.profilePane:prerender();assert(adminWindow.removeTitle.visible)
-adminWindow.removeTitle.callback(adminWindow)
+adminWindow.profilePane:prerender();assert(adminWindow.adminTitle.visible and adminWindow.adminTitle.mcpLabel==getText('IGUI_WH_manageTitles'))
+adminWindow.adminTitle.callback(adminWindow)
 assert(sent[#sent].cmd=='adminTitles' and sent[#sent].args.username=='alice')
 local modal
 ISModalDialog=U:derive('ISModalDialog')
@@ -158,14 +160,20 @@ function ISModalDialog:new(x,y,w,h,text,yesno,target,callback)
  local o=U.new(self,x,y,w,h);o.callback=callback;modal=o;return o
 end
 package.loaded['ISUI/ISModalDialog']=true
-H.receive('WinterHomeProgress','adminTitles',{ok=true,username='alice',titles={{key='test:kills',board='kills',rank=1}}})
-assert(#menu.options==1);menu.options[1].callback();assert(modal)
+H.receive('WinterHomeProgress','adminTitles',{ok=true,username='alice',titles={{key='test:kills',board='kills',rank=1}},catalog={{board='kills',rank=2}}})
+assert(#menu.options==2 and menu.options[1].subMenu and menu.options[2].subMenu)
+local kills=menu.options[1].subMenu.options[1];assert(kills.subMenu and #kills.subMenu.options==1)
+kills.subMenu.options[1].callback();assert(modal)
+local beforeAdd=#sent;modal.callback(nil,{internal='NO'});assert(#sent==beforeAdd)
+modal.callback(nil,{internal='YES'})
+assert(sent[#sent].cmd=='addTitle' and sent[#sent].args.username=='alice' and sent[#sent].args.board=='kills' and sent[#sent].args.rank==2)
+modal=nil;menu.options[2].subMenu.options[1].callback();assert(modal)
 local beforeRemove=#sent;modal.callback(nil,{internal='NO'});assert(#sent==beforeRemove)
 modal.callback(nil,{internal='YES'})
 assert(sent[#sent].cmd=='removeTitle' and sent[#sent].args.username=='alice' and sent[#sent].args.key=='test:kills')
 H.honor.titles.a.revoked={by='admin'};H.titleMenu(adminWindow.titleSelect);assert(#menu.options==1)
 H.honor.titles.a.revoked=nil;subject.getAccessLevel=nil
-print('PASS actual admin UI: hidden from ordinary/moderator roles, list request, confirmation, removal request and revoked titles excluded')
+print('PASS actual admin UI: hidden from ordinary/moderator roles, management request, confirmed grant/removal and revoked titles excluded')
 -- Real leaderboard window and claim callback.
 package.loaded.MewrenLeaderboard_Shared=require 'MewrenLeaderboard/MewrenLeaderboard_Shared'
 local LT={TitleBar={contentTop=64,closeRight=8,closeSize=40,closeY=10,dragBottom=60},Colors=setmetatable({},{__index=function()return c end})}
@@ -176,7 +184,12 @@ local Board=require 'MewrenLeaderboard/MewrenLeaderboard_Window'
 for _,size in ipairs({{920,660},{760,560}})do
  local b=Board:new(0,0,size[1],size[2]);b:initialise();b:instantiate()
  assert(b.modeButtons.total.x+b.modeButtons.total.width==b.width/2 and b.modeButtons.weekly.x==b.width/2)
- b:setSnapshot({metrics=MewrenLeaderboard.Metrics,boards={},weeklyBoards={}});assert(#b.metricDefs==7)
+ local rewards={kills={['1']=200,['2']=150,['3']=100},survival={['1']=200,['2']=150,['3']=100},guild={['1']=500,['2']=400,['3']=300}}
+ for _,board in ipairs({'kills','survival'})do for rank=4,10 do rewards[board][tostring(rank)]=50 end end
+ b:setSnapshot({metrics=MewrenLeaderboard.Metrics,boards={},weeklyBoards={},weeklyRewardInfo={rewards=rewards,currencies={kills='MewCoins',survival='MewCoins',guild='YeseMarket'}}});assert(#b.metricDefs==7)
+ assert(b.claimButton.title==getText('IGUI_WH_claimLastWeek') and b.claimButton.title=='一键领取')
+ assert(b.claimButton.tooltip:find('击杀榜（喵喵币）',1,true) and b.claimButton.tooltip:find('第 4–10 名：50',1,true)
+  and b.claimButton.tooltip:find('公会榜（冬日币）',1,true) and b.claimButton.tooltip:find('第 1 名：500',1,true))
  b:onMode(b.modeButtons.weekly);assert(#b.metricDefs==3 and b.claimButton.x==b.sidebarX and b.claimButton.y>b.tabButtons[3].y+b.tabButtons[3].height)
  b:onTab({internal='weeklyGuild'});b:prerender()
  b.snapshot.weeklyBoards.weeklyGuild={rows={{rank=1,guildName='Guild',owner='owner',memberCount=5,level=2,value=2000}},selfRow={rank=1,guildName='Guild',owner='owner',memberCount=5,level=2,value=2000},status='ready'}

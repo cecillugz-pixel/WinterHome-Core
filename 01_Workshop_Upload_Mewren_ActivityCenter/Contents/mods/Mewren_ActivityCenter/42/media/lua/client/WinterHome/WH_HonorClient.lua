@@ -51,19 +51,46 @@ local function showAdminTitles(args)
  local button=H.adminAnchor
  if not button or not button:getIsVisible() then return end
  local menu=ISContextMenu.get(0,button:getAbsoluteX(),button:getAbsoluteY()+button:getHeight())
- if not args.ok or #args.titles==0 then
-  local o=menu:addOption(args.ok and getText('IGUI_WH_noOwnedTitles') or adminMessage(args.code),nil,nil);o.notAvailable=true;return
+ if not args.ok then
+  local o=menu:addOption(adminMessage(args.code),nil,nil);o.notAvailable=true;return
  end
- for _,t in ipairs(args.titles) do
-  local key,name,username=t.key,H.titleName(t),args.username
-  menu:addOption(name,nil,function()
-   if not H.isTitleAdmin() then return end
-   require 'ISUI/ISModalDialog'
-   local dialog=ISModalDialog:new(0,0,400,160,getText('IGUI_WH_confirmRemoveTitle',username,name),true,nil,function(_,clicked)
-    if clicked.internal=='YES' and H.isTitleAdmin() then H.send('removeTitle',{username=username,key=key}) end
+ local username=args.username
+ local addParent=menu:addOption(getText('IGUI_WH_addTitle'),nil,nil)
+ local addMenu=ISContextMenu:getNew(menu);menu:addSubMenu(addParent,addMenu)
+ for _,board in ipairs({'kills','survival','guild'}) do
+  local boardParent=addMenu:addOption(getText('IGUI_WH_titleBoard_'..board),nil,nil)
+  local boardMenu=ISContextMenu:getNew(addMenu);addMenu:addSubMenu(boardParent,boardMenu)
+  local found=false
+  for _,t in ipairs(args.catalog or {}) do if t.board==board then
+   found=true;local grantBoard,grantRank,name=t.board,t.rank,H.titleName(t)
+   boardMenu:addOption(name,nil,function()
+    if not H.isTitleAdmin() then return end
+    require 'ISUI/ISModalDialog'
+    local dialog=ISModalDialog:new(0,0,400,160,getText('IGUI_WH_confirmAddTitle',username,name),true,nil,function(_,clicked)
+     if clicked.internal=='YES' and H.isTitleAdmin() then H.send('addTitle',{username=username,board=grantBoard,rank=grantRank}) end
+    end)
+    dialog:initialise();dialog:addToUIManager()
    end)
-   dialog:initialise();dialog:addToUIManager()
-  end)
+  end end
+  boardParent.notAvailable=not found
+ end
+ local removeParent=menu:addOption(getText('IGUI_WH_removeTitle'),nil,nil)
+ local removeMenu=ISContextMenu:getNew(menu);menu:addSubMenu(removeParent,removeMenu)
+ if #(args.titles or {})==0 then
+  removeParent.notAvailable=true
+  local o=removeMenu:addOption(getText('IGUI_WH_noOwnedTitles'),nil,nil);o.notAvailable=true
+ else
+  for _,t in ipairs(args.titles) do
+   local key,name=t.key,H.titleName(t)
+   removeMenu:addOption(name,nil,function()
+    if not H.isTitleAdmin() then return end
+    require 'ISUI/ISModalDialog'
+    local dialog=ISModalDialog:new(0,0,400,160,getText('IGUI_WH_confirmRemoveTitle',username,name),true,nil,function(_,clicked)
+     if clicked.internal=='YES' and H.isTitleAdmin() then H.send('removeTitle',{username=username,key=key}) end
+    end)
+    dialog:initialise();dialog:addToUIManager()
+   end)
+  end
  end
 end
 function H.claimable()
@@ -76,7 +103,7 @@ end
 function H.receive(module,command,args)
  if type(args)~='table' then return end
  if module=='WinterHomeProgress' and command=='adminTitles' then showAdminTitles(args);return end
- if module=='WinterHomeProgress' and command=='adminTitleRemoved' then
+ if module=='WinterHomeProgress' and (command=='adminTitleAdded' or command=='adminTitleRemoved') then
   if not H.isTitleAdmin() then return end
   local panel=MewrenCharacterPanel and MewrenCharacterPanel.window
   if args.ok and panel and panel.readOnly and panel.targetName==args.username then MewrenCharacterPanel.requestProfile(args.username) end

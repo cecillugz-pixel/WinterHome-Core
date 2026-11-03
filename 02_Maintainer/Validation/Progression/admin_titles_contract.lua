@@ -30,11 +30,19 @@ h.equipmentVersion=2;h.titles[key]={board='kills',rank=1,claimed=true,expires=at
 S.save('honor_'..target.steam,h)
 for _,p in ipairs({normal,mod,overseer}) do
  local ok,code=W.removeTitle(p,'target',key);assert(not ok and code=='admin_required')
+ ok,code=W.addTitle(p,'target','kills',1);assert(not ok and code=='admin_required')
  assert(not W.adminTitles(p,'target'))
 end
 assert(not W.removeTitle(admin,'../../invalid',key))
 assert(not W.removeTitle(admin,'target','nonexistent'))
-local ok,_,rows=W.adminTitles(admin,'target');assert(ok and #rows==2)
+assert(not W.addTitle(admin,'target','invalid',1))
+assert(not W.addTitle(admin,'missing','kills',1))
+local ok,_,rows,catalog=W.adminTitles(admin,'target');assert(ok and #rows==2 and #catalog==9)
+local added,addCode=W.addTitle(admin,'target','survival',3);assert(added and addCode=='title_added')
+local adminKey='admin:'..tostring(W.week())..':survival:3'
+local granted=W.honor(target).titles[adminKey]
+assert(granted and granted.claimed and granted.adminGrant.by=='admin-user' and granted.expires==W.ends(W.week()))
+added,addCode=W.addTitle(admin,'target','survival',3);assert(added and addCode=='title_already_added')
 assert(W.removeTitle(admin,'target',key))
 local view=W.honor(target)
 assert(not view.equipped.title and view.titles[key].revoked.by=='admin-user')
@@ -68,6 +76,9 @@ local command=handlers[1]
 command('WinterHomeProgress','removeTitle',normal,{username='target',key=other,accessLevel='admin'})
 assert(not W.honor(target).titles[other].revoked)
 at=at+1
+command('WinterHomeProgress','addTitle',normal,{username='target',board='kills',rank=2,accessLevel='admin'})
+assert(not W.honor(target).titles['admin:'..tostring(W.week())..':kills:2'])
+at=at+1
 command('WinterHomeProgress','adminTitles',normal,{username='target'})
 for _,r in ipairs(replies) do assert(r.command~='adminTitles') end
 command('WinterHomeProgress','removeTitle',admin,{username='target',key=other})
@@ -75,11 +86,21 @@ assert(W.honor(target).titles[other].revoked and not W.honor(target).equipped.ti
 local synced=false
 for _,r in ipairs(replies) do if r.player==target and r.command=='honor' then assert(not r.args.honor.equipped.title);synced=true end end
 assert(synced)
+at=at+1
+command('WinterHomeProgress','addTitle',admin,{username='target',board='kills',rank=2})
+local grantedByCommand=W.honor(target).titles['admin:'..tostring(W.week())..':kills:2']
+assert(grantedByCommand and grantedByCommand.adminGrant.by=='admin-user')
+local addSynced,addReplied=false,false
+for _,r in ipairs(replies) do
+ if r.player==target and r.command=='honor' and r.args.code=='title_added' then addSynced=true end
+ if r.player==admin and r.command=='adminTitleAdded' and r.args.ok then addReplied=true end
+end
+assert(addSynced and addReplied)
 -- Offline bound account can still be managed without an online player object.
 players={};at=at+1
 command('WinterHomeProgress','adminTitles',admin,{username='target'})
 assert(replies[#replies-1].command=='adminTitles' and replies[#replies-1].args.ok)
-print('PASS server command spoof rejection, online target honor sync and offline account administration')
+print('PASS server command spoof rejection, online add/remove sync and offline account administration')
 -- Client/API contract: no revoked entry in equip menu or guild XP consumers.
 local function read(path)local f=assert(io.open(base..path));local s=f:read('*a');f:close();return s end
 assert(read('client/WinterHome/WH_HonorClient.lua'):find('not t.revoked',1,true))
