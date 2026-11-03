@@ -1,0 +1,663 @@
+spriteModel
+{
+    VERSION = 1,
+
+    tileset
+    {
+        name = knoxgamble_casino_01,
+
+        tile
+        {
+            xy = 0 0,
+            modelScript = KnoxGamble.KnoxGambleRoulette_0,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 0,
+            modelScript = KnoxGamble.KnoxGambleRoulette_1,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 0,
+            modelScript = KnoxGamble.KnoxGambleRoulette_2,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 0,
+            modelScript = KnoxGamble.KnoxGambleRoulette_3,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 0,
+            modelScript = KnoxGamble.KnoxGambleRoulette_4,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 0,
+            modelScript = KnoxGamble.KnoxGambleRoulette_5,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 0,
+            modelScript = KnoxGamble.KnoxGambleRoulette_6,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 0,
+            modelScript = KnoxGamble.KnoxGambleRoulette_7,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 0 1,
+            modelScript = KnoxGamble.KnoxGambleSlot_S,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 1,
+            modelScript = KnoxGamble.KnoxGambleSlot_E,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 1,
+            modelScript = KnoxGamble.KnoxGambleSlot_N,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 1,
+            modelScript = KnoxGamble.KnoxGambleSlot_W,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 1,
+            modelScript = KnoxGamble.KnoxGambleDartboard_S,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 1,
+            modelScript = KnoxGamble.KnoxGambleDartboard_E,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 1,
+            modelScript = KnoxGamble.KnoxGambleDartboard_N,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 1,
+            modelScript = KnoxGamble.KnoxGambleDartboard_W,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+        /* poker table: written by build_roulette_tiles.py */
+        tile
+        {
+            xy = 0 2,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_16,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 2,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_17,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 2,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_18,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 2,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_19,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 2,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_20,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 2,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_21,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 2,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_22,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 2,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_23,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 0 3,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_24,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 3,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_25,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 3,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_26,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 3,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_27,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 3,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_28,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 3,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_29,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 3,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_30,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 3,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_31,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 0 4,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_32,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 4,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_33,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 4,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_34,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 4,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_35,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 4,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_36,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 4,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_37,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 4,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_38,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 4,
+            modelScript = KnoxGamble.KnoxGamblePokerTable_39,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        /* end of poker table */
+        /* prize wheel: written by build_roulette_tiles.py */
+        tile
+        {
+            xy = 0 5,
+            modelScript = KnoxGamble.KnoxGamblePrizeWheel_40,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 5,
+            modelScript = KnoxGamble.KnoxGamblePrizeWheel_41,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 5,
+            modelScript = KnoxGamble.KnoxGamblePrizeWheel_42,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 5,
+            modelScript = KnoxGamble.KnoxGamblePrizeWheel_43,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 5,
+            modelScript = KnoxGamble.KnoxGamblePrizeWheel_44,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 5,
+            modelScript = KnoxGamble.KnoxGamblePrizeWheel_45,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 5,
+            modelScript = KnoxGamble.KnoxGamblePrizeWheel_46,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 5,
+            modelScript = KnoxGamble.KnoxGamblePrizeWheel_47,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        /* end of prize wheel */
+        /* craps table: written by build_roulette_tiles.py */
+        tile
+        {
+            xy = 0 6,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_48,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 6,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_49,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 6,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_50,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 6,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_51,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 6,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_52,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 6,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_53,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 6,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_54,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 6,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_55,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 0 7,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_56,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 7,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_57,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 7,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_58,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 7,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_59,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 7,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_60,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 7,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_61,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 7,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_62,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 7,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_63,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 0 8,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_64,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 1 8,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_65,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 2 8,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_66,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 3 8,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_67,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 8,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_68,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 8,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_69,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 8,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_70,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 8,
+            modelScript = KnoxGamble.KnoxGambleCrapsTable_71,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        /* end of craps table */
+    }
+}

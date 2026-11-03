@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "milestones": [
+    {
+      "points": 20,
+      "label": "饮用水",
+      "items": [
+        {
+          "item": "Base.WaterBottle",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "points": 40,
+      "label": "豆子罐头",
+      "items": [
+        {
+          "item": "Base.TinnedBeans",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "points": 60,
+      "label": "酒精棉片",
+      "items": [
+        {
+          "item": "Base.AlcoholWipes",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "points": 80,
+      "label": "9mm子弹",
+      "items": [
+        {
+          "item": "Base.Bullets9mm",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "points": 100,
+      "label": "冬日币",
+      "currency": {
+        "type": "YeseMarket",
+        "amount": 100
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "daily_sign",
+      "type": "SIGN_IN",
+      "target": 1,
+      "points": 20,
+      "label": "完成每日签到"
+    },
+    {
+      "id": "market_trade",
+      "type": "MARKET_TRANSACTION",
+      "target": 1,
+      "points": 10,
+      "label": "在交易站购买或出售一次"
+    },
+    {
+      "id": "online_15",
+      "type": "ONLINE_MINUTES",
+      "target": 15,
+      "points": 10,
+      "label": "累计在线 15 分钟"
+    },
+    {
+      "id": "online_30",
+      "type": "ONLINE_MINUTES",
+      "target": 30,
+      "points": 10,
+      "label": "累计在线 30 分钟"
+    },
+    {
+      "id": "online_60",
+      "type": "ONLINE_MINUTES",
+      "target": 60,
+      "points": 20,
+      "label": "累计在线 60 分钟"
+    },
+    {
+      "id": "online_120",
+      "type": "ONLINE_MINUTES",
+      "target": 120,
+      "points": 30,
+      "label": "累计在线 120 分钟"
+    },
+    {
+      "id": "daily_tasks_2",
+      "type": "DAILY_TASKS_COMPLETED",
+      "target": 2,
+      "points": 30,
+      "label": "完成2项每日任务"
+    }
+  ]
+}

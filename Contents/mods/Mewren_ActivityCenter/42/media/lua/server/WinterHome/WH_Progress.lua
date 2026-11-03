@@ -1,0 +1,295 @@
+if isClient and isClient() then return end
+local Store=require 'WinterHome/WH_Store'
+local C=require 'MewrenActivity/Tasks/MAT_Core'
+local W={}
+WinterHomeProgress=W
+local sessions=setmetatable({},{__mode='k'})
+local function now()return getTimestamp()end
+function W.week(at)return math.floor((math.floor(((at or now())+28800)/86400)-4)/7)end
+function W.ends(week)return ((week+1)*7+4)*86400-28800 end
+local function db()return Store.load('weeks',{week=W.week(),players={},guilds={}})end
+local function identities()return Store.load('identities',{users={}})end
+function W.bind(player)
+ local id=C.identity(player);if not id then return nil end
+ local users=identities();local name=player:getUsername()
+ if users.users[name]~=id then users.users[name]=id;Store.save('identities',users) end
+ if W.resolveOffline then W.resolveOffline(name,id) end
+ return id
+end
+function W.accountForName(name)return identities().users[name]end
+local function honors(id)
+ local h=Store.load('honor_'..id,{badges={personalTop3=0,personalTop10=0,guildTop3=0},applied={},titles={},equipped={}})
+ h.titles=h.titles or {};h.equipped=h.equipped or {}
+ if h.equipmentVersion~=2 then
+  -- Older test builds allowed two slots. Keep personal first, then guild;
+  -- preserve ownership of every title and all permanent badge counts.
+  local key=h.equipped.title or h.equipped.personal or h.equipped.guild
+  h.equipped=key and {title=key} or {};h.equipmentVersion=2
+  Store.save('honor_'..id,h)
+ end
+ return h
+end
+-- Stable secondary ordering only affects display, never the shared rank.
+function W.rank(records,field)
+ local rows={}
+ for id,record in pairs(records) do
+  local value=record[field] or 0
+  if value>0 then
+   local row=C.copy(record);row.id=id;row.value=value;rows[#rows+1]=row
+  end
+ end
+ table.sort(rows,function(a,b)if a.value~=b.value then return a.value>b.value end return a.id<b.id end)
+ local rank,previous=0,nil
+ for i,row in ipairs(rows) do if row.value~=previous then rank=i;previous=row.value end row.rank=rank end
+ return rows
+end
+local function award(id,board,week,rank)
+ local h=honors(id);local key=tostring(week)..':'..board
+ if h.applied[board] and h.applied[board]>=week then return end
+ if board=='guild' then h.badges.guildTop3=h.badges.guildTop3+1
+ elseif rank<=3 then h.badges.personalTop3=h.badges.personalTop3+1
+ elseif rank<=10 then h.badges.personalTop10=h.badges.personalTop10+1 end
+ if rank<=10 then
+  -- Reward entitlements for personal places 4-10 carry no title.
+  h.titles[key]={board=board,rank=rank,hasTitle=rank<=3,expires=W.ends(week+1),claimed=false}
+ end
+ h.applied[board]=week
+ -- Only current award entitlements are kept, never detailed historical boards.
+ for k,t in pairs(h.titles) do if t.expires<=now() and not t.pending then h.titles[k]=nil end end
+ Store.save('honor_'..id,h)
+end
+local function offlineKey(name)
+ return 'offline_'..(name:gsub('.',function(c)return string.format('%02x',string.byte(c))end))
+end
+local function offlineAward(name,week,rank)
+ local key=offlineKey(name)
+ local h=Store.load(key,{badges={guildTop3=0},applied={}})
+ if (h.applied.guild or -1)>=week then return end
+ h.badges.guildTop3=h.badges.guildTop3+1;h.applied.guild=week
+ h.title={board='guild',rank=rank,hasTitle=true,expires=W.ends(week+1),claimed=false,week=week}
+ Store.save(key,h)
+end
+function W.resolveOffline(name,id)
+ local key=offlineKey(name);local source=Store.load(key,{badges={guildTop3=0},applied={}})
+ local count=source.badges.guildTop3 or 0
+ if count==0 then return end
+ local h=honors(id);h.offlineApplied=h.offlineApplied or {}
+ local applied=h.offlineApplied[key] or 0
+ if count<=applied then return end
+ h.badges.guildTop3=h.badges.guildTop3+count-applied;h.offlineApplied[key]=count
+ local t=source.title
+ if t and t.expires>now() then
+  local titleKey=tostring(t.week)..':guild'
+  if not h.titles[titleKey] then h.titles[titleKey]=C.copy(t) end
+ end
+ Store.save('honor_'..id,h)
+end
+function W.rotate()
+ local d=db();local week=W.week()
+ if d.week>=week then return end
+ if not d.frozen then
+  if W.beforeRotate then W.recovering=true;local ok,err=pcall(W.beforeRotate);W.recovering=false;if not ok then error(err) end end
+  for player,session in pairs(sessions) do
+   if session.alive and session.at<W.ends(d.week) and now()-session.at<=5 and not player:isDead() then
+    local id=C.identity(player);local seconds=W.ends(d.week)-session.at
+    if id and seconds>0 then
+     local row=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
+     row.seconds=row.seconds+seconds;d.players[id]=row;session.at=W.ends(d.week)
+    end
+   end
+  end
+  if W.refreshGuilds then W.refreshGuilds(d.guilds) end
+  d.frozen={week=d.week,kills=W.rank(d.players,'kills'),survival=W.rank(d.players,'seconds'),guild=W.rank(d.guilds,'reputation')}
+  Store.save('weeks',d) -- Freeze first, before any permanent award.
+ end
+ local frozen=d.frozen
+ for _,board in ipairs({'kills','survival','guild'}) do
+  for _,row in ipairs(frozen[board]) do
+   if board=='guild' and row.rank<=3 then
+    local seen={}
+    for _,id in ipairs(row.members or {}) do if not seen[id] then award(id,board,frozen.week,row.rank);seen[id]=true end end
+    for _,name in ipairs(row.unresolved or {}) do offlineAward(name,frozen.week,row.rank) end
+   elseif board~='guild' and row.rank<=10 then award(row.id,board,frozen.week,row.rank) end
+  end
+ end
+ -- Crash during awards resumes the same frozen week; per-account markers
+ -- prevent incrementing a badge twice. Never touch cumulative statistics.
+ d.week=week;d.players={};d.guilds={};d.frozen=nil;Store.save('weeks',d)
+end
+function W.kill(player)
+ W.rotate();local id=W.bind(player);if not id then return end
+ local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
+ d.players[id]=p;p.username=player:getUsername();p.kills=p.kills+1;Store.save('weeks',d)
+end
+function W.online(player,at)
+ at=at or now();W.rotate()
+ local id=W.bind(player);if not id then return end
+ local prior=sessions[player];sessions[player]={at=at,alive=not player:isDead(),week=W.week(at)}
+ if player:isDead() or not prior or not prior.alive or at-prior.at>5 or at<prior.at then return end
+ local start=math.max(prior.at,W.ends(W.week(at)-1))
+ local seconds=at-start;if seconds<=0 then return end
+ local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
+ d.players[id]=p;p.seconds=p.seconds+seconds;p.username=player:getUsername();Store.save('weeks',d)
+end
+-- Called by the sole server reputation mutation API, with stable guild ID.
+function W.reputation(guildId,amount,info,token)
+ if not W.recovering then W.rotate() end;local d=db()
+ local row=d.guilds[guildId] or {reputation=0,tokens={}}
+ if token and row.tokens[token] then return row.reputation end
+ row.reputation=row.reputation+amount
+ for k,v in pairs(info or {}) do row[k]=v end
+ if token then row.tokens[token]=true end
+ d.guilds[guildId]=row;Store.save('weeks',d);return row.reputation
+end
+function W.updateGuildInfo(id,info)
+ W.rotate();local d=db();local row=d.guilds[id]
+ if not row then return end
+ for key,value in pairs(info) do row[key]=value end
+ Store.save('weeks',d)
+end
+function W.guildActivity(id)W.rotate();local row=db().guilds[id];return row and row.reputation or 0 end
+function W.snapshot(player)
+ W.rotate();local d=db();local id=W.bind(player);local boards={}
+ for _,spec in ipairs({{'weeklyKills','kills',d.players},{'weeklySurvival','seconds',d.players},{'weeklyGuild','reputation',d.guilds}}) do
+  local rows,selfRow={},nil
+  local faction=spec[1]=='weeklyGuild' and MewrenGuild and MewrenGuild.playerFaction(player)
+  local myGuild=faction and MewrenGuild.factionName(faction)
+  for i,row in ipairs(W.rank(spec[3],spec[2])) do
+   row.value=spec[2]=='seconds' and row.value/3600 or row.value
+   row.tokens=nil;row.members=nil;row.unresolved=nil
+   if (myGuild and row.guildName==myGuild) or (spec[1]~='weeklyGuild' and row.id==id) then selfRow=row end
+   if i<=20 then rows[#rows+1]=row end
+  end
+  boards[spec[1]]={rows=rows,selfRow=selfRow,status='ready',viewerHasGuild=myGuild~=nil}
+ end
+ return boards,id and W.honor(player) or nil
+end
+function W.titleDefinition(board,rank)
+ local cfg=require('WinterHome/WH_Config').reload()
+ return require('WinterHome/WH_TitleDefinitions').get(cfg.titles,board,rank)
+end
+function W.honorForId(id)
+ if not id then return nil end
+ local h=C.copy(honors(id))
+ h.revision=h.seq;h.applied=nil;h.seq=nil;h.offlineApplied=nil
+ for key,t in pairs(h.titles) do
+  if t.expires<=now() then h.titles[key]=nil
+  else local d=W.titleDefinition(t.board,t.rank);if d then t.name=d.name;t.color=C.copy(d.color);t.color.a=1;t.enabled=d.enabled;t.bonus=d.bonus end end
+ end
+ local key=h.equipped.title
+ if key and (not h.titles[key] or h.titles[key].revoked) then h.equipped={} end
+ return h
+end
+function W.honor(player)return W.honorForId(W.bind(player)) end
+function W.publicHonorForId(id)
+ local h=W.honorForId(id);if not h then return nil end
+ local out={badges=h.badges,equipped={},titles={}}
+ local key=h.equipped.title;local t=key and h.titles[key]
+ if t and not t.revoked and t.claimed and t.rank<=3 then
+  out.equipped.title=key;out.titles[key]={board=t.board,rank=t.rank,claimed=true,expires=t.expires,name=t.name,color=t.color,enabled=t.enabled,bonus=t.bonus}
+ end
+ return out
+end
+function W.publicHonor(player)return W.publicHonorForId(W.bind(player)) end
+function W.equip(player,key,category)
+ local id=W.bind(player);if not id or type(key)~='string' then return false,'invalid_request' end
+ if category and category~='title' then return false,'invalid_request' end
+ local h=honors(id)
+ if key=='' then return false,'invalid_request' end
+ local t=h.titles[key]
+ if not t or t.revoked or not t.claimed or t.rank>3 or t.expires<=now() then return false,'title_unavailable' end
+ local definition=W.titleDefinition(t.board,t.rank)
+ if not definition or not definition.enabled then return false,'title_unavailable' end
+ h.equipped={title=key};Store.save('honor_'..id,h);return true,'equipped'
+end
+-- Only the server-authenticated admin role may inspect or change another account's titles.
+function W.isTitleAdmin(player)
+ return player and player.getAccessLevel and tostring(player:getAccessLevel()):lower()=='admin' or false
+end
+function W.titleCatalog()
+ local rows={}
+ for _,board in ipairs({'kills','survival','guild'}) do
+  for rank=1,3 do
+   local d=W.titleDefinition(board,rank)
+   if d and d.enabled~=false then rows[#rows+1]={board=board,rank=rank,name=d.name} end
+  end
+ end
+ return rows
+end
+function W.adminTitles(player,username)
+ if not W.isTitleAdmin(player) then return false,'admin_required' end
+ if type(username)~='string' or #username==0 or #username>128 then return false,'invalid_request' end
+ local id=W.accountForName(username)
+ if not id then return false,'target_not_found' end
+ local h=W.honorForId(id);local rows={}
+ for key,t in pairs(h.titles) do
+  if t.rank<=3 and not t.revoked then rows[#rows+1]={key=key,name=t.name,board=t.board,rank=t.rank,equipped=h.equipped.title==key} end
+ end
+ table.sort(rows,function(a,b)return a.key<b.key end)
+ return true,'admin_titles',rows,W.titleCatalog()
+end
+function W.addTitle(player,username,board,rank)
+ if not W.isTitleAdmin(player) then return false,'admin_required' end
+ rank=tonumber(rank)
+ if type(username)~='string' or #username==0 or #username>128
+  or (board~='kills' and board~='survival' and board~='guild')
+  or not rank or rank~=math.floor(rank) or rank<1 or rank>3 then return false,'invalid_request' end
+ local id=W.accountForName(username)
+ if not id then return false,'target_not_found' end
+ local definition=W.titleDefinition(board,rank)
+ if not definition or definition.enabled==false then return false,'title_unavailable' end
+ local h=honors(id);local key='admin:'..tostring(W.week())..':'..board..':'..tostring(rank)
+ local current=h.titles[key]
+ if current and not current.revoked and current.expires>now() then return true,'title_already_added' end
+ h.titles[key]={board=board,rank=rank,hasTitle=true,claimed=true,expires=W.ends(W.week()),
+  adminGrant={at=now(),by=player:getUsername()}}
+ Store.save('honor_'..id,h)
+ return true,'title_added'
+end
+function W.removeTitle(player,username,key)
+ if not W.isTitleAdmin(player) then return false,'admin_required' end
+ if type(username)~='string' or #username==0 or #username>128 or type(key)~='string' or #key>64 then return false,'invalid_request' end
+ local id=W.accountForName(username)
+ if not id then return false,'target_not_found' end
+ local h=honors(id);local t=h.titles[key]
+ if not t or t.rank>3 or t.expires<=now() then return false,'title_unavailable' end
+ if t.revoked then return true,'title_already_removed' end
+ -- Keep the entitlement/payment receipt so revocation never reissues currency.
+ -- Its tombstone also prevents an unclaimed title returning through claimAll.
+ t.revoked={at=now(),by=player:getUsername()}
+ if h.equipped.title==key then h.equipped={} end
+ Store.save('honor_'..id,h)
+ return true,'title_removed'
+end
+-- Unconfigured currency remains explicit and blocks payment; no invented amount.
+-- Ambiguous external payments are locked for operator reconciliation.
+function W.claim(player,key,amount,currency)
+ local id=W.bind(player);if not id then return false,'identity_pending' end
+ if type(key)~='string' then return false,'invalid_request' end
+ local h=honors(id);local t=h.titles[key]
+ if not t or t.expires<=now() then return false,'expired' end
+ if t.claimed and not t.currencyUnconfigured then return false,'already_claimed' end
+ if t.pending then return false,'review_required' end
+ if amount==nil then t.claimed=true;t.currencyUnconfigured=true;Store.save('honor_'..id,h);return true,'currency_unconfigured' end
+ if type(amount)~='number' or amount<0 or amount~=math.floor(amount) then return false,'reward_unconfigured' end
+ local m=YeseMarketServer
+ currency=currency or 'YeseMarket'
+ if currency~='YeseMarket' and currency~='MewCoins' then return false,'reward_unconfigured' end
+ local mew=currency=='MewCoins'
+ local function balance()return mew and m.GetMewCoins(player) or m.PlayerData(player).coins end
+ if amount>0 then
+  if not m then return false,'market_unavailable' end
+  if mew then
+   if type(m.GetMewCoins)~='function' or type(m.AddMewCoins)~='function' or type(m.MAX_ACCOUNT_BALANCE)~='number' then return false,'market_unavailable' end
+   if m.MAX_ACCOUNT_BALANCE-balance()<amount then return false,'market_unavailable' end
+  elseif not m.PlayerData or not m.AddCoins or not m.CoinRoom or m.CoinRoom(player)<amount then return false,'market_unavailable' end
+  t.pending={before=balance(),amount=amount,currency=currency};Store.save('honor_'..id,h)
+  if mew then pcall(m.AddMewCoins,player,amount,'WinterHome weekly '..key,'weekly-settlement')
+  else pcall(m.AddCoins,player,amount) end
+  if balance()~=t.pending.before+amount then return false,'review_required' end
+ end
+ t.claimed=true;t.currencyUnconfigured=nil;t.pending=nil;Store.save('honor_'..id,h)
+ if m and m.SendPlayerState then m.SendPlayerState(player) end
+ return true
+end
+return W

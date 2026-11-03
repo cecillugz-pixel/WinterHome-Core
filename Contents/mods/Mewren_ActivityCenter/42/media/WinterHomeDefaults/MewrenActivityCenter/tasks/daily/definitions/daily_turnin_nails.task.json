@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_turnin_nails",
+  "section": "daily",
+  "title": "五金补给",
+  "enabled": true,
+  "category": "DELIVERY",
+  "weight": 1,
+  "exclusiveGroup": "fastener_reserve",
+  "content": {
+    "CN": "daily_turnin_nails.CN.txt"
+  },
+  "objective": {
+    "type": "TURN_IN_ITEM",
+    "items": [
+      "Base.Nails"
+    ],
+    "target": 10,
+    "consume": true,
+    "acceptStock": true,
+    "acceptPurchased": true,
+    "submitMode": "PARTIAL_UP_TO_TARGET",
+    "itemLabel": "散装钉子"
+  },
+  "rewards": {
+    "guildReputation": 0
+  }
+}

@@ -1,0 +1,35 @@
+PASS old NPC automatic-load modules are absent rather than a second runtime
+PASS saved identity normalization preserves signed IDs and clears only hat bit
+PASS automatic legacy module loads register no damage/hit protection callbacks
+PASS legacy cache scans, projectiles and zombie takeover do not register
+[WinterHomeNPC] STATIONARY_CLIENT_LOADED renderer=ui-overlay simulation=false Java=not-required
+PASS renderer uses the known working UI draw event
+[WinterHomeNPC] UI_MODEL_RETRY service=casino.npc.1 delayMs=60000 reason=...Maintainer/Validation/Stationary/stationary_contract.lua:190: native widget init unavailable
+PASS failed UI model initialization cannot expose a nearby service
+PASS identical snapshots and draw frames cannot bypass minute retry
+[WinterHomeNPC] UI_MODEL_READY service=casino.npc.1 overlay=true carrier=none
+PASS saved NPC retries the UI model after one minute
+PASS UI model uses the reduced fixed display size
+PASS configured visible overlay retains the original quick-access service entry
+PASS saved facing selects the expected overlay orientation
+PASS service bindings remain plain anchors and never bind ordinary zombies
+PASS unchanged metadata retains one UI model
+PASS hidden square hides both overlay and local interaction
+PASS visibility return reuses the same overlay
+[WinterHomeNPC] UI_MODEL_READY service=casino.npc.1 overlay=true carrier=none
+PASS appearance revision replaces only its own overlay
+PASS single-player non-admin receives the original NPC management context-menu entry
+PASS multiplayer non-admin still cannot open NPC management
+[WinterHomeNPC] UI_MODEL_READY service=casino.npc.1 overlay=true carrier=none
+PASS split-screen creates one non-interactive overlay inside each viewport
+PASS original dialogue request/response path opens existing dialogue view
+PASS client migration never modifies ordinary zombie damage or lifetime
+PASS client retires only positively identified legacy carrier
+PASS client dedicated carrier retirement is idempotent
+[WinterHomeNPC] UI_MODEL_READY service=casino.npc.1 overlay=true carrier=none
+PASS new server epoch releases old overlays and reconstructs from the saved definition
+[WinterHomeNPC] STATIONARY_PROTOCOL_MISMATCH; update server and Workshop together
+PASS old zombie-server protocol cannot overwrite stationary state
+PASS admin deletion/interest removal disposes display and anchor
+PASS complete stationary runtime still has zero NPC hit callbacks
+PASS total=27 role=client (mocked PZ APIs; no native rendering or multiplayer acceptance)

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "weeklyRewards": {
+    "kills": {
+      "1": 200,
+      "2": 150,
+      "3": 100,
+      "4": 50,
+      "5": 50,
+      "6": 50,
+      "7": 50,
+      "8": 50,
+      "9": 50,
+      "10": 50
+    },
+    "survival": {
+      "1": 200,
+      "2": 150,
+      "3": 100,
+      "4": 50,
+      "5": 50,
+      "6": 50,
+      "7": 50,
+      "8": 50,
+      "9": 50,
+      "10": 50
+    },
+    "guild": {
+      "1": 500,
+      "2": 400,
+      "3": 300
+    }
+  },
+  "packs": [
+    {
+      "threshold": 1000,
+      "items": [
+        {
+          "type": "Base.M9A4_cat",
+          "count": 1
+        },
+        {
+          "type": "Base.9mmClip",
+          "count": 1
+        },
+        {
+          "type": "Base.Bullets9mmBox",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "threshold": 2500,
+      "items": [
+        {
+          "type": "Base.mp5_cat",
+          "count": 1
+        },
+        {
+          "type": "Base.9mmClip25",
+          "count": 1
+        },
+        {
+          "type": "Base.Bullets9mmBox",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "threshold": 5000,
+      "items": [
+        {
+          "type": "Base.HK416_cat",
+          "count": 1
+        },
+        {
+          "type": "Base.556Clip",
+          "count": 1
+        },
+        {
+          "type": "Base.556Box",
+          "count": 2
+        }
+      ]
+    }
+  ],
+  "weeklyCurrencies": {
+    "kills": "MewCoins",
+    "survival": "MewCoins",
+    "guild": "YeseMarket"
+  }
+}

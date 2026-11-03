@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_craft_lantern",
+  "section": "daily",
+  "title": "灯具维护",
+  "enabled": false,
+  "category": "CRAFT",
+  "weight": 1,
+  "exclusiveGroup": "craft_lantern",
+  "content": {
+    "CN": "daily_craft_lantern.CN.txt"
+  },
+  "objective": {
+    "type": "CRAFT_RECIPE",
+    "recipes": [
+      "Base.RefillHurricaneLantern"
+    ],
+    "target": 3,
+    "countUnit": "SUCCESSFUL_ACTION"
+  },
+  "rewards": {
+    "guildReputation": 0
+  }
+}

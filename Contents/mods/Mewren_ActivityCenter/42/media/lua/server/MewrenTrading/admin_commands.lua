@@ -1,0 +1,363 @@
+require "MewrenTrading/server_runtime"
+require "MewrenTrading/protocol"
+
+if YeseMarketServer.AdminLoaded then
+    return
+end
+YeseMarketServer.AdminLoaded = true
+
+local C = YeseMarketServer.Const
+local P = (YeseMarket and YeseMarket.Protocol) or { Module = "YeseMarket", S2C = {} }
+local S2C = P.S2C or {}
+local MAX_BALANCE = YeseMarketServer.MAX_ACCOUNT_BALANCE or 2147483647
+local ACCOUNT_BALANCE_EXPORT_FILE = "YeseMarket_AccountBalances.json"
+local ACCOUNT_FLOW_PAGE_SIZE = 20
+local ACCOUNT_FLOW_PAGE_SIZE_MAX = 50
+local ACCOUNT_FLOW_ITEM_DETAIL_MAX_ENTRIES = 100
+
+local function accountFlowItemRows(source)
+    if type(source) ~= "table" then
+        return nil
+    end
+    local rows = {}
+    for _, sourceRow in ipairs(source) do
+        if #rows >= ACCOUNT_FLOW_ITEM_DETAIL_MAX_ENTRIES then
+            break
+        end
+        local item = YeseMarketServer.SafeString(sourceRow and sourceRow.item, 128)
+        local amount = math.max(0, math.floor(tonumber(sourceRow and sourceRow.amount) or 0))
+        if item ~= "" and amount > 0 then
+            table.insert(rows, { item = item, amount = amount })
+        end
+    end
+    return #rows > 0 and rows or nil
+end
+
+local function isExistingMarketAccountKey(accountKey)
+    if YeseMarketServer.HasExistingPlayerAccount then
+        return YeseMarketServer.HasExistingPlayerAccount(accountKey)
+    end
+    return false
+end
+
+local function playerNameFromKey(accountKey)
+    local prefix = tostring(C.PLAYER_KEY_PREFIX or "YeseMarketPlayer_")
+    return string.sub(tostring(accountKey or ""), string.len(prefix) + 1)
+end
+
+local function adminAccountRows()
+    local rows = {}
+    local prefix = tostring(C.PLAYER_KEY_PREFIX or "YeseMarketPlayer_")
+    for accountKey, data in pairs(YeseMarketServer.AuthoritativeBuckets or {}) do
+        if type(accountKey) == "string"
+                and string.sub(accountKey, 1, string.len(prefix)) == prefix
+                and type(data) == "table" then
+            local playerName = playerNameFromKey(accountKey)
+            if playerName ~= "" then
+                table.insert(rows, {
+                    accountKey = accountKey,
+                    playerName = YeseMarketServer.SafeString(playerName, 64),
+                    balance = YeseMarketServer.ClampCoins(data.coins or 0),
+                    mewCoins = YeseMarketServer.ClampCoins(data.mewCoins or 0),
+                })
+            end
+        end
+    end
+    table.sort(rows, function(a, b)
+        return string.lower(tostring(a.playerName or "")) < string.lower(tostring(b.playerName or ""))
+    end)
+    return rows
+end
+
+local function jsonString(value)
+    local text = YeseMarketServer.SafeString(value, 64)
+    text = string.gsub(text, "\\", "\\\\")
+    text = string.gsub(text, "\"", "\\\"")
+    text = string.gsub(text, "\b", "\\b")
+    text = string.gsub(text, "\f", "\\f")
+    text = string.gsub(text, "\n", "\\n")
+    text = string.gsub(text, "\r", "\\r")
+    text = string.gsub(text, "\t", "\\t")
+    return "\"" .. text .. "\""
+end
+
+local function writeAccountBalanceLedger(rows, filename, currency)
+    if not getFileWriter then
+        return false, "getFileWriter unavailable"
+    end
+    local writer = nil
+    local closed = false
+    local ok, err = pcall(function()
+        writer = getFileWriter(filename or ACCOUNT_BALANCE_EXPORT_FILE, true, false)
+        if writer == nil then
+            error("could not open export file")
+        end
+        writer:write("{\r\n  \"accounts\": [\r\n")
+        for index, row in ipairs(rows or {}) do
+            local suffix = index < #rows and "," or ""
+            local playerName = jsonString(row.playerName)
+            local balance = tostring(YeseMarketServer.ClampCoins(row.balance or 0))
+            if currency=="mew" then
+                writer:write("    {\"playerName\": " .. playerName .. ", \"mewCoins\": " .. tostring(YeseMarketServer.ClampCoins(row.mewCoins or 0)) .. "}" .. suffix .. "\r\n")
+            else
+                writer:write("    {\"playerName\": " .. playerName .. ", \"balance\": " .. balance .. ", \"mewCoins\": " .. tostring(YeseMarketServer.ClampCoins(row.mewCoins or 0)) .. "}" .. suffix .. "\r\n")
+            end
+        end
+        writer:write("  ]\r\n}\r\n")
+        writer:close()
+        closed = true
+    end)
+    if writer ~= nil and not closed then
+        pcall(function()
+            writer:close()
+        end)
+    end
+    return ok, err
+end
+
+local function adminAccountFlowRow(row)
+    row = type(row) == "table" and row or {}
+    return {
+        time = YeseMarketServer.SafeString(row.time, 16),
+        kind = YeseMarketServer.SafeString(row.kind, 48),
+        direction = tostring(row.direction or "out") == "in" and "in" or "out",
+        item = YeseMarketServer.SafeString(row.item, 128),
+        amount = math.max(0, math.floor(tonumber(row.amount) or 0)),
+        coins = math.max(0, math.floor(tonumber(row.coins) or 0)),
+        peer = row.peer and YeseMarketServer.SafeString(row.peer, 64) or nil,
+        label = row.label and YeseMarketServer.SafeString(row.label, 480) or nil,
+        labelKey = row.labelKey and YeseMarketServer.SafeString(row.labelKey, 128) or nil,
+        cash = row.cash ~= nil and math.max(0, math.floor(tonumber(row.cash) or 0)) or nil,
+        items = accountFlowItemRows(row.items),
+    }
+end
+
+local function sendAdminAccountState(player)
+    YeseMarketServer.SendToPlayer(player, S2C.AdminAccountState or "AdminAccountState", {
+        accounts = adminAccountRows(),
+    })
+    YeseMarketServer.StateSentInCommand = true
+end
+
+local function sendBalanceResult(player, payload)
+    payload = type(payload) == "table" and payload or {}
+    YeseMarketServer.SendToPlayer(player, S2C.AdminBalanceResult or "AdminBalanceResult", payload)
+    if YeseMarketServer.SendNotice and payload.messageKey and payload.messageKey ~= "" then
+        local noticeParams = {}
+        if payload.messageKey == "AdminBalanceAdded" or payload.messageKey == "AdminBalanceSubtracted" then
+            noticeParams = { payload.playerName or "", payload.amount or 0, payload.newBalance or 0 }
+        elseif payload.messageKey == "AdminBalanceChanged"
+                or payload.messageKey == "AdminBalanceOverflow"
+                or payload.messageKey == "AdminBalanceInsufficient" then
+            noticeParams = { payload.playerName or "", payload.newBalance or payload.oldBalance or 0 }
+        end
+        YeseMarketServer.SendNotice(player, payload.messageKey, noticeParams, YeseMarketServer.NOTICE_COLOR_RADIO)
+    end
+    YeseMarketServer.StateSentInCommand = true
+end
+
+local function rejectBalance(player, messageKey, accountKey, playerName, currentBalance)
+    sendBalanceResult(player, {
+        ok = false,
+        accountKey = accountKey,
+        playerName = playerName,
+        oldBalance = currentBalance,
+        newBalance = currentBalance,
+        messageKey = messageKey,
+    })
+end
+
+function YeseMarketServer.RequestAdminAccounts(player, args)
+    if not YeseMarketServer.IsFullAdmin(player) then
+        YeseMarketServer.Reply(player, "AdminOnly")
+        YeseMarketServer.StateSentInCommand = true
+        return
+    end
+    sendAdminAccountState(player)
+end
+
+function YeseMarketServer.ExportAdminAccounts(player, args)
+    if not YeseMarketServer.IsFullAdmin(player) then
+        YeseMarketServer.Reply(player, "AdminOnly")
+        YeseMarketServer.StateSentInCommand = true
+        return
+    end
+
+    args=YeseMarketServer.CommandArgs(args)
+    local isMew=args.currency=="mew"
+    local filename=isMew and "MewrenMarket_MewCoinAccounts.json" or ACCOUNT_BALANCE_EXPORT_FILE
+    local rows = adminAccountRows()
+    local ok, err = writeAccountBalanceLedger(rows,filename,isMew and "mew" or "winter")
+    if not ok then
+        print("[YeseMarket] account balance export failed: " .. tostring(err))
+        YeseMarketServer.Reply(player, isMew and "MewExportFailed" or "AdminAccountExportFailed", { filename }, { player = true })
+        return
+    end
+    YeseMarketServer.Reply(player, isMew and "MewExported" or "AdminAccountExported", { filename, tostring(#rows) }, { player = true })
+end
+
+function YeseMarketServer.RequestAdminAccountFlowPage(player, args)
+    if not YeseMarketServer.IsFullAdmin(player) then
+        YeseMarketServer.Reply(player, "AdminOnly")
+        YeseMarketServer.StateSentInCommand = true
+        return
+    end
+
+    args = YeseMarketServer.CommandArgs(args)
+    if args.scope=="market" then
+        local entries={}
+        local prefix=C.PLAYER_KEY_PREFIX
+        for key,data in pairs(YeseMarketServer.AuthoritativeBuckets or {}) do
+            if type(key)=="string" and key:sub(1,#prefix)==prefix and type(data)=="table" then
+                if YeseMarketServer.RollAccountFlowLedger then YeseMarketServer.RollAccountFlowLedger(data) end
+                for index,row in ipairs(data.accountFlowLedger or {}) do
+                    entries[#entries+1]={row=row,playerName=playerNameFromKey(key),day=data.accountFlowLedgerDay,index=index}
+                end
+            end
+        end
+        table.sort(entries,function(a,b)
+            local at,bt=tostring(a.row.time or ""),tostring(b.row.time or "")
+            if at~=bt then return at>bt end
+            if a.playerName~=b.playerName then return a.playerName<b.playerName end
+            return a.index<b.index
+        end)
+        local size=YeseMarketServer.SafeInt(args.pageSize,ACCOUNT_FLOW_PAGE_SIZE,1,ACCOUNT_FLOW_PAGE_SIZE_MAX)
+        local total=#entries
+        local pages=math.max(1,math.ceil(total/size))
+        local page=math.min(YeseMarketServer.SafeInt(args.page,1,1,100000),pages)
+        local rows={}
+        for index=(page-1)*size+1,math.min(total,page*size) do
+            local entry=entries[index]
+            local row=adminAccountFlowRow(entry.row)
+            row.playerName=entry.playerName
+            rows[#rows+1]=row
+        end
+        YeseMarketServer.SendToPlayer(player,S2C.AdminAccountFlowPage or "AdminAccountFlowPage",{
+            scope="market",accountKey="*",day=entries[1] and entries[1].day or 0,
+            page=page,pageSize=size,total=total,totalPages=pages,rows=rows})
+        YeseMarketServer.StateSentInCommand=true
+        return
+    end
+    local accountKey = YeseMarketServer.SafeTrimmedString(args.accountKey, 128)
+    if not isExistingMarketAccountKey(accountKey) then
+        YeseMarketServer.Reply(player, "AdminAccountMissing", nil, { player = true })
+        YeseMarketServer.StateSentInCommand = true
+        return
+    end
+    local requestedPage = YeseMarketServer.SafeInt(args.page, 1, 1, 100000)
+    local pageSize = YeseMarketServer.SafeInt(args.pageSize, ACCOUNT_FLOW_PAGE_SIZE, 1, ACCOUNT_FLOW_PAGE_SIZE_MAX)
+    local data = YeseMarketServer.PlayerDataByKey(accountKey)
+    if YeseMarketServer.RollAccountFlowLedger then
+        YeseMarketServer.RollAccountFlowLedger(data)
+    end
+    local source = type(data.accountFlowLedger) == "table" and data.accountFlowLedger or {}
+    local total = #source
+    local totalPages = math.max(1, math.floor((total + pageSize - 1) / pageSize))
+    local page = math.min(requestedPage, totalPages)
+    local startIndex = (page - 1) * pageSize + 1
+    local endIndex = math.min(total, startIndex + pageSize - 1)
+    local rows = {}
+    for index = startIndex, endIndex do
+        table.insert(rows, adminAccountFlowRow(source[index]))
+    end
+    YeseMarketServer.SendToPlayer(player, S2C.AdminAccountFlowPage or "AdminAccountFlowPage", {
+        scope = "account",
+        accountKey = accountKey,
+        playerName = playerNameFromKey(accountKey),
+        day = math.max(0, math.floor(tonumber(data.accountFlowLedgerDay) or 0)),
+        page = page,
+        pageSize = pageSize,
+        total = total,
+        totalPages = totalPages,
+        rows = rows,
+    })
+    YeseMarketServer.StateSentInCommand = true
+end
+
+function YeseMarketServer.AdjustAdminBalance(player, args)
+    if not YeseMarketServer.IsFullAdmin(player) then
+        YeseMarketServer.Reply(player, "AdminOnly")
+        YeseMarketServer.StateSentInCommand = true
+        return
+    end
+
+    args = YeseMarketServer.CommandArgs(args)
+    local accountKey = YeseMarketServer.SafeTrimmedString(args.accountKey, 128)
+    if not isExistingMarketAccountKey(accountKey) then
+        rejectBalance(player, "AdminAccountMissing", accountKey, "", 0)
+        return
+    end
+
+    local data = YeseMarketServer.AuthoritativeBuckets[accountKey]
+    local playerName = playerNameFromKey(accountKey)
+    local currentBalance = YeseMarketServer.ClampCoins(data.coins or 0)
+    local operation = YeseMarketServer.SafeTrimmedString(args.operation, 16)
+    local amountNumber = tonumber(args.amount)
+    local expectedNumber = tonumber(args.expectedBalance)
+    if operation ~= "add" and operation ~= "subtract" then
+        rejectBalance(player, "AdminBalanceInvalid", accountKey, playerName, currentBalance)
+        return
+    end
+    if amountNumber == nil or amountNumber ~= amountNumber or amountNumber ~= math.floor(amountNumber)
+            or amountNumber < 1 or amountNumber > MAX_BALANCE then
+        rejectBalance(player, "AdminBalanceInvalid", accountKey, playerName, currentBalance)
+        return
+    end
+    if expectedNumber == nil or expectedNumber ~= math.floor(expectedNumber)
+            or expectedNumber < 0 or expectedNumber > MAX_BALANCE
+            or expectedNumber ~= currentBalance then
+        rejectBalance(player, "AdminBalanceChanged", accountKey, playerName, currentBalance)
+        return
+    end
+
+    local newBalance = currentBalance
+    if operation == "add" then
+        if amountNumber > MAX_BALANCE - currentBalance then
+            rejectBalance(player, "AdminBalanceOverflow", accountKey, playerName, currentBalance)
+            return
+        end
+        newBalance = currentBalance + amountNumber
+    else
+        if amountNumber > currentBalance then
+            rejectBalance(player, "AdminBalanceInsufficient", accountKey, playerName, currentBalance)
+            return
+        end
+        newBalance = currentBalance - amountNumber
+    end
+
+    data.coins = newBalance
+    if YeseMarketServer.RecordPlayerFlowByKey then
+        YeseMarketServer.RecordPlayerFlowByKey(
+            accountKey,
+            operation == "add" and "in" or "out",
+            operation == "add" and "admin_balance_add" or "admin_balance_subtract",
+            "",
+            1,
+            amountNumber,
+            { peer = YeseMarketServer.PlayerName(player), label = YeseMarketServer.SafeString(args.reason,480) }
+        )
+    end
+    YeseMarketServer.Transmit(accountKey)
+    YeseMarketServer.SendPlayerStateByPlayerKey(accountKey)
+
+    print(string.format(
+        "[YeseMarket] admin balance %s admin=%s target=%s amount=%d old=%d new=%d",
+        operation,
+        tostring(YeseMarketServer.PlayerName(player)),
+        tostring(playerName),
+        amountNumber,
+        currentBalance,
+        newBalance
+    ))
+
+    sendBalanceResult(player, {
+        ok = true,
+        accountKey = accountKey,
+        playerName = playerName,
+        oldBalance = currentBalance,
+        newBalance = newBalance,
+        amount = amountNumber,
+        operation = operation,
+        messageKey = operation == "add" and "AdminBalanceAdded" or "AdminBalanceSubtracted",
+    })
+end

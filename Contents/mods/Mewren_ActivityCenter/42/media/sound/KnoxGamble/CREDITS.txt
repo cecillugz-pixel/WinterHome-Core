@@ -1,0 +1,8 @@
+Knox Gamble sounds
+
+Card and chip sounds: "Casino Audio" by Kenney (www.kenney.nl), CC0 / public domain.
+Other effects (check knock, plaque, all in, turn cue, timer tick, win stings, roulette spin,
+big pot rake, riffle shuffle,
+slot machine, dart hits, dart bounce, bullseye bell): generated for Knox Gamble with ElevenLabs.
+Scratch tickets (scratch, win, big win, register): generated for Knox Gamble with ElevenLabs.
+Mahjong (tile click, shuffle, win): generated for Knox Gamble with ElevenLabs.

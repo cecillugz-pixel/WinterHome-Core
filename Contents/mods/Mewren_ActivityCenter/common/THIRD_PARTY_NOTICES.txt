@@ -1,0 +1,38 @@
+Mewren Character Panel v0.3.0
+
+Equipment UI reference acknowledgement
+
+This implementation references Equipment UI's multi-item slot design, native inventory context-menu record format, clothing-extra wear options and fitted icon rendering. Original Equipment UI: Notloc. Build 42 continuation: TwisTonFire. The Mewren panel uses its own module namespace and does not require Equipment UI or install its global inventory patches.
+
+The window palette, landscape header and close glyph follow the user-provided Mewren Activity Center v0.2.4 UI reference. Surface_Header.png and UI_Close.png are bundled privately under the MewrenCharacterPanel texture path; Activity Center is not required. Slot pictograms were drawn as code-native vector shapes for this panel.
+
+Equipment UI - Original code license notice
+
+Original Equipment UI code by Notloc is distributed under the MIT License.
+
+The MIT License
+
+Copyright (c) Notloc
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+HUD hover caption
+
+Personal-center caption: Noto Serif CJK SC Regular, rasterized into a transparent texture. Font family and display scale follow the supplied Server Leaderboard v0.1.17. Font license: SIL Open Font License 1.1.

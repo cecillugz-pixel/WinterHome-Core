@@ -1,0 +1,537 @@
+module KnoxGamble
+{
+	sound KnoxGambleShuffle
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleShuffle_1.ogg,
+			volume = 0.55,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleShuffle_2.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleCardDeal
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardDeal_1.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardDeal_2.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardDeal_3.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardDeal_4.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardDeal_5.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardDeal_6.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardDeal_7.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardDeal_8.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleCardFlip
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardFlip_1.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardFlip_2.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardFlip_3.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardFlip_4.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleCardFold
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardFold_1.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardFold_2.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardFold_3.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCardFold_4.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleChipClick
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipClick_1.ogg,
+			volume = 0.3,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipClick_2.ogg,
+			volume = 0.3,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipClick_3.ogg,
+			volume = 0.3,
+		}
+	}
+
+	sound KnoxGambleChipBet
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipBet_1.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipBet_2.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipBet_3.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipBet_4.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipBet_5.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipBet_6.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleChipsToPot
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipsToPot_1.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipsToPot_2.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipsToPot_3.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipsToPot_4.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipsToPot_5.ogg,
+			volume = 0.5,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleChipsToPot_6.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGamblePayout
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGamblePayout_1.ogg,
+			volume = 0.55,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGamblePayout_2.ogg,
+			volume = 0.55,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGamblePayout_3.ogg,
+			volume = 0.55,
+		}
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGamblePayout_4.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleBigPayout
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleBigPayout_1.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleAllIn
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleAllIn_1.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleCheck
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleCheck_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleYourTurn
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleYourTurn_1.ogg,
+			volume = 0.35,
+		}
+	}
+
+	sound KnoxGambleTick
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleTick_1.ogg,
+			volume = 0.25,
+		}
+	}
+
+	sound KnoxGamblePlaque
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGamblePlaque_1.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleWin
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleWin_1.ogg,
+			volume = 0.4,
+		}
+	}
+
+	sound KnoxGambleBonus
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleBonus_1.ogg,
+			volume = 0.4,
+		}
+	}
+
+	sound KnoxGambleRouletteSpin
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleRouletteSpin_1.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleSlotLever
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleSlotLever_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleSlotSpin
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleSlotSpin_1.ogg,
+			volume = 0.45,
+		}
+	}
+
+	sound KnoxGambleSlotStop
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleSlotStop_1.ogg,
+			volume = 0.45,
+		}
+	}
+
+	sound KnoxGambleSlotPayout
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleSlotPayout_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleSlotJackpot
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleSlotJackpot_1.ogg,
+			volume = 0.6,
+		}
+	}
+
+	sound KnoxGambleDartHit
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleDartHit_1.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleDartBounce
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleDartBounce_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleDartBull
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleDartBull_1.ogg,
+			volume = 0.45,
+		}
+	}
+
+	sound KnoxGambleTicketScratch
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleTicketScratch_1.ogg,
+			volume = 0.35,
+		}
+	}
+
+	sound KnoxGambleTicketWin
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleTicketWin_1.ogg,
+			volume = 0.45,
+		}
+	}
+
+	sound KnoxGambleTicketBigWin
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleTicketBigWin_1.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleTicketRegister
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleTicketRegister_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleMahjongTile
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleMahjongTile_1.ogg,
+			volume = 0.45,
+		}
+	}
+
+	sound KnoxGambleMahjongShuffle
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleMahjongShuffle_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleMahjongWin
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleMahjongWin_1.ogg,
+			volume = 0.55,
+		}
+	}
+
+	sound KnoxGambleWheelClack
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleWheelClack_1.ogg,
+			volume = 0.3,
+		}
+	}
+
+	sound KnoxGambleWheelSpin
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleWheelSpin_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleWheelWin
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleWheelWin_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleWheelJackpot
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleWheelJackpot_1.ogg,
+			volume = 0.65,
+		}
+	}
+
+	sound KnoxGambleDiceShake
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleDiceShake_1.ogg,
+			volume = 0.45,
+		}
+	}
+
+	sound KnoxGambleDiceThrow
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleDiceThrow_1.ogg,
+			volume = 0.5,
+		}
+	}
+
+	sound KnoxGambleDiceHit
+	{
+		category = UI,
+		clip
+		{
+			file = media/sound/KnoxGamble/KnoxGambleDiceHit_1.ogg,
+			volume = 0.5,
+		}
+	}
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "wh4_casino_03",
+  "title": "换一小把筹码",
+  "contentVersion": 3,
+  "enabled": true,
+  "content": {
+    "CN": "wh4_casino_03.CN.txt"
+  },
+  "story": "wh4_casino_03.CN.txt",
+  "objective": {
+    "key": "exchange",
+    "label": "本环激活后实际换入筹码累计至少100",
+    "type": "CASINO_EXCHANGE_SETTLED",
+    "source": "casino",
+    "filters": {
+      "direction": "in"
+    },
+    "amount": 100
+  },
+  "advanceAfterReward": true,
+  "rewards": [
+    {
+      "id": "coins",
+      "label": "冬日币",
+      "amount": 50,
+      "currency": "YeseMarket"
+    }
+  ]
+}

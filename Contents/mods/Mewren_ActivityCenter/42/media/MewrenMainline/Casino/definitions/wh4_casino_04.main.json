@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "wh4_casino_04",
+  "title": "问问怎么玩",
+  "contentVersion": 3,
+  "enabled": true,
+  "content": {
+    "CN": "wh4_casino_04.CN.txt"
+  },
+  "story": "wh4_casino_04.CN.txt",
+  "objective": {
+    "key": "talk",
+    "label": "了解老虎机玩法，确认前去体验",
+    "type": "NPC_DIALOGUE_CONFIRMED",
+    "source": "npc",
+    "filters": {
+      "storyKey": "wh4_mia",
+      "dialogueId": "wh4_g04_rules"
+    },
+    "amount": 1
+  },
+  "advanceAfterReward": true,
+  "rewards": [
+    {
+      "id": "bonus",
+      "label": "奖励筹码",
+      "amount": 40,
+      "provider": "casino_bonus"
+    }
+  ]
+}

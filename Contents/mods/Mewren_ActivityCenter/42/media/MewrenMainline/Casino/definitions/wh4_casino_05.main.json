@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "wh4_casino_05",
+  "title": "试一局",
+  "contentVersion": 4,
+  "enabled": true,
+  "content": {
+    "CN": "wh4_casino_05.CN.txt"
+  },
+  "story": "wh4_casino_05.CN.txt",
+  "objective": {
+    "key": "spin",
+    "label": "单局下注至少25筹码，完成一次付费老虎机结算",
+    "type": "CASINO_ROUND_SETTLED",
+    "source": "casino",
+    "filters": {
+      "game": "slots"
+    },
+    "amount": 1,
+    "minimums": {
+      "bet": 25
+    }
+  },
+  "advanceAfterReward": true,
+  "rewards": [
+    {
+      "id": "bonus",
+      "label": "奖励筹码",
+      "amount": 50,
+      "provider": "casino_bonus"
+    }
+  ]
+}

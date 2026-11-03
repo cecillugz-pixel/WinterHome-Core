@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_repair_body",
+  "section": "daily",
+  "title": "车身修复",
+  "enabled": true,
+  "category": "CRAFT",
+  "weight": 1,
+  "exclusiveGroup": "vehicle_maintenance",
+  "content": {
+    "CN": "daily_repair_body.CN.txt"
+  },
+  "objective": {
+    "type": "VEHICLE_REPAIR",
+    "target": 20,
+    "countUnit": "CONDITION_GAIN",
+    "partLabel": "车门、引擎盖或后备箱盖",
+    "parts": [
+      "DoorFrontLeft",
+      "DoorFrontRight",
+      "DoorRearLeft",
+      "DoorRearRight",
+      "EngineDoor",
+      "TrunkDoor"
+    ]
+  },
+  "rewards": {
+    "guildReputation": 0
+  }
+}
