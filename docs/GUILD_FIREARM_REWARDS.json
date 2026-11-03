@@ -1,0 +1,38 @@
+{
+  "sourcePackage": "Mewren_MFS_Stage2_v0.2.26_beta27_MTL30Authority_SourceAndBuilder.zip",
+  "sourceVersion": "v0.2.26-beta27",
+  "modId": "ModernFirearmsSystem",
+  "verification": "static script + unified magazine mapping; not native game tested",
+  "rewards": [
+    {
+      "name": "M9A4手枪",
+      "threshold": 1000,
+      "gun": "Base.M9A4_cat",
+      "magazine": "Base.9mmClip",
+      "ammoBox": "Base.Bullets9mmBox",
+      "ammoType": "base:bullets_9mm",
+      "source": "scripts/gun/9mm/cat_M9A4.txt",
+      "validated": true
+    },
+    {
+      "name": "MP5冲锋枪",
+      "threshold": 2500,
+      "gun": "Base.mp5_cat",
+      "magazine": "Base.9mmClip25",
+      "ammoBox": "Base.Bullets9mmBox",
+      "ammoType": "base:bullets_9mm",
+      "source": "scripts/gun/9mm/cat_mp5.txt",
+      "validated": true
+    },
+    {
+      "name": "HK416突击步枪",
+      "threshold": 5000,
+      "gun": "Base.HK416_cat",
+      "magazine": "Base.556Clip",
+      "ammoBox": "Base.556Box",
+      "ammoType": "base:bullets_556",
+      "source": "scripts/gun/556/cat_HK416.txt",
+      "validated": true
+    }
+  ]
+}

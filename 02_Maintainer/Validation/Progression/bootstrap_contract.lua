@@ -47,3 +47,13 @@ local snapshot=files[path];B.install();assert(files[path]==snapshot)
 migrated.packs[2].threshold=2800;files[path]=J.encode(migrated);files['WinterHome/guild-pack-thresholds-v2.json']=nil
 B.install();assert(J.decode(files[path]).packs[2].threshold==2800)
 print('PASS resource thresholds: new defaults 1000/2500/5000, old defaults migrate once, contents and claims preserved, customized values retained')
+
+local legacy=J.decode(files[path]);legacy.packs[1].items={};legacy.packs[3].items={}
+files[path]=J.encode(legacy);files['WinterHome/guild-pack-firearms-v1.json']=nil
+B.install();local armed=J.decode(files[path])
+assert(armed.packs[1].items[1].type=='Base.M9A4_cat' and armed.packs[1].items[3].count==2)
+assert(armed.packs[2].items[1].type=='Base.Plank' and armed.packs[2].threshold==2800)
+assert(armed.packs[3].items[1].type=='Base.HK416_cat' and armed.packs[3].items[3].type=='Base.556Box')
+assert(files['WinterHome/packs_player_0.json']=='existing weekly claim receipt')
+local before=files[path];B.install();assert(files[path]==before)
+print('PASS firearm pack migration: fill empty tiers only, preserve customized rewards/thresholds and claims, repeat startup is idempotent')

@@ -321,6 +321,26 @@ active=2499;assert(not Rewards.packs(bundle)[2].unlocked)
 active=2500;assert(Rewards.packs(bundle)[2].unlocked and not Rewards.packs(bundle)[3].unlocked)
 active=4999;assert(not Rewards.packs(bundle)[3].unlocked)
 active=5000;assert(Rewards.packs(bundle)[3].unlocked)
+-- Validate the actual shipped firearm reward configuration through real claims.
+local configFile=assert(io.open(root..'/01_Workshop_Upload_Mewren_ActivityCenter/ServerConfig/WinterHome/config.json'))
+local configured=JSON.decode(configFile:read('*a'));configFile:close()
+local priorPacks=cfg.packs;cfg.packs=configured.packs
+local gunUser=player('76561198030000002','gunrewards')
+local issued={};local gunInventory={AddItem=function(_,item)issued[item]=(issued[item] or 0)+1;return {}end}
+function gunUser:getInventory()return gunInventory end
+for tier=1,3 do assert(Rewards.claimPack(gunUser,tier));assert(not Rewards.claimPack(gunUser,tier)) end
+assert(issued['Base.M9A4_cat']==1 and issued['Base.mp5_cat']==1 and issued['Base.HK416_cat']==1)
+assert(issued['Base.9mmClip']==1 and issued['Base.9mmClip25']==1 and issued['Base.556Clip']==1)
+assert(issued['Base.Bullets9mmBox']==4 and issued['Base.556Box']==2)
+local unavailable=player('76561198030000003','missinggunmod');unavailable.getInventory=gunUser.getInventory
+local scriptManagerBefore=getScriptManager
+getScriptManager=function()return {FindItem=function(_,item)if item=='Base.HK416_cat' then return nil end;return {}end}end
+local deliveredBefore=issued['Base.556Box'];local allowed,why=Rewards.claimPack(unavailable,3)
+assert(not allowed and why=='missing_item' and issued['Base.556Box']==deliveredBefore)
+getScriptManager=scriptManagerBefore
+assert(Rewards.claimPack(unavailable,3)) -- missing dependency did not consume claim eligibility
+cfg.packs=priorPacks
+print('PASS actual firearm pack config: one gun, matching magazine, two boxes per tier, no repeat payout; missing gun blocks whole bundle without consuming eligibility')
 inv.failAt=4;assert(not Rewards.claimPack(bundle,2));assert(Rewards.packs(bundle)[2].status=='pending')
 local beforeRetry=inv.count;assert(not Rewards.claimPack(bundle,2));assert(inv.count==beforeRetry)
 local pendingWeek=W.week();at=W.ends(pendingWeek);active=0
