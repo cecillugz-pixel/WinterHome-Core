@@ -16,5 +16,6 @@
   "native_profile_contract_exit_code": 0,
   "loading_contract_exit_code": 0,
   "admin_titles_contract_exit_code": 0,
+  "performance_contract_exit_code": 0,
   "passed": true
 }

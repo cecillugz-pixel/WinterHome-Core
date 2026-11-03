@@ -4,6 +4,7 @@ local C=require 'MewrenActivity/Tasks/MAT_Core'
 local W={}
 WinterHomeProgress=W
 local sessions=setmetatable({},{__mode='k'})
+local samplingOnline,onlineDirty=false,false
 local function now()return getTimestamp()end
 function W.week(at)return math.floor((math.floor(((at or now())+28800)/86400)-4)/7)end
 function W.ends(week)return ((week+1)*7+4)*86400-28800 end
@@ -129,7 +130,20 @@ function W.online(player,at)
  local start=math.max(prior.at,W.ends(W.week(at)-1))
  local seconds=at-start;if seconds<=0 then return end
  local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
- d.players[id]=p;p.seconds=p.seconds+seconds;p.username=player:getUsername();Store.save('weeks',d)
+ d.players[id]=p;p.seconds=p.seconds+seconds;p.username=player:getUsername()
+ if samplingOnline then onlineDirty=true else Store.save('weeks',d) end
+end
+-- Batch only the synchronous online sampling pass. Kill/reward/reputation and
+-- settlement journals retain immediate persistence; no timed dirty-data queue.
+function W.sampleOnline(each,at,after)
+ W.rotate();samplingOnline=true
+ local ok,err=pcall(each,function(player)
+  W.online(player,at)
+  if after then after(player) end
+ end)
+ samplingOnline=false
+ if onlineDirty then Store.save('weeks',db());onlineDirty=false end
+ if not ok then error(err) end
 end
 -- Called by the sole server reputation mutation API, with stable guild ID.
 function W.reputation(guildId,amount,info,token)
@@ -141,11 +155,19 @@ function W.reputation(guildId,amount,info,token)
  if token then row.tokens[token]=true end
  d.guilds[guildId]=row;Store.save('weeks',d);return row.reputation
 end
+local function equal(a,b)
+ if type(a)~=type(b) then return false end
+ if type(a)~='table' then return a==b end
+ for k,v in pairs(a) do if not equal(v,b[k]) then return false end end
+ for k in pairs(b) do if a[k]==nil then return false end end
+ return true
+end
 function W.updateGuildInfo(id,info)
  W.rotate();local d=db();local row=d.guilds[id]
  if not row then return end
- for key,value in pairs(info) do row[key]=value end
- Store.save('weeks',d)
+ local changed=false
+ for key,value in pairs(info) do if not equal(row[key],value) then row[key]=value;changed=true end end
+ if changed then Store.save('weeks',d) end
 end
 function W.guildActivity(id)W.rotate();local row=db().guilds[id];return row and row.reputation or 0 end
 function W.snapshot(player)
@@ -168,10 +190,14 @@ function W.titleDefinition(board,rank)
  local cfg=require('WinterHome/WH_Config').reload()
  return require('WinterHome/WH_TitleDefinitions').get(cfg.titles,board,rank)
 end
+function W.honorVersion(player)
+ local id=W.bind(player)
+ return id,id and honors(id).seq
+end
 function W.honorForId(id)
  if not id then return nil end
  local h=C.copy(honors(id))
- h.revision=h.seq;h.applied=nil;h.seq=nil;h.offlineApplied=nil
+ h.revision=h.seq;h.applied=nil;h.seq=nil;h.offlineApplied=nil;h.week=W.week()
  for key,t in pairs(h.titles) do
   if t.expires<=now() then h.titles[key]=nil
   else local d=W.titleDefinition(t.board,t.rank);if d then t.name=d.name;t.color=C.copy(d.color);t.color.a=1;t.enabled=d.enabled;t.bonus=d.bonus end end

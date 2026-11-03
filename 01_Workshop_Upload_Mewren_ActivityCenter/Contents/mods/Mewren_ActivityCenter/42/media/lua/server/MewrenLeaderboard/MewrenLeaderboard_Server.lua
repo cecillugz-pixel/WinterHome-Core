@@ -745,7 +745,9 @@ local function killTick()
     W.rotate()
     if sampledWeek~=W.week() and Server.SampleBoundary then Server.SampleBoundary(now);sampledWeek=W.week() end
     killsTracker:sampleOnline(eachOnline)
-    eachOnline(function(player) if not (excludeAdminsEnabled() and isStaffPlayer(player)) then W.online(player,math.floor(now));Effects.sampleEndurance(player) end end)
+    W.sampleOnline(function(visit)
+        eachOnline(function(player) if not (excludeAdminsEnabled() and isStaffPlayer(player)) then visit(player) end end)
+    end,math.floor(now),Effects.sampleEndurance)
 end
 if Events.OnTickEvenPaused then
     Events.OnTickEvenPaused.Add(killTick)

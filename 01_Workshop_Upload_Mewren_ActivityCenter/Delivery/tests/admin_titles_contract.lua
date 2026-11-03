@@ -85,5 +85,5 @@ local function read(path)local f=assert(io.open(base..path));local s=f:read('*a'
 assert(read('client/WinterHome/WH_HonorClient.lua'):find('not t.revoked',1,true))
 assert(read('client/MewrenGuild/MewrenGuild_Client.lua'):find('not title.revoked',1,true))
 assert(read('server/WinterHome/WH_Effects.lua'):find('not title.revoked',1,true))
-assert(read('server/WinterHome/WH_Display.lua'):find('not title.revoked',1,true))
+assert(read('server/WinterHome/WH_Display.lua'):find('not t.revoked',1,true))
 print('PASS revoked-title guards cover equip menu, XP, damage/endurance and overhead title')

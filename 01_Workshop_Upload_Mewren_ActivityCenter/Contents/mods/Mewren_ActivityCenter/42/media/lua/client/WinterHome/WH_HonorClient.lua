@@ -73,6 +73,11 @@ function H.claimable()
  end
  return n
 end
+local function receiveHonor(h)
+ if not h or H.honor.revision and h.revision and h.revision<H.honor.revision then return end
+ if h.week and H.honor.week and h.week~=H.honor.week then H.claimCode=nil;H.results=nil end
+ H.honor=h
+end
 function H.receive(module,command,args)
  if type(args)~='table' then return end
  if module=='WinterHomeProgress' and command=='adminTitles' then showAdminTitles(args);return end
@@ -87,23 +92,26 @@ function H.receive(module,command,args)
  if module=='WinterHomeProgress' and command=='displays' then
   if H.displays and H.displays.session==args.session and args.sequence<=H.displays.sequence then return end
   H.displays=args;H.displaysAt=getTimestampMs()
-  if args.honor and (not H.honor.revision or not args.honor.revision or args.honor.revision>=H.honor.revision) then H.honor=args.honor end
+  receiveHonor(args.honor)
   if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
   return
  end
  if module=='WinterHomeProgress' and command=='honor' or module=='MewrenServerLeaderboard' and command=='snapshot' then
-  local h=args.honor
-  if h and (not H.honor.revision or not h.revision or h.revision>=H.honor.revision) then H.honor=h end
+  receiveHonor(args.honor)
   if args.packs then H.packs=args.packs end
   if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
   if args.code then
-   H.lastCode=args.code;H.results=args.results
-   if H.packPending and MewrenGuildClient then
+   H.lastCode=args.code
+   if args.request=='claimAll' or args.request=='claim' or not args.request and H.claimPending then H.claimCode=args.code;H.results=args.results end
+   if (args.request=='pack' or not args.request and H.packPending) and MewrenGuildClient then
     local text=getText('IGUI_WH_result_'..args.code)
     MewrenGuildClient.notice=text~='IGUI_WH_result_'..args.code and text or getText('IGUI_WH_result_claim_complete')
    end
   end
-  if command=='honor' then H.claimPending=false;H.packPending=false end
+  if command=='honor' then
+   if not args.request or args.request=='claimAll' or args.request=='claim' then H.claimPending=false end
+   if not args.request or args.request=='pack' then H.packPending=false end
+  end
   if MewrenLeaderboard and MewrenLeaderboard.Window and MewrenLeaderboard.Window.updateClaim then MewrenLeaderboard.Window:updateClaim() end
   if MewrenGuildClient and MewrenGuildClient.window then MewrenGuildClient.window:visibleChildren() end
  end
@@ -114,18 +122,15 @@ local lastStatus,lastDisplay=-10000,-10000
 Events.OnTick.Add(function()
  if not getSpecificPlayer(0) then return end
  local at=getTimestampMs()
- local panel=MewrenCharacterPanel and MewrenCharacterPanel.window
  local guild=MewrenGuildClient and MewrenGuildClient.window
- local board=MewrenLeaderboard and MewrenLeaderboard.Window
- local visible=panel and panel:getIsVisible() or guild and guild:getIsVisible() or board and board:getIsVisible()
- if visible and at-lastStatus>=3000 then lastStatus=at;H.send('status') end
+ if guild and guild:getIsVisible() and at-lastStatus>=3000 then lastStatus=at;H.send('status') end
  if at-lastDisplay>=2500 then lastDisplay=at;H.send('displays') end
 end)
 local function reset()
- H.honor={badges={},titles={},equipped={}};H.packs={};H.displays=nil;H.serverTime=nil;H.lastCode=nil
+ H.honor={badges={},titles={},equipped={}};H.packs={};H.displays=nil;H.serverTime=nil;H.lastCode=nil;H.claimCode=nil;H.results=nil
  H.claimPending=false;H.packPending=false;H.adminAnchor=nil;H.adminTarget=nil;H.adminNotice=nil;lastStatus=-10000;lastDisplay=-10000
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
-if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then reset();H.send('status') end end)end
-Events.OnGameStart.Add(function()H.send('status')end)
+if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then reset();H.send('displays') end end)end
+Events.OnGameStart.Add(function()H.send('displays')end)
 return H

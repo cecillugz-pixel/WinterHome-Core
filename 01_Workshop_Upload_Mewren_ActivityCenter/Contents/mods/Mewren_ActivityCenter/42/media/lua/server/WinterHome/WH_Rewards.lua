@@ -50,12 +50,13 @@ function R.claimPack(player,tier)
  receipts.claimed[key].status='done';Store.save('packs_'..id,receipts);return true
 end
 local T=require 'MewrenActivity/MAC_Transport'
-local function reply(player,ok,code,results)
+local function reply(player,ok,code,results,request)
  local safe,payload=pcall(function()
-  local packs,unavailable=R.packs(player)
-  return {ok=ok and not unavailable,code=unavailable or code,honor=W.honor(player),packs=packs,serverTime=getTimestamp(),results=results}
+  local packs,unavailable
+  if request==nil or request=='status' or request=='pack' then packs,unavailable=R.packs(player) end
+  return {ok=ok and not unavailable,code=unavailable or code,honor=W.honor(player),packs=packs,serverTime=getTimestamp(),results=results,request=request}
  end)
- if not safe then payload={ok=false,code='storage_or_delivery_error',packs={},serverTime=getTimestamp()} end
+ if not safe then payload={ok=false,code='storage_or_delivery_error',serverTime=getTimestamp(),request=request} end
  T.reply(player,'WinterHomeProgress','honor',payload)
 end
 function R.claimAll(player)
@@ -105,7 +106,7 @@ local function command(module,cmd,player,args)
     return allowed,result
    end
    local removed,result=W.removeTitle(player,args.username,args.key)
-   if removed and target then reply(target,true,result) end
+   if removed and target then reply(target,true,result,nil,'removeTitle') end
    T.reply(player,'WinterHomeProgress','adminTitleRemoved',{ok=removed,code=result,username=args.username})
    return removed,result
   end
@@ -123,7 +124,9 @@ local function command(module,cmd,player,args)
   return false,'invalid_request'
  end)
  if not ok then print('[WinterHome] reward request failed: '..tostring(success));success=false;code='storage_or_delivery_error' end
- reply(player,success,code,results)
+ -- Display queries already replied above; do not send a second full honor/pack packet.
+ if ok and cmd=='displays' then return end
+ reply(player,success,code,results,cmd)
 end
 T.registerServer('WinterHomeProgress',command,function()F.reload(true)end)
 Events.OnClientCommand.Add(command)

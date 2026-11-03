@@ -176,7 +176,7 @@ function S.addGuildReputation(guildId,amount,token,info)
   ledger.reputation=ledger.reputation+amount;Store.save(guildId,ledger)
  end
  if receipt.week==W.week() then W.reputation(guildId,receipt.amount,receipt.info,token) end
- receipt.weekCommitted=true;Store.save(guildId,ledger)
+ if not receipt.weekCommitted then receipt.weekCommitted=true;Store.save(guildId,ledger) end
  return true
 end
 function S.addReputation(player,amount,token)

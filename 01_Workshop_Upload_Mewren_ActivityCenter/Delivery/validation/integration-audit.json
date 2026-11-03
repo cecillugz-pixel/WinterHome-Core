@@ -3,7 +3,7 @@
   "preserved_count": 1218,
   "modified_count": 48,
   "removed_count": 566,
-  "added_count": 232,
+  "added_count": 233,
   "unexpected_changes": [],
   "modified": [
     "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/00_MewrenBanditClient.lua",
@@ -733,6 +733,7 @@
     "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/java/README.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R10-统一交付说明.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R11-徽章显示修订.md",
+    "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R12-分离配置说明.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R4-个人面板修订.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R5-加载故障修复.md",
     "01_Workshop_Upload_Mewren_ActivityCenter/Delivery/R6-控件修订.md",

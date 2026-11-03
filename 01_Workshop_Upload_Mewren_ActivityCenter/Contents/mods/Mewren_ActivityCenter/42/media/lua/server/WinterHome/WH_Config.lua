@@ -11,11 +11,15 @@ if backup.config then
  if backup.packSource~=PACK_FILE then S.current.packs={} end
 end
 local last=-100
+local scheduled=false
+local initialized=false
+S.revision=0
 local function integer(n,lo,hi)return type(n)=='number' and n==math.floor(n) and n>=lo and n<=hi end
 function S.reload(force)
+ if scheduled and initialized and not force then return S.current end
  local at=getTimestamp()
  if not force and at-last<15 then return S.current end
- last=at
+ last=at;initialized=true
  local ok,candidate,signature=pcall(function()
   local raw=F.read('WinterHome/config.json',false,true)
   if not raw then return nil end
@@ -66,8 +70,15 @@ function S.reload(force)
   end
   return cfg,signature
  end)
- if ok and candidate then backup.config=candidate;backup.signature=signature;backup.packSource=PACK_FILE;Store.save('config_valid',backup);S.current=candidate;S.error=nil
+ if ok and candidate then backup.config=candidate;backup.signature=signature;backup.packSource=PACK_FILE;Store.save('config_valid',backup);S.current=candidate;S.error=nil;S.revision=S.revision+1
  elseif not ok then S.error=tostring(candidate);print('[WinterHome] retaining last valid config: '..S.error) end
  return S.current
+end
+-- Use the existing shared scheduler; retain the 15-second hot-update interval.
+-- The non-event fallback is used by standalone validation/tools only.
+if Events and (Events.OnTickEvenPaused or Events.OnTick) then
+ local Scheduler=require 'MewrenActivity/MAC_ConfigScheduler'
+ Scheduler.register('winterhome_progress',function()return 15000 end,0,function()S.reload(true)end)
+ scheduled=true
 end
 return S

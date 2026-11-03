@@ -484,7 +484,7 @@ function Window:prerender()
 
     if self.mode=='weekly' then
         local h=WinterHomeHonorClient
-        local code=h and h.lastCode
+        local code=h and h.claimCode
         local message=code and getText('IGUI_WH_result_'..code) or getText('IGUI_WH_noRewards')
         if message=='IGUI_WH_result_'..tostring(code) then message=getText('IGUI_WH_claimAllHint') end
         if h and h.claimable()>0 and not code then message=getText('IGUI_WH_rewardsReady') end
