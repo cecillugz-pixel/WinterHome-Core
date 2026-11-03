@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_turnin_bandage",
+  "section": "daily",
+  "title": "急救绷带储备",
+  "enabled": true,
+  "category": "DELIVERY",
+  "weight": 1,
+  "exclusiveGroup": "medical_reserve",
+  "content": {
+    "CN": "daily_turnin_bandage.CN.txt"
+  },
+  "objective": {
+    "type": "TURN_IN_ITEM",
+    "items": [
+      "Base.Bandage"
+    ],
+    "target": 2,
+    "consume": true,
+    "acceptStock": true,
+    "acceptPurchased": true,
+    "submitMode": "PARTIAL_UP_TO_TARGET",
+    "itemLabel": "干净绷带"
+  },
+  "rewards": {
+    "guildReputation": 0
+  }
+}

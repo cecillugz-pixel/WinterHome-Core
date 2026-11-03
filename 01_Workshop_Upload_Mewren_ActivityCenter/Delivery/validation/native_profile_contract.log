@@ -1,0 +1,6 @@
+PASS native tab replacement: only original health/protection/temperature views retained, old info/skills hotkeys route correctly, restored floating info window is blocked, repeated application preserves view instances
+PASS native literature: original callback and original screen instance, repeated opens reuse original window, other-player profile cannot open its training records
+PASS full skill tooltip exact text equals the downloaded native function at all ten hovered cells (unlock, use, level effects, XP/multiplier/boost)
+PASS actual skill card hover hitboxes forward all ten cells and native tooltip closes when switching pages
+PASS medals use native ISToolTip and remove it when hover/page ends
+PASS server snapshot/readonly proxy forwards skill XP boost and multiplier required by native tooltips

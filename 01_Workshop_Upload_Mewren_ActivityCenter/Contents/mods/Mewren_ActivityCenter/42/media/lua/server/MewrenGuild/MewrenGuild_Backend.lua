@@ -3,8 +3,11 @@ require 'MewrenGuild_Shared'
 MewrenGuildServer=MewrenGuildServer or {}
 local S=MewrenGuildServer
 if S._booted then return end
-S._booted=true
 local G=MewrenGuild
+local W=require 'WinterHome/WH_Progress'
+require 'WinterHome/WH_Rewards'
+local Store=require 'WinterHome/WH_Store'
+local function identity(player) return W.bind(player) end
 local function db()
  local t=ModData.getOrCreate(G.DATA_KEY)
  t.guilds=type(t.guilds)=='table' and t.guilds or {}
@@ -120,6 +123,13 @@ local function meta(f)
   end
   d.guilds[name]=m;touch()
  end
+ if not m.progressId then
+  local ids=Store.load('guild_ids',{next=0,names={}});ids.names=ids.names or {}
+  if not ids.names[name] then ids.next=ids.next+1;ids.names[name]='guild_'..ids.next;Store.save('guild_ids',ids) end
+  m.progressId=ids.names[name]
+ end
+ local progress=Store.load(m.progressId,{reputation=m.reputation or 0,tokens={}})
+ m.reputation=progress.reputation
  m.owner=G.owner(f)
  m.contributions=type(m.contributions)=='table' and m.contributions or {}
  m.donations=type(m.donations)=='table' and m.donations or {}
@@ -130,6 +140,73 @@ local function meta(f)
  m.roles.officerKick=m.roles.officerKick==true
  m.roles.officerEditManifesto=m.roles.officerEditManifesto==true
  return m
+end
+local function guildInfo(f,m)
+ local ids,seen,unresolved={},{},{}
+ for name in pairs(G.members(f)) do
+  local id=W.accountForName(name)
+  if id and not seen[id] then ids[#ids+1]=id;seen[id]=true elseif not id then unresolved[#unresolved+1]=name end
+ end
+ local count=0;for _ in pairs(G.members(f)) do count=count+1 end
+ return {guildName=G.factionName(f),owner=G.owner(f),memberCount=count,level=G.level(m.reputation or 0),members=ids,unresolved=unresolved}
+end
+W.refreshGuilds=function(rows)
+ for id,row in pairs(rows) do
+  local f=G.factionByName(row.guildName)
+  if not f or meta(f).progressId~=id then
+   local factions=Faction and Faction.getFactions and Faction.getFactions()
+   if factions then for i=0,factions:size()-1 do
+    local candidate=factions:get(i)
+    if meta(candidate).progressId==id then f=candidate;break end
+   end end
+  end
+  if f then
+   local m=meta(f)
+   if m.progressId==id then for k,v in pairs(guildInfo(f,m)) do row[k]=v end
+   else row.members={};row.unresolved={} end
+  else row.members={};row.unresolved={} end
+ end
+end
+function S.addGuildReputation(guildId,amount,token,info)
+ if type(amount)~='number' or amount~=math.floor(amount) or amount<=0 or type(token)~='string' then return false,'invalid_reputation' end
+ local ledger=Store.load(guildId,{reputation=0,tokens={}})
+ local receipt=ledger.tokens[token]
+ if not receipt then
+  receipt={amount=amount,week=W.week(),info=info};ledger.tokens[token]=receipt
+  ledger.reputation=ledger.reputation+amount;Store.save(guildId,ledger)
+ end
+ if receipt.week==W.week() then W.reputation(guildId,receipt.amount,receipt.info,token) end
+ receipt.weekCommitted=true;Store.save(guildId,ledger)
+ return true
+end
+function S.addReputation(player,amount,token)
+ local f=G.playerFaction(player);if not f then return false,'no_guild' end
+ local m=meta(f)
+ local ok,why=S.addGuildReputation(m.progressId,amount,token,guildInfo(f,m))
+ m.reputation=Store.load(m.progressId,{}).reputation;touch();return ok,why
+end
+function S.recoverReputation()
+ local ids=Store.load('guild_ids',{next=0,names={}})
+ for _,id in pairs(ids.names or {}) do
+  local ledger=Store.load(id,{reputation=0,tokens={}})
+  for token,receipt in pairs(ledger.tokens) do
+   if not receipt.weekCommitted and receipt.week==Store.load('weeks',{week=W.week(),players={},guilds={}}).week then
+    W.reputation(id,receipt.amount,receipt.info,token);receipt.weekCommitted=true;Store.save(id,ledger)
+   end
+  end
+ end
+end
+W.beforeRotate=S.recoverReputation
+function S.weeklyActivity(player)
+ local f=G.playerFaction(player);return f and W.guildActivity(meta(f).progressId) or 0
+end
+local function accountKey(m,user)
+ local id=W.accountForName(user)
+ if not id then return 'legacy_'..(user:gsub('.',function(c)return string.format('%02x',string.byte(c))end)) end
+ if m.contributions[user] and not m.contributions[id] then
+  m.contributions[id]=m.contributions[user];m.contributions[user]=nil
+ end
+ return id
 end
 local function rank(f,m,user)
  if user==G.owner(f) then return 'owner' end
@@ -145,13 +222,23 @@ local function can(f,m,user,action)
  return false
 end
 local function account(m,user)
- local p=m.contributions[user]
+ local oldUser=user
+ user=accountKey(m,user)
+ if not m.contributions[user] and m.contributions[oldUser] then m.contributions[user]=m.contributions[oldUser];m.contributions[oldUser]=nil end
+ local saved=Store.load('contribution_'..m.progressId..'_'..user,{})
+ local p=saved.value or m.contributions[user]
  if type(p)~='table' then p={total=0,available=0,weekly=0,week=G.weekKey()};m.contributions[user]=p end
  if p.week~=G.weekKey() then p.week=G.weekKey();p.weekly=0 end
  p.total=math.max(0,math.floor(tonumber(p.total) or 0))
  p.available=math.max(0,math.floor(tonumber(p.available) or 0))
  p.weekly=math.max(0,math.floor(tonumber(p.weekly) or 0))
+ m.contributions[user]=p;saved.value=p
  return p
+end
+local function saveContribution(m,user)
+ local key=accountKey(m,user)
+ local saved=Store.load('contribution_'..m.progressId..'_'..key,{})
+ saved.value=m.contributions[key];Store.save('contribution_'..m.progressId..'_'..key,saved)
 end
 local function factionList()
  local out={}
@@ -200,6 +287,7 @@ end
 local function snapshot(player)
  reloadShop(false)
  local user=G.username(player)
+ identity(player)
  local f=G.playerFaction(player)
  local pending=db().pendingCreates[user]
  if pending then f=nil end
@@ -214,7 +302,7 @@ local function snapshot(player)
   if success and pd then marketCoins=math.floor(tonumber(pd.coins) or 0) end
  end
  local economyAvailable=localWallet~=nil or (YeseMarketServer and type(YeseMarketServer.Pay)=='function' and type(YeseMarketServer.PlayerData)=='function' and type(YeseMarketServer.AddCoins)=='function') or false
- local data={username=user,solo=isSolo,wallet=localWallet or marketCoins,usesSoloWallet=(localWallet~=nil),pendingCreate=pending~=nil,synced=true,economyAvailable=economyAvailable,config={createCost=G.config('CreateCost',500,0,1000000),renameCost=G.config('RenameCost',500,0,1000000),tagCost=G.config('TagChangeCost',500,0,1000000),cost=G.config('DailyDonationCost',100,0,100000),contribution=G.config('DailyContribution',10,0,100000),reputation=G.config('DailyReputation',100,0,1000000)},guilds={},shop={}}
+ local data={username=user,solo=isSolo,wallet=localWallet or marketCoins,usesSoloWallet=(localWallet~=nil),pendingCreate=pending~=nil,synced=true,economyAvailable=economyAvailable,config={createCost=G.config('CreateCost',500,0,1000000),renameCost=G.config('RenameCost',500,0,1000000),tagCost=G.config('TagChangeCost',500,0,1000000),cost=100,contribution=10,reputation=100},guilds={},shop={}}
  for _,item in ipairs(G.SHOP) do
   local sold=math.max(0,math.floor(tonumber(db().shopSold[item.id]) or 0))
   data.shop[#data.shop+1]={id=item.id,type=item.type,count=item.count,price=item.price,limit=item.limit,
@@ -244,6 +332,9 @@ local function snapshot(player)
    return a.name<b.name
   end)
   local me=account(m,user)
+  local steam=identity(player)
+  local donation=steam and Store.load('donation_'..steam,{})
+  data.weeklyActivity=W.guildActivity(m.progressId)
   local globalShop=db().shopAccounts[user]
   local availablePurchases={}
   if type(globalShop)=='table' and globalShop.day==G.dayKey() then
@@ -261,7 +352,7 @@ local function snapshot(player)
   data.nativeFaction=nativeRecord(f)
   data.mine={name=G.factionName(f),tag=G.factionTag(f),owner=G.owner(f),
    manifesto=m.manifesto or '',reputation=m.reputation or 0,level=G.level(m.reputation or 0),
-   cap=G.cap(m.reputation or 0),members=people,me=me,dayDonated=(m.donations[user]==G.dayKey() or db().dailyAccounts[user]==G.dayKey()),
+   cap=G.cap(m.reputation or 0),members=people,me=me,dayDonated=((donation and (donation.day==G.dayKey() or donation.pending~=nil)) or m.donations[user]==G.dayKey() or db().dailyAccounts[user]==G.dayKey()),
    applications=applications,canManage=can(f,m,user,'approve') or can(f,m,user,'kick') or can(f,m,user,'manifesto') or can(f,m,user,'settings'),
    rank=rank(f,m,user),permissions={approve=can(f,m,user,'approve'),kick=can(f,m,user,'kick'),
     manifesto=can(f,m,user,'manifesto')},roles=m.roles,
@@ -281,6 +372,7 @@ local function reply(player,ok,message)
  end
 end
 local function syncNative(f,removed)
+ if not removed then local m=meta(f);W.updateGuildInfo(m.progressId,guildInfo(f,m)) end
  if f.syncFaction and not removed then
   local ok,err=pcall(function() f:syncFaction() end)
   if not ok then print('[MewrenGuild] faction sync failed: '..tostring(err)) end
@@ -416,6 +508,7 @@ local function purchase(player,m,user,item)
   added[#added+1]=obj
  end
  a.available=a.available-item.price
+ saveContribution(m,user)
  purchased.used=purchased.used+1
  global.items[item.id]=globalCount+1
  db().shopSold[item.id]=sold+1
@@ -431,7 +524,28 @@ local function purchase(player,m,user,item)
  end
  return true,G.tr("IGUI_MewrenGuild_V021_18af41bddef2")..item.type
 end
+function S.captureGuild(player)
+ local f=G.playerFaction(player);if not f then return nil end
+ local m=meta(f);return {id=m.progressId,info=guildInfo(f,m)}
+end
+function S.finishDonation(id,donations)
+ local pending=donations.pending
+ if not pending or not pending.paid then return false,'review_required' end
+ local key='contribution_'..pending.guild..'_'..id
+ local saved=Store.load(key,{value={total=0,available=0,weekly=0,week=G.weekKey()}})
+ local c=saved.value;c.donationDay=c.donationDay or -1
+ if c.donationDay<pending.day then
+  c.total=c.total+10;c.available=c.available+10
+  if c.week~=G.weekKey() then c.week=G.weekKey();c.weekly=0 end
+  if pending.week==G.weekKey() then c.weekly=c.weekly+10 end
+  c.donationDay=pending.day;Store.save(key,saved)
+ end
+ S.addGuildReputation(pending.guild,100,'donation:'..id..':'..pending.day,pending.info)
+ donations.day=pending.day;donations.pending=nil;Store.save('donation_'..id,donations)
+ return true
+end
 local function process(player,command,args)
+ W.rotate()
  args=type(args)=='table' and args or {}
  if command=='sync' then reply(player,true,'');return end
  local user=G.username(player)
@@ -515,6 +629,9 @@ local function process(player,command,args)
   reply(player,false,G.tr("IGUI_MewrenGuild_V021_e8a1f5377245"));return
  end
  local m=meta(f);local name=G.factionName(f)
+ if command=='claimPack' then
+  local ok,code=WinterHomeRewards.claimPack(player,args.tier);reply(player,ok,code or '');return
+ end
  if command=='transferOwner' then
   local target=G.validText(args.user,100)
   if user~=G.owner(f) or args.expectedOwner~=user or args.confirm~=true then
@@ -551,20 +668,28 @@ local function process(player,command,args)
   local ok=removeNative(f)
   if not ok then reply(player,false,G.tr('IGUI_MewrenGuild_OperationFailed'));return end
   db().guilds[name]=nil
+  local ids=Store.load('guild_ids',{next=0,names={}});ids.names=ids.names or {};ids.names[name]=nil;Store.save('guild_ids',ids)
   db().requests[name]=nil
   touch();reply(player,true,G.tr('IGUI_MewrenGuild_DisbandSuccess'));return
  elseif command=='donate' then
   if not G.dayKey() then reply(player,false,G.tr("IGUI_MewrenGuild_V021_0a1b4cad715a"));return end
-  if db().dailyAccounts[user]==G.dayKey() then reply(player,false,G.tr("IGUI_MewrenGuild_V021_a9203bea196e"));return end
-  local cost=G.config('DailyDonationCost',100,0,100000)
-  local cp=G.config('DailyContribution',10,0,100000)
-  local rep=G.config('DailyReputation',100,0,1000000)
+  local id=identity(player);if not id then reply(player,false,'identity_pending');return end
+  local donations=Store.load('donation_'..id,{})
+  if donations.pending then
+   local ok,code=S.finishDonation(id,donations);reply(player,ok,code or '');return
+  end
+  if donations.day==G.dayKey() or db().dailyAccounts[user]==G.dayKey() then reply(player,false,G.tr("IGUI_MewrenGuild_V021_a9203bea196e"));return end
+  local cost,cp,rep=100,10,100
+  local enough,reason=creationFunds(player,cost)
+  if not enough then reply(player,false,reason);return end
+  account(m,user);saveContribution(m,user)
+  donations.pending={day=G.dayKey(),week=G.weekKey(),guild=m.progressId,info=guildInfo(f,m)};Store.save('donation_'..id,donations)
   local ok,err=marketPay(player,cost)
   if not ok then reply(player,false,err);return end
-  m.donations[user]=G.dayKey()
-  db().dailyAccounts[user]=G.dayKey() -- global player/day anti-duplicate across guild switches
-  local c=account(m,user);c.total=c.total+cp;c.weekly=c.weekly+cp;c.available=c.available+cp
-  m.reputation=math.max(0,math.floor(tonumber(m.reputation) or 0))+rep
+  donations.pending.paid=true;Store.save('donation_'..id,donations)
+  S.finishDonation(id,donations)
+  m.reputation=Store.load(m.progressId,{}).reputation
+  m.donations[user]=G.dayKey();db().dailyAccounts[user]=G.dayKey()
   touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_caade5499bd5")..cp..G.tr("IGUI_MewrenGuild_V021_053e6f52fad2")..rep..G.tr("IGUI_MewrenGuild_V021_d029a89e36c1"));return
  elseif command=='buy' then
   reloadShop(true)
@@ -633,6 +758,7 @@ local function process(player,command,args)
    if not reverted or G.factionName(f)~=name then print('[MewrenGuild] rename rollback failed for '..user) end
    reply(player,false,payError);return
   end
+  local ids=Store.load('guild_ids',{next=0,names={}});ids.names=ids.names or {};ids.names[name]=nil;ids.names[newName]=m.progressId;Store.save('guild_ids',ids)
   syncNative(f);db().guilds[name]=nil;db().guilds[newName]=m
   db().requests[newName]=db().requests[name];db().requests[name]=nil
   touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_de3fe29d008e"));return
@@ -696,3 +822,6 @@ end
 reloadShop(true)
 if Events.OnServerStarted then Events.OnServerStarted.Add(function()reloadShop(true)end) end
 print('[MewrenGuild] service initialized; native Faction + persistent ModData')
+
+-- Publish readiness only after every operation and handler is installed.
+S._booted=true

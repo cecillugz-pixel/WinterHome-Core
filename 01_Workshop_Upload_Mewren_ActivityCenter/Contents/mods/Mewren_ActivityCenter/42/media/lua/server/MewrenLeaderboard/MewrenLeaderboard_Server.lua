@@ -3,6 +3,8 @@ require "MewrenLeaderboard_Shared"
 require "MewrenLeaderboard_Guild"
 local KillTracker = require "MewrenLeaderboard_KillTracker"
 
+local W=require 'WinterHome/WH_Progress'
+local Effects=require 'WinterHome/WH_Effects'
 local LB = MewrenLeaderboard
 LB.Server = LB.Server or {}
 local Server = LB.Server
@@ -20,6 +22,7 @@ local dirty = false
 local lastSaveAt = 0
 local killsTracker = nil
 local lastKillSampleAt = 0
+local sampledWeek=W.week()
 local deadPlayers = setmetatable({}, { __mode = "k" })
 local requestAt = {}
 local lastSampleAt = 0
@@ -731,6 +734,7 @@ killsTracker = KillTracker.new({
         return not (excludeAdminsEnabled() and staff > 0)
     end,
     onlinePlayer = onlinePlayerForAccount,
+    onKill = W.kill,
 })
 
 local function killTick()
@@ -738,24 +742,26 @@ local function killTick()
     if now - lastKillSampleAt < KILL_SAMPLE_SECONDS then return end
     lastKillSampleAt = now
     load()
+    W.rotate()
+    if sampledWeek~=W.week() and Server.SampleBoundary then Server.SampleBoundary(now);sampledWeek=W.week() end
     killsTracker:sampleOnline(eachOnline)
+    eachOnline(function(player) if not (excludeAdminsEnabled() and isStaffPlayer(player)) then W.online(player,math.floor(now));Effects.sampleEndurance(player) end end)
 end
 if Events.OnTickEvenPaused then
     Events.OnTickEvenPaused.Add(killTick)
 else
     Events.OnTick.Add(killTick)
 end
-if Events.OnHitZombie then
-    Events.OnHitZombie.Add(function(zombie, attacker) killsTracker:onHitZombie(zombie, attacker) end)
-end
-if Events.OnWeaponHitCharacter then
-    Events.OnWeaponHitCharacter.Add(function(attacker, target) killsTracker:onWeaponHitCharacter(attacker, target) end)
-end
-if Events.OnZombieDead then
-    Events.OnZombieDead.Add(function(zombie) killsTracker:onZombieDead(zombie) end)
-else
-    print("[MewrenLeaderboard] WARNING: OnZombieDead unavailable; authoritative kills cannot count")
-end
+local KillRouter=require 'MewrenActivity/MAC_KillRouter'
+KillRouter.subscribe('leaderboard',{
+    onHit=function(zombie,attacker)killsTracker:onHitZombie(zombie,attacker)end,
+    onWeaponHit=function(attacker,target)killsTracker:onWeaponHitCharacter(attacker,target)end,
+    onDead=function(zombie)killsTracker:onZombieDead(zombie)end,
+    onKill=function(player,zombie)
+        killsTracker:onHitZombie(zombie,player)
+        killsTracker:onZombieDead(zombie)
+    end,
+})
 
 local function sampleFullNow(now)
     load()
@@ -764,6 +770,8 @@ local function sampleFullNow(now)
     LB.Guild.Sample(metricEnabled(LB.MetricByKey.guild))
     lastSampleAt = now
 end
+
+Server.SampleBoundary=sampleFullNow
 
 -- Only the server clock decides when a full scan occurs. The request handler
 -- below is read-only and never imports or samples player statistics.
@@ -939,7 +947,10 @@ local function boardFor(def, selfName)
     local rows = {}
     local selfRow = nil
     for i, row in ipairs(list) do
-        local packed = { rank = i, username = row.username, value = row.value }
+        local rank=i
+        if i>1 and row.value==list[i-1].value then rank=list[i-1].rank end
+        row.rank=rank
+        local packed = { rank = rank, username = row.username, value = row.value }
         if i <= LB.TOP_LIMIT then table.insert(rows, packed) end
         if row.username == selfName then selfRow = packed end
     end
@@ -962,7 +973,7 @@ local function buildSnapshot(selfName, viewerExcluded, player)
             if def.entity == "guild" then
                 boards[def.key] = LB.Guild.BoardFor(player)
             elseif def.key == "fishing" then
-                boards[def.key] = fishingBoardFor(selfName)
+                boards[def.key] = boardFor(def,selfName)
             else
                 boards[def.key] = boardFor(def, selfName)
             end
@@ -978,6 +989,8 @@ local function buildSnapshot(selfName, viewerExcluded, player)
         end
     end
     return {
+        weeklyBoards = select(1,W.snapshot(player)),
+        honor = W.honor(player),
         version = LB.VERSION,
         topLimit = LB.TOP_LIMIT,
         metrics = metrics,

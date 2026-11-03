@@ -10,7 +10,7 @@ import zipfile
 from audit_integration import ROOT, WORKSHOP
 from validate import validate
 
-EXCLUDED = {".git", "dist", "__pycache__", ".winterhome-patch-backups"}
+EXCLUDED = {".git", "dist", "work", "__pycache__", ".winterhome-patch-backups"}
 
 def files_under(path):
     return sorted(p for p in path.rglob("*") if p.is_file()

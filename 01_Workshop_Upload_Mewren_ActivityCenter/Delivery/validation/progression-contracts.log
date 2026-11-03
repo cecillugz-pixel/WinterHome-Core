@@ -1,0 +1,21 @@
+PASS 1000 randomized arbitrary-ratio draws with three-category coverage and completed-task preservation
+PASS deterministic competition ranks 1,2,2,4
+PASS account identity across character replacement, no dead/offline survival credit, reputation idempotence and 1:1 activity
+PASS Monday boundary, frozen settlement resumes after crash, badges neither overlap nor duplicate, weekly activity reset
+PASS manual claim, one equipped title, ownership validation, duplicate claim across reboot and Monday expiry
+PASS corrupt durable slot fails closed
+ALL PROGRESSION CONTRACTS PASSED (stubbed PZ APIs; not multiplayer acceptance)
+PASS actual daily server: shared account, seven tasks, three-claim cap, one reroll, completed preservation, reboot persistence and no non-combat reputation
+PASS actual combat claim: configured 50 coins plus configured 20 guild reputation
+PASS actual resource bundle: threshold, one claim per SteamID across characters, empty unconfigured bundle rejected
+PASS deferred offline member badge and title eligibility; binding/restart do not duplicate
+PASS equipped percentage damage only against zombies, endurance recovery without feedback, expiry stops effects
+PASS admin permission, confirmed delivery recovery, stale-review rejection and durable audit
+PASS all nine top-three title definitions/entitlements, personal ranks 4-10 cash-only rewards, rank 11 no reward, non-overlapping badge counts and one-key three-board payment
+PASS one-key claim partial configuration and later hot-configured currency: completed boards are never paid twice
+PASS dual-slot test data migrates to one equipped title while retaining every owned title and permanent badge count
+PASS authoritative overhead protocol exposes exactly one equipped title and removes it at the next Beijing Monday
+PASS all three configured pack thresholds, independent weekly tier locks, partial item-delivery failure locked without retry duplication, pending journal retained across Monday and ex-member rejection
+PASS reported half-initialized guild: 100 repeated status requests return unavailable without Lua exceptions; reply ledger failures are protected
+PASS approved ranks 1-10 in both personal boards pay Mew Coins 200/150/100/50; guild ranks 1-3 pay Winter Coins 500/400/300 independently; repeat claims do not pay twice
+PASS live title name/color/bonus/enable changes affect existing equipped titles without changing ownership, expiry, acquisition rules or payment receipts

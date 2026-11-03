@@ -44,6 +44,14 @@ local function visualData(visual)
     end
     return result
 end
+function D.favouriteWeapon(player)
+ local md=D.call(player,'getModData') or {};local best,count=nil,0
+ for key,value in pairs(md) do
+  local weapon=type(key)=='string' and key:match('^Fav:(.+)')
+  if weapon and type(value)=='number' and value>count then best,count=weapon,value end
+ end
+ return best
+end
 function D.capture(player)
     local name=D.call(player,"getUsername")
     if not D.validName(name) then return nil end
@@ -52,6 +60,9 @@ function D.capture(player)
     local endurance=stats and CharacterStat and D.call(stats,"get",CharacterStat.ENDURANCE)
     local data={username=name,capturedAt=getTimestamp and getTimestamp() or 0,
         profession=tostring(D.call(descriptor,"getCharacterProfession") or ""),
+        characterName=tostring(D.call(descriptor,'getForename') or '')..' '..tostring(D.call(descriptor,'getSurname') or ''),
+        honor=WinterHomeProgress and WinterHomeProgress.publicHonor(player) or nil,
+        favouriteWeapon=D.favouriteWeapon(player),
         female=D.call(player,"isFemale")==true,
         health=D.call(D.call(player,"getBodyDamage"),"getHealth"),endurance=endurance,
         hours=D.call(player,"getHoursSurvived"),kills=D.call(player,"getZombieKills"),
@@ -64,7 +75,7 @@ function D.capture(player)
         for i=0,perks:size()-1 do
             local perk=perks:get(i)
             if perk and perk:getParent() and perk:getParent()~=Perks.None then
-                data.skills[tostring(perk:getId())]={level=D.call(player,"getPerkLevel",perk) or 0,xp=D.call(xp,"getXP",perk) or 0}
+                data.skills[tostring(D.call(perk,"getId") or perk)]={level=D.call(player,"getPerkLevel",perk) or 0,xp=D.call(xp,"getXP",perk) or 0,boost=D.call(xp,"getPerkBoost",D.call(perk,"getType") or perk) or 0,multiplier=D.call(xp,"getMultiplier",D.call(perk,"getType") or perk) or 0}
             end
         end
     end
@@ -158,9 +169,12 @@ function D.preview(data)
     end
     local subject={_mcpProfile=data,previewDescriptor=descriptor}
     function subject:getUsername() return data.username end
-    function subject:getPerkLevel(perk) local row=data.skills[tostring(perk:getId())];return row and row.level or 0 end
-    function subject:getXp() return {getXP=function(_,perk) local row=data.skills[tostring(perk:getId())];return row and row.xp or 0 end} end
-    function subject:getDescriptor() return {getCharacterProfession=function() return D.resolve(CharacterProfession,data.profession) end} end
+    function subject:getPerkLevel(perk) local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.level or 0 end
+    function subject:getXp() return {
+ getXP=function(_,perk)local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.xp or 0 end,
+ getPerkBoost=function(_,perk)local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.boost or 0 end,
+ getMultiplier=function(_,perk)local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.multiplier or 0 end} end
+    function subject:getDescriptor() return {getForename=function()return data.characterName or '' end,getSurname=function()return '' end,getCharacterProfession=function() return D.resolve(CharacterProfession,data.profession) end} end
     function subject:getCharacterTraits() return {getKnownTraits=function() return D.list(traits) end} end
     function subject:hasTrait() return true end
     function subject:getWornItems() return D.list(worn) end

@@ -142,7 +142,7 @@ function T.button(button,label,active,small)
     button.render=function(b)
         local size=small and 18 or 22
         T.write(b,T.fit(b.mcpLabel,b.width-12,UIFont.Medium,size),b.width/2,
-            (b.height-size)/2,size,b.mcpActive and c.action or c.muted,"center",UIFont.Medium)
+            (b.height-size)/2,size,b.mcpTextColor or (b.mcpActive and c.action or c.muted),"center",UIFont.Medium)
     end
 end
 function T.closeButton(button)

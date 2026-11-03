@@ -14,9 +14,9 @@ function D.load(id,day)
             -- earlier 'unpaid' slot after a possibly successful external payment.
             local row=MAT_JSON.decode(text)
             if row.account~=id or row.day~=day or type(row.seq)~="number" or row.seq<1 or row.seq%2~=slot
-                or type(row.tasks)~="table" or #row.tasks~=5 or type(row.claims)~="number"
-                or row.claims<0 or row.claims>2 or type(row.rules)~="table" then error("invalid task state "..id) end
-            if row.rules.maxRewardClaims~=2 or not row.rules.reward or row.rules.reward.amount~=50 then error("invalid settlement rules") end
+                or type(row.tasks)~="table" or (#row.tasks~=5 and #row.tasks~=7) or type(row.claims)~="number"
+                or row.claims<0 or row.claims>3 or type(row.rules)~="table" then error("invalid task state "..id) end
+            if (row.rules.maxRewardClaims~=2 and row.rules.maxRewardClaims~=3) or not row.rules.reward or row.rules.reward.amount~=50 then error("invalid settlement rules") end
             local ids,claimed={},0
             for _,task in ipairs(row.tasks) do
                 local d=task.definition;local o=d and d.objective

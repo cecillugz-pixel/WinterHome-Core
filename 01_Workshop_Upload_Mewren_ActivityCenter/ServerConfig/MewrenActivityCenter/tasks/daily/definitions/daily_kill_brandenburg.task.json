@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_kill_brandenburg",
+  "section": "daily",
+  "title": "勃兰登堡清剿",
+  "enabled": true,
+  "category": "COMBAT",
+  "weight": 1,
+  "exclusiveGroup": "kill_brandenburg",
+  "content": {
+    "CN": "daily_kill_brandenburg.CN.txt"
+  },
+  "objective": {
+    "type": "KILL_ZOMBIE",
+    "target": 30,
+    "source": "PERSONAL_KILL_EVENT",
+    "spawnExtraZombies": false,
+    "area": {
+      "name": "勃兰登堡",
+      "x1": 1335,
+      "y1": 5470,
+      "x2": 2820,
+      "y2": 6659
+    }
+  },
+  "rewards": {
+    "guildReputation": 20
+  }
+}

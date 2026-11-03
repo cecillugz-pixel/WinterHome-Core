@@ -1,4 +1,6 @@
 require "ISUI/ISPanel"
+require "ISUI/ISButton"
+local Native=require "MewrenCharacterPanel/MCP_NativeUI"
 local MCP=require "MewrenCharacterPanel/MCP_Core"
 local P=require "MewrenCharacterPanel/MCP_Profile"
 local T=require "MewrenCharacterPanel/MCP_Theme"
@@ -12,7 +14,20 @@ function Skills:new(x,y,w,h)
     o.background=false;o.groups={};o.cards={};o.scrollY=0;o.total=0
     return o
 end
+function Skills:createChildren()
+    ISPanel.createChildren(self)
+    self.training=ISButton:new(0,0,124,32,getText('IGUI_LiteratureUI_Title'),self,function(page)Native.openLiterature(page)end)
+    self.training:initialise();self.training:instantiate();self:addChild(self.training)
+    T.button(self.training,getText('IGUI_LiteratureUI_Title'),false,true)
+end
+function Skills:hideTooltip() Native.hideTooltip(self) end
+function Skills:setVisible(visible)
+    ISPanel.setVisible(self,visible)
+    if not visible then self:hideTooltip() end
+end
 function Skills:refresh(player)
+    self:hideTooltip();self.subject=player
+    if self.training then self.training:setVisible(player~=nil and player._mcpProfile==nil) end
     self.groups,self.total=P.skills(player)
     self:layoutCards()
 end
@@ -71,12 +86,14 @@ function Skills.rowLayout(card)
     return {labelW=labelW,barX=14+labelW+12,cellW=cellW,barW=cellW*10+18}
 end
 function Skills:onMouseWheel(delta)
+    self:hideTooltip()
     self.scrollY=math.max(0,math.min(self.maxScroll or 0,self.scrollY-delta*42))
     return true
 end
 function Skills:prerender()
     T.write(self,MCP.text("Skills",getText("IGUI_YeseMarket_SkillRestore_ListSkill")),2,3,25,C.text,nil,UIFont.Medium)
     T.write(self,MCP.text("Level",getText("IGUI_MewrenGuild_TableLevel")).."  "..tostring(self.total),self.width-4,6,22,C.action,"right",UIFont.Medium)
+    if self.training then self.training:setX(math.floor((self.width-self.training.width)/2));self.training:setY(0) end
     self.hoverSkill=nil
     self:setStencilRect(0,42,self.width,self.height-42)
     for _,card in ipairs(self.cards) do
@@ -104,7 +121,10 @@ function Skills:prerender()
                 T.write(self,tostring(r.level).."/10",bx+layout.barW+10,ry+3,18,C.muted)
                 if self:isMouseOver() then
                     local mx,my=self:getMouseX(),self:getMouseY()
-                    if mx>=card.x and mx<card.x+card.w and my>=math.max(42,ry) and my<ry+card.rowH then self.hoverSkill=r end
+                    if mx>=card.x and mx<card.x+card.w and my>=math.max(42,ry) and my<ry+card.rowH then
+                        local index=mx>=bx and math.floor((mx-bx)/(cellW+2)) or math.max(0,r.level-1)
+                        self.hoverSkill={row=r,index=math.max(0,math.min(9,index)),y=ry+card.rowH}
+                    end
                 end
             end
         end
@@ -116,17 +136,13 @@ function Skills:prerender()
     end
 end
 function Skills:render()
-    local r=self.hoverSkill
-    if not r then return end
-    local line=r.level>=10 and MCP.text("MaximumLevel",getText("IGUI_WinterHome0844_d6d8e1de4a98"))
-        or MCP.text("NextLevelXP",getText("IGUI_WinterHome0844_6ce190a122f9")).."  "..string.format("%.0f / %.0f",math.max(0,r.xp-r.base),math.max(0,r.goal-r.base))
-    local width=math.min(self.width-12,math.max(T.measure(line,UIFont.Small,18),T.measure(r.name,UIFont.Small,21))+28)
-    local x=math.max(4,math.min(self:getMouseX()+16,self.width-width-4))
-    local y=math.max(42,math.min(self:getMouseY()+22,self.height-76))
-    T.frame(self,x,y,width,72)
-    T.write(self,r.name,x+14,y+10,21,C.action)
-    T.write(self,line,x+14,y+40,18,C.text)
+    local hover=self.hoverSkill
+    if not hover or not self:isMouseOver() then self:hideTooltip();return end
+    local message=Native.skillMessage(self.subject,hover.row.perk,hover.index)
+    if not message then self:hideTooltip();return end
+    Native.showTooltip(self,nil,message,self:getAbsoluteX()+self:getMouseX()+12,self:getAbsoluteY()+hover.y+8)
 end
+function Skills:onMouseMoveOutside()self:hideTooltip()end
 
 local Traits=ISPanel:derive("MCPTraitIcons")
 Pages.Traits=Traits

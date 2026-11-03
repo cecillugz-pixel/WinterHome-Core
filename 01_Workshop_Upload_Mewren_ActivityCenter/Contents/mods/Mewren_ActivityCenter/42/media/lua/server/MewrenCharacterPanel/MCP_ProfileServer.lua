@@ -64,6 +64,10 @@ local function command(module,command,player,args)
     if not D.validName(args.username) then return end
     local target=online(args.username)
     local data=target and S.Capture(target) or profiles()[args.username]
+    if data and WinterHomeProgress then
+        local id=WinterHomeProgress.accountForName(args.username)
+        if id then data.honor=WinterHomeProgress.publicHonorForId(id) end
+    end
     reply(player,{username=args.username,requestId=args.requestId,data=data,online=target~=nil,
         status=data and "ready" or (target and "error" or "missing")})
 end

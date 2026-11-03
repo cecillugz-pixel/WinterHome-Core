@@ -59,7 +59,7 @@ local function account(player,readOnly)
         if not row then
             if readOnly then return nil,unavailable or "daily_empty" end
             if unavailable then return nil,unavailable end
-            row={account=id,day=day,seq=0,claims=0,rules=C.copy(pool.rules),tasks=C.draw(pool)}
+            row={account=id,day=day,seq=0,claims=0,rerolls=0,rules=C.copy(pool.rules),tasks=C.draw(pool)}
             local saved,err=pcall(D.save,row)
             if not saved then cache[key]=false;return nil,"storage_error" end
         end
@@ -115,10 +115,10 @@ local function status(player,code,result,attentionOnly)
     for _,task in ipairs(row.tasks) do
         local d=task.definition
         tasks[#tasks+1]={id=d.id,title=d.title,body=d.body,category=d.category,
-            objective=d.objective,progress=task.progress,claimed=task.claimed,state=C.state(row,task)}
+            objective=d.objective,rewards=C.copy(d.rewards or {}),progress=task.progress,claimed=task.claimed,state=C.state(row,task)}
     end
     local response={day=row.day,seq=row.seq,tasks=tasks,claims=row.claims,maxClaims=row.rules.maxRewardClaims,
-        reward=row.rules.reward.amount,pending=row.pending~=nil,error=code,result=result,refreshCaption=getText("IGUI_MewrenTasks_RefreshCaption")}
+        rerolls=row.rerolls or 0,reward=row.rules.reward.amount,pending=row.pending~=nil,error=code,result=result,refreshCaption=getText("IGUI_MewrenTasks_RefreshCaption")}
     RewardState.annotate("daily",response)
     if attentionOnly then
         return T.reply(player,C.MODULE,"attention",{day=row.day,seq=row.seq,claimableCount=response.claimableCount})
@@ -161,11 +161,17 @@ local function claim(player,row,task)
     local ok,before,room=pcall(function() return tonumber(market.PlayerData(player).coins),market.CoinRoom(player) end)
     if not ok or not before or type(room)~="number" then return "market_unavailable" end
     if room<amount then return "wallet_full" end
-    row.pending={kind="CLAIM",task=task.definition.id,username=player:getUsername(),before=before,amount=amount}
+    row.pending={kind="CLAIM",task=task.definition.id,username=player:getUsername(),before=before,amount=amount,guild=MewrenGuildServer and MewrenGuildServer.captureGuild and MewrenGuildServer.captureGuild(player)}
     D.save(row)
     local paid,result=pcall(market.AddCoins,player,amount)
     local readable,after=pcall(function() return tonumber(market.PlayerData(player).coins) end)
     if readable and after==before+amount then
+        row.pending.paid=true;D.save(row)
+        local reputation=task.definition.rewards and task.definition.rewards.guildReputation or 0
+        if reputation>0 and MewrenGuild and MewrenGuild.playerFaction(player) then
+            local guild=MewrenGuildServer
+            if not guild or not guild.addReputation or not guild.addReputation(player,reputation,'task:'..row.account..':'..row.day..':'..task.definition.id) then return 'review_required' end
+        end
         task.claimed=true;row.claims=row.claims+1;row.pending=nil;D.save(row)
         if market.RecordPlayerFlow then pcall(market.RecordPlayerFlow,player,"in","activity_center",task.definition.id,1,amount,{label=getText("IGUI_MewrenTasks_RewardFlowLabel")}) end
         if market.SendPlayerState then pcall(market.SendPlayerState,player) end
@@ -176,6 +182,29 @@ local function claim(player,row,task)
     end
     print("[MewrenTasks] "..getText("IGUI_MewrenTasks_ClaimReviewLog")..row.account.." day="..row.day.." task="..task.definition.id)
     return "review_required"
+end
+function S.recoverPending(player,delivered)
+ local row,err=account(player,true);if not row then return false,err end
+ local pending=row.pending;if not pending then return false,'no_pending' end
+ if delivered==false then
+  if pending.paid then return false,'payment_already_confirmed' end
+  row.pending=nil;D.save(row);return true
+ end
+ local task=taskById(row,pending.task);if not task then return false,'invalid_task' end
+ if pending.kind=='SUBMIT' then task.progress=math.min(task.definition.objective.target,task.progress+pending.amount)
+ elseif pending.kind=='CLAIM' then
+  local reputation=task.definition.rewards and task.definition.rewards.guildReputation or 0
+  if reputation>0 and pending.guild then
+   if not MewrenGuildServer or not MewrenGuildServer.addGuildReputation then return false,'guild_unavailable' end
+   MewrenGuildServer.addGuildReputation(pending.guild.id,reputation,'task:'..row.account..':'..row.day..':'..task.definition.id,pending.guild.info)
+  end
+  if not task.claimed then task.claimed=true;row.claims=row.claims+1 end
+ else return false,'invalid_pending' end
+ row.pending=nil;D.save(row);return true
+end
+function S.pendingState(player)
+ local row=account(player,true)
+ return row and {seq=row.seq,pending=row.pending,claims=row.claims} or nil
 end
 function S.imageBodies()
     local bodies,seen={},{}
@@ -234,8 +263,26 @@ local function onCommand(module,command,player,args)
     if not row then return status(player,err,nil,command=="attention") end
     if command=="attention" then return status(player,nil,nil,true) end
     if command=="status" then
+        if row.pending and row.pending.paid then S.recoverPending(player,true) end
         local ok,why=pcall(sample,player,row)
         return status(player,not ok and "storage_error" or nil)
+    end
+    if command=="reroll" then
+        if type(args)~="table" or args.day~=row.day then return status(player,"stale_day") end
+        if locks[row.account] or row.pending then return status(player,"busy") end
+        if complete(row) or (row.rerolls or 0)>=1 then return status(player,"quota_reached") end
+        if not pool or not pool.enabled or #row.tasks~=7 then return status(player,"pool_unavailable") end
+        locks[row.account]=true
+        local ok,why=pcall(function()
+            local keep={}
+            for _,task in ipairs(row.tasks) do
+                if task.claimed or task.progress>=task.definition.objective.target then keep[#keep+1]=task end
+            end
+            local rows=require("MewrenActivity/Tasks/MAT_Draw").draw(pool,nil,C.copy,keep)
+            row.tasks=rows;row.rerolls=1;D.save(row)
+        end)
+        locks[row.account]=nil
+        return status(player,ok and "rerolled" or "pool_unavailable")
     end
     if command~="claim" and command~="submit" then return end
     local result

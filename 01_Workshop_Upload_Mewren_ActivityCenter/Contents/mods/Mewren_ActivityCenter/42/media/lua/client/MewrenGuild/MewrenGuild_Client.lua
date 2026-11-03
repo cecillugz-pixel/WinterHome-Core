@@ -16,7 +16,7 @@ function C.send(command,args)
  else
   -- Single player uses exactly the same operations as multiplayer, in-process.
   if not (MewrenGuildServer and MewrenGuildServer.process) then
-   pcall(require,'MewrenGuild_Backend')
+   pcall(require,'MewrenGuild/MewrenGuild_Backend')
   end
   if MewrenGuildServer and MewrenGuildServer.process then
    local success,err=pcall(MewrenGuildServer.process,player,command,args or {})
@@ -122,10 +122,14 @@ Events.AddXP.Add(function(character,perk,amount)
  local p=getSpecificPlayer(0)
  if not p or character~=p or p:isDead() then return end
  local m=C.data and C.data.mine
- if not m then return end
  local f=G.playerFaction(p)
- if not f or G.factionName(f)~=m.name then return end
- local bonus=G.bonus(m.reputation)
+ local bonus=(m and f and G.factionName(f)==m.name) and G.bonus(m.reputation) or 0
+ local honor=WinterHomeHonorClient and WinterHomeHonorClient.honor
+ local key=honor and honor.equipped and honor.equipped.title
+ local title=key and honor.titles and honor.titles[key]
+ if title and not title.revoked and title.enabled~=false and title.board=='guild' and title.claimed and title.expires>(WinterHomeHonorClient and WinterHomeHonorClient.serverNow() or getTimestamp()) then
+  bonus=bonus+(title.bonus and title.bonus*100 or ({5,4,3})[title.rank] or 0)
+ end
  if bonus<=0 then return end
  local ok,xp=pcall(function() return character:getXp() end)
  if not ok or not xp then return end

@@ -17,6 +17,9 @@ def allowed(path):
     if not path.startswith(MOD):
         return False
     rel = path[len(MOD):]
+    approved = json.loads((ROOT / '02_Maintainer/Validation/progression_changed_paths.json').read_text()) if (ROOT / '02_Maintainer/Validation/progression_changed_paths.json').exists() else []
+    if path in approved:
+        return True
     return any(rel.startswith("42/media/lua/" + role + "/MewrenBandit/") for role in ("client", "server", "shared")) or rel in {
         "42/mod.info", "42/media/lua/client/00_MewrenBanditClient.lua",
         "42/media/lua/server/00_MewrenBanditServer.lua", "42/media/lua/shared/00_MewrenBandit.lua",

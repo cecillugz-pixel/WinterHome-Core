@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -53,7 +54,7 @@ def validate(output):
     for p in lua_files:
         text = p.read_text(encoding="utf-8-sig")
         for name in re.findall(r"\brequire\s*\(?\s*[\"']([^\"']+)[\"']", text):
-            if name.startswith(("Mewren", "KnoxGamble")):
+            if name.startswith(("Mewren", "KnoxGamble", "WinterHome/")):
                 check(name in modules, str(p.relative_to(mod)) + " requires missing " + name)
         if "MewrenBandit" in p.parts:
             for pattern in [r"Hook\s*\.\s*WeaponHitCharacter", r"Events\.OnWeaponHitCharacter\.Add",
@@ -94,6 +95,27 @@ def validate(output):
         result["contract_exit_code"] = proc.returncode
         if proc.returncode:
             failures.append("NPC contract or Lua syntax checks failed")
+    if not failures:
+        progression = subprocess.run([shutil.which("texlua") or shutil.which("lua") or "texlua", str(root / "02_Maintainer/Validation/Progression/contracts.lua"), str(root)], capture_output=True, text=True)
+        (output / "progression-contracts.log").write_text(progression.stdout + progression.stderr, encoding="utf-8")
+        result["progression_contract_exit_code"] = progression.returncode
+        check(progression.returncode == 0, "Progression contracts failed; see progression-contracts.log")
+    if not failures:
+        actual_config = subprocess.run([shutil.which("texlua") or shutil.which("lua") or "texlua", str(root / "02_Maintainer/Validation/Progression/config_contract.lua"), str(root)], capture_output=True, text=True)
+        (output / "supplied-config-contract.log").write_text(actual_config.stdout+actual_config.stderr,encoding="utf-8")
+        result["supplied_config_exit_code"]=actual_config.returncode
+        check(actual_config.returncode==0,"Supplied task configuration validation failed")
+    if not failures:
+        bootstrap = subprocess.run([shutil.which("texlua") or shutil.which("lua") or "texlua", str(root / "02_Maintainer/Validation/Progression/bootstrap_contract.lua"), str(root)], capture_output=True, text=True)
+        (output / "bootstrap-contract.log").write_text(bootstrap.stdout+bootstrap.stderr,encoding="utf-8")
+        result["bootstrap_exit_code"]=bootstrap.returncode
+        check(bootstrap.returncode==0,"Workshop automatic configuration bootstrap failed")
+    if not failures:
+        for name in ("guild_contract", "ui_contract", "progression_config_contract", "native_profile_contract", "loading_contract", "admin_titles_contract"):
+            contract = subprocess.run([shutil.which("texlua") or shutil.which("lua") or "texlua", str(root / ("02_Maintainer/Validation/Progression/" + name + ".lua")), str(root)], capture_output=True, text=True)
+            (output / (name + ".log")).write_text(contract.stdout + contract.stderr, encoding="utf-8")
+            result[name + "_exit_code"] = contract.returncode
+            check(contract.returncode == 0, name + " failed; see its log")
     result["passed"] = not failures
     (output / "validation-summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -135,6 +135,7 @@ function M.new(context)
         if not context.eligible(p, e) then return end
         state.current = number(state.current) + 1
         state.total = number(state.total) + 1
+        if context.onKill then context.onKill(p) end
         context.changed()
     end
 

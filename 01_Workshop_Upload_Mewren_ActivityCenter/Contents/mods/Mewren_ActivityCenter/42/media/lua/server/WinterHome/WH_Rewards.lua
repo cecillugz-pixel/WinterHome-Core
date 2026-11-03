@@ -1,0 +1,130 @@
+if isClient and isClient() then return end
+local W=require 'WinterHome/WH_Progress'
+local F=require 'WinterHome/WH_Config'
+local Store=require 'WinterHome/WH_Store'
+local R={}
+WinterHomeRewards=R
+local function rollover(id,receipts)
+ if receipts.week==W.week() then return end
+ receipts.pendingArchive=receipts.pendingArchive or {}
+ for tier,claim in pairs(receipts.claimed or {}) do
+  if claim.status=='pending' then receipts.pendingArchive[tostring(receipts.week)..':'..tier]=claim end
+ end
+ receipts.week=W.week();receipts.claimed={};Store.save('packs_'..id,receipts)
+end
+function R.packs(player)
+ local guild=MewrenGuildServer
+ if type(guild)~='table' or type(guild.weeklyActivity)~='function' then return {},'guild_unavailable' end
+ local cfg=F.reload();local activity=guild.weeklyActivity(player)
+ local id=W.bind(player);local receipts=id and Store.load('packs_'..id,{week=W.week(),claimed={}})
+ if receipts then rollover(id,receipts) end
+ local rows={}
+ for i,p in ipairs(cfg.packs) do rows[i]={threshold=p.threshold,unlocked=activity>=p.threshold,claimed=receipts and receipts.claimed[tostring(i)]~=nil,status=receipts and receipts.claimed[tostring(i)] and receipts.claimed[tostring(i)].status,configured=#p.items>0,items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)} end
+ return rows
+end
+function R.claimPack(player,tier)
+ if type(MewrenGuildServer)~='table' or type(MewrenGuildServer.weeklyActivity)~='function' then return false,'guild_unavailable' end
+ if type(tier)~='number' or tier%1~=0 or tier<1 or tier>3 then return false,'invalid_tier' end
+ local id=W.bind(player);if not id then return false,'identity_pending' end
+ if not MewrenGuild or not MewrenGuild.playerFaction(player) then return false,'no_guild' end
+ local p=F.reload().packs[tier]
+ if not p or #p.items==0 then return false,'reward_unconfigured' end
+ if MewrenGuildServer.weeklyActivity(player)<p.threshold then return false,'tier_locked' end
+ local receipts=Store.load('packs_'..id,{week=W.week(),claimed={}})
+ rollover(id,receipts)
+ local key=tostring(tier)
+ if receipts.claimed[key] then return false,receipts.claimed[key].status=='done' and 'already_claimed' or 'review_required' end
+ -- Validate entire bundle before starting. Uncertain partial grants stay locked.
+ for _,item in ipairs(p.items) do if not getScriptManager():FindItem(item.type) then return false,'missing_item' end end
+ local inv=player:getInventory();if not inv then return false,'inventory_unavailable' end
+ receipts.claimed[key]={status='pending',items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)}
+ Store.save('packs_'..id,receipts)
+ for _,item in ipairs(p.items) do
+  for i=1,item.count do
+   local object=inv:AddItem(item.type)
+   if not object then return false,'review_required' end
+   if YeseMarketServer and YeseMarketServer.SyncInventoryAdd then YeseMarketServer.SyncInventoryAdd(player,object)
+   elseif isServer() and sendAddItemToContainer then sendAddItemToContainer(inv,object) end
+  end
+ end
+ receipts.claimed[key].status='done';Store.save('packs_'..id,receipts);return true
+end
+local T=require 'MewrenActivity/MAC_Transport'
+local function reply(player,ok,code,results)
+ local safe,payload=pcall(function()
+  local packs,unavailable=R.packs(player)
+  return {ok=ok and not unavailable,code=unavailable or code,honor=W.honor(player),packs=packs,serverTime=getTimestamp(),results=results}
+ end)
+ if not safe then payload={ok=false,code='storage_or_delivery_error',packs={},serverTime=getTimestamp()} end
+ T.reply(player,'WinterHomeProgress','honor',payload)
+end
+function R.claimAll(player)
+ local h=W.honor(player);if not h then return false,'identity_pending',{} end
+ local keys={};for key,t in pairs(h.titles or {}) do
+  if not t.claimed or t.currencyUnconfigured then keys[#keys+1]=key end
+ end
+ table.sort(keys)
+ local results,success,failed,unconfigured={},false,false,false
+ local config=F.reload();local cfg=config.weeklyRewards
+ for _,key in ipairs(keys) do
+  local t=h.titles[key];local amount=cfg[t.board] and cfg[t.board][tostring(t.rank)]
+  if amount==false then amount=nil end
+  local safe,ok,code=pcall(W.claim,player,key,amount,config.weeklyCurrencies and config.weeklyCurrencies[t.board])
+  results[#results+1]={board=t.board,rank=t.rank,ok=safe and ok==true,code=safe and code or 'storage_or_delivery_error'}
+  success=success or (safe and ok==true)
+  failed=failed or not(safe and ok==true);unconfigured=unconfigured or code=='currency_unconfigured'
+ end
+ local code=#keys==0 and 'no_rewards' or failed and (success and 'partial_claim' or 'claim_failed') or unconfigured and 'currency_unconfigured' or 'claim_complete'
+ return success,code,results
+end
+local rates=setmetatable({},{__mode='k'})
+local function command(module,cmd,player,args)
+ if module~='WinterHomeProgress' or not player then return end
+ local at=getTimestampMs();rates[player]=rates[player] or {}
+ local bucket=(cmd=='status' or cmd=='displays') and cmd or 'action'
+ if rates[player][bucket] and at-rates[player][bucket]<250 then return end;rates[player][bucket]=at
+ args=type(args)=='table' and args or {}
+ local ok,success,code,results=pcall(function()
+  W.rotate()
+  if cmd=='displays' then
+   T.reply(player,'WinterHomeProgress','displays',require('WinterHome/WH_Display').build(player));return true
+  end
+  if cmd=='adminTitles' or cmd=='removeTitle' then
+   if not W.isTitleAdmin(player) then return false,'admin_required' end
+   -- Resolve online usernames through existing SteamID binding, never a client ID.
+   local players=getOnlinePlayers and getOnlinePlayers()
+   local target
+   if players then for i=0,players:size()-1 do
+    local p=players:get(i)
+    if p:getUsername()==args.username then target=p;W.bind(p);break end
+   end end
+   if player:getUsername()==args.username then target=player;W.bind(player) end
+   if cmd=='adminTitles' then
+    local allowed,result,rows=W.adminTitles(player,args.username)
+    T.reply(player,'WinterHomeProgress','adminTitles',{ok=allowed,code=result,username=args.username,titles=rows or {}})
+    return allowed,result
+   end
+   local removed,result=W.removeTitle(player,args.username,args.key)
+   if removed and target then reply(target,true,result) end
+   T.reply(player,'WinterHomeProgress','adminTitleRemoved',{ok=removed,code=result,username=args.username})
+   return removed,result
+  end
+  if cmd=='status' then return true end
+  if cmd=='equip' then return W.equip(player,args.key,args.category) end
+  if cmd=='claimAll' then return R.claimAll(player) end
+  if cmd=='pack' then return R.claimPack(player,args.tier) end
+  if cmd=='claim' and type(args.key)=='string' and #args.key<64 then
+   local h=W.honor(player);local t=h and h.titles[args.key]
+   local rewards=F.reload().weeklyRewards
+   local amount=t and rewards[t.board] and rewards[t.board][tostring(t.rank)]
+   if amount==false then amount=nil end
+   return W.claim(player,args.key,amount,F.reload().weeklyCurrencies and F.reload().weeklyCurrencies[t.board])
+  end
+  return false,'invalid_request'
+ end)
+ if not ok then print('[WinterHome] reward request failed: '..tostring(success));success=false;code='storage_or_delivery_error' end
+ reply(player,success,code,results)
+end
+T.registerServer('WinterHomeProgress',command,function()F.reload(true)end)
+Events.OnClientCommand.Add(command)
+return R

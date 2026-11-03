@@ -1,0 +1,20 @@
+{
+  "version": "0.9.7",
+  "lua_files": 438,
+  "json_files": 84,
+  "xml_files": 1,
+  "bridge_sha256": "c3591272adccfa75cae7d59be37b365bfa3d31a60eed3a38962bbc6bb80a6799",
+  "static_failures": [],
+  "native_game_tested": false,
+  "contract_exit_code": 0,
+  "progression_contract_exit_code": 0,
+  "supplied_config_exit_code": 0,
+  "bootstrap_exit_code": 0,
+  "guild_contract_exit_code": 0,
+  "ui_contract_exit_code": 0,
+  "progression_config_contract_exit_code": 0,
+  "native_profile_contract_exit_code": 0,
+  "loading_contract_exit_code": 0,
+  "admin_titles_contract_exit_code": 0,
+  "passed": true
+}

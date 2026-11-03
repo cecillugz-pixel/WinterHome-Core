@@ -2,6 +2,9 @@
 -- Three pages only. No original character window replacement.
 require "ISUI/ISPanel"
 require "ISUI/ISButton"
+local Honor=require "WinterHome/WH_HonorClient"
+local ProfileData=require "MewrenCharacterPanel/MCP_ProfileData"
+local Native=require "MewrenCharacterPanel/MCP_NativeUI"
 local Profile=require "MewrenCharacterPanel/MCP_Profile"
 local Pages=require "MewrenCharacterPanel/MCP_ProfilePages"
 require "MewrenCharacterPanel/MCP_EquipmentPanel"
@@ -116,6 +119,23 @@ function Window:createChildren()
     self.rightW=self.width-self.rightX-18
     self.equipment = MCP.EquipmentPanel:new(18,self.bodyTop,leftW,self.bodyHeight,self)
     self.equipment:initialise(); self.equipment:instantiate(); self:addChild(self.equipment)
+    self.profilePane=ISPanel:new(self.rightX,self.bodyTop,self.rightW,self.bodyHeight)
+    local pane=self.profilePane;pane:initialise();pane:instantiate();pane.background=false;pane.scrollY=0
+    pane.prerender=function(p)self:renderOverview(p)end
+    pane.onMouseWheel=function(p,delta)Native.hideTooltip(p);p.scrollY=math.max(0,math.min(p.maxScroll or 0,p.scrollY-delta*32));return true end
+    self:addChild(pane)
+    self.titleSelect=ISButton:new(0,0,100,34,'',self,function(window)
+        if not window.readOnly then Honor.titleMenu(window.titleSelect) end
+    end)
+    self.titleSelect:initialise();self.titleSelect:instantiate();pane:addChild(self.titleSelect)
+    Theme.button(self.titleSelect,'',false,true)
+    self.removeTitle=ISButton:new(0,0,112,26,'',self,function(window)
+        local p=playerNow()
+        if p then Honor.adminTitleMenu(window.removeTitle,window.readOnly and window.targetName or p:getUsername()) end
+    end)
+    self.removeTitle:initialise();self.removeTitle:instantiate();pane:addChild(self.removeTitle)
+    Theme.button(self.removeTitle,getText('IGUI_WH_removeTitle'),false,true)
+    self.removeTitle:setVisible(false)
     self:selectPageById("overview")
 end
 
@@ -124,6 +144,8 @@ function Window:getSubject()
     return playerNow()
 end
 function Window:resetTarget(readOnly,username)
+    Native.hideTooltip(self.profilePane)
+    if self.skills.hideTooltip then self.skills:hideTooltip() end
     self.readOnly=readOnly==true;self.targetName=username
     self.viewPlayer=nil;self.loadingProfile=false;self.profileStatus=nil;self.profileDetail=nil
     self.overviewCache={level=0,traits=0,profession="-"}
@@ -147,11 +169,13 @@ function Window:selectPage(button)
 end
 
 function Window:selectPageById(page)
+    if page~="overview" then Native.hideTooltip(self.profilePane) end
     self.current = page
     local ready=not self.readOnly or self.viewPlayer~=nil
-    self.equipment:setVisible(page == "overview" and ready)
+    self.equipment:setVisible((page == "overview") and ready)
     if page == "overview" then self.equipment.needsRefresh = true
     else self.equipment:deactivate() end
+    self.profilePane:setVisible(page=='overview' and ready)
     self.skills:setVisible(page == "skills" and ready)
     self.traits:setVisible(page == "traits" and ready)
     for _,b in ipairs(self.tabs) do
@@ -221,53 +245,88 @@ function Window:prerender()
         end
         return
     end
-    if self.current ~= "overview" then return end
-    local player = self:getSubject()
-    if not player then return end
-    local y,rightX,rightW=self.bodyTop,self.rightX,self.rightW
-    Theme.panel(self,rightX,y,rightW,self.bodyHeight)
-    local cached = self.overviewCache or {}
-    local infoTitle=self.readOnly and (self.profileStatus or tr("CharInfo",getText("IGUI_WinterHome0844_d09365a73af4"))) or tr("CharInfo",getText("IGUI_WinterHome0844_d09365a73af4"))
-    Theme.write(self,Theme.fit(infoTitle,rightW-44,UIFont.Medium,25),rightX+22,y+17,25,Colors.text,nil,UIFont.Medium)
-    Theme.rect(self,rightX+22,y+51,28,2,Colors.action,.85)
-    local sx,sw = rightX+22,rightW-44
-    local hp = tonumber(try(function() return player:getBodyDamage():getHealth() end))
-    if hp then hp=math.max(0,math.min(100,math.floor(hp+0.5))) end
-    gauge(self,sx,y+76,sw,vanillaText("IGUI_XP_Health",tr("Health",getText("IGUI_WinterHome0844_aa18b6dcd893"))),hp,Colors.health)
-    gauge(self,sx,y+137,sw,vanillaText("IGUI_StatsAndBody_Endurance",tr("Endurance",getText("IGUI_WinterHome0844_1eb7b22d6585"))),getEndurance(player),Colors.endurance)
-    local weight = try(function() return player:getNutrition():getWeight() end)
-    local inventoryWeight = try(function() return player:getInventory():getCapacityWeight() end)
-    local maxWeight = try(function() return player:getMaxWeight() end)
-    local strength = try(function() return player:getPerkLevel(Perks.Strength) end,"-")
-    local fitness = try(function() return player:getPerkLevel(Perks.Fitness) end,"-")
-    local invLabel = inventoryWeight and maxWeight
-        and string.format("%.1f / %.1f",inventoryWeight,maxWeight) or "-"
-    local rows = {
-        {tr("Account","ID"),username(player)},
-        {tr("SurvivalTime",getText("IGUI_WinterHome0844_b194d285c3dd")),formatDuration(try(function() return player:getHoursSurvived() end,0))},
-        {tr("ZombieKills",getText("IGUI_WinterHome0844_6b97c2473cee")),tostring(try(function() return player:getZombieKills() end,"-"))},
-        {tr("TraitCount",getText("IGUI_WinterHome0844_7cbf5e3a8523")),tostring(cached.traits or "-")},
-        {tr("BodyWeight",getText("IGUI_WinterHome0844_38f7c7e22faf")),weight and string.format("%.1f",weight) or "-"},
-        {tr("CarryWeight",getText("IGUI_WinterHome0844_26594e5a6385")),invLabel},
-        {tr("Strength",getText("IGUI_WinterHome0844_16b7568de479")),tostring(strength).."/10",true},
-        {tr("Fitness",getText("IGUI_WinterHome0844_3dc7ac2ded05")),tostring(fitness).."/10",true},
+end
+
+local medalTextures={}
+local function medal(name)
+ if medalTextures[name]==nil then medalTextures[name]=getTexture('media/textures/WinterHome/Honors/'..name..'.png') or false end
+ return medalTextures[name]
+end
+function Window:renderOverview(pane)
+    local player=self:getSubject();if not player then return end
+    local contentH=math.max(pane.height,664)
+    pane.maxScroll=math.max(0,contentH-pane.height);pane.scrollY=math.min(pane.scrollY or 0,pane.maxScroll)
+    local x,y,w=0,-pane.scrollY,pane.width
+    Theme.panel(pane,0,0,w,pane.height)
+    pane:setStencilRect(1,1,w-2,pane.height-2)
+    local sx,sw=20,w-40
+    Theme.write(pane,tr('CharInfo',getText('IGUI_WinterHome0844_d09365a73af4')),sx,y+16,24,Colors.text,nil,UIFont.Medium)
+    Theme.rect(pane,sx,y+48,28,2,Colors.action,.85)
+    local hp=tonumber(try(function()return player:getBodyDamage():getHealth()end))
+    hp=hp and math.max(0,math.min(100,math.floor(hp+.5)))
+    gauge(pane,sx,y+63,sw,vanillaText('IGUI_XP_Health',getText('IGUI_WinterHome0844_aa18b6dcd893')),hp,Colors.health)
+    gauge(pane,sx,y+114,sw,vanillaText('IGUI_StatsAndBody_Endurance',getText('IGUI_WinterHome0844_1eb7b22d6585')),getEndurance(player),Colors.endurance)
+    local weight=try(function()return player:getNutrition():getWeight()end)
+    local faction=not self.readOnly and try(function()return Faction.getPlayerFaction(player)end)
+    local guild=self.readOnly and player._mcpProfile and player._mcpProfile.guild or faction and try(function()return faction:getName()end)
+    local weapon=self.readOnly and player._mcpProfile and player._mcpProfile.favouriteWeapon or ProfileData.favouriteWeapon(player)
+    local rows={
+      {tr('Account','ID'),username(player)},
+      {tr('Guild',getText('IGUI_MewrenGuild_V021_7db8305de448')),guild or '-'},
+      {tr('SurvivalTime',getText('IGUI_WinterHome0844_b194d285c3dd')),formatDuration(try(function()return player:getHoursSurvived()end,0))},
+      {tr('ZombieKills',getText('IGUI_WinterHome0844_6b97c2473cee')),tostring(try(function()return player:getZombieKills()end,'-'))},
+      {getText('IGUI_WH_favouriteWeapon'),weapon or '-'},
+      {tr('TraitCount',getText('IGUI_WinterHome0844_7cbf5e3a8523')),tostring(self.overviewCache.traits or '-')},
+      {tr('BodyWeight',getText('IGUI_WinterHome0844_38f7c7e22faf')),weight and string.format('%.1f',weight) or '-'},
     }
-    -- The reference's faction field is shown only with actual faction data.
-    local factionName
-    if self.readOnly then factionName=player._mcpProfile and player._mcpProfile.guild
-    else
-        local faction=try(function() return Faction.getPlayerFaction(player) end)
-        factionName=faction and try(function() return faction:getName() end)
+    local diameter=math.min(124,math.floor(sw/3)-18)
+    local rowH=math.max(30,math.min(48,math.floor((contentH-176-16-(125+diameter))/#rows)))
+    local py=y+176
+    for _,row in ipairs(rows) do propertyRow(pane,sx,py,sw,rowH,row[1],row[2],row[3]);py=py+rowH end
+    local honor=self.readOnly and player._mcpProfile and player._mcpProfile.honor or not self.readOnly and Honor.honor
+    local title=honor and Honor.equipped(honor)
+    local hy=py+16
+    Theme.rect(pane,1,hy-8,w-2,1,Colors.border,.6)
+    Theme.write(pane,getText('IGUI_WH_honor'),sx,hy,23,Colors.text,nil,UIFont.Medium)
+    local remove=self.removeTitle
+    remove:setX(sx+sw-112);remove:setY(hy-2)
+    remove:setVisible(Honor.isTitleAdmin() and hy>=2 and hy+26<=pane.height)
+    remove:setEnable(Honor.isTitleAdmin())
+    Theme.rect(pane,sx,hy+30,28,2,Colors.action,.85)
+    Theme.write(pane,getText('IGUI_WH_equipTitle'),sx,hy+44,19,Colors.muted)
+    local label=title and Honor.titleName(title) or getText('IGUI_WH_notEquipped')
+    local button=self.titleSelect
+    button:setX(sx+102);button:setY(hy+37);button:setWidth(sw-102);button:setHeight(34)
+    button.mcpTextColor=title and title.color or nil
+    button.mcpLabel=label..(self.readOnly and '' or '  ▾');button:setEnable(not self.readOnly)
+    button:setVisible(not self.readOnly and hy+37>=0 and hy+71<=pane.height)
+    if self.readOnly then Theme.write(pane,Theme.fit(label,sw-102,UIFont.Medium,19),sx+sw,hy+44,19,title and title.color or Colors.text,'right',UIFont.Medium) end
+    local badges=honor and honor.badges or {}
+    local my=hy+82
+    local hoverBadge
+    local mx,myMouse=pane:getMouseX(),pane:getMouseY()
+    for i,spec in ipairs({{'gold_eagle','personalTop3'},{'silver_wolf','personalTop10'},{'bronze_castle','guildTop3'}}) do
+      local cx=sx+sw*(i-.5)/3;local texture=medal(spec[1])
+      if texture then pane:drawTextureScaled(texture,cx-diameter/2,my,diameter,diameter,1,1,1,1) end
+      Theme.write(pane,'×'..tostring(badges[spec[2]] or 0),cx,my+diameter+8,19,Colors.text,'center')
+      local dx,dy=mx-cx,myMouse-(my+diameter/2)
+      if pane:isMouseOver() and myMouse>=0 and myMouse<pane.height and dx*dx+dy*dy<=(diameter/2)^2 then
+       hoverBadge={label=getText('IGUI_WH_'..spec[2]),count=badges[spec[2]] or 0}
+      end
     end
-    if factionName then table.insert(rows,2,{tr("Guild",getText("IGUI_MewrenGuild_V021_7db8305de448")),tostring(factionName)}) end
-    local py=y+211
-    local rowH=math.min(58,math.floor((self.bodyHeight-225)/#rows))
-    for _,row in ipairs(rows) do
-        propertyRow(self,sx,py,sw,rowH,row[1],row[2],row[3]);py=py+rowH
+    pane:clearStencilRect()
+    if hoverBadge then
+     Native.showTooltip(pane,hoverBadge.label,getText('IGUI_WH_badgeCount',tostring(hoverBadge.count)),getMouseX()+16,getMouseY()+18)
+    else Native.hideTooltip(pane) end
+    if pane.maxScroll>0 then
+      local thumb=math.max(24,pane.height*pane.height/contentH)
+      Theme.rect(pane,w-4,1+(pane.height-thumb-2)*pane.scrollY/pane.maxScroll,3,thumb,Colors.action,.7)
     end
 end
 
 function Window:close()
+    Native.hideTooltip(self.profilePane)
+    if self.skills.hideTooltip then self.skills:hideTooltip() end
     if self.equipment then self.equipment:deactivate() end
     self:setVisible(false)
 end
@@ -284,6 +343,7 @@ function MCP.open()
         MCP.window:addToUIManager()
     end
     if MCP.window.readOnly then MCP.window:resetTarget(false) end
+    Honor.send("status")
     MCP.window:setVisible(true)
     MCP.window:bringToTop()
     MCP.window:selectPageById(MCP.window.current or "overview")
@@ -313,6 +373,8 @@ require "MewrenCharacterPanel/MCP_HUDEntry"
 
 local function onResolutionChanged()
     if MCP.window then
+        Native.hideTooltip(MCP.window.profilePane)
+        if MCP.window.skills.hideTooltip then MCP.window.skills:hideTooltip() end
         if MCP.window.equipment then MCP.window.equipment:dispose() end
         MCP.window:setVisible(false)
         MCP.window:removeFromUIManager()

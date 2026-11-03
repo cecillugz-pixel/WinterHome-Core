@@ -1,0 +1,17 @@
+{
+  "delivery": "R10-unified-main",
+  "version": "0.9.7",
+  "merged_main": "ed547bec8c3fad1fc4cec78a5e7bfb4fa5d10bb0",
+  "native_game_tested": false,
+  "steam_published": false,
+  "original_tabs_preserved": [
+    "overview",
+    "skills",
+    "traits"
+  ],
+  "title_slots": 1,
+  "missing_live_configuration": [
+    "resource pack items"
+  ],
+  "includes_admin_title_removal": true
+}

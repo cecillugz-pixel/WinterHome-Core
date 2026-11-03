@@ -64,6 +64,7 @@ function Window:new(x, y, w, h)
     -- tabs while the initial snapshot is in flight: disabled tabs used to flash.
     o.metricDefs = {}
     o.metricMap = {}
+    o.mode = "total"
     o.activeKey = nil
     o.tabButtons = {}
     o.tabOffset = 1
@@ -96,12 +97,22 @@ function Window:createChildren()
     self.tabGap = 6
     self.mainX = self.sidebarX + self.sidebarW + 16
     self.mainW = self.width - self.mainX - 12
-    self.headerY = bar.contentTop
+    self.sidebarTop=self.sidebarTop+34
+    self.headerY = bar.contentTop+34
     self.headerH = 32
     self.selfRowH = 34
     self.footerY = self.height - 24
     self.selfRowY = self.footerY - self.selfRowH - 12
 
+    self.modeButtons={}
+    for i,mode in ipairs({'total','weekly'}) do
+        local button=ISButton:new(self.width/2-104+(i-1)*104,bar.contentTop,104,28,getText('IGUI_WH_'..mode),self,Window.onMode)
+        button.internal=mode;button:initialise();button:instantiate();self:addChild(button);Theme.StyleTab(button)
+        self.modeButtons[mode]=button
+    end
+    self.claimButton=ISButton:new(self.sidebarX,self.selfRowY-18,self.sidebarW,40,getText('IGUI_WH_claimLastWeek'),self,Window.onClaimAll)
+    self.claimButton:initialise();self.claimButton:instantiate();self:addChild(self.claimButton);Theme.StyleTab(self.claimButton)
+    self.claimButton.tooltip=getText('IGUI_WH_claimAllHint')
     local navH = 26
     self.prevTabButton = ISButton:new(self.sidebarX, self.sidebarTop,
         self.sidebarW, navH, getText("IGUI_WinterHome0844_671fd067cc0e"), self, Window.onPrevTabs)
@@ -207,6 +218,26 @@ function Window:onNextTabs()
     self:updateTabPage()
 end
 
+function Window:onClaimAll()
+    local h=WinterHomeHonorClient
+    if h and not h.claimPending and h.claimable()>0 then
+        h.claimPending=true;self.claimRequestedAt=getTimestampMs();h.send('claimAll');self:updateClaim()
+    end
+end
+function Window:updateClaim()
+    if not self.claimButton then return end
+    local h=WinterHomeHonorClient
+    if h and h.claimPending and self.claimRequestedAt and getTimestampMs()-self.claimRequestedAt>10000 then h.claimPending=false end
+    local n=h and h.claimable() or 0
+    self.claimButton:setVisible(self.mode=='weekly')
+    self.claimButton.enable=n>0 and not(h and h.claimPending)
+    self.claimButton.lbActive=self.claimButton.enable
+    for mode,button in pairs(self.modeButtons or {}) do button.lbActive=mode==self.mode end
+end
+function Window:onMode(button)
+    self.mode=button.internal;self.activeKey=nil;self.tabOffset=1
+    self:setSnapshot(self.snapshot)
+end
 function Window:onTab(button)
     if not button or not button.internal then return end
     self.activeKey = button.internal
@@ -215,7 +246,7 @@ function Window:onTab(button)
 end
 
 function Window:activeBoard()
-    local boards = self.snapshot and self.snapshot.boards or nil
+    local boards = self.snapshot and (self.mode=='weekly' and self.snapshot.weeklyBoards or self.snapshot.boards) or nil
     return boards and boards[self.activeKey] or nil
 end
 
@@ -253,7 +284,12 @@ function Window:setSnapshot(snapshot)
     if type(snapshot and snapshot.metrics) == "table" then
         self.metricDefs = {}
         self.metricMap = {}
-        for _, def in ipairs(snapshot.metrics) do
+        local definitions=self.mode=='weekly' and {
+            {key='weeklyKills',labelKey='IGUI_WH_weeklyKills',valueKey='IGUI_MewrenLeaderboard_Value_Kills',format='integer'},
+            {key='weeklySurvival',labelKey='IGUI_WH_weeklySurvival',valueKey='IGUI_MewrenLeaderboard_Value_Time',format='hours'},
+            {key='weeklyGuild',labelKey='IGUI_WH_weeklyGuild',nameKey='IGUI_MewrenLeaderboard_Column_Guild',valueKey='IGUI_MewrenGuild_ReputationLabel',format='integer',entity='guild'},
+        } or snapshot.metrics
+        for _, def in ipairs(definitions) do
             table.insert(self.metricDefs, def)
             self.metricMap[def.key] = def
         end
@@ -264,6 +300,7 @@ function Window:setSnapshot(snapshot)
     end
     self:updateTabPage()
     self:refreshList()
+    self:updateClaim()
 end
 
 
@@ -273,14 +310,15 @@ local function guildColumns(width)
     local tm=getTextManager()
     local levelWidth=tm:MeasureStringX(UIFont.Small,text("IGUI_MewrenLeaderboard_Value_GuildLevel",getText("IGUI_MewrenGuild_SummaryLevel")))
     local membersWidth=tm:MeasureStringX(UIFont.Small,text("IGUI_MewrenLeaderboard_Column_GuildMembers",getText("IGUI_MewrenLeaderboard_Column_GuildMembers")))
-    local levelRight=width-28
+    local reputationRight=width-18
+    local levelRight=width-110
     local membersRight=levelRight-math.max(64,levelWidth)-18
     local textRight=membersRight-math.max(64,membersWidth)-18
     local textSpace=math.max(0,textRight-nameX-14)
     local nameW=math.floor(textSpace*.44)
     local ownerX=nameX+nameW+14
     local ownerW=textSpace-nameW
-    return nameX,nameW,ownerX,ownerW,membersRight,levelRight
+    return nameX,nameW,ownerX,ownerW,membersRight,levelRight,reputationRight
 end
 local function playerColumns(width)
     return 100,math.max(0,width-304),width-34
@@ -316,11 +354,12 @@ local function drawProfileLink(target,username,x,y,width,r,g,b)
     return {username=username,x=x,y=y,w=w,h=getTextManager():getFontHeight(UIFont.Small)+2}
 end
 local function drawGuildRow(target,row,x,width,y,r,g,b)
-    local nameX,nameW,ownerX,ownerW,membersRight,levelRight=guildColumns(width)
+    local nameX,nameW,ownerX,ownerW,membersRight,levelRight,reputationRight=guildColumns(width)
     target:drawText(fitName(row.guildName,nameW),x+nameX,y,r,g,b,1,UIFont.Small)
     row.profileLink=drawProfileLink(target,row.owner,x+ownerX,y,ownerW,r,g,b)
     drawRight(target,fmtNumber(row.memberCount),x+membersRight,y,r,g,b)
     drawRight(target,fmtNumber(row.level),x+levelRight,y,r,g,b)
+    drawRight(target,fmtNumber(row.value or row.reputation),x+reputationRight,y,r,g,b)
     return row.profileLink
 end
 
@@ -372,6 +411,7 @@ end
 
 function Window:prerender()
     ISPanel.prerender(self)
+    self:updateClaim()
     Theme.Shell(self)
     local colors = Theme.Colors
     local left = self.mainX
@@ -387,8 +427,9 @@ function Window:prerender()
     local metric = self:activeMetric()
     local valueHeader = text(metric.valueKey or "IGUI_MewrenLeaderboard_Column_Value", "Value")
     if metric.entity == "guild" then
-        local nameX,_,ownerX,_,membersRight,levelRight=guildColumns(self.mainW)
-        self:drawText(text(metric.nameKey,getText("IGUI_MewrenGuild_V021_d9481d323e58")),left+nameX,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
+        local nameX,_,ownerX,_,membersRight,levelRight,reputationRight=guildColumns(self.mainW)
+        drawRight(self,getText('IGUI_MewrenGuild_ReputationLabel'),left+reputationRight,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b)
+        self:drawText(text(metric.nameKey or "IGUI_MewrenLeaderboard_Column_Guild",getText("IGUI_MewrenGuild_V021_d9481d323e58")),left+nameX,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
         self:drawText(text("IGUI_MewrenLeaderboard_Column_GuildLeader",getText("IGUI_MewrenLeaderboard_Column_GuildLeader")),left+ownerX,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
         drawRight(self,text("IGUI_MewrenLeaderboard_Column_GuildMembers",getText("IGUI_MewrenLeaderboard_Column_GuildMembers")),left+membersRight,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b)
         drawRight(self,text("IGUI_MewrenLeaderboard_Value_GuildLevel",getText("IGUI_MewrenGuild_SummaryLevel")),left+levelRight,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b)
@@ -441,9 +482,20 @@ function Window:prerender()
         self:drawText(text("IGUI_MewrenLeaderboard_MyRankPending", "My ranking: waiting for server data"), left + 26, sy + 9, colors.Muted.r, colors.Muted.g, colors.Muted.b, 1, UIFont.Small)
     end
 
+    if self.mode=='weekly' then
+        local h=WinterHomeHonorClient
+        local code=h and h.lastCode
+        local message=code and getText('IGUI_WH_result_'..code) or getText('IGUI_WH_noRewards')
+        if message=='IGUI_WH_result_'..tostring(code) then message=getText('IGUI_WH_claimAllHint') end
+        if h and h.claimable()>0 and not code then message=getText('IGUI_WH_rewardsReady') end
+        local rows=require('MewrenCharacterPanel/MCP_Theme').wrap(message,self.sidebarW-12,15,UIFont.Small)
+        for i=1,math.min(4,#rows) do
+            self:drawTextCentre(rows[i],self.sidebarX+self.sidebarW/2,self.claimButton.y-20*(#rows-i+1)-6,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
+        end
+    end
     -- Quiet, window-wide footer: informational only, never initiates sampling.
     self:drawRect(12, self.height - 32, self.width - 24, 1, 0.30, colors.Border.r, colors.Border.g, colors.Border.b)
-    self:drawTextCentre(self.profileMessage or nextRefreshText(self.snapshot), self.width / 2,
+    self:drawTextCentre(self.profileMessage or (self.mode=='weekly' and getText('IGUI_WH_weekBoundary') or nextRefreshText(self.snapshot)), self.width / 2,
         self.height - 24, colors.Weak.r, colors.Weak.g, colors.Weak.b, 0.85, UIFont.Small)
 end
 

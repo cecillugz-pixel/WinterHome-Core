@@ -19,10 +19,10 @@ function L.Compute(w, h)
     local leftW = math.floor((body.w-16)*.58)
     local browseH = h-L.BodyY-24
     local manageX = body.x+L.SidebarWidth+16
-    local homeH=h-L.BodyY-60
+    local homeH=math.max(h,840)-L.BodyY-44
     local compactHome=homeH<560
-    local statsH=math.max(100,math.min(126,math.floor(homeH*.20)))
-    local growthH=math.max(88,math.min(110,math.floor(homeH*.175)))
+    local statsH=math.max(72,math.min(90,math.floor(homeH*.14)))
+    local growthH=math.max(210,math.min(244,math.floor(homeH*.38)))
     local heroH=homeH-statsH-growthH-24
     local statsY=body.y+heroH+12
     local bottomY=statsY+statsH+12

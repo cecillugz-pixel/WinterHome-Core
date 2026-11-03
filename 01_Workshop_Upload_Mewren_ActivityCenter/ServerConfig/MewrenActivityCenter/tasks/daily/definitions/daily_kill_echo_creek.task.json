@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_kill_echo_creek",
+  "section": "daily",
+  "title": "回音谷清剿",
+  "enabled": true,
+  "category": "COMBAT",
+  "weight": 1,
+  "exclusiveGroup": "kill_echo_creek",
+  "content": {
+    "CN": "daily_kill_echo_creek.CN.txt"
+  },
+  "objective": {
+    "type": "KILL_ZOMBIE",
+    "target": 30,
+    "source": "PERSONAL_KILL_EVENT",
+    "spawnExtraZombies": false,
+    "area": {
+      "name": "回音谷",
+      "x1": 3320,
+      "y1": 10800,
+      "x2": 3930,
+      "y2": 11380
+    }
+  },
+  "rewards": {
+    "guildReputation": 20
+  }
+}

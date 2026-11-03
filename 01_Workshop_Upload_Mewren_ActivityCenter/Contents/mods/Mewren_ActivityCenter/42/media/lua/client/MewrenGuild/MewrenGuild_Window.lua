@@ -4,6 +4,8 @@ require 'MewrenGuild_Shared'
 require 'MewrenGuild_Client'
 require 'ISUI/ISPanel'
 require 'ISUI/ISButton'
+require 'ISUI/ISContextMenu'
+local Honor=require 'WinterHome/WH_HonorClient'
 require 'ISUI/ISTextEntryBox'
 require 'MewrenGuild_UITheme'
 local G, C = MewrenGuild, MewrenGuildClient
@@ -429,6 +431,28 @@ function W:createChildren()
     local donateLayout=L.HomeDonation(donation,false)
     self.donateButton=self:button('home',tr('Donate'),donation.x+18,donateLayout.buttonY,donation.w-36,36,function(s)s:send('donate')end)
     self.donateButton.accent=true
+    self.packButtons={};self.packViews={}
+    local growth=self.layout.homeGrowth
+    local tierW=(growth.w-36)/3
+    for i=1,3 do
+        local tier=i;local x=growth.x+18+(i-1)*tierW
+        self.packButtons[i]=self:button('home',getText('IGUI_WH_tierLocked'),x+tierW*.25,growth.y+growth.h-72,tierW*.5,30,function(window)
+            if Honor.packPending then return end
+            Honor.packPending=true;window.packRequestedAt=getTimestampMs();Honor.send('pack',{tier=tier})
+        end)
+        self.packButtons[i].fontSize=18
+        self.packViews[i]=self:button('home',getText('IGUI_WH_viewRewards'),x+tierW-104,growth.y+growth.h-112,94,26,function(window)
+            local menu=ISContextMenu.get(0,getMouseX(),getMouseY())
+            local pack=Honor.packs[tier]
+            if not pack or not pack.configured then
+                local opt=menu:addOption(getText('IGUI_WH_rewardUnconfigured'),nil,nil);opt.notAvailable=true;return
+            end
+            for _,item in ipairs(pack.items or {}) do
+                local opt=menu:addOption(itemName(item)..' ×'..tostring(item.count),nil,nil);opt.notAvailable=true
+            end
+        end)
+        self.packViews[i].fontSize=16
+    end
     self.topup=self:button('all',tr('SoloTopUp'),donation.x+16,donation.y+donation.h-ctrl-10,donation.w-32,ctrl,function(s)s:send('soloGrant')end)
     self.topup.fontSize=18
     if self.layout.compactHome then self.topup:setX(28);self.topup:setY(h-48);self.topup:setWidth(274);self.topup:setHeight(32) end
@@ -510,7 +534,29 @@ function W:createChildren()
     self.disbandBtn:setY(settingsLayout.buttonY)
     self.previous=self:button('all',tr('Prev'),28,h-78,105,32,function(s)s:turnPage(-1)end)
     self.next=self:button('all',tr('Next'),143,h-78,105,32,function(s)s:turnPage(1)end)
+    self.homePane=ISPanel:new(0,L.BodyY,w,h-L.BodyY-44)
+    self.homePane:initialise();self.homePane:instantiate();self.homePane.background=false
+    self.homePane.prerender=function(pane)
+        pane:setStencilRect(0,0,pane.width,pane.height)
+        if mine() then self:renderHome(mine(),pane) end
+    end
+    self.homePane.render=function(pane)pane:clearStencilRect()end
+    self.homePane.onMouseWheel=function(_,delta)
+        local content=self.layout.homeGrowth.y+self.layout.homeGrowth.h-L.BodyY
+        self.homeScroll=math.max(0,math.min(math.max(0,content-self.homePane.height),(self.homeScroll or 0)-delta*36))
+        self:positionHomeControls();return true
+    end
+    self:addChild(self.homePane);self.homeControls={}
+    for _,record in ipairs(self.registrations) do
+        if record.where=='home' then
+            local widget=record.widget;widget.homeBaseY=widget.y
+            self:removeChild(widget);self.homePane:addChild(widget);self.homeControls[#self.homeControls+1]=widget
+        end
+    end
     self:visibleChildren()
+end
+function W:positionHomeControls()
+    for _,widget in ipairs(self.homeControls or {}) do widget:setY(widget.homeBaseY-L.BodyY-(self.homeScroll or 0)) end
 end
 function W:visibleChildren()
     local m=mine()
@@ -553,12 +599,22 @@ function W:visibleChildren()
     if m then
         local donation=self.layout.homeDonate
         local d=L.HomeDonation(donation,data().usesSoloWallet==true and not self.layout.compactHome)
-        self.donateButton:setY(d.buttonY)
+        self.donateButton.homeBaseY=d.buttonY
         if not self.layout.compactHome then self.topup:setY(d.topupY) end
         self.donateButton:setEnable(not m.dayDonated and (data().wallet==nil or data().wallet>=(tonumber(data().config and data().config.cost) or 0)))
         self.donateButton:setTitle(m.dayDonated and tr('AlreadyDonated') or data().wallet~=nil and data().wallet<(tonumber(data().config and data().config.cost) or 0) and tr('InsufficientFundsShort') or tr('Donate'))
         self.donateButton.tooltip=tr('DonationExplain')
     end
+    if Honor.packPending and self.packRequestedAt and getTimestampMs()-self.packRequestedAt>10000 then Honor.packPending=false end
+    for i,button in ipairs(self.packButtons) do
+        local pack=Honor.packs[i]
+        local claimable=pack and pack.unlocked and pack.configured and not pack.claimed and not Honor.packPending
+        button:setEnable(claimable==true);button.accent=claimable==true
+        button:setTitle(getText(pack and pack.status=='pending' and 'IGUI_WH_reviewPending' or pack and pack.claimed and 'IGUI_WH_packClaimed' or pack and pack.unlocked and not pack.configured and 'IGUI_WH_rewardUnconfigured' or pack and pack.unlocked and 'IGUI_WH_claim' or 'IGUI_WH_tierLocked'))
+        button.tooltip=getText('IGUI_WH_packLimit')
+    end
+    self.homePane:setVisible(self.view=='home' and m~=nil)
+    self:positionHomeControls()
     self.topup:setVisible(self.view=='home' and data().usesSoloWallet==true)
     self.leaveBtn:setVisible((self.view=='home' or self.view=='manifesto') and m~=nil and m.rank~='owner')
     self.leaveBtn:setX(self.width-182)
@@ -684,51 +740,61 @@ function W:prerender()
     -- PZ renders children between prerender() and render(). Paint panels first.
     self:drawPage()
 end
-function W:renderHome(m)
-    local a,b,stats,growth=self.layout.homeHero,self.layout.homeDonate,self.layout.homeStats,self.layout.homeGrowth
+function W:renderHome(m,canvas)
+    local function rect(source)
+        return {x=source.x,y=source.y-L.BodyY-(self.homeScroll or 0),w=source.w,h=source.h}
+    end
+    local a,b,stats,growth=rect(self.layout.homeHero),rect(self.layout.homeDonate),rect(self.layout.homeStats),rect(self.layout.homeGrowth)
     local cfg=data().config or {};local me=m.me or {};local lv=G.level(m.reputation)
     local lo,nextRep=G.LEVEL_REPUTATION[lv],G.nextRep(m.reputation)
-    local compact=a.h<330;local bodySize=compact and 18 or 20
-    section(self,a,tr('GuildIdentity'),'shield')
+    local compact=a.h<330;local bodySize=compact and 16 or 20
+    section(canvas,a,tr('GuildIdentity'),'shield')
     local flagW=math.min(190,math.floor(a.w*.27))
     local fx,fy=a.x+14,a.y+50
-    fill(self,fx,fy,flagW,a.h-66,P.RowDark)
-    illustration(self,'guild_standard',fx,fy,flagW,a.h-66)
+    fill(canvas,fx,fy,flagW,a.h-66,P.RowDark)
+    illustration(canvas,'guild_standard',fx,fy,flagW,a.h-66)
     local tx=fx+flagW+18;local tw=a.x+a.w-18-tx
     local infoRight=tx+tw-16
-    local titleY=a.y+50;local titleH=compact and 42 or 46
-    fill(self,tx-8,titleY,tw+8,titleH,P.RowDark)
+    local titleY=a.y+50;local titleH=compact and 30 or 46
+    fill(canvas,tx-8,titleY,tw+8,titleH,P.RowDark)
     local tag=tagValue(m.tag)
     local tagW=tag~='' and math.min(tw*.30,measure('['..tag..']',bodySize)+12) or 0
-    local levelW=measure('Lv.'..number(lv),30,UIFont.Medium)+18
+    local levelSize=compact and 23 or 30
+    local titleSize=compact and 21 or 26
+    local levelW=measure('Lv.'..number(lv),levelSize,UIFont.Medium)+18
     local nameW=infoRight-tx-levelW-tagW-12
-    local name=fit(m.name,nameW,26,UIFont.Medium)
-    write(self,name,tx,titleY+(titleH-26)/2,'light',26,nameW,nil,UIFont.Medium)
+    local name=fit(m.name,nameW,titleSize,UIFont.Medium)
+    write(canvas,name,tx,titleY+(titleH-titleSize)/2,'light',titleSize,nameW,nil,UIFont.Medium)
     if tag~='' then
-        write(self,'['..tag..']',tx+measure(name,26,UIFont.Medium)+10,titleY+(titleH-bodySize)/2,'gold',bodySize,tagW)
+        write(canvas,'['..tag..']',tx+measure(name,titleSize,UIFont.Medium)+10,titleY+(titleH-bodySize)/2,'gold',bodySize,tagW)
     end
-    write(self,'Lv.'..number(lv),infoRight,titleY+(titleH-30)/2,'gold',30,levelW,'right',UIFont.Medium)
-    local metaY=titleY+titleH+8;local metaH=compact and 32 or 42
-    fill(self,tx-8,metaY,tw+8,metaH,P.RowDark)
+    write(canvas,'Lv.'..number(lv),infoRight,titleY+(titleH-levelSize)/2,'gold',levelSize,levelW,'right',UIFont.Medium)
+    local bonusY=titleY+titleH+9
+    icon(canvas,'star',tx,bonusY,22,P.Action)
+    write(canvas,tr('CurrentBonus'),tx+31,bonusY,'light',bodySize,tw-112)
+    write(canvas,bonusValue(m.reputation),infoRight,bonusY-2,'gold',24,80,'right')
+    write(canvas,tr('BonusScopeInline'),tx+31,bonusY+24,'dim',compact and 13 or 15,tw-34)
+    local metaY=bonusY+47;local metaH=compact and 24 or 42
+    fill(canvas,tx-8,metaY,tw+8,metaH,P.RowDark)
     local memberText=number(#(m.members or {}))..' / '..number(m.cap)
     local memberW=measure(memberText,bodySize+2)
     local my=metaY+(metaH-bodySize)/2
     local memberX=infoRight-memberW
-    icon(self,'crown',tx,my,bodySize,P.Action)
-    write(self,tr('Leader')..tostring(m.owner or ''),tx+bodySize+8,my,'dim',bodySize,memberX-tx-bodySize-48)
-    icon(self,'members',memberX-bodySize-8,my,bodySize,P.TextMuted)
-    write(self,memberText,infoRight,metaY+(metaH-bodySize-2)/2,'light',bodySize+2,memberW,'right')
-    local repY=metaY+metaH+12
-    write(self,tr('ReputationLabel'),tx,repY,'dim',bodySize,tw*.40)
-    write(self,lv==10 and number(m.reputation) or number(m.reputation)..' / '..number(nextRep),tx+tw,repY-1,'gold',bodySize+2,tw*.60,'right')
-    local barY=repY+bodySize+12
-    bar(self,tx,barY,tw,lv==10 and 1 or (m.reputation-lo)/(nextRep-lo),compact and 8 or 10)
-    local untilY=barY+(compact and 16 or 22)
-    write(self,lv==10 and tr('MaxLevel') or tr('UntilNext')..number(math.max(0,nextRep-(m.reputation or 0))),tx,untilY,'dim',compact and 17 or 19,tw)
-    local manifestoY=untilY+(compact and 29 or 38)
-    divider(self,tx,manifestoY-9,tw)
-    write(self,tr('Manifesto'),tx,manifestoY,'light',bodySize,tw)
-    local textY=manifestoY+bodySize+8
+    icon(canvas,'crown',tx,my,bodySize,P.Action)
+    write(canvas,tr('Leader')..tostring(m.owner or ''),tx+bodySize+8,my,'dim',bodySize,memberX-tx-bodySize-48)
+    icon(canvas,'members',memberX-bodySize-8,my,bodySize,P.TextMuted)
+    write(canvas,memberText,infoRight,metaY+(metaH-bodySize-2)/2,'light',bodySize+2,memberW,'right')
+    local repY=metaY+metaH+(compact and 8 or 12)
+    write(canvas,tr('ReputationLabel'),tx,repY,'dim',bodySize,tw*.40)
+    write(canvas,lv==10 and number(m.reputation) or number(m.reputation)..' / '..number(nextRep),tx+tw,repY-1,'gold',bodySize+2,tw*.60,'right')
+    local barY=repY+bodySize+(compact and 5 or 12)
+    bar(canvas,tx,barY,tw,lv==10 and 1 or (m.reputation-lo)/(nextRep-lo),compact and 6 or 10)
+    local untilY=barY+(compact and 13 or 22)
+    write(canvas,lv==10 and tr('MaxLevel') or tr('UntilNext')..number(math.max(0,nextRep-(m.reputation or 0))),tx,untilY,'dim',compact and 14 or 19,tw)
+    local manifestoY=untilY+(compact and 24 or 38)
+    divider(canvas,tx,manifestoY-9,tw)
+    write(canvas,tr('Manifesto'),tx,manifestoY,'light',bodySize,tw)
+    local textY=manifestoY+bodySize+5
     local manifesto=tagValue(m.manifesto)~='' and m.manifesto or tr('NoManifestoMature')
     local lineH=bodySize+6
     local allLines=lines(manifesto,tw,2048,bodySize)
@@ -738,76 +804,102 @@ function W:renderHome(m)
     for i=1,maxLines do
         local line=allLines[i+self.homeManifestoScroll]
         if not line then break end
-        write(self,line,tx,textY+(i-1)*lineH,'dim',bodySize,tw)
+        write(canvas,line,tx,textY+(i-1)*lineH,'dim',bodySize,tw)
     end
     if #allLines>maxLines then
-        write(self,tr('ManifestoScroll')..'  '..number(self.homeManifestoScroll+1)..' / '..number(#allLines),tx+tw,manifestoY+2,'dim',compact and 14 or 16,tw-measure(tr('Manifesto'),bodySize)-20,'right')
+        write(canvas,tr('ManifestoScroll')..'  '..number(self.homeManifestoScroll+1)..' / '..number(#allLines),tx+tw,manifestoY+2,'dim',compact and 14 or 16,tw-measure(tr('Manifesto'),bodySize)-20,'right')
     end
 
-    section(self,b,tr('TodayDonation'),'clock',tr('DailyOnce'))
+    section(canvas,b,tr('TodayDonation'),'clock',tr('DailyOnce'))
     local d=L.HomeDonation(b,data().usesSoloWallet==true and not self.layout.compactHome)
     local ruleSize=b.h<300 and 18 or 20
     local coinSize=b.h<300 and 86 or 108
     local dx=b.x+coinSize+30;local dw=b.x+b.w-20-dx
     if b.h<310 then
         coinSize=70;dx=b.x+106;dw=b.x+b.w-20-dx
-        illustration(self,'donation_coins',b.x+18,b.y+48,coinSize,coinSize)
-        write(self,tr('FixedCost'),dx,b.y+50,'dim',18,dw)
+        illustration(canvas,'donation_coins',b.x+18,b.y+48,coinSize,coinSize)
+        write(canvas,tr('FixedCost'),dx,b.y+50,'dim',18,dw)
         local amountW=measure(number(cfg.cost),30)
-        write(self,number(cfg.cost),dx,b.y+77,'gold',30,dw*.45)
-        write(self,tr('CurrencyName'),dx+amountW+12,b.y+85,'gold',18,math.max(0,dw-amountW-12))
+        write(canvas,number(cfg.cost),dx,b.y+77,'gold',30,dw*.45)
+        write(canvas,tr('CurrencyName'),dx+amountW+12,b.y+85,'gold',18,math.max(0,dw-amountW-12))
         local cw=(b.w-48)/2
         for i,spec in ipairs({{'star','ContributionLabel',cfg.contribution},{'shield','ReputationLabel',cfg.reputation}}) do
             local x=b.x+18+(i-1)*(cw+12)
-            icon(self,spec[1],x,b.y+122,18)
-            write(self,tr(spec[2]),x+25,b.y+122,'dim',18,cw-78)
-            write(self,'+'..number(spec[3]),x+cw,b.y+121,'gold',20,48,'right')
+            icon(canvas,spec[1],x,b.y+122,18)
+            write(canvas,tr(spec[2]),x+25,b.y+122,'dim',18,cw-78)
+            write(canvas,'+'..number(spec[3]),x+cw,b.y+121,'gold',20,48,'right')
         end
     else
-    illustration(self,'donation_coins',b.x+16,d.ruleY+8,coinSize,coinSize)
-    write(self,tr('FixedCost'),dx,d.ruleY,'dim',ruleSize,dw)
-    write(self,number(cfg.cost),dx,d.ruleY+29,'gold',32,dw*.45)
+    illustration(canvas,'donation_coins',b.x+16,d.ruleY+8,coinSize,coinSize)
+    write(canvas,tr('FixedCost'),dx,d.ruleY,'dim',ruleSize,dw)
+    write(canvas,number(cfg.cost),dx,d.ruleY+29,'gold',32,dw*.45)
     local amountW=measure(number(cfg.cost),32)
-    write(self,tr('CurrencyName'),dx+amountW+12,d.ruleY+37,'gold',20,math.max(0,dw-amountW-12))
+    write(canvas,tr('CurrencyName'),dx+amountW+12,d.ruleY+37,'gold',20,math.max(0,dw-amountW-12))
     for i,spec in ipairs({{'star','ContributionLabel',cfg.contribution},{'shield','ReputationLabel',cfg.reputation}}) do
         local y=d.ruleY+78+(i-1)*30
-        icon(self,spec[1],dx,y,20)
-        write(self,tr(spec[2]),dx+28,y,'dim',ruleSize,dw-128)
-        write(self,'+'..number(spec[3]),dx+dw,y-1,'gold',22,100,'right')
+        icon(canvas,spec[1],dx,y,20)
+        write(canvas,tr(spec[2]),dx+28,y,'dim',ruleSize,dw-128)
+        write(canvas,'+'..number(spec[3]),dx+dw,y-1,'gold',22,100,'right')
     end
     end
-    divider(self,b.x+18,d.buttonY-14,b.w-36)
+    divider(canvas,b.x+18,d.buttonY-14,b.w-36)
     local low=data().wallet~=nil and data().wallet<(tonumber(cfg.cost) or 0)
     local state=m.dayDonated and tr('DonationDoneHint') or low and tr('BalanceShortHint') or tr('AvailableDonate')
-    icon(self,m.dayDonated and 'check' or 'clock',b.x+18,d.stateY,20,m.dayDonated and P.Success or P.TextMuted)
-    write(self,state,b.x+46,d.stateY,m.dayDonated and 'success' or 'dim',18,b.w-64)
+    icon(canvas,m.dayDonated and 'check' or 'clock',b.x+18,d.stateY,20,m.dayDonated and P.Success or P.TextMuted)
+    write(canvas,state,b.x+46,d.stateY,m.dayDonated and 'success' or 'dim',18,b.w-64)
     local balance=tr('AccountBalance')..(data().wallet~=nil and number(data().wallet) or '--')
     local resetW=measure(tr('DonationReset'),17)
     local balanceW=b.w-36-resetW-20
-    write(self,tr('DonationReset'),b.x+18,d.metaY,'dim',17,resetW)
-    write(self,balance,b.x+b.w-18,d.metaY,'dim',17,balanceW,'right')
+    write(canvas,tr('DonationReset'),b.x+18,d.metaY,'dim',17,resetW)
+    write(canvas,balance,b.x+b.w-18,d.metaY,'dim',17,balanceW,'right')
 
-    section(self,stats,tr('ContribTitle'),'star')
+    section(canvas,stats,tr('ContribTitle'),'star')
     local cw=stats.w/3
-    local labelSize=stats.h<110 and 19 or 21
-    local valueSize=stats.h<110 and 24 or 28
-    local valueGap=stats.h<110 and 5 or 9
-    local labelY=stats.y+38+math.max(7,(stats.h-38-labelSize-valueGap-valueSize)/2)
+    local labelSize=stats.h<110 and 18 or 21
+    local valueSize=stats.h<110 and 22 or 28
+    local valueGap=stats.h<110 and 4 or 9
+    local labelY=stats.y+38+math.max(4,(stats.h-38-labelSize-valueGap-valueSize)/2)
     for i,spec in ipairs({{'TotalContribution',me.total,'star'},{'WeeklyContribution',me.weekly,'growth'},{'AvailableContribution',me.available,'coin'}}) do
         local x=stats.x+(i-1)*cw
-        if i>1 then fill(self,x,stats.y+54,1,stats.h-70,P.BorderSoft,.65) end
-        icon(self,spec[3],x+20,stats.y+38+(stats.h-38-30)/2,30)
-        write(self,tr(spec[1]),x+68,labelY,'dim',labelSize,cw-90)
-        write(self,number(spec[2]),x+68,labelY+labelSize+valueGap,'gold',valueSize,cw-90)
+        if i>1 then fill(canvas,x,stats.y+54,1,stats.h-70,P.BorderSoft,.65) end
+        icon(canvas,spec[3],x+20,stats.y+38+(stats.h-38-30)/2,30)
+        write(canvas,tr(spec[1]),x+68,labelY,'dim',labelSize,cw-90)
+        write(canvas,number(spec[2]),x+68,labelY+labelSize+valueGap,'gold',valueSize,cw-90)
     end
-    section(self,growth,tr('GrowthBenefits'),'growth')
-    local label=tr('CurrentBonus')..tr('BonusScopeInline')
-    local rowY=growth.y+38+(growth.h-38-32)/2
-    local gx=growth.x+68
-    icon(self,'star',growth.x+20,rowY+1,30,P.TextMuted)
-    local labelW=math.min(measure(label,labelSize),growth.w-190)
-    write(self,label,gx,rowY+(32-labelSize)/2,'dim',labelSize,labelW)
-    write(self,bonusValue(m.reputation),gx+labelW+24,rowY,'gold',32,90)
+    section(canvas,growth,getText('IGUI_WH_weekActivity'),'growth')
+    local activity=tonumber(data().weeklyActivity) or 0
+    local packs=Honor.packs or {}
+    local max=packs[3] and packs[3].threshold or 3000
+    local compactGrowth=growth.h<230
+    local ruleSize=compactGrowth and 16 or 18
+    write(canvas,getText('IGUI_WH_activityRule'),growth.x+22,growth.y+47,'gold',ruleSize,growth.w-44)
+    local ay=growth.y+78
+    icon(canvas,'star',growth.x+22,ay,24,P.TextMuted)
+    local label=getText('IGUI_WH_activityTotal')..'  '..number(activity)..' / '..number(max)
+    local labelW=math.min(growth.w*.39,measure(label,18)+18)
+    write(canvas,label,growth.x+62,ay,'light',18,labelW-20)
+    local bx=growth.x+62+labelW;local bw=growth.x+growth.w-32-bx
+    bar(canvas,bx,ay+6,bw,activity/max,7)
+    canvas:drawRectBorder(bx,ay+6,bw,7,.8,P.Action.r,P.Action.g,P.Action.b)
+    for i=1,3 do
+        local threshold=packs[i] and packs[i].threshold or i*1000
+        local tick=bx+bw*threshold/max
+        fill(canvas,tick,ay+5,1,12,P.Action)
+        write(canvas,number(threshold),tick,ay+23,'gold',15,72,'center')
+    end
+    write(canvas,getText('IGUI_WH_weekBoundary'),growth.x+62,ay+27,'dim',14,labelW-8)
+    local ty=growth.y+growth.h-112
+    divider(canvas,growth.x+18,ty-10,growth.w-36)
+    local tw=(growth.w-36)/3
+    for i=1,3 do
+        local pack=packs[i];local threshold=pack and pack.threshold or i*1000
+        local x=growth.x+18+(i-1)*tw
+        if i>1 then fill(canvas,x,ty,1,74,P.BorderSoft,.65) end
+        write(canvas,getText('IGUI_WH_tier'..i)..'  '..number(activity)..' / '..number(threshold),x+12,ty+3,'light',17,tw-125)
+    end
+    icon(canvas,'clock',growth.x+22,growth.y+growth.h-28,17,P.TextMuted)
+    write(canvas,getText('IGUI_WH_packLimit'),growth.x+48,growth.y+growth.h-29,'dim',15,growth.w-70)
+
 end
 
 function W:renderManifesto(m)
@@ -1041,7 +1133,7 @@ end
 function W:drawPage()
     local m=mine()
     if self.view=='browse' then self:renderBrowse()
-    elseif self.view=='home' and m then self:renderHome(m)
+    elseif self.view=='home' and m then -- painted by the clipped home viewport
     elseif self.view=='manifesto' and m then self:renderManifesto(m)
     elseif self.view=='members' and m then self:renderMembers(m)
     elseif self.view=='shop' and m then self:renderShop(m)

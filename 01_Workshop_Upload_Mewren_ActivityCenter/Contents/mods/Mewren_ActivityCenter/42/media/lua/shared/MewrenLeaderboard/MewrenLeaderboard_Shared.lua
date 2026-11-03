@@ -3,7 +3,7 @@ local LB = MewrenLeaderboard
 
 LB.VERSION = "0.8.57"
 LB.MODULE = "MewrenServerLeaderboard"
-LB.TOP_LIMIT = 50
+LB.TOP_LIMIT = 20
 
 -- The UI is metric-driven. Adding another leaderboard should normally mean
 -- registering one metric here and teaching the server how that value is fed.
@@ -61,6 +61,7 @@ function LB.NextCharacter(text,index)
 end
 
 function LB.SafeText(key, fallback)
+    if type(key)~="string" or key=="" then return fallback or "" end
     local value = nil
     if getText then
         local ok, result = pcall(getText, key)

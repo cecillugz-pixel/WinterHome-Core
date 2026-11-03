@@ -134,6 +134,11 @@ function S.itemTexture(item)
     itemRetryAt[item]=now+2000
 end
 function S.rewardIcon(ui,d,y)
+    if d.provider=='guildReputation' then
+        local texture=getTexture('media/textures/MewrenGuild/Presentation/shield.png')
+        if texture then ui:drawTextureScaled(texture,d.x,y,d.w,d.h,1,.84,.70,.42) end
+        return
+    end
     local texture=S.itemTexture(d.item)
     if texture then
         local tw,th=texture:getWidth(),texture:getHeight()

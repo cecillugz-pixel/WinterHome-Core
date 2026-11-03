@@ -41,10 +41,10 @@ function F.load()
     local cfg=MAT_JSON.decode(raw)
     if cfg.schemaVersion~=1 or type(cfg.enabled)~="boolean" or type(cfg.daily)~="table" then error("invalid task configuration") end
     local rules=cfg.daily
-    integer(rules.taskCount,5,5,"taskCount")
+    integer(rules.taskCount,7,7,"taskCount")
     -- Ignore retired fields in old external configs; they no longer affect draws.
     rules.minimumHomeTasks=nil
-    integer(rules.maxRewardClaims,2,2,"maxRewardClaims");integer(rules.reward.amount,50,50,"reward.amount")
+    integer(rules.maxRewardClaims,3,3,"maxRewardClaims");integer(rules.reward.amount,50,50,"reward.amount")
     if rules.reward.currency~="YeseMarket" or rules.utcOffsetMinutes~=480 or rules.resetTime~="00:00" then error("unsupported daily settlement/reset rule") end
     local files=listFilesInZomboidLuaDirectory("MewrenActivityCenter/tasks/daily/definitions")
     if not files or files:size()>256 then error("invalid task directory") end
@@ -104,12 +104,14 @@ function F.load()
                     end
                 end
             else error("unsupported enabled objective: "..tostring(o.type)) end
+            if type(d.rewards)~="table" then error("task rewards required") end
+            integer(d.rewards.guildReputation,d.category=="COMBAT" and 20 or 0,d.category=="COMBAT" and 20 or 0,"guildReputation")
             d.body=body;tasks[#tasks+1]=d
         end
     end
     if cfg.enabled then
         local valid,reason=Draw.valid(tasks,rules.taskCount)
-        if not valid then error("all three task categories and five distinct groups required: "
+        if not valid then error("all three task categories and seven distinct groups required: "
             ..tostring(reason).."; directory="..base.."definitions/") end
     end
     return {enabled=cfg.enabled,rules=rules,tasks=tasks},table.concat(parts,"\n")

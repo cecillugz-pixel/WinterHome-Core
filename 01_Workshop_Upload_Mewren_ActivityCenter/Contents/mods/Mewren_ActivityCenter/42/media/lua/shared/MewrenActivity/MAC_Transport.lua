@@ -5,7 +5,7 @@ local T=MAC_Transport
 if T.loaded then return T end
 T.loaded=true
 local servers,clients={},{}
-local modules={MewrenMainline="MewrenActivity/Mainline/MML_Server",MewrenTaskCenter="MewrenActivity/Tasks/MAT_Server",
+local modules={WinterHomeProgress="WinterHome/WH_Rewards",MewrenMainline="MewrenActivity/Mainline/MML_Server",MewrenTaskCenter="MewrenActivity/Tasks/MAT_Server",
     MewrenActivityCenter="MewrenActivity/MAC_Server",
     MewrenActivityEvents="MewrenActivity/Events/MACE_Server"}
 local warnings={}
