@@ -145,11 +145,11 @@ end
 print('PASS real profile window: three tabs, one owned-title selector, original favourite-weapon field, equal medal sizes, bounded/scrollable layout and read-only controls at three resolutions')
 -- Actual admin control, request menu and confirmation callback.
 screen.w,screen.h=1920,1080;MCP.window=nil;MCP.open();local adminWindow=MCP.window
-adminWindow.profilePane:prerender();assert(not adminWindow.removeTitle.visible)
+adminWindow.profilePane:prerender();assert(not adminWindow.removeTitle.visible and not adminWindow.addTitle.visible)
 subject.getAccessLevel=function()return 'moderator'end
-adminWindow.profilePane:prerender();assert(not adminWindow.removeTitle.visible)
+adminWindow.profilePane:prerender();assert(not adminWindow.removeTitle.visible and not adminWindow.addTitle.visible)
 subject.getAccessLevel=function()return 'admin'end
-adminWindow.profilePane:prerender();assert(adminWindow.removeTitle.visible)
+adminWindow.profilePane:prerender();assert(adminWindow.removeTitle.visible and adminWindow.addTitle.visible)
 adminWindow.removeTitle.callback(adminWindow)
 assert(sent[#sent].cmd=='adminTitles' and sent[#sent].args.username=='alice')
 local modal
@@ -163,9 +163,16 @@ assert(#menu.options==1);menu.options[1].callback();assert(modal)
 local beforeRemove=#sent;modal.callback(nil,{internal='NO'});assert(#sent==beforeRemove)
 modal.callback(nil,{internal='YES'})
 assert(sent[#sent].cmd=='removeTitle' and sent[#sent].args.username=='alice' and sent[#sent].args.key=='test:kills')
+assert(adminWindow.addTitle.x+adminWindow.addTitle.width<adminWindow.removeTitle.x)
+adminWindow.readOnly=true;adminWindow.targetName='bob';adminWindow.addTitle.callback(adminWindow)
+assert(sent[#sent].cmd=='adminTitles' and sent[#sent].args.username=='bob' and sent[#sent].args.action=='add')
+H.receive('WinterHomeProgress','adminTitles',{ok=true,username='bob',action='add',catalog={{board='guild',rank=2,name='configured title',enabled=true}}})
+assert(#menu.options==1);menu.options[1].callback();modal.callback(nil,{internal='YES'})
+assert(sent[#sent].cmd=='grantTitle' and sent[#sent].args.username=='bob' and sent[#sent].args.board=='guild' and sent[#sent].args.rank==2)
+adminWindow.readOnly=false;adminWindow.targetName=nil
 H.honor.titles.a.revoked={by='admin'};H.titleMenu(adminWindow.titleSelect);assert(#menu.options==1)
 H.honor.titles.a.revoked=nil;subject.getAccessLevel=nil
-print('PASS actual admin UI: hidden from ordinary/moderator roles, list request, confirmation, removal request and revoked titles excluded')
+print('PASS actual admin UI: hidden from ordinary/moderator roles, separate add/remove buttons, other-profile target, catalog and confirmation requests, revoked titles excluded')
 -- Real leaderboard window and claim callback.
 package.loaded.MewrenLeaderboard_Shared=require 'MewrenLeaderboard/MewrenLeaderboard_Shared'
 local LT={TitleBar={contentTop=64,closeRight=8,closeSize=40,closeY=10,dragBottom=60},Colors=setmetatable({},{__index=function()return c end})}

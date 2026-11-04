@@ -37,20 +37,37 @@ function H.isTitleAdmin()
  local p=getSpecificPlayer(0)
  return p and p.getAccessLevel and tostring(p:getAccessLevel()):lower()=='admin' or false
 end
-function H.adminTitleMenu(button,username)
+function H.adminTitleMenu(button,username,action)
  if not H.isTitleAdmin() then return end
- H.adminAnchor=button;H.adminTarget=username
- H.send('adminTitles',{username=username})
+ H.adminAnchor=button;H.adminTarget=username;H.adminAction=action=='add' and 'add' or 'remove'
+ H.send('adminTitles',{username=username,action=H.adminAction})
 end
 local function adminMessage(code)
  local key='IGUI_WH_result_'..tostring(code)
  return getText(key)
 end
 local function showAdminTitles(args)
- if not H.isTitleAdmin() or args.username~=H.adminTarget then return end
+ if not H.isTitleAdmin() or args.username~=H.adminTarget or (args.action or 'remove')~=H.adminAction then return end
  local button=H.adminAnchor
  if not button or not button:getIsVisible() then return end
  local menu=ISContextMenu.get(0,button:getAbsoluteX(),button:getAbsoluteY()+button:getHeight())
+ if args.ok and H.adminAction=='add' then
+  local catalog=args.catalog or {}
+  for _,t in ipairs(catalog)do
+   local board,rank,name,username=t.board,t.rank,H.titleName(t),args.username
+   local option=menu:addOption(name,nil,function()
+    if not H.isTitleAdmin() then return end
+    require 'ISUI/ISModalDialog'
+    local dialog=ISModalDialog:new(0,0,440,180,getText('IGUI_WH_confirmAddTitle',username,name),true,nil,function(_,clicked)
+     if clicked.internal=='YES' and H.isTitleAdmin() then H.send('grantTitle',{username=username,board=board,rank=rank}) end
+    end)
+    dialog:initialise();dialog:addToUIManager()
+   end)
+   option.notAvailable=t.owned or t.enabled==false
+  end
+  if #catalog==0 then local o=menu:addOption(getText('IGUI_WH_noOwnedTitles'),nil,nil);o.notAvailable=true end
+  return
+ end
  if not args.ok or #args.titles==0 then
   local o=menu:addOption(args.ok and getText('IGUI_WH_noOwnedTitles') or adminMessage(args.code),nil,nil);o.notAvailable=true;return
  end
@@ -81,7 +98,7 @@ end
 function H.receive(module,command,args)
  if type(args)~='table' then return end
  if module=='WinterHomeProgress' and command=='adminTitles' then showAdminTitles(args);return end
- if module=='WinterHomeProgress' and command=='adminTitleRemoved' then
+ if module=='WinterHomeProgress' and (command=='adminTitleRemoved' or command=='adminTitleGranted') then
   if not H.isTitleAdmin() then return end
   local panel=MewrenCharacterPanel and MewrenCharacterPanel.window
   if args.ok and panel and panel.readOnly and panel.targetName==args.username then MewrenCharacterPanel.requestProfile(args.username) end
@@ -128,7 +145,7 @@ Events.OnTick.Add(function()
 end)
 local function reset()
  H.honor={badges={},titles={},equipped={}};H.packs={};H.displays=nil;H.serverTime=nil;H.lastCode=nil;H.claimCode=nil;H.results=nil
- H.claimPending=false;H.packPending=false;H.adminAnchor=nil;H.adminTarget=nil;H.adminNotice=nil;lastStatus=-10000;lastDisplay=-10000
+ H.claimPending=false;H.packPending=false;H.adminAnchor=nil;H.adminTarget=nil;H.adminAction=nil;H.adminNotice=nil;lastStatus=-10000;lastDisplay=-10000
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
 if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then reset();H.send('displays') end end)end
