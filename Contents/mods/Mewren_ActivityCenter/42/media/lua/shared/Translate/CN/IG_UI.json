@@ -3707,5 +3707,9 @@
   "IGUI_MewrenGuild_RecoveryDone": "已恢复账户：",
   "IGUI_MewrenGuild_RecoveryReview": "需重新核对：",
   "IGUI_MewrenGuild_IdentityPending": "账号身份正在确认，请稍后重试。",
-  "IGUI_MewrenGuild_CharacterRecoveryPending": "部分历史贡献待核对分配"
+  "IGUI_MewrenGuild_CharacterRecoveryPending": "部分历史贡献待核对分配",
+  "IGUI_WH_addTitle": "添加称号",
+  "IGUI_WH_confirmAddTitle": "确定给 %1 添加称号「%2」？有效期至本周结束，不发放货币或徽章。",
+  "IGUI_WH_result_title_added": "称号已添加",
+  "IGUI_WH_result_title_already_added": "玩家已拥有该称号"
 }

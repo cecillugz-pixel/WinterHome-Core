@@ -90,7 +90,7 @@ local function command(module,cmd,player,args)
   if cmd=='displays' then
    T.reply(player,'WinterHomeProgress','displays',require('WinterHome/WH_Display').build(player));return true
   end
-  if cmd=='adminTitles' or cmd=='removeTitle' then
+  if cmd=='adminTitles' or cmd=='removeTitle' or cmd=='grantTitle' then
    if not W.isTitleAdmin(player) then return false,'admin_required' end
    -- Resolve online usernames through existing SteamID binding, never a client ID.
    local players=getOnlinePlayers and getOnlinePlayers()
@@ -101,9 +101,15 @@ local function command(module,cmd,player,args)
    end end
    if player:getUsername()==args.username then target=player;W.bind(player) end
    if cmd=='adminTitles' then
-    local allowed,result,rows=W.adminTitles(player,args.username)
-    T.reply(player,'WinterHomeProgress','adminTitles',{ok=allowed,code=result,username=args.username,titles=rows or {}})
+    local allowed,result,rows,catalog=W.adminTitles(player,args.username)
+    T.reply(player,'WinterHomeProgress','adminTitles',{ok=allowed,code=result,username=args.username,titles=rows or {},catalog=catalog or {},action=args.action=='add' and 'add' or 'remove'})
     return allowed,result
+   end
+   if cmd=='grantTitle' then
+    local granted,result=W.grantTitle(player,args.username,args.board,args.rank)
+    if granted and target then reply(target,true,result,nil,'grantTitle') end
+    T.reply(player,'WinterHomeProgress','adminTitleGranted',{ok=granted,code=result,username=args.username})
+    return granted,result
    end
    local removed,result=W.removeTitle(player,args.username,args.key)
    if removed and target then reply(target,true,result,nil,'removeTitle') end

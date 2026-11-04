@@ -3707,5 +3707,9 @@
   "IGUI_MewrenGuild_RecoveryDone": "Accounts restored: ",
   "IGUI_MewrenGuild_RecoveryReview": "Require review: ",
   "IGUI_MewrenGuild_IdentityPending": "Account identity is pending; please try again shortly.",
-  "IGUI_MewrenGuild_CharacterRecoveryPending": "Some historical contribution awaits character allocation"
+  "IGUI_MewrenGuild_CharacterRecoveryPending": "Some historical contribution awaits character allocation",
+  "IGUI_WH_addTitle": "Add title",
+  "IGUI_WH_confirmAddTitle": "Add title %2 to %1? Expires at the end of this week. No currency or badges are awarded.",
+  "IGUI_WH_result_title_added": "Title added",
+  "IGUI_WH_result_title_already_added": "Player already owns this title"
 }

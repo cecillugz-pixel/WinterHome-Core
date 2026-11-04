@@ -87,3 +87,66 @@ assert(read('client/MewrenGuild/MewrenGuild_Client.lua'):find('not title.revoked
 assert(read('server/WinterHome/WH_Effects.lua'):find('not title.revoked',1,true))
 assert(read('server/WinterHome/WH_Display.lua'):find('not t.revoked',1,true))
 print('PASS revoked-title guards cover equip menu, XP, damage/endurance and overhead title')
+-- Admin grant uses only the existing nine configured definitions; it never
+-- manufactures leaderboard entitlements, currency, badges or client bonuses.
+for _,p in ipairs({normal,mod,overseer})do
+ local ok,code=W.grantTitle(p,'target','kills',1);assert(not ok and code=='admin_required')
+end
+assert(not W.grantTitle(admin,'unknown','kills',1))
+assert(not W.grantTitle(admin,'target','invalid',1))
+assert(not W.grantTitle(admin,'target','kills',1.5))
+assert(not W.grantTitle(admin,'target','kills',4))
+defs.defaults.kills[2].enabled=false
+assert(not W.grantTitle(admin,'target','kills',2));defs.defaults.kills[2].enabled=true
+local prior=W.honor(target);local _,_,owned,catalog=W.adminTitles(admin,'target');assert(#catalog==9)
+local granted,code,manual=W.grantTitle(admin,'target','kills',1);assert(granted and code=='title_added')
+local after=W.honor(target);assert(after.titles[manual].claimed and after.titles[manual].expires==W.ends(W.week()))
+assert(not after.equipped.title and after.titles[key].revoked,'weekly revocation tombstone must survive a manual grant')
+assert(J.encode(prior.badges)==J.encode(after.badges) and money==200)
+assert(not W.claim(target,manual,200,'MewCoins') and money==200)
+h=S.load('honor_'..target.steam,{});local beforeSeq=h.seq
+assert(W.grantTitle(admin,'target','kills',1));assert(h.seq==beforeSeq)
+assert(W.equip(target,manual));assert(W.removeTitle(admin,'target',manual))
+assert(not W.honor(target).equipped.title)
+assert(W.grantTitle(admin,'target','kills',1));assert(not W.honor(target).titles[manual].revoked)
+print('PASS configured admin grant: strict role, disabled/invalid titles rejected, weekly expiry, no auto-equip/currency/badges, duplicate idempotency and remove/re-add')
+-- Online target sync; request-supplied role, expiry and stats are never trusted.
+players={target};at=at+1
+command('WinterHomeProgress','grantTitle',normal,{username='target',board='kills',rank=2,accessLevel='admin'})
+local _,_,_,beforeCatalog=W.adminTitles(admin,'target');assert(not beforeCatalog[2].owned)
+at=at+1
+command('WinterHomeProgress','grantTitle',admin,{username='target',board='kills',rank=2,expires=at+99999999,bonus=999})
+local sent=false;for _,r in ipairs(replies)do if r.player==target and r.command=='honor' and r.args.request=='grantTitle' then sent=true end end
+assert(sent)
+local _,_,_,afterCatalog=W.adminTitles(admin,'target');assert(afterCatalog[2].owned)
+players={};at=at+1
+command('WinterHomeProgress','grantTitle',admin,{username='target',board='guild',rank=3})
+assert(replies[#replies-1].command=='adminTitleGranted' and replies[#replies-1].args.ok)
+package.loaded['WinterHome/WH_Store']=nil;package.loaded['WinterHome/WH_Progress']=nil
+W=require 'WinterHome/WH_Progress'
+assert(W.honor(target).titles['admin:'..W.week()..':guild:3'])
+print('PASS grant command spoof rejection, online target sync, offline known-account grant and persistence')
+-- Exercise the real client menu and confirmation, rather than source matching.
+function isServer()return false end
+function isClient()return true end
+local current=admin;function getSpecificPlayer()return current end
+function getText(k)return k end
+Events=setmetatable({},{__index=function(t,k)local e={Add=function()end};rawset(t,k,e);return e end})
+local requests={};package.loaded['MewrenActivity/MAC_Transport']={registerClient=function()end,send=function(_,_,c,a)requests[#requests+1]={command=c,args=a}end}
+local menu
+ISContextMenu={get=function()menu={options={},addOption=function(self,label,_,callback)local o={label=label,callback=callback};table.insert(self.options,o);return o end};return menu end}
+package.loaded['ISUI/ISContextMenu']=true;package.loaded['ISUI/ISModalDialog']=true
+local modal
+ISModalDialog={new=function(_,_,_,_,_,text,_,_,callback)modal={text=text,callback=callback,initialise=function()end,addToUIManager=function()end};return modal end}
+package.path=base..'client/?.lua;'..package.path
+local H=require 'WinterHome/WH_HonorClient'
+local button={getAbsoluteX=function()return 0 end,getAbsoluteY=function()return 0 end,getHeight=function()return 26 end,getIsVisible=function()return true end}
+H.adminTitleMenu(button,'target','add');assert(requests[#requests].args.action=='add')
+H.receive('WinterHomeProgress','adminTitles',{ok=true,username='target',action='remove',titles={},catalog={}});assert(menu==nil,'late response for another action must not replace the menu')
+H.receive('WinterHomeProgress','adminTitles',{ok=true,username='target',action='add',catalog={{board='kills',rank=1,name='configured',enabled=true},{board='guild',rank=1,name='owned',enabled=true,owned=true}}})
+assert(#menu.options==2 and not menu.options[1].notAvailable and menu.options[2].notAvailable)
+menu.options[1].callback();assert(modal)
+local n=#requests;modal.callback(nil,{internal='NO'});assert(#requests==n)
+modal.callback(nil,{internal='YES'});assert(requests[#requests].command=='grantTitle' and requests[#requests].args.board=='kills' and requests[#requests].args.rank==1)
+current=normal;n=#requests;modal.callback(nil,{internal='YES'});H.adminTitleMenu(button,'target','add');assert(#requests==n)
+print('PASS real client add menu, server catalog ownership flags, native confirmation, action-race guard and live admin-role recheck')

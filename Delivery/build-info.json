@@ -1,7 +1,7 @@
 {
-  "delivery": "R17-character-contribution-isolation",
+  "delivery": "R18-admin-title-grant-and-removal",
   "version": "0.9.7",
-  "merged_main": "0d24425c86e21439c36288a22c9176ef0870021e",
+  "merged_main": "78bb63a3474fc4a126d9164ad99013825cf3c70f",
   "native_game_tested": false,
   "steam_published": false,
   "original_tabs_preserved": [
@@ -23,5 +23,7 @@
   "login_migration_regression": true,
   "guild_contribution_account": "authenticated_steam_with_independent_characters",
   "shared_contribution_pool": "preserved_for_reviewed_allocation",
-  "character_recovery_plan_version": 2
+  "character_recovery_plan_version": 2,
+  "includes_admin_title_grant": true,
+  "admin_title_expiry": "current_week_end"
 }
