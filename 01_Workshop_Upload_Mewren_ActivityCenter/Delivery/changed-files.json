@@ -647,8 +647,20 @@
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
       "status": "added",
-      "bytes": 41781,
-      "sha256": "6a463a77ef7c430d8c07153df31a1deabf98d4b780ccae709db0984afb377002"
+      "bytes": 43356,
+      "sha256": "6b0a396d7315b2c0a8e557925a3eb32ed930e38fc383ef25b937209df0d20329"
+    },
+    {
+      "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua",
+      "status": "added",
+      "bytes": 3197,
+      "sha256": "c5cec3d64c6fb36ca10bf3c71cbf3e54a6648aebc9a954756d2b645bab8003e3"
+    },
+    {
+      "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Contributions.lua",
+      "status": "added",
+      "bytes": 5430,
+      "sha256": "40df7e55906633bc7faf07fc64820cddc93ecb1f6b168e569acaa0cf7819417b"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Guild.lua",
@@ -805,6 +817,12 @@
       "sha256": "3e2e86db3facd7093fbe12390706c5fbd6142205b723ccc4dccf142703e2a44a"
     },
     {
+      "path": "Delivery/R14-贡献迁移与恢复说明.md",
+      "status": "added",
+      "bytes": 4421,
+      "sha256": "d70dc815286f204b9eed3c7f0cb8b60fdc62316227868d0b9e74996fbc4f2cbc"
+    },
+    {
       "path": "Delivery/R4-个人面板修订.md",
       "status": "added",
       "bytes": 2498,
@@ -861,8 +879,8 @@
     {
       "path": "Delivery/build-info.json",
       "status": "added",
-      "bytes": 546,
-      "sha256": "c58d56118fd22de2c122a1552dfeff03afd17bf001cd5f7f13bc9edcc505fd78"
+      "bytes": 597,
+      "sha256": "34983bd7f7c072b18b8b0a67930a58c0e8032198675d04afbc1fd343fb6bd6a3"
     },
     {
       "path": "Delivery/changed-files.json",
@@ -891,6 +909,12 @@
       "status": "added",
       "bytes": 26329,
       "sha256": "ec3ae4806fef9af2a41addb3f9fd41d18c5a10255a950662b9e9158a4653ffa4"
+    },
+    {
+      "path": "Delivery/tests/contribution_recovery_contract.lua",
+      "status": "added",
+      "bytes": 10461,
+      "sha256": "b124ba3de5ed4137500700acc20eea15bbd8e33b21470d13c2a792c89daca7a1"
     },
     {
       "path": "Delivery/tests/guild_contract.lua",
@@ -974,19 +998,25 @@
       "path": "Delivery/validation/contracts/summary.json",
       "status": "added",
       "bytes": 705,
-      "sha256": "74ed529dd7049741c145a6c5e5e683515052cbb7332441fde1d6bfbd44ae7297"
+      "sha256": "1b801f10c50e60ad28b318c0a3b944a871b1a5826523c3a3ca45ecdd31df3173"
     },
     {
       "path": "Delivery/validation/contracts/syntax.log",
       "status": "added",
       "bytes": 22,
-      "sha256": "3debe4bc4e19e0b5c4ed76eff3b95af8ba78c160439b1fd3591ef25725db0cd1"
+      "sha256": "0582dcdfbf44f6e4fadcc8e36c388449fef6334b0cbd26c8924f33a953d46567"
     },
     {
       "path": "Delivery/validation/contracts/syntax_current_run.lua",
       "status": "added",
-      "bytes": 68751,
-      "sha256": "8de172f508bc18d701a85bc6a2c10d4feef26c11a00acd0990c9d6ec3cd5ce3a"
+      "bytes": 69094,
+      "sha256": "9e859058cf0b16e73827ec924d6a1c0d68805b9c2acfdf5cc60bf32646ce809e"
+    },
+    {
+      "path": "Delivery/validation/contribution_recovery_contract.log",
+      "status": "added",
+      "bytes": 757,
+      "sha256": "4c21231c667811dbe371c0668e1bc82de307214c500faa4baee4eb4c6202ca63"
     },
     {
       "path": "Delivery/validation/guild_contract.log",
@@ -997,8 +1027,8 @@
     {
       "path": "Delivery/validation/integration-audit.json",
       "status": "added",
-      "bytes": 283355,
-      "sha256": "76b129fa8fff97894329cf71ef4ed9fbcc221c63598a5c83ec29c10b21f2b17e"
+      "bytes": 283918,
+      "sha256": "5c2e8e04b56d0e7d6fa97874b8f47bee3e9f755e10e824aec2ccf2f2f81b7a60"
     },
     {
       "path": "Delivery/validation/loading_contract.log",
@@ -1045,8 +1075,8 @@
     {
       "path": "Delivery/validation/validation-summary.json",
       "status": "added",
-      "bytes": 637,
-      "sha256": "3ffda9b2ebb4a4bb445b3adf56dcadb481279e5f794a57b33618a139150bdc7b"
+      "bytes": 686,
+      "sha256": "311edc96acdb7854448f9f62b785cdd1ef7658aca95c010278e8443f724dcaa3"
     },
     {
       "path": "Delivery/交付说明.md",
@@ -1549,10 +1579,10 @@
     {
       "path": "上传测试说明.txt",
       "status": "added",
-      "bytes": 299,
-      "sha256": "7c0564be14e81b2a75a7e5e216cb5b8215e18b009c39267a0be948f8e6f1a96f"
+      "bytes": 535,
+      "sha256": "4cfbca15b3198c3f36cdff70583bd198b1eb73b43a08efbb02e546a4e0ecd979"
     }
   ],
-  "revision": "R13",
+  "revision": "R14",
   "external_config_root": "03_Server_Config"
 }

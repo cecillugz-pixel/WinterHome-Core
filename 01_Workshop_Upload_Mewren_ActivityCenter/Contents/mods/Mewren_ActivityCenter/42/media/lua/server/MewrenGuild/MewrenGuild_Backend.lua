@@ -7,6 +7,7 @@ local G=MewrenGuild
 local W=require 'WinterHome/WH_Progress'
 require 'WinterHome/WH_Rewards'
 local Store=require 'WinterHome/WH_Store'
+local Contributions=require 'MewrenGuild/MewrenGuild_Contributions'
 local function identity(player) return W.bind(player) end
 local function db()
  local t=ModData.getOrCreate(G.DATA_KEY)
@@ -201,12 +202,7 @@ function S.weeklyActivity(player)
  local f=G.playerFaction(player);return f and W.guildActivity(meta(f).progressId) or 0
 end
 local function accountKey(m,user)
- local id=W.accountForName(user)
- if not id then return 'legacy_'..(user:gsub('.',function(c)return string.format('%02x',string.byte(c))end)) end
- if m.contributions[user] and not m.contributions[id] then
-  m.contributions[id]=m.contributions[user];m.contributions[user]=nil
- end
- return id
+ return W.accountForName(user) or Contributions.legacyKey(user)
 end
 local function rank(f,m,user)
  if user==G.owner(f) then return 'owner' end
@@ -222,18 +218,7 @@ local function can(f,m,user,action)
  return false
 end
 local function account(m,user)
- local oldUser=user
- user=accountKey(m,user)
- if not m.contributions[user] and m.contributions[oldUser] then m.contributions[user]=m.contributions[oldUser];m.contributions[oldUser]=nil end
- local saved=Store.load('contribution_'..m.progressId..'_'..user,{})
- local p=saved.value or m.contributions[user]
- if type(p)~='table' then p={total=0,available=0,weekly=0,week=G.weekKey()};m.contributions[user]=p end
- if p.week~=G.weekKey() then p.week=G.weekKey();p.weekly=0 end
- p.total=math.max(0,math.floor(tonumber(p.total) or 0))
- p.available=math.max(0,math.floor(tonumber(p.available) or 0))
- p.weekly=math.max(0,math.floor(tonumber(p.weekly) or 0))
- m.contributions[user]=p;saved.value=p
- return p
+ return Contributions.open(m,user,W.accountForName(user))
 end
 local function saveContribution(m,user)
  local key=accountKey(m,user)
@@ -544,6 +529,48 @@ function S.finishDonation(id,donations)
  donations.day=pending.day;donations.pending=nil;Store.save('donation_'..id,donations)
  return true
 end
+local ContributionRecovery=require 'MewrenGuild/MewrenGuild_ContributionRecovery'
+local function recoveryTarget(args)
+ if type(args)~='table' or type(args.guild)~='string' or type(args.username)~='string' then return nil,nil,'invalid_request' end
+ local f=G.factionByName(args.guild);if not f then return nil,nil,'guild_not_found' end
+ local m=meta(f);local id=W.accountForName(args.username)
+ if not id then return nil,nil,'identity_pending' end
+ if args.steamId~=id or args.guildId~=m.progressId then return nil,nil,'recovery_identity_changed' end
+ return m,id
+end
+function S.exportContributionRecovery()
+ return ContributionRecovery.export(db().guilds)
+end
+function S.previewContributionRecovery(actor,args)
+ if not W.isTitleAdmin(actor) then return nil,'admin_required' end
+ local m,id,err=recoveryTarget(args);if not m then return nil,err end
+ return Contributions.preview(m,args.username,id)
+end
+local function applyContributionRecovery(args,actor)
+ local m,id,err=recoveryTarget(args);if not m then return false,err end
+ local request=require('MewrenActivity/Tasks/MAT_Core').copy(args)
+ request.actor=actor and actor:getUsername() or 'server-approved-file'
+ return Contributions.apply(m,args.username,id,request)
+end
+function S.applyContributionRecovery(actor,args)
+ if not W.isTitleAdmin(actor) then return false,'admin_required' end
+ return applyContributionRecovery(args,actor)
+end
+local recoveryExported=false
+local function startContributionRecovery()
+ if recoveryExported then return end
+ -- Export BEFORE any approved repair. These files are diagnostic backups only.
+ local ok,path=pcall(S.exportContributionRecovery)
+ if not ok then print('[MewrenGuild] contribution backup failed: '..tostring(path));return end
+ recoveryExported=true
+ print('[MewrenGuild] contribution diagnostic backup: '..tostring(path))
+ local applied,result=pcall(ContributionRecovery.applyFile,applyContributionRecovery)
+ if not applied then print('[MewrenGuild] contribution recovery plan rejected: '..tostring(result))
+ elseif result then print('[MewrenGuild] contribution recovery results: '..result) end
+end
+if Events.OnServerStarted then Events.OnServerStarted.Add(startContributionRecovery) end
+if Events.OnGameStart then Events.OnGameStart.Add(startContributionRecovery) end
+
 local function process(player,command,args)
  W.rotate()
  args=type(args)=='table' and args or {}
@@ -825,3 +852,4 @@ print('[MewrenGuild] service initialized; native Faction + persistent ModData')
 
 -- Publish readiness only after every operation and handler is installed.
 S._booted=true
+if not isServer() and getSpecificPlayer and getSpecificPlayer(0) then startContributionRecovery() end

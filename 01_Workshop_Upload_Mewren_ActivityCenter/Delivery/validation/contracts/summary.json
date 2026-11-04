@@ -1,6 +1,6 @@
 {
   "root": "/workspace/WinterHome-Core",
-  "lua_files_parsed": 438,
+  "lua_files_parsed": 440,
   "checks": [
     {
       "name": "runner_rejects_failure",
