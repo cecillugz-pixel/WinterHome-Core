@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>公会角色贡献恢复核对</title>
+<style>body{font:16px system-ui,sans-serif;max-width:1180px;margin:32px auto;padding:0 20px;color:#ddd;background:#20201e}h1{font-size:26px;color:#d5bb80}p{line-height:1.7}button,input{font:inherit;padding:10px}button{cursor:pointer}button:disabled{cursor:default;opacity:.5}table{width:100%;border-collapse:collapse;margin:20px 0}th,td{padding:9px;text-align:left;border-bottom:1px solid #555}th{color:#d5bb80}.panel{padding:18px;background:#2d2d29;margin:20px 0}#error{color:#ffb3a0;white-space:pre-wrap}small{color:#bbb}code{overflow-wrap:anywhere}#result{display:none}</style>
+<h1>公会角色贡献恢复核对</h1>
+<p>适用于已更新到 R17/R18 的服务器。先由 admin 在公会窗口<strong>导出贡献诊断</strong>，把完整 Recovery 文件夹下载并解压到本机。</p>
+<p>选择该文件夹后，数据只在本机浏览器内读取。工具不联网、不上传玩家资料、不修改存档，只生成原管理员恢复入口可读取的审核文件。</p>
+<div class="panel"><label>选择完整 Recovery 文件夹：<input id="folder" type="file" webkitdirectory multiple></label><p id="error"></p></div>
+<div id="result"><p id="summary"></p><p>表格数字来自所选诊断。旧共享余额采用<strong>转移</strong>，不会重复补发；已经消费的金额不会退回。独立旧来源仅在多份诊断一致、且没有已经计入共享账或角色账的标记时列入。</p>
+<table><thead><tr><th>公会</th><th>角色</th><th>当前累计 / 可用</th><th>恢复后累计 / 可用</th><th>从共享账转入可用</th><th>独立旧来源补回可用</th></tr></thead><tbody id="rows"></tbody></table>
+<h2>仍需另行核对</h2><div id="review"></div><div id="notices"></div>
+<p>多个角色无法明确归属的剩余共享款项会保留，工具不会平均分配、取最大值或给每个角色复制一份。</p>
+<div class="panel"><label><input type="checkbox" id="approve"> 我已核对角色和金额，确认生成本次审核文件。</label><p><button id="save" disabled>下载 approved-contribution-merges.json</button> <button id="report">下载核对说明</button></p></div>
+<p>执行顺序：备份现有存档及 Zomboid/Lua → 上传生成的文件到 <code>Zomboid/Lua/MewrenGuild/Recovery/approved-contribution-merges.json</code> → admin 打开公会窗口 → 贡献恢复 → 执行已审核恢复文件 → 确认。</p>
+<p><strong>当前运行 R17/R18 时不需要重启。</strong>执行后关闭、重新打开公会窗口刷新。将新的 merge-results 和完整诊断留存。如果提示版本或来源变化，重新导出后核对，禁止手改签名或删除标记强行执行。</p></div>
+<script src="character-recovery.js"></script><script>
+'use strict';let plan=null;const byId=id=>document.getElementById(id);
+function line(parent,text){const p=document.createElement('p');p.textContent=text;parent.appendChild(p);}
+function download(name,value){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+byId('folder').onchange=async function(){
+ plan=null;byId('result').style.display='none';byId('error').textContent='';byId('approve').checked=false;byId('save').disabled=true;
+ try{
+  const files=Object.create(null);let bytes=0;
+  for(const f of this.files){if(!/^contributions-.*\.json$/.test(f.name))continue;bytes+=f.size;if(bytes>67108864||f.size>8388608)throw Error('诊断文件过大，请检查是否选错目录');const text=await f.text(),value=JSON.parse(text);if(files[f.name]&&JSON.stringify(files[f.name])!==JSON.stringify(value))throw Error('不同子目录出现同名冲突：'+f.name);files[f.name]=value;}
+  plan=CharacterContributionRecovery.build(files);byId('summary').textContent='诊断时间：'+new Date(plan.serverTime*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+'（北京时间）；共 '+plan.entries.length+' 项操作。';
+  const body=byId('rows');body.replaceChildren();
+  for(const row of plan.changes){const tr=document.createElement('tr');for(const value of [row.guild,row.username,row.before.total+' / '+row.before.available,row.after.total+' / '+row.after.available,row.poolDebit.available,row.sourceAvailable]){const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);}body.appendChild(tr);}
+  const review=byId('review');review.replaceChildren();if(!plan.review.length)line(review,'当前诊断没有额外待核对项目。');
+  for(const item of plan.review)line(review,item.guild+'：'+item.reason+(item.remaining?'；剩余累计 '+item.remaining.total+' / 可用 '+item.remaining.available+'；候选角色 '+item.candidates.join('、'):''));
+  const notices=byId('notices');notices.replaceChildren();for(const item of plan.notices)line(notices,item.guild+'：'+item.reason);
+  byId('result').style.display='block';
+ }catch(e){byId('error').textContent=e.message;}
+};
+byId('approve').onchange=function(){byId('save').disabled=!this.checked||!plan||!plan.entries.length;};
+byId('save').onclick=function(){if(!plan||!byId('approve').checked)return;download('approved-contribution-merges.json',{schemaVersion:1,approved:true,entries:plan.entries});};
+byId('report').onclick=function(){if(plan)download('contribution-recovery-review.json',plan);};
+</script></html>
