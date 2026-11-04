@@ -76,25 +76,32 @@ assert(send(owner,'sync').state.mine.me.available==70)
 local m=world[G.DATA_KEY].guilds[guild.name]
 assert(m.contributions.owner.available==70,'automatic seed must retain original data')
 assert(m.contributions[legacy].available==160,'offline list must retain legacy record')
-assert(send(officer,'sync').state.mine.me.available==13,'do not guess overlap or erase newly earned money')
+assert(send(officer,'sync').state.mine.me.available==0,'do not guess overlap or erase newly earned money')
 local args={guild=guild.name,guildId=m.progressId,username=officer.name,steamId=officer.steam}
 assert(not S.applyContributionRecovery(officer,args),'ordinary member must not repair balances')
 local plan=assert(S.previewContributionRecovery(owner,args))
 local source=assert(plan.sources[1]);assert(source.value.available==160)
-local request=C.copy(args);request.sourceKey=source.key;request.expectedSource=source.signature;request.mode='add_disjoint';request.reason='confirmed old split balance and post-update earned balance';request.expectedSeq=plan.expectedSeq-1
+local Contributions=require 'MewrenGuild/MewrenGuild_Contributions'
+local function allocation(args,preview,source,token)
+ local r=C.copy(args);r.accountVersion=2;r.mode='allocate_character';r.expectedSeq=preview.expectedSeq
+ r.expectedPool=Contributions.signature(preview.pool);r.pool={total=0,available=0,weekly=0}
+ r.sources={{key=source.key,signature=source.signature}};r.token=token;r.reason='reviewed independent character history and explicit shared-pool ownership'
+ return r
+end
+local request=allocation(args,plan,source,'officer_history');request.pool={total=20,available=13,weekly=20};request.expectedSeq=plan.expectedSeq-1
 local ok,why=S.applyContributionRecovery(owner,request);assert(not ok and why=='stale_recovery_plan')
-assert(send(officer,'sync').state.mine.me.available==13)
+assert(send(officer,'sync').state.mine.me.available==0)
 request.expectedSeq=plan.expectedSeq
-request.expectedSource='changed-source-sentinel'
+request.sources[1].signature='changed-source-sentinel'
 local altered,code=S.applyContributionRecovery(owner,request);assert(not altered and code=='source_changed')
-request.expectedSource=source.signature
+request.sources[1].signature=source.signature
 local wrong=C.copy(request);wrong.steamId=owner.steam
 local wrongOk,wrongCode=S.applyContributionRecovery(owner,wrong);assert(not wrongOk and wrongCode=='recovery_identity_changed')
 -- Read-only export contains BOTH balances and does not write any source ledger.
 local before={};for path,raw in pairs(files)do if path:sub(1,11)=='WinterHome/'then before[path]=raw end end
 local indexPath=S.exportContributionRecovery();local index=J.decode(files[indexPath]);assert(#index.files==1)
 local export=J.decode(files[index.files[1]])
-assert(export.contributions[legacy].available==160 and export.contributions[officer.steam].available==13)
+assert(export.contributions[legacy].available==160 and export.ledgers['contribution_guild_1_'..officer.steam].characters[Contributions.legacyKey(officer.name):sub(8)].value.available==0)
 for path,raw in pairs(before)do assert(files[path]==raw,'diagnostics must not rewrite source data')end
 local rep=send(officer,'sync').state.mine.reputation;local activity=S.weeklyActivity(officer)
 assert(S.applyContributionRecovery(owner,request))
@@ -142,7 +149,7 @@ local hotArgs={guild=guild.name,guildId=ids.progressId,username=newcomer.name,st
 local hot=assert(S.previewContributionRecovery(owner,hotArgs));local hotSource
 for _,source in ipairs(hot.sources)do if not source.alreadyApplied then hotSource=source;break end end
 assert(hotSource and hotSource.value.available==40)
-local hotRequest=C.copy(hotArgs);hotRequest.expectedSeq=hot.expectedSeq;hotRequest.sourceKey=hotSource.key;hotRequest.expectedSource=hotSource.signature;hotRequest.mode='add_disjoint';hotRequest.reason='reviewed independent historical currency for manual live recovery'
+local hotRequest=allocation(hotArgs,hot,hotSource,'newcomer_history')
 local planFile='MewrenGuild/Recovery/approved-contribution-merges.json'
 files[planFile]=J.encode({schemaVersion=1,approved=true,entries={hotRequest}})
 local balanceBefore=send(newcomer,'sync').state.mine.me.available
@@ -175,7 +182,7 @@ local extraArgs={guild=guild.name,guildId=ids.progressId,username=applicant.name
 local extraPlan=S.previewContributionRecovery(owner,extraArgs);local extraSource
 for _,source in ipairs(extraPlan.sources)do if not source.alreadyApplied then extraSource=source;break end end
 assert(extraSource)
-local rejected=C.copy(extraArgs);rejected.expectedSeq=extraPlan.expectedSeq-1;rejected.sourceKey=extraSource.key;rejected.expectedSource=extraSource.signature;rejected.mode='add_disjoint';rejected.reason='stale manual file requires a fresh diagnostic export'
+local rejected=allocation(extraArgs,extraPlan,extraSource,'stale_applicant');rejected.expectedSeq=extraPlan.expectedSeq-1
 files[planFile]=J.encode({schemaVersion=1,approved=true,entries={rejected}})
 local indexesBefore=0;for path in pairs(files)do if path:match('contributions%-.*%-index%.json$')then indexesBefore=indexesBefore+1 end end
 local extraBefore=send(applicant,'sync').state.mine.me.available
@@ -184,3 +191,48 @@ assert(send(applicant,'sync').state.mine.me.available==extraBefore)
 local indexesAfter=0;for path in pairs(files)do if path:match('contributions%-.*%-index%.json$')then indexesAfter=indexesAfter+1 end end
 assert(indexesAfter>=indexesBefore+2)
 print('PASS stale manual plan preserves current balance and exports a fresh diagnostic online')
+
+-- Distinct characters sharing one authenticated SteamID keep separate wallets.
+local alt={name='officer_alt',steam=officer.steam,coins=1000,getUsername=owner.getUsername,isDead=owner.isDead,getInventory=owner.getInventory,inventory={items={},AddItem=owner.inventory.AddItem}}
+guild:addPlayer(alt.name);ids.contributions[alt.name]={total=80,available=65,weekly=0,week=G.weekKey()}
+local officerBefore=send(officer,'sync').state.mine.me.available
+assert(send(alt,'sync').state.mine.me.available==65)
+assert(send(alt,'donate').ok);assert(send(alt,'sync').state.mine.me.available==75)
+assert(send(officer,'sync').state.mine.me.available==officerBefore)
+assert(send(alt,'buy',{id='restored'}).ok);assert(send(alt,'sync').state.mine.me.available==72)
+assert(send(officer,'sync').state.mine.me.available==officerBefore)
+assert(not send(officer,'donate').ok,'Steam daily donation limit remains unchanged')
+for _,name in ipairs({'WinterHome/WH_Store','WinterHome/WH_Progress','WinterHome/WH_Rewards','MewrenGuild/MewrenGuild_Backend','MewrenGuild/MewrenGuild_Contributions','MewrenGuild/MewrenGuild_ContributionRecovery'})do package.loaded[name]=nil end
+MewrenGuildServer=nil;require 'MewrenGuild/MewrenGuild_Backend';S=MewrenGuildServer
+assert(send(alt,'sync').state.mine.me.available==72)
+assert(send(officer,'sync').state.mine.me.available==officerBefore)
+assert(not S.applyContributionRecovery(owner,{guild=guild.name,guildId=ids.progressId,username=alt.name,steamId=alt.steam,mode='add_disjoint'}))
+print('PASS same Steam different characters: independent legacy import, donation recipient, spending and restart; old shared-wallet plans rejected')
+-- Shared money is not owned by the first known login. Two authenticated roles
+-- may be discovered at different times; claiming the pool requires review.
+local Parts=require 'MewrenGuild/MewrenGuild_Contributions'
+local pooled={progressId='guild_test',contributions={}}
+local steam='76561198010000999'
+local pooledKey='contribution_'..pooled.progressId..'_'..steam
+local CurrentStore=require 'WinterHome/WH_Store'
+local shared=CurrentStore.load(pooledKey,{value={total=10,available=10,weekly=10,week=G.weekKey(),donationDay=G.dayKey()}})
+CurrentStore.save(pooledKey,shared)
+assert(Parts.open(pooled,'charA',steam).available==0)
+assert(Parts.open(pooled,'charB',steam).available==0)
+local reviewed=Parts.preview(pooled,'charA',steam)
+local transfer={accountVersion=2,mode='allocate_character',expectedRoleRevision=reviewed.roleRevision,expectedPoolRevision=reviewed.poolRevision,
+ expectedRole=Parts.signature(reviewed.current),expectedPool=Parts.signature(reviewed.pool),pool={total=10,available=10,weekly=10},sources={},
+ token='reviewed_pool_owner',reason='operator confirmed charA paid the historical donation; transfer pool once'}
+Parts.creditDonation(pooled,'charB',steam,G.dayKey()+1,G.weekKey())
+assert(Parts.apply(pooled,'charA',steam,transfer),'another role transaction must not invalidate this target or duplicate money')
+assert(Parts.open(pooled,'charA',steam).available==10 and Parts.open(pooled,'charB',steam).available==10)
+assert(CurrentStore.load(pooledKey,{}).value.available==0)
+assert(Parts.apply(pooled,'charA',steam,transfer))
+local conflict=C.copy(transfer);conflict.pool.available=9
+local conflictOK,conflictCode=Parts.apply(pooled,'charA',steam,conflict);assert(not conflictOK and conflictCode=='recovery_token_conflict')
+local changed=Parts.preview(pooled,'charA',steam)
+local stale=C.copy(transfer);stale.token='stale_target';stale.expectedRoleRevision=changed.roleRevision;stale.expectedPoolRevision=changed.poolRevision
+stale.expectedRole=Parts.signature(changed.current);stale.expectedPool=Parts.signature(changed.pool)
+Parts.creditDonation(pooled,'charA',steam,G.dayKey()+1,G.weekKey())
+local staleOK,staleCode=Parts.apply(pooled,'charA',steam,stale);assert(not staleOK and staleCode=='stale_recovery_plan')
+print('PASS first-login cannot claim an unknown pool; atomic reviewed transfer conserves money; role/pool revisions reject target changes and allow independent alt operations')

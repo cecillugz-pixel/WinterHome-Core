@@ -3706,5 +3706,6 @@
   "IGUI_MewrenGuild_RecoveryInvalid": "Recovery file is incomplete or invalid; check server logs for any unfinished entries",
   "IGUI_MewrenGuild_RecoveryDone": "Accounts restored: ",
   "IGUI_MewrenGuild_RecoveryReview": "Require review: ",
-  "IGUI_MewrenGuild_IdentityPending": "Account identity is pending; please try again shortly."
+  "IGUI_MewrenGuild_IdentityPending": "Account identity is pending; please try again shortly.",
+  "IGUI_MewrenGuild_CharacterRecoveryPending": "Some historical contribution awaits character allocation"
 }

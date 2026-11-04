@@ -218,10 +218,7 @@ local function account(m,user)
  return Contributions.open(m,user,W.accountForName(user))
 end
 local function saveContribution(m,user)
- local key=assert(W.accountForName(user),'identity_pending')
- assert(type(m.contributions[key])=='table','contribution_account_unavailable')
- local saved=Store.load('contribution_'..m.progressId..'_'..key,{})
- saved.value=m.contributions[key];Store.save('contribution_'..m.progressId..'_'..key,saved)
+ Contributions.save(m,user,assert(W.accountForName(user),'identity_pending'))
 end
 local function factionList()
  local out={}
@@ -308,7 +305,7 @@ local function snapshot(player)
   local m=meta(f);local people={}
   for member in pairs(G.members(f)) do
    local c=account(m,member)
-   people[#people+1]={name=member,rank=rank(f,m,member),total=c.total,weekly=c.weekly}
+   people[#people+1]={name=member,rank=rank(f,m,member),total=c.total,weekly=c.weekly,pendingRecovery=c.pendingRecovery}
   end
   table.sort(people,function(a,b)
    if a.rank~=b.rank then return a.rank=='owner' or (a.rank=='officer' and b.rank~='owner') end
@@ -515,17 +512,16 @@ end
 function S.finishDonation(id,donations)
  local pending=donations.pending
  if not pending or not pending.paid then return false,'review_required' end
- local key='contribution_'..pending.guild..'_'..id
- local saved=Store.load(key,{value={total=0,available=0,weekly=0,week=G.weekKey()}})
- local c=saved.value;c.donationDay=c.donationDay or -1
- if c.donationDay<pending.day then
-  c.total=c.total+10;c.available=c.available+10
-  if c.week~=G.weekKey() then c.week=G.weekKey();c.weekly=0 end
-  if pending.week==G.weekKey() then c.weekly=c.weekly+10 end
-  c.donationDay=pending.day;Store.save(key,saved)
- end
+ -- A pre-R17 paid receipt has no character owner. Never guess from the
+ -- currently connected alt; retain the paid receipt for reviewed recovery.
+ local user=pending.username
+ if not user or W.accountForName(user)~=id then return false,'character_recovery_required' end
+ local target
+ for _,candidate in pairs(db().guilds)do if candidate.progressId==pending.guild then target=candidate;break end end
+ if not target then return false,'guild_not_found' end
+ Contributions.creditDonation(target,user,id,pending.day,pending.week)
  S.addGuildReputation(pending.guild,100,'donation:'..id..':'..pending.day,pending.info)
- donations.day=pending.day;donations.pending=nil;Store.save('donation_'..id,donations)
+ donations.day=pending.day;donations.lastUsername=user;donations.lastGuild=pending.guild;donations.pending=nil;Store.save('donation_'..id,donations)
  return true
 end
 local ContributionRecovery=require 'MewrenGuild/MewrenGuild_ContributionRecovery'
@@ -740,7 +736,7 @@ local function process(player,command,args)
   local enough,reason=creationFunds(player,cost)
   if not enough then reply(player,false,reason);return end
   account(m,user);saveContribution(m,user)
-  donations.pending={day=G.dayKey(),week=G.weekKey(),guild=m.progressId,info=guildInfo(f,m)};Store.save('donation_'..id,donations)
+  donations.pending={username=user,day=G.dayKey(),week=G.weekKey(),guild=m.progressId,info=guildInfo(f,m)};Store.save('donation_'..id,donations)
   local ok,err=marketPay(player,cost)
   if not ok then reply(player,false,err);return end
   donations.pending.paid=true;Store.save('donation_'..id,donations)

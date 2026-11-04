@@ -15,3 +15,6 @@ PASS admin may refresh read-only diagnostics online without any scheduled scan o
 [MewrenGuild] admin contribution recovery by owner: MewrenGuild/Recovery/merge-results-1793635859.json
 [MewrenGuild] updated contribution diagnostics for review: MewrenGuild/Recovery/contributions-1793635859-2-index.json
 PASS stale manual plan preserves current balance and exports a fresh diagnostic online
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS same Steam different characters: independent legacy import, donation recipient, spending and restart; old shared-wallet plans rejected
+PASS first-login cannot claim an unknown pool; atomic reviewed transfer conserves money; role/pool revisions reject target changes and allow independent alt operations
