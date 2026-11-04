@@ -18,5 +18,6 @@
   "admin_titles_contract_exit_code": 0,
   "performance_contract_exit_code": 0,
   "contribution_recovery_contract_exit_code": 0,
+  "contribution_login_contract_exit_code": 0,
   "passed": true
 }

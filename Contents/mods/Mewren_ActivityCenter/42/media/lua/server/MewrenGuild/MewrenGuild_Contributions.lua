@@ -19,14 +19,16 @@ end
 local function ledgerKey(m,id)return 'contribution_'..m.progressId..'_'..id end
 local function sources(m,user,id)
  local rows={};local legacy=M.legacyKey(user)
- local function add(key,value)
+ local function add(key,value,reviewOnly)
   if type(value)=='table' and (amount(value.total)>0 or amount(value.available)>0) then
-   rows[#rows+1]={key=key,value=C.copy(value),signature=signature(value)}
+   rows[#rows+1]={key=key,value=C.copy(value),signature=signature(value),reviewOnly=reviewOnly or nil}
   end
  end
  if user~=id then add('username:'..user,m.contributions[user]) end
  add('legacy:'..legacy,m.contributions[legacy])
  add('legacy-ledger:'..legacy,Store.load(ledgerKey(m,legacy),{}).value)
+ local archive=id and Store.load(ledgerKey(m,id),{}).migrationMirror
+ if archive then add('steam-mirror:'..id,archive.value,true) end
  return rows
 end
 function M.open(m,user,id)
@@ -39,18 +41,25 @@ function M.open(m,user,id)
   return normalized(old)
  end
  local saved=Store.load(ledgerKey(m,id),{})
+ local mirror=m.contributions[id];local changed=false
+ if not saved.migrationMirror and type(saved.value)=='table' and type(mirror)=='table'
+  and (amount(mirror.total)>0 or amount(mirror.available)>0) and signature(saved.value)~=signature(mirror) then
+  -- Preserve divergent same-account evidence, but never sum this potentially
+  -- overlapping snapshot. One backup only; do not grow per-transaction history.
+  saved.migrationMirror={value=C.copy(mirror),canonicalValue=C.copy(saved.value),at=getTimestamp(),canonicalSeq=saved.seq};changed=true
+ end
  local prior=saved.value or m.contributions[id]
  local p=normalized(prior)
  local applied=saved.contributionRecovery or {sources={}}
  local unique,first,count={},nil,0
  for _,source in ipairs(sources(m,user,id)) do
-  if not applied.sources[source.key] and not unique[source.signature] then
+  if not source.reviewOnly and not applied.sources[source.key] and not unique[source.signature] then
    unique[source.signature]=true;count=count+1;first=source
   end
  end
- local changed=type(prior)=='table' and prior.week~=p.week
+ changed=changed or type(prior)=='table' and prior.week~=p.week
  local empty=p.total==0 and p.available==0 and p.weekly==0 and not p.donationDay
- if count==1 and empty then
+ if count==1 and empty and (not saved.migrationMirror or signature(saved.migrationMirror.value)==first.signature) then
   -- A single old balance can seed an untouched account without overlap.
   p=normalized(first.value)
   for _,source in ipairs(sources(m,user,id)) do

@@ -3705,5 +3705,6 @@
   "IGUI_MewrenGuild_RecoveryFileMissing": "未找到已审核恢复文件",
   "IGUI_MewrenGuild_RecoveryInvalid": "恢复文件未完成或格式不正确，未完成的恢复请查看服务器日志",
   "IGUI_MewrenGuild_RecoveryDone": "已恢复账户：",
-  "IGUI_MewrenGuild_RecoveryReview": "需重新核对："
+  "IGUI_MewrenGuild_RecoveryReview": "需重新核对：",
+  "IGUI_MewrenGuild_IdentityPending": "账号身份正在确认，请稍后重试。"
 }
