@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "approved": true,
+  "entries": [
+    {
+      "guild": "萌萌人",
+      "guildId": "guild_1",
+      "username": "二成1",
+      "steamId": "76561199079464167",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_4e8c621031",
+      "expectedSource": "20:5:0:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "肯塔基老乡",
+      "guildId": "guild_2",
+      "username": "fangfang",
+      "steamId": "76561199209575417",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_66616e6766616e67",
+      "expectedSource": "90:30:0:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "以革伦大车行",
+      "guildId": "guild_3",
+      "username": "Belicov Sopranos",
+      "steamId": "76561199181540458",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_42656c69636f7620536f7072616e6f73",
+      "expectedSource": "40:0:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "以革伦大车行",
+      "guildId": "guild_3",
+      "username": "miaomiaojiao",
+      "steamId": "76561199081142151",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_6d69616f6d69616f6a69616f",
+      "expectedSource": "200:160:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "以革伦大车行",
+      "guildId": "guild_3",
+      "username": "neko",
+      "steamId": "76561199083105685",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_6e656b6f",
+      "expectedSource": "30:30:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "以革伦大车行",
+      "guildId": "guild_3",
+      "username": "逢坂大河",
+      "steamId": "76561198894027848",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_9022574259276cb3",
+      "expectedSource": "110:110:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "咸鱼公会",
+      "guildId": "guild_4",
+      "username": "qamar_nama",
+      "steamId": "76561199081760180",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_71616d61725f6e616d61",
+      "expectedSource": "30:30:10:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "咸鱼公会",
+      "guildId": "guild_4",
+      "username": "rocky",
+      "steamId": "76561199536629003",
+      "mode": "add_disjoint",
+      "expectedSeq": 4,
+      "sourceKey": "legacy:legacy_726f636b79",
+      "expectedSource": "130:35:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "R.P.D",
+      "guildId": "guild_5",
+      "username": "AlexeiCorvus",
+      "steamId": "76561198390957689",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_416c65786569436f72767573",
+      "expectedSource": "120:90:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "Aleatory",
+      "guildId": "guild_16",
+      "username": "ling",
+      "steamId": "76561198102943369",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_6c696e67",
+      "expectedSource": "60:60:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "Aleatory",
+      "guildId": "guild_16",
+      "username": "别咬我",
+      "steamId": "76561198623182029",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_522b54ac6211",
+      "expectedSource": "130:130:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "Aleatory",
+      "guildId": "guild_16",
+      "username": "卡咪",
+      "steamId": "76561198977610080",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_536154aa",
+      "expectedSource": "140:140:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "Aleatory",
+      "guildId": "guild_16",
+      "username": "咕咕",
+      "steamId": "76561199494019208",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_54955495",
+      "expectedSource": "140:90:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "湖畔之家",
+      "guildId": "guild_20",
+      "username": "cfpl",
+      "steamId": "76561198418370015",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_6366706c",
+      "expectedSource": "70:70:10:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    },
+    {
+      "guild": "湖畔之家",
+      "guildId": "guild_20",
+      "username": "大熊bing干",
+      "steamId": "76561198057130794",
+      "mode": "add_disjoint",
+      "expectedSeq": 2,
+      "sourceKey": "legacy:legacy_5927718a62696e675e72",
+      "expectedSource": "80:80:20:2965:",
+      "reason": "Reviewed two exports: stable legacy balance; separate Steam ledger seq2/4 contains only post-migration donation earnings; no seed marker or competing positive named source. Restore historical currency only."
+    }
+  ]
+}

@@ -1,7 +1,0 @@
-PASS shared config scheduler: 1000 cached reads cause 0 disk reads; one 15-second job reads 3 files and applies live title changes
-PASS 100-player online sample: 1 weekly snapshot write, 6637 JSON bytes; all 100 time counters remain correct
-PASS observer failures flush accepted samples; kill/reputation writes remain immediate; unchanged guild sync causes no weekly rewrite
-PASS 50 simultaneous display viewers: 1 native online-list scan, 150 honor copies (previous path: 50 scans, 5050 copies)
-PASS display cache invalidation: movement, concealment, death, admin revocation, hot-enabled/disabled titles and expiry remain authoritative
-PASS display request produces exactly 1 packet; non-resource actions skip guild/pack collection; explicit status still returns all tiers
-PASS real client: resource polling only for visible guild; claim/pack states isolated; cross-week clears stale reward message
