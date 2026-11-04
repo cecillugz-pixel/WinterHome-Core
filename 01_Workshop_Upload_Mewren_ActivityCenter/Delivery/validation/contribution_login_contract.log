@@ -1,0 +1,10 @@
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS 12-member automatic login sync, first identity ready: 0 cleared balances, repeat/reverse login order stable
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS 12-member automatic login sync, first identity pending: 0 cleared balances, repeat/reverse login order stable
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS first request purchase binds identity, imports old101 and persists debit3 before showing98
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS pending identity blocks all contribution purchase/donation mutations; ready first donation inherits101 then adds10
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS divergent old same-account snapshot archived once before replacement; no blind summing or unbounded history growth

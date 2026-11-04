@@ -201,9 +201,6 @@ W.beforeRotate=S.recoverReputation
 function S.weeklyActivity(player)
  local f=G.playerFaction(player);return f and W.guildActivity(meta(f).progressId) or 0
 end
-local function accountKey(m,user)
- return W.accountForName(user) or Contributions.legacyKey(user)
-end
 local function rank(f,m,user)
  if user==G.owner(f) then return 'owner' end
  return m.ranks[user]=='officer' and 'officer' or 'member'
@@ -221,7 +218,8 @@ local function account(m,user)
  return Contributions.open(m,user,W.accountForName(user))
 end
 local function saveContribution(m,user)
- local key=accountKey(m,user)
+ local key=assert(W.accountForName(user),'identity_pending')
+ assert(type(m.contributions[key])=='table','contribution_account_unavailable')
  local saved=Store.load('contribution_'..m.progressId..'_'..key,{})
  saved.value=m.contributions[key];Store.save('contribution_'..m.progressId..'_'..key,saved)
 end
@@ -458,6 +456,7 @@ local function finishCreation(player)
  syncNative(f);reply(player,true,G.tr('IGUI_MewrenGuild_CreateSuccess'))
 end
 local function purchase(player,m,user,item)
+ if not identity(player) then return false,G.tr('IGUI_MewrenGuild_IdentityPending') end
  local a=account(m,user)
  local date=G.dayKey()
  if not date then return false,G.tr("IGUI_MewrenGuild_V021_2129089e832d") end

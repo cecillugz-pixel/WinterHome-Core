@@ -647,8 +647,8 @@
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
       "status": "added",
-      "bytes": 45088,
-      "sha256": "a073a4cafa36ac954aba9c6dfebf288deb22ecffeade3182789e16d4e0b42a9f"
+      "bytes": 45185,
+      "sha256": "409812bf362c5ce7c56d2fcbe6456040cc0a921341ae1f552f1f7f97a34036e0"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua",
@@ -659,8 +659,8 @@
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Contributions.lua",
       "status": "added",
-      "bytes": 5430,
-      "sha256": "40df7e55906633bc7faf07fc64820cddc93ecb1f6b168e569acaa0cf7819417b"
+      "bytes": 6279,
+      "sha256": "6e8c9219a8bc87bc1c562627de04689f2f8b9a74fe67136d49ca435983ea4bb2"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Guild.lua",
@@ -759,14 +759,14 @@
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
       "status": "modified",
-      "bytes": 270564,
-      "sha256": "d9afdfc8c67eb21ae32592fff192216e18213df08bc5cdc9e826a25d571ea14f"
+      "bytes": 270651,
+      "sha256": "79224c2efd86bdd358034abf195a2dc38f30dae61892661249ca764832eceda5"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
       "status": "modified",
-      "bytes": 270803,
-      "sha256": "23199d93b3a57e56ba391046e8719b204bf11fe53b9df1bcc1d31a273005e13c"
+      "bytes": 270899,
+      "sha256": "552137b5c9e300022d6ec94b9ed5372bdf3783a3b02484c2dc5b17abb3e33aa3"
     },
     {
       "path": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHome/WH_TitleDefinitions.lua",
@@ -829,6 +829,12 @@
       "sha256": "fa2eb16fe43ffcc57b0c1dabe5449b4f3a9404cd0c16c28ac2f9dd4229a5f420"
     },
     {
+      "path": "Delivery/R16-登录迁移复核说明.md",
+      "status": "added",
+      "bytes": 4261,
+      "sha256": "86699f48a003b52a0fcf5da0a151f5bd3ba62d378997bcf45af9d6d2758a4cbf"
+    },
+    {
       "path": "Delivery/R4-个人面板修订.md",
       "status": "added",
       "bytes": 2498,
@@ -885,8 +891,8 @@
     {
       "path": "Delivery/build-info.json",
       "status": "added",
-      "bytes": 701,
-      "sha256": "83c3b1fd07486c9846ad2527a03d79ef53af2003163960b05bbe348424e07a35"
+      "bytes": 736,
+      "sha256": "c06e1ad15c23939f71dd0554afbd364996768ed5d8ca70d39ea81202d0eb2a5b"
     },
     {
       "path": "Delivery/changed-files.json",
@@ -915,6 +921,12 @@
       "status": "added",
       "bytes": 26329,
       "sha256": "ec3ae4806fef9af2a41addb3f9fd41d18c5a10255a950662b9e9158a4653ffa4"
+    },
+    {
+      "path": "Delivery/tests/contribution_login_contract.lua",
+      "status": "added",
+      "bytes": 8400,
+      "sha256": "81c590d4da80853ec2f2eab78786276e74bb5c5e3564d9876e022a130420c78f"
     },
     {
       "path": "Delivery/tests/contribution_recovery_contract.lua",
@@ -1019,6 +1031,12 @@
       "sha256": "9e859058cf0b16e73827ec924d6a1c0d68805b9c2acfdf5cc60bf32646ce809e"
     },
     {
+      "path": "Delivery/validation/contribution_login_contract.log",
+      "status": "added",
+      "bytes": 919,
+      "sha256": "75523b440ec25a399019ad93a9c1731400fe6607a22b0fc496f3cecafbe272d4"
+    },
+    {
       "path": "Delivery/validation/contribution_recovery_contract.log",
       "status": "added",
       "bytes": 1922,
@@ -1081,8 +1099,8 @@
     {
       "path": "Delivery/validation/validation-summary.json",
       "status": "added",
-      "bytes": 686,
-      "sha256": "311edc96acdb7854448f9f62b785cdd1ef7658aca95c010278e8443f724dcaa3"
+      "bytes": 732,
+      "sha256": "16c6fd03aa0f29024ab34548b48e66bae2ca3c0726a2b4a6e4e4cb80451b20ba"
     },
     {
       "path": "Delivery/交付说明.md",
@@ -1585,10 +1603,10 @@
     {
       "path": "上传测试说明.txt",
       "status": "added",
-      "bytes": 457,
-      "sha256": "37f317cddf4e95257d4e5988efbff5cc37f128ae72ce1fc7a2a5105a36f143a0"
+      "bytes": 499,
+      "sha256": "f2ca84222e41a3525dcdffc57317c0a686b81974f30b6763ec5e6803252a0572"
     }
   ],
-  "revision": "R15",
+  "revision": "R16",
   "external_config_root": "03_Server_Config"
 }
