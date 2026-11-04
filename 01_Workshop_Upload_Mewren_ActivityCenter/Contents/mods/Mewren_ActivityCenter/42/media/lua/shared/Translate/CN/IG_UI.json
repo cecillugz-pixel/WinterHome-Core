@@ -3693,5 +3693,17 @@
   "IGUI_WH_result_target_not_found": "未找到玩家账号",
   "IGUI_WH_result_title_removed": "称号已移除",
   "IGUI_WH_result_title_already_removed": "该称号已移除",
-  "IGUI_WH_result_admin_titles": "已读取玩家称号"
+  "IGUI_WH_result_admin_titles": "已读取玩家称号",
+  "IGUI_MewrenGuild_RecoveryTitle": "贡献恢复",
+  "IGUI_MewrenGuild_RecoveryExport": "导出贡献诊断",
+  "IGUI_MewrenGuild_RecoveryRun": "执行已审核恢复文件",
+  "IGUI_MewrenGuild_RecoveryConfirm": "确认执行服务器上的已审核贡献恢复文件？请先核对恢复方案。",
+  "IGUI_MewrenGuild_RecoveryAdminOnly": "仅admin管理员可以执行贡献恢复",
+  "IGUI_MewrenGuild_RecoveryConfirmRequired": "请确认后再执行贡献恢复",
+  "IGUI_MewrenGuild_RecoveryBusy": "请稍候再操作",
+  "IGUI_MewrenGuild_RecoveryExported": "贡献诊断已导出至MewrenGuild/Recovery目录",
+  "IGUI_MewrenGuild_RecoveryFileMissing": "未找到已审核恢复文件",
+  "IGUI_MewrenGuild_RecoveryInvalid": "恢复文件未完成或格式不正确，未完成的恢复请查看服务器日志",
+  "IGUI_MewrenGuild_RecoveryDone": "已恢复账户：",
+  "IGUI_MewrenGuild_RecoveryReview": "需重新核对："
 }

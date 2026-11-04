@@ -53,6 +53,11 @@ end
 function getFileWriter(path)return {write=function(_,raw)files[path]=raw end,close=function()end}end
 require 'MewrenGuild/MewrenGuild_Shared';local G=MewrenGuild;package.loaded.MewrenGuild_Shared=G
 
+local recoveryPoll;local recoveryStarts={}
+Events.OnServerStarted={Add=function(fn)recoveryStarts[#recoveryStarts+1]=fn end}
+package.loaded['MewrenActivity/MAC_ConfigScheduler']={register=function(id,interval,phase,run)
+ if id=='guild_contribution_recovery' then assert(interval()==15000);recoveryPoll=run end
+end}
 local C=require 'MewrenActivity/Tasks/MAT_Core'
 local Store=require 'WinterHome/WH_Store'
 local legacy='legacy_'..officer.name:gsub('.',function(c)return string.format('%02x',string.byte(c))end)
@@ -126,3 +131,56 @@ local resultPath=Recovery.applyFile(function(entry)return S.applyContributionRec
 local result=J.decode(files[resultPath]);assert(result.entries[1].ok and result.entries[1].code=='already_recovered')
 assert(send(officer,'sync').state.mine.me.available==170)
 print('PASS reviewed recovery-file replay reports already_recovered without paying twice; diagnostic export is separate from active configuration')
+
+
+-- Recovery is admin-triggered only: neither startup nor a periodic job applies money.
+assert(recoveryPoll==nil,'contribution recovery must not register a scheduler poll')
+local ids=world[G.DATA_KEY].guilds[guild.name]
+local newLegacy='legacy_'..newcomer.name:gsub('.',function(c)return string.format('%02x',string.byte(c))end)
+ids.contributions[newLegacy]={total=50,available=40,weekly=9,week=G.weekKey()}
+local hotArgs={guild=guild.name,guildId=ids.progressId,username=newcomer.name,steamId=newcomer.steam}
+local hot=assert(S.previewContributionRecovery(owner,hotArgs));local hotSource
+for _,source in ipairs(hot.sources)do if not source.alreadyApplied then hotSource=source;break end end
+assert(hotSource and hotSource.value.available==40)
+local hotRequest=C.copy(hotArgs);hotRequest.expectedSeq=hot.expectedSeq;hotRequest.sourceKey=hotSource.key;hotRequest.expectedSource=hotSource.signature;hotRequest.mode='add_disjoint';hotRequest.reason='reviewed independent historical currency for manual live recovery'
+local planFile='MewrenGuild/Recovery/approved-contribution-merges.json'
+files[planFile]=J.encode({schemaVersion=1,approved=true,entries={hotRequest}})
+local balanceBefore=send(newcomer,'sync').state.mine.me.available
+recoveryStarts[#recoveryStarts-1]()
+at=at+600
+assert(send(newcomer,'sync').state.mine.me.available==balanceBefore,'placing a file/startup/time passing must not execute recovery')
+assert(not send(officer,'recoveryRun',{confirmed=true}).ok)
+assert(not S.runContributionRecoveryFile(officer))
+assert(not send(owner,'recoveryRun',{}).ok)
+assert(send(newcomer,'sync').state.mine.me.available==balanceBefore)
+files[planFile]='{"schemaVersion":1'
+assert(not send(owner,'recoveryRun',{confirmed=true}).ok)
+assert(send(newcomer,'sync').state.mine.me.available==balanceBefore)
+files[planFile]=J.encode({schemaVersion=1,approved=true,entries={hotRequest}})
+assert(not send(owner,'recoveryRun',{confirmed=true}).ok,'rapid repeat operation must be throttled')
+at=at+6
+assert(send(owner,'recoveryRun',{confirmed=true}).ok)
+assert(send(newcomer,'sync').state.mine.me.available==balanceBefore+40)
+at=at+6;assert(send(owner,'recoveryRun',{confirmed=true}).ok)
+assert(send(newcomer,'sync').state.mine.me.available==balanceBefore+40)
+print('PASS admin-only manual live recovery: file placement/startup/time never pay; non-admin/unconfirmed/partial file rejected; confirmed click adds40 without restart; repeat click cannot duplicate')
+at=at+6;assert(send(owner,'recoveryExport').ok)
+assert(send(newcomer,'sync').state.mine.me.available==balanceBefore+40)
+print('PASS admin may refresh read-only diagnostics online without any scheduled scan or money mutation')
+-- Stale reviewed data produces a fresh diagnostic, never a guessed top-up.
+guild:addPlayer(applicant.name);send(applicant,'sync');assert(send(applicant,'donate').ok)
+local extraLegacy='legacy_'..applicant.name:gsub('.',function(c)return string.format('%02x',string.byte(c))end)
+ids.contributions[extraLegacy]={total=9,available=8,weekly=0,week=G.weekKey()}
+local extraArgs={guild=guild.name,guildId=ids.progressId,username=applicant.name,steamId=applicant.steam}
+local extraPlan=S.previewContributionRecovery(owner,extraArgs);local extraSource
+for _,source in ipairs(extraPlan.sources)do if not source.alreadyApplied then extraSource=source;break end end
+assert(extraSource)
+local rejected=C.copy(extraArgs);rejected.expectedSeq=extraPlan.expectedSeq-1;rejected.sourceKey=extraSource.key;rejected.expectedSource=extraSource.signature;rejected.mode='add_disjoint';rejected.reason='stale manual file requires a fresh diagnostic export'
+files[planFile]=J.encode({schemaVersion=1,approved=true,entries={rejected}})
+local indexesBefore=0;for path in pairs(files)do if path:match('contributions%-.*%-index%.json$')then indexesBefore=indexesBefore+1 end end
+local extraBefore=send(applicant,'sync').state.mine.me.available
+at=at+6;assert(send(owner,'recoveryRun',{confirmed=true}).ok)
+assert(send(applicant,'sync').state.mine.me.available==extraBefore)
+local indexesAfter=0;for path in pairs(files)do if path:match('contributions%-.*%-index%.json$')then indexesAfter=indexesAfter+1 end end
+assert(indexesAfter>=indexesBefore+2)
+print('PASS stale manual plan preserves current balance and exports a fresh diagnostic online')

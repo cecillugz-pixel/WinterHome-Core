@@ -1,5 +1,5 @@
 {
-  "delivery": "R14-contribution-recovery",
+  "delivery": "R15-admin-manual-online-recovery",
   "version": "0.9.7",
   "merged_main": "c78f6cb24bab4184696c7bc7004d72f75e5b25a6",
   "native_game_tested": false,
@@ -17,5 +17,7 @@
   ],
   "guild_weekly_config_generated": false,
   "optimization_base": "191624db0940090e2ba67e11eaa9b58fd9807afd",
-  "recovery_requires_server_diagnostics": true
+  "recovery_requires_server_diagnostics": true,
+  "contribution_recovery_mode": "admin_manual_online",
+  "contribution_recovery_polling": false
 }
