@@ -12,6 +12,7 @@ Pages.Skills=Skills
 function Skills:new(x,y,w,h)
     local o=ISPanel.new(self,x,y,w,h)
     o.background=false;o.groups={};o.cards={};o.scrollY=0;o.total=0
+    o.bookMultiplierArrow=getTexture("media/ui/ArrowUp.png")
     return o
 end
 function Skills:createChildren()
@@ -109,6 +110,12 @@ function Skills:prerender()
                 T.write(self,T.fit(r.name,labelW,UIFont.Small,19),card.x+14+labelW,ry+3,19,C.text,"right")
                 local bx=card.x+layout.barX
                 local cellW=layout.cellW
+                -- Read the live book multiplier, not the profession/trait XP boost.
+                local xp=self.subject and self.subject:getXp()
+                local multiplier=xp and xp:getMultiplier(r.perk:getType()) or 0
+                if multiplier>0 and r.level<10 and self.bookMultiplierArrow then
+                    self:drawTextureScaled(self.bookMultiplierArrow,bx-10,ry+7,8,12,1,C.action.r,C.action.g,C.action.b)
+                end
                 for n=1,10 do
                     local px=bx+(n-1)*(cellW+2)
                     T.rect(self,px,ry+6,cellW,15,C.shell)

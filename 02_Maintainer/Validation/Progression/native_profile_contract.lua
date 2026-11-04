@@ -7,6 +7,11 @@ UIFont={Small=1,Medium=2,Large=3}
 local U={};U.__index=U
 function U:derive(name)local c={Type=name};c.__index=c;return setmetatable(c,{__index=self})end
 function U:new(x,y,w,h)return setmetatable({x=x or 0,y=y or 0,width=w or 0,height=h or 0,children={},visible=true},self)end
+function getTexture(path)return {path=path}end
+function U:drawTextureScaled(texture,x,y,w,h)
+ assert(texture.path=='media/ui/ArrowUp.png' and w==8 and h==12)
+ self.bookArrows=(self.bookArrows or 0)+1
+end
 function U:initialise()end;function U:instantiate()end;function U:createChildren()end
 function U:addChild(c)self.children[#self.children+1]=c;c.parent=self end
 function U:removeChild(c)for i=#self.children,1,-1 do if self.children[i]==c then table.remove(self.children,i)end end;c.parent=nil end
@@ -122,6 +127,15 @@ for index=0,9 do
  page:prerender();page:render();assert(page.hoverSkill.index==index)
  assert(page.mcpNativeTooltip.description==N.skillMessage(player,perk,index))
 end
+assert(page.bookArrows==10)
+local originalMultiplier=xp.getMultiplier
+xp.getMultiplier=function()return 0 end
+page:prerender();assert(page.bookArrows==10)
+xp.getMultiplier=originalMultiplier
+page.groups[1].rows[1].level=10
+page:prerender();assert(page.bookArrows==10)
+page.groups[1].rows[1].level=9
+print('PASS book multiplier arrow appears for active bonus, hides without bonus and at level ten')
 assert(page.training.x==math.floor((page.width-page.training.width)/2))
 page:setVisible(false);assert(not page.mcpNativeTooltip)
 print('PASS actual skill card hover hitboxes forward all ten cells and native tooltip closes when switching pages')
