@@ -129,13 +129,13 @@ function Window:createChildren()
     end)
     self.titleSelect:initialise();self.titleSelect:instantiate();pane:addChild(self.titleSelect)
     Theme.button(self.titleSelect,'',false,true)
-    self.adminTitle=ISButton:new(0,0,112,26,'',self,function(window)
+    self.removeTitle=ISButton:new(0,0,112,26,'',self,function(window)
         local p=playerNow()
-        if p then Honor.adminTitleMenu(window.adminTitle,window.readOnly and window.targetName or p:getUsername()) end
+        if p then Honor.adminTitleMenu(window.removeTitle,window.readOnly and window.targetName or p:getUsername()) end
     end)
-    self.adminTitle:initialise();self.adminTitle:instantiate();pane:addChild(self.adminTitle)
-    Theme.button(self.adminTitle,getText('IGUI_WH_manageTitles'),false,true)
-    self.adminTitle:setVisible(false)
+    self.removeTitle:initialise();self.removeTitle:instantiate();pane:addChild(self.removeTitle)
+    Theme.button(self.removeTitle,getText('IGUI_WH_removeTitle'),false,true)
+    self.removeTitle:setVisible(false)
     self:selectPageById("overview")
 end
 
@@ -288,10 +288,10 @@ function Window:renderOverview(pane)
     local hy=py+16
     Theme.rect(pane,1,hy-8,w-2,1,Colors.border,.6)
     Theme.write(pane,getText('IGUI_WH_honor'),sx,hy,23,Colors.text,nil,UIFont.Medium)
-    local adminTitle=self.adminTitle
-    adminTitle:setX(sx+sw-112);adminTitle:setY(hy-2)
-    adminTitle:setVisible(Honor.isTitleAdmin() and hy>=2 and hy+26<=pane.height)
-    adminTitle:setEnable(Honor.isTitleAdmin())
+    local remove=self.removeTitle
+    remove:setX(sx+sw-112);remove:setY(hy-2)
+    remove:setVisible(Honor.isTitleAdmin() and hy>=2 and hy+26<=pane.height)
+    remove:setEnable(Honor.isTitleAdmin())
     Theme.rect(pane,sx,hy+30,28,2,Colors.action,.85)
     Theme.write(pane,getText('IGUI_WH_equipTitle'),sx,hy+44,19,Colors.muted)
     local label=title and Honor.titleName(title) or getText('IGUI_WH_notEquipped')

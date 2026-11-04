@@ -1,6 +1,6 @@
 {
   "version": "0.9.7",
-  "lua_files": 438,
+  "lua_files": 440,
   "json_files": 84,
   "xml_files": 1,
   "bridge_sha256": "c3591272adccfa75cae7d59be37b365bfa3d31a60eed3a38962bbc6bb80a6799",
@@ -16,5 +16,7 @@
   "native_profile_contract_exit_code": 0,
   "loading_contract_exit_code": 0,
   "admin_titles_contract_exit_code": 0,
+  "performance_contract_exit_code": 0,
+  "contribution_recovery_contract_exit_code": 0,
   "passed": true
 }

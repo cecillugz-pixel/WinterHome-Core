@@ -31,42 +31,6 @@ function B.install()
    F.write(migration,J.encode({version=7}))
   end
  end
- -- Migrate only the old default resource thresholds, preserving pack contents,
- -- customized thresholds, currency rules and all existing weekly claim receipts.
- local packMigration='WinterHome/guild-pack-thresholds-v2.json'
- if not F.read(packMigration,false,true) then
-  local raw=F.read('WinterHome/config.json',false,true)
-  if raw then
-   local cfg=J.decode(raw);local packs=cfg.packs
-   if type(packs)=='table' and #packs==3 and packs[1].threshold==1000 and packs[2].threshold==2000 and packs[3].threshold==3000 then
-    F.write('WinterHome/migration-backups/guild-pack-thresholds-pre-v2.json',raw)
-    packs[2].threshold=2500;packs[3].threshold=5000
-    F.write('WinterHome/config.json',J.encode(cfg))
-   end
-   F.write(packMigration,J.encode({version=2}))
-  end
- end
- -- Populate previously empty reward tiers without replacing operator rewards.
- -- Existing claims remain in their account ledger and are never reset.
- local firearmMigration='WinterHome/guild-pack-firearms-v1.json'
- if not F.read(firearmMigration,false,true) then
-  local raw=F.read('WinterHome/config.json',false,true)
-  if raw then
-   local cfg=J.decode(raw)
-   local bundled=J.decode(assert(F.read('media/WinterHomeDefaults/WinterHome/config.json',true)))
-   local changed=false
-   for i,pack in ipairs(cfg.packs or {}) do
-    if type(pack.items)=='table' and #pack.items==0 and bundled.packs[i] then
-     pack.items=bundled.packs[i].items;changed=true
-    end
-   end
-   if changed then
-    F.write('WinterHome/migration-backups/guild-pack-firearms-pre-v1.json',raw)
-    F.write('WinterHome/config.json',J.encode(cfg))
-   end
-   F.write(firearmMigration,J.encode({version=1}))
-  end
- end
  local base='MewrenActivityCenter/tasks/daily/' 
  local raw=F.read(base..'config.json',false,true)
  local config=J.decode(raw)

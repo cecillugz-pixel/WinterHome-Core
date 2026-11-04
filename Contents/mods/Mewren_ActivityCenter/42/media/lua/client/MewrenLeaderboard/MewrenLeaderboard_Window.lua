@@ -28,33 +28,6 @@ local function fmtNumber(n)
     return (sign or "") .. out
 end
 
-local function rewardAmount(rewards,board,rank)
-    local value=rewards and rewards[board] and rewards[board][tostring(rank)]
-    if type(value)~='number' then return getText('IGUI_WH_rewardUnconfigured') end
-    return fmtNumber(value)
-end
-
-local function rewardTooltip(snapshot)
-    local info=snapshot and snapshot.weeklyRewardInfo
-    if type(info)~='table' then return getText('IGUI_WH_claimAllHint') end
-    local rewards,currencies=info.rewards or {},info.currencies or {}
-    local function currency(board)
-        return getText(currencies[board]=='MewCoins' and 'IGUI_MewrenActivity_MewCoins' or 'IGUI_MewrenActivity_WinterCoins')
-    end
-    local lines={getText('IGUI_WH_weeklyRewardTooltipTitle')}
-    for _,board in ipairs({'kills','survival'}) do
-        lines[#lines+1]=getText('IGUI_WH_weeklyRewardBoard',getText('IGUI_WH_weeklyRewardBoard_'..board),currency(board))
-        for rank=1,3 do lines[#lines+1]=getText('IGUI_WH_weeklyRewardRank',tostring(rank),rewardAmount(rewards,board,rank)) end
-        local same=true;local amount=rewardAmount(rewards,board,4)
-        for rank=5,10 do if rewardAmount(rewards,board,rank)~=amount then same=false;break end end
-        if same then lines[#lines+1]=getText('IGUI_WH_weeklyRewardRankRange','4','10',amount)
-        else for rank=4,10 do lines[#lines+1]=getText('IGUI_WH_weeklyRewardRank',tostring(rank),rewardAmount(rewards,board,rank)) end end
-    end
-    lines[#lines+1]=getText('IGUI_WH_weeklyRewardBoard',getText('IGUI_WH_weeklyRewardBoard_guild'),currency('guild'))
-    for rank=1,3 do lines[#lines+1]=getText('IGUI_WH_weeklyRewardRank',tostring(rank),rewardAmount(rewards,'guild',rank)) end
-    return table.concat(lines,'\n')
-end
-
 local function formatValue(kind, value)
     value = tonumber(value) or 0
     if kind == "hours" then
@@ -307,7 +280,6 @@ end
 
 function Window:setSnapshot(snapshot)
     self.snapshot = type(snapshot) == "table" and snapshot or { boards = {} }
-    if self.claimButton then self.claimButton.tooltip=rewardTooltip(self.snapshot) end
     self.loading = false
     if type(snapshot and snapshot.metrics) == "table" then
         self.metricDefs = {}
@@ -512,7 +484,7 @@ function Window:prerender()
 
     if self.mode=='weekly' then
         local h=WinterHomeHonorClient
-        local code=h and h.lastCode
+        local code=h and h.claimCode
         local message=code and getText('IGUI_WH_result_'..code) or getText('IGUI_WH_noRewards')
         if message=='IGUI_WH_result_'..tostring(code) then message=getText('IGUI_WH_claimAllHint') end
         if h and h.claimable()>0 and not code then message=getText('IGUI_WH_rewardsReady') end

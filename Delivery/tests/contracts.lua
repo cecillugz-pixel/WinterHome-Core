@@ -307,7 +307,7 @@ at=W.ends(awardWeek+1);assert(next(Display.build(viewer).entries)==nil)
 print('PASS authoritative overhead protocol exposes exactly one equipped title and removes it at the next Beijing Monday')
 -- All three tiers use hot configuration and independent per-account receipts.
 local active=0
-cfg.packs={{threshold=1000,items={{type='Base.TestItem',count=2}}},{threshold=2000,items={{type='Base.TestItem',count=2}}},{threshold=3000,items={{type='Base.TestItem',count=2}}}}
+cfg.packs={{threshold=1000,items={{type='Base.TestItem',count=2}}},{threshold=2500,items={{type='Base.TestItem',count=2}}},{threshold=5000,items={{type='Base.TestItem',count=2}}}}
 MewrenGuildServer.weeklyActivity=function()return active end
 MewrenGuild.playerFaction=function(p)return not p.leftGuild end
 package.loaded['WinterHome/WH_Rewards']=nil;Rewards=require 'WinterHome/WH_Rewards'
@@ -317,8 +317,30 @@ function bundle:getInventory()return inv end
 active=999;assert(not Rewards.packs(bundle)[1].unlocked)
 active=1000;assert(Rewards.packs(bundle)[1].unlocked and not Rewards.packs(bundle)[2].unlocked)
 assert(Rewards.claimPack(bundle,1) and inv.count==2);assert(not Rewards.claimPack(bundle,1))
-active=2000;assert(Rewards.packs(bundle)[2].unlocked and not Rewards.packs(bundle)[3].unlocked)
-active=3000;assert(Rewards.packs(bundle)[3].unlocked)
+active=2499;assert(not Rewards.packs(bundle)[2].unlocked)
+active=2500;assert(Rewards.packs(bundle)[2].unlocked and not Rewards.packs(bundle)[3].unlocked)
+active=4999;assert(not Rewards.packs(bundle)[3].unlocked)
+active=5000;assert(Rewards.packs(bundle)[3].unlocked)
+-- Validate the actual shipped firearm reward configuration through real claims.
+local configFile=assert(io.open(root..'/03_Server_Config/MewrenGuild/WeeklyActivity/config.json'))
+local configured=JSON.decode(configFile:read('*a'));configFile:close()
+local priorPacks=cfg.packs;cfg.packs=configured.packs
+local gunUser=player('76561198030000002','gunrewards')
+local issued={};local gunInventory={AddItem=function(_,item)issued[item]=(issued[item] or 0)+1;return {}end}
+function gunUser:getInventory()return gunInventory end
+for tier=1,3 do assert(Rewards.claimPack(gunUser,tier));assert(not Rewards.claimPack(gunUser,tier)) end
+assert(issued['Base.M9A4_cat']==1 and issued['Base.mp5_cat']==1 and issued['Base.HK416_cat']==1)
+assert(issued['Base.9mmClip']==1 and issued['Base.9mmClip25']==1 and issued['Base.556Clip']==1)
+assert(issued['Base.Bullets9mmBox']==4 and issued['Base.556Box']==2)
+local unavailable=player('76561198030000003','missinggunmod');unavailable.getInventory=gunUser.getInventory
+local scriptManagerBefore=getScriptManager
+getScriptManager=function()return {FindItem=function(_,item)if item=='Base.HK416_cat' then return nil end;return {}end}end
+local deliveredBefore=issued['Base.556Box'];local allowed,why=Rewards.claimPack(unavailable,3)
+assert(not allowed and why=='missing_item' and issued['Base.556Box']==deliveredBefore)
+getScriptManager=scriptManagerBefore
+assert(Rewards.claimPack(unavailable,3)) -- missing dependency did not consume claim eligibility
+cfg.packs=priorPacks
+print('PASS actual firearm pack config: one gun, matching magazine, two boxes per tier, no repeat payout; missing gun blocks whole bundle without consuming eligibility')
 inv.failAt=4;assert(not Rewards.claimPack(bundle,2));assert(Rewards.packs(bundle)[2].status=='pending')
 local beforeRetry=inv.count;assert(not Rewards.claimPack(bundle,2));assert(inv.count==beforeRetry)
 local pendingWeek=W.week();at=W.ends(pendingWeek);active=0

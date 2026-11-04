@@ -46,35 +46,10 @@ function V.sync(p,item)
         C.emit(p,"Mewren_Casino","ItemMetadata",{itemId=item:getID(),md=item:getModData()})
     end
 end
-local function dirty(p,inv)
-    if inv and inv.setDrawDirty then pcall(function()inv:setDrawDirty(true)end) end
-    if isServer() and p and sendServerCommand then pcall(function()sendServerCommand(p,"ui","DirtyUI",{})end) end
-end
-local function removeLocal(inv,item)
-    return pcall(function()
-        if inv.DoRemoveItem then inv:DoRemoveItem(item) else inv:Remove(item) end
-    end)
-end
-function V.remove(item,p)
-    local inv=item and item:getContainer();if not inv or not removeLocal(inv,item) then return false end
-    if isServer() and sendRemoveItemFromContainer then pcall(function()sendRemoveItemFromContainer(inv,item)end) end
-    dirty(p,inv);return true
-end
--- B42 has reliable remove/add container replication, but no portable replace helper.
--- Keeping both packets explicit prevents the client retaining the old ticket as a ghost item.
-function V.replace(p,item,fresh)
-    local inv=item and item:getContainer();if not inv or not fresh or not removeLocal(inv,item) then return false end
-    local added=pcall(function()inv:AddItem(fresh)end)
-    if not added then
-        pcall(function()inv:AddItem(item)end)
-        if isServer() and sendAddItemToContainer then pcall(function()sendAddItemToContainer(inv,item)end) end
-        dirty(p,inv);return false
-    end
-    if isServer() then
-        if sendRemoveItemFromContainer then pcall(function()sendRemoveItemFromContainer(inv,item)end) end
-        if sendAddItemToContainer then pcall(function()sendAddItemToContainer(inv,fresh)end) end
-    end
-    dirty(p,inv);return true
+function V.remove(item)
+    local inv=item:getContainer();if not inv then return false end
+    inv:Remove(item);if isServer() then pcall(function() sendRemoveItemFromContainer(inv,item) end) end
+    return true
 end
 function V.find(p,id) return p:getInventory():getItemWithIDRecursiv(tonumber(id) or -1) end
 function V.market(p)
@@ -217,14 +192,11 @@ function V.redeemPoints(p,kind)
 end
 function V.cashTickets(p)
     if not E.card(p) then return false,C.text("IGUI_MewrenCasino_Local_0045") end
-    local a=E.account(p);local total,failed=0,false
+    local a=E.account(p);local total=0
     for _,item in ipairs(E.scan(p:getInventory(),function(i) return TK.kindOf(i:getFullType())~=nil end)) do
         local rec,id=V.ticket(p,item)
         if rec and rec.status=="scratched" and rec.prize>0 then
-            -- Commit the durable paid state only after the physical ticket was removed.
-            if V.remove(item,p) then
-                rec.status="paid";rec.paidTo=a.sid;total=total+rec.prize;Quest.ticketChanged(p,id,rec)
-            else failed=true end
+            rec.status="paid";rec.paidTo=a.sid;total=total+rec.prize;V.remove(item);Quest.ticketChanged(p,id,rec)
         end
     end
     -- Old legal delayed records are paid immediately once on migration, with no new waiting/receipt command.
@@ -240,7 +212,6 @@ function V.cashTickets(p)
     local redemption=E.uid("redeem")
     E.log(a,"ticket_prize",total,0,redemption)
     if total>0 then Banner.reward(p,{{currency="CasinoChips",amount=total}},"casino:ticket:"..a.sid..":"..redemption) end
-    if failed then return false,C.text("IGUI_MewrenCasino_Local_0044") end
     return true,C.text("IGUI_MewrenCasino_Local_0076")..KnoxGamble.money(total)
 end
 function V.tradeLosers(p)
@@ -253,7 +224,7 @@ function V.tradeLosers(p)
     end
     if #losers<need then return false,C.text("IGUI_MewrenCasino_Local_0077")..need..C.text("IGUI_MewrenCasino_Local_0078") end
     local ticket=V.issue(p,"lucky");if not ticket then return false,C.text("IGUI_MewrenCasino_Local_0079") end
-    for i=1,need do losers[i].rec.status="traded";V.remove(losers[i].item,p);Quest.ticketChanged(p,losers[i].id,losers[i].rec) end
+    for i=1,need do losers[i].rec.status="traded";V.remove(losers[i].item);Quest.ticketChanged(p,losers[i].id,losers[i].rec) end
     return true,C.text("IGUI_MewrenCasino_Local_0080")
 end
 function V.gift(p,sku)

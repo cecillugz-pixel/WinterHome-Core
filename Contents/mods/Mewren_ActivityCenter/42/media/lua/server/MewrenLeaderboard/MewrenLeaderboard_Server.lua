@@ -4,7 +4,6 @@ require "MewrenLeaderboard_Guild"
 local KillTracker = require "MewrenLeaderboard_KillTracker"
 
 local W=require 'WinterHome/WH_Progress'
-local WinterConfig=require 'WinterHome/WH_Config'
 local Effects=require 'WinterHome/WH_Effects'
 local LB = MewrenLeaderboard
 LB.Server = LB.Server or {}
@@ -746,7 +745,9 @@ local function killTick()
     W.rotate()
     if sampledWeek~=W.week() and Server.SampleBoundary then Server.SampleBoundary(now);sampledWeek=W.week() end
     killsTracker:sampleOnline(eachOnline)
-    eachOnline(function(player) if not (excludeAdminsEnabled() and isStaffPlayer(player)) then W.online(player,math.floor(now));Effects.sampleEndurance(player) end end)
+    W.sampleOnline(function(visit)
+        eachOnline(function(player) if not (excludeAdminsEnabled() and isStaffPlayer(player)) then visit(player) end end)
+    end,math.floor(now),Effects.sampleEndurance)
 end
 if Events.OnTickEvenPaused then
     Events.OnTickEvenPaused.Add(killTick)
@@ -755,6 +756,7 @@ else
 end
 local KillRouter=require 'MewrenActivity/MAC_KillRouter'
 KillRouter.subscribe('leaderboard',{
+    onCreate=function(zombie)killsTracker:onZombieCreate(zombie)end,
     onHit=function(zombie,attacker)killsTracker:onHitZombie(zombie,attacker)end,
     onWeaponHit=function(attacker,target)killsTracker:onWeaponHitCharacter(attacker,target)end,
     onDead=function(zombie)killsTracker:onZombieDead(zombie)end,
@@ -989,18 +991,8 @@ local function buildSnapshot(selfName, viewerExcluded, player)
             })
         end
     end
-    local progression=WinterConfig.reload()
-    local rewardInfo={rewards={},currencies={}}
-    for _,board in ipairs({'kills','survival','guild'}) do
-        rewardInfo.rewards[board]={}
-        for rank,amount in pairs(progression.weeklyRewards[board] or {}) do
-            if type(amount)=='number' or amount==false then rewardInfo.rewards[board][tostring(rank)]=amount end
-        end
-        rewardInfo.currencies[board]=progression.weeklyCurrencies and progression.weeklyCurrencies[board] or nil
-    end
     return {
         weeklyBoards = select(1,W.snapshot(player)),
-        weeklyRewardInfo = rewardInfo,
         honor = W.honor(player),
         version = LB.VERSION,
         topLimit = LB.TOP_LIMIT,

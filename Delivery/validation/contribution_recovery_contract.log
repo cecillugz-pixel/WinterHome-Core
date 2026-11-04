@@ -1,0 +1,7 @@
+[MewrenGuild] created empty shop configuration: MewrenGuild/MewrenGuildShop.txt
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS real guild repair: old160 + new13 =173, previous spending preserved, recovery/shop replay cannot duplicate, no reputation/activity regrant
+PASS unresolved/offline member list never moves or zeroes the old balance; later Steam binding seeds old money before a new donation
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS restart keeps merged balance, consumed contribution and recovery idempotency; unaffected player remains unchanged
+PASS reviewed recovery-file replay reports already_recovered without paying twice; diagnostic export is separate from active configuration

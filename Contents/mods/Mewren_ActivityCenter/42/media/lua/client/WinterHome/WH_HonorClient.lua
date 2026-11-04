@@ -51,46 +51,19 @@ local function showAdminTitles(args)
  local button=H.adminAnchor
  if not button or not button:getIsVisible() then return end
  local menu=ISContextMenu.get(0,button:getAbsoluteX(),button:getAbsoluteY()+button:getHeight())
- if not args.ok then
-  local o=menu:addOption(adminMessage(args.code),nil,nil);o.notAvailable=true;return
+ if not args.ok or #args.titles==0 then
+  local o=menu:addOption(args.ok and getText('IGUI_WH_noOwnedTitles') or adminMessage(args.code),nil,nil);o.notAvailable=true;return
  end
- local username=args.username
- local addParent=menu:addOption(getText('IGUI_WH_addTitle'),nil,nil)
- local addMenu=ISContextMenu:getNew(menu);menu:addSubMenu(addParent,addMenu)
- for _,board in ipairs({'kills','survival','guild'}) do
-  local boardParent=addMenu:addOption(getText('IGUI_WH_titleBoard_'..board),nil,nil)
-  local boardMenu=ISContextMenu:getNew(addMenu);addMenu:addSubMenu(boardParent,boardMenu)
-  local found=false
-  for _,t in ipairs(args.catalog or {}) do if t.board==board then
-   found=true;local grantBoard,grantRank,name=t.board,t.rank,H.titleName(t)
-   boardMenu:addOption(name,nil,function()
-    if not H.isTitleAdmin() then return end
-    require 'ISUI/ISModalDialog'
-    local dialog=ISModalDialog:new(0,0,400,160,getText('IGUI_WH_confirmAddTitle',username,name),true,nil,function(_,clicked)
-     if clicked.internal=='YES' and H.isTitleAdmin() then H.send('addTitle',{username=username,board=grantBoard,rank=grantRank}) end
-    end)
-    dialog:initialise();dialog:addToUIManager()
+ for _,t in ipairs(args.titles) do
+  local key,name,username=t.key,H.titleName(t),args.username
+  menu:addOption(name,nil,function()
+   if not H.isTitleAdmin() then return end
+   require 'ISUI/ISModalDialog'
+   local dialog=ISModalDialog:new(0,0,400,160,getText('IGUI_WH_confirmRemoveTitle',username,name),true,nil,function(_,clicked)
+    if clicked.internal=='YES' and H.isTitleAdmin() then H.send('removeTitle',{username=username,key=key}) end
    end)
-  end end
-  boardParent.notAvailable=not found
- end
- local removeParent=menu:addOption(getText('IGUI_WH_removeTitle'),nil,nil)
- local removeMenu=ISContextMenu:getNew(menu);menu:addSubMenu(removeParent,removeMenu)
- if #(args.titles or {})==0 then
-  removeParent.notAvailable=true
-  local o=removeMenu:addOption(getText('IGUI_WH_noOwnedTitles'),nil,nil);o.notAvailable=true
- else
-  for _,t in ipairs(args.titles) do
-   local key,name=t.key,H.titleName(t)
-   removeMenu:addOption(name,nil,function()
-    if not H.isTitleAdmin() then return end
-    require 'ISUI/ISModalDialog'
-    local dialog=ISModalDialog:new(0,0,400,160,getText('IGUI_WH_confirmRemoveTitle',username,name),true,nil,function(_,clicked)
-     if clicked.internal=='YES' and H.isTitleAdmin() then H.send('removeTitle',{username=username,key=key}) end
-    end)
-    dialog:initialise();dialog:addToUIManager()
-   end)
-  end
+   dialog:initialise();dialog:addToUIManager()
+  end)
  end
 end
 function H.claimable()
@@ -100,10 +73,15 @@ function H.claimable()
  end
  return n
 end
+local function receiveHonor(h)
+ if not h or H.honor.revision and h.revision and h.revision<H.honor.revision then return end
+ if h.week and H.honor.week and h.week~=H.honor.week then H.claimCode=nil;H.results=nil end
+ H.honor=h
+end
 function H.receive(module,command,args)
  if type(args)~='table' then return end
  if module=='WinterHomeProgress' and command=='adminTitles' then showAdminTitles(args);return end
- if module=='WinterHomeProgress' and (command=='adminTitleAdded' or command=='adminTitleRemoved') then
+ if module=='WinterHomeProgress' and command=='adminTitleRemoved' then
   if not H.isTitleAdmin() then return end
   local panel=MewrenCharacterPanel and MewrenCharacterPanel.window
   if args.ok and panel and panel.readOnly and panel.targetName==args.username then MewrenCharacterPanel.requestProfile(args.username) end
@@ -114,23 +92,26 @@ function H.receive(module,command,args)
  if module=='WinterHomeProgress' and command=='displays' then
   if H.displays and H.displays.session==args.session and args.sequence<=H.displays.sequence then return end
   H.displays=args;H.displaysAt=getTimestampMs()
-  if args.honor and (not H.honor.revision or not args.honor.revision or args.honor.revision>=H.honor.revision) then H.honor=args.honor end
+  receiveHonor(args.honor)
   if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
   return
  end
  if module=='WinterHomeProgress' and command=='honor' or module=='MewrenServerLeaderboard' and command=='snapshot' then
-  local h=args.honor
-  if h and (not H.honor.revision or not h.revision or h.revision>=H.honor.revision) then H.honor=h end
+  receiveHonor(args.honor)
   if args.packs then H.packs=args.packs end
   if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
   if args.code then
-   H.lastCode=args.code;H.results=args.results
-   if H.packPending and MewrenGuildClient then
+   H.lastCode=args.code
+   if args.request=='claimAll' or args.request=='claim' or not args.request and H.claimPending then H.claimCode=args.code;H.results=args.results end
+   if (args.request=='pack' or not args.request and H.packPending) and MewrenGuildClient then
     local text=getText('IGUI_WH_result_'..args.code)
     MewrenGuildClient.notice=text~='IGUI_WH_result_'..args.code and text or getText('IGUI_WH_result_claim_complete')
    end
   end
-  if command=='honor' then H.claimPending=false;H.packPending=false end
+  if command=='honor' then
+   if not args.request or args.request=='claimAll' or args.request=='claim' then H.claimPending=false end
+   if not args.request or args.request=='pack' then H.packPending=false end
+  end
   if MewrenLeaderboard and MewrenLeaderboard.Window and MewrenLeaderboard.Window.updateClaim then MewrenLeaderboard.Window:updateClaim() end
   if MewrenGuildClient and MewrenGuildClient.window then MewrenGuildClient.window:visibleChildren() end
  end
@@ -141,18 +122,15 @@ local lastStatus,lastDisplay=-10000,-10000
 Events.OnTick.Add(function()
  if not getSpecificPlayer(0) then return end
  local at=getTimestampMs()
- local panel=MewrenCharacterPanel and MewrenCharacterPanel.window
  local guild=MewrenGuildClient and MewrenGuildClient.window
- local board=MewrenLeaderboard and MewrenLeaderboard.Window
- local visible=panel and panel:getIsVisible() or guild and guild:getIsVisible() or board and board:getIsVisible()
- if visible and at-lastStatus>=3000 then lastStatus=at;H.send('status') end
+ if guild and guild:getIsVisible() and at-lastStatus>=3000 then lastStatus=at;H.send('status') end
  if at-lastDisplay>=2500 then lastDisplay=at;H.send('displays') end
 end)
 local function reset()
- H.honor={badges={},titles={},equipped={}};H.packs={};H.displays=nil;H.serverTime=nil;H.lastCode=nil
+ H.honor={badges={},titles={},equipped={}};H.packs={};H.displays=nil;H.serverTime=nil;H.lastCode=nil;H.claimCode=nil;H.results=nil
  H.claimPending=false;H.packPending=false;H.adminAnchor=nil;H.adminTarget=nil;H.adminNotice=nil;lastStatus=-10000;lastDisplay=-10000
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
-if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then reset();H.send('status') end end)end
-Events.OnGameStart.Add(function()H.send('status')end)
+if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then reset();H.send('displays') end end)end
+Events.OnGameStart.Add(function()H.send('displays')end)
 return H

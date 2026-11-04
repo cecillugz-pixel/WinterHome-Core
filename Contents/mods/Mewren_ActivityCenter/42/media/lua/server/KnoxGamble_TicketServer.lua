@@ -22,12 +22,10 @@ function TS.handle(p,cmd,args)
     if cmd=="sc_done" and rec.status=="issued" then
         local fresh=instanceItem(TK.INFO[rec.kind].scratched)
         if not fresh then return S.reply(p,"scClosed",{message=getText("IGUI_MewrenCasino_Local_0044")}) end
-        local md=fresh:getModData()
+        local inv=item:getContainer();local md=fresh:getModData()
         md.mcTicket=id;md.kgTicket=id;md.kgType=rec.kind;md.kgGrid=rec.grid;md.kgPrize=rec.prize;md.kgTop=rec.top;md.scratched=true
-        if not V.replace(p,item,fresh) then
-            return S.reply(p,"scClosed",{message=getText("IGUI_MewrenCasino_Local_0044")})
-        end
-        rec.status="scratched"
+        rec.status="scratched";inv:Remove(item);inv:AddItem(fresh)
+        if isServer() then pcall(function() sendReplaceItemInContainer(inv,item,fresh) end) end
         V.sync(p,fresh);item=fresh
         rec.scratchedAt=getTimestamp();Quest.ticketChanged(p,id,rec)
         if rec.grantKey then Quest.record(p,"CASINO_TICKET_SCRATCHED",{ticketId=id,grantKey=rec.grantKey},1,id) end

@@ -32,3 +32,16 @@ files['Titles/titles.json']=nil;files['WinterHome/titles.json']=customized
 B.install();assert(files['Titles/titles.json']==customized and files['WinterHome/titles.json']==customized)
 files['Titles/titles.json']='existing target sentinel';B.install();assert(files['Titles/titles.json']=='existing target sentinel')
 print('PASS title folder migration: legacy customization copied before defaults, original retained, existing Titles configuration never overwritten')
+
+local path='MewrenGuild/WeeklyActivity/config.json'
+assert(files[path]==nil,'mod must not auto-create guild weekly activity config')
+assert(J.decode(files['WinterHome/config.json']).packs==nil,'weekly currency defaults must not bundle resource rewards')
+files[path]='operator supplied config sentinel'
+files['WinterHome/packs_player_0.json']='existing weekly claim receipt'
+B.install()
+assert(files[path]=='operator supplied config sentinel')
+assert(files['WinterHome/packs_player_0.json']=='existing weekly claim receipt')
+for path in pairs(files) do
+ assert(not path:find('guild%-pack%-thresholds') and not path:find('guild%-pack%-firearms'),'removed pack migrations must not run')
+end
+print('PASS manual-only guild weekly configuration: no generated file, no embedded resource defaults, no legacy pack migration, operator config and claim receipts untouched')
