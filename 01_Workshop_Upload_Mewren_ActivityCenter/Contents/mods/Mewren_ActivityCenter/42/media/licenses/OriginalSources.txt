@@ -1,3 +1,0 @@
-# 源码与美术来源
-
-本测试工程基于用户提供的 SatouGuildSystem 工坊发布包进行衍生研究。原始源码和部分 UI/HUD 资源的作者为 Satou，工坊：https://steamcommunity.com/sharedfiles/filedetails/?id=3780395935 。本包保留部分美术与接口资源，用于私人本地验证，并不代表已取得对原作者代码或素材的公开再发行授权。独立新开发的公会后端集中在 `MewrenGuild_Backend.lua`，不依赖原作者私有服务器。

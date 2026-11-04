@@ -1,4 +1,0 @@
-本目录config.json仅供周榜货币配置参考，运行服路径Zomboid/Lua/WinterHome/config.json。
-公会周活跃已移出：独立配置包手动安装到Zomboid/Lua/MewrenGuild/WeeklyActivity/config.json。
-模组不自动生成、复制或从旧packs迁移该配置。旧packs字段不再生效，玩家数据及领取记录保留。
-称号仍使用Zomboid/Lua/Titles/titles.json。每日任务配置和存档路径沿用原规则。

@@ -1,1 +1,0 @@
-return require "MewrenLeaderboard/MewrenLeaderboard_Window"
