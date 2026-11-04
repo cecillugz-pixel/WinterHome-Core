@@ -873,7 +873,7 @@ function W:renderHome(m,canvas)
     write(canvas,tr('DonationReset'),b.x+18,d.metaY,'dim',17,resetW)
     write(canvas,balance,b.x+b.w-18,d.metaY,'dim',17,balanceW,'right')
 
-    section(canvas,stats,tr('ContribTitle'),'star')
+    section(canvas,stats,tr('ContribTitle'),'star',me.pendingRecovery and tr('CharacterRecoveryPending') or nil)
     local cw=stats.w/3
     local labelSize=stats.h<110 and 18 or 21
     local valueSize=stats.h<110 and 22 or 28

@@ -1,7 +1,7 @@
 {
-  "delivery": "R16-login-migration-hardening",
+  "delivery": "R17-character-contribution-isolation",
   "version": "0.9.7",
-  "merged_main": "c78f6cb24bab4184696c7bc7004d72f75e5b25a6",
+  "merged_main": "0d24425c86e21439c36288a22c9176ef0870021e",
   "native_game_tested": false,
   "steam_published": false,
   "original_tabs_preserved": [
@@ -20,5 +20,8 @@
   "recovery_requires_server_diagnostics": true,
   "contribution_recovery_mode": "admin_manual_online",
   "contribution_recovery_polling": false,
-  "login_migration_regression": true
+  "login_migration_regression": true,
+  "guild_contribution_account": "authenticated_steam_with_independent_characters",
+  "shared_contribution_pool": "preserved_for_reviewed_allocation",
+  "character_recovery_plan_version": 2
 }

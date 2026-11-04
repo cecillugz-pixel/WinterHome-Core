@@ -22,18 +22,22 @@ function R.export(guilds)
  local ids=(readLedger('guild_ids') or {}).names or {}
  local base='contributions-'..tostring(getTimestamp());local suffix=1
  while F.read(ROOT..base..'-index.json',false,true) do suffix=suffix+1;base='contributions-'..tostring(getTimestamp())..'-'..suffix end
- local index={schemaVersion=1,kind='guild-contribution-diagnostics',serverTime=getTimestamp(),files={},identities=users}
+ local index={schemaVersion=1,kind='guild-contribution-diagnostics',accountVersion=2,serverTime=getTimestamp(),files={},identities=users}
  local guildNumber=0
  for name,m in pairs(guilds or {}) do
   guildNumber=guildNumber+1
   local keys={};for key in pairs(m.contributions or {}) do keys[#keys+1]=key end;table.sort(keys)
   local gid=m.progressId or ids[name]
+  local native=MewrenGuild and MewrenGuild.factionByName(name)
+  local members={}
+  if native then for user in pairs(MewrenGuild.members(native))do members[#members+1]=user end;table.sort(members) end
   for offset=1,math.max(1,#keys),32 do
-   local part={schemaVersion=1,guild=name,guildId=gid,owner=m.owner,reputation=m.reputation,contributions={},ledgers={}}
+   local part={schemaVersion=1,guild=name,guildId=gid,owner=m.owner,reputation=m.reputation,contributions={},ledgers={},donationReceipts={},donations=C.copy(m.donations or {}),characterAccounts=true,members=members}
    local function addLedger(id)
     if not gid or not id then return end
     local key='contribution_'..gid..'_'..id
     if not part.ledgers[key] then part.ledgers[key]=readLedger(key) end
+    if not id:match('^legacy_') and not part.donationReceipts[id] then part.donationReceipts[id]=readLedger('donation_'..id) end
    end
    for i=offset,math.min(#keys,offset+31) do
     local key=keys[i];part.contributions[key]=C.copy(m.contributions[key])
