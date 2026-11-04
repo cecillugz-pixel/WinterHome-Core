@@ -194,12 +194,25 @@ for _,name in ipairs({'DrawTexture','DrawRoundedSurface','DrawButton','DrawShell
 GT.Write=function(ui,s,x,y,...)ui:drawText(s,x,y)end;GT.ButtonTextColor=function()return c end
 G.UITheme=GT;package.loaded.MewrenGuild_UITheme=GT
 local Client={data={wallet=116,config={cost=100,contribution=10,reputation=100},guilds={},shop={},weeklyActivity=0,mine={name='Guild',tag='WH',owner='alice',rank='owner',canManage=true,permissions={approve=true,kick=true,manifesto=true},reputation=0,cap=5,members={{name='alice',rank='owner'}},me={total=10,weekly=10,available=7},roles={},applications={}}}}
-MewrenGuildClient=Client;Client.send=function()end
+local guildSent={}
+MewrenGuildClient=Client;Client.send=function(command,args)guildSent[#guildSent+1]={command=command,args=args}end
 package.loaded.MewrenGuild_Client=Client;package.loaded.MewrenGuild_UILayout=require 'MewrenGuild/MewrenGuild_UILayout'
 require 'MewrenGuild/MewrenGuild_Window'
 for _,size in ipairs({{1280,840},{1280,744},{1000,696}})do
  local win=MewrenGuildWindow:new(0,0,size[1],size[2]);win:initialise();win:instantiate();win.homePane:prerender();win.homePane:render()
  assert(win.homePane.stencil==nil)
+ assert(not win.recoveryButton.visible)
+ subject.getAccessLevel=function()return 'admin'end;win:visibleChildren()
+ assert(win.recoveryButton.visible and win.recoveryButton.x+win.recoveryButton.width<win.width)
+ win.recoveryButton.callback(win);assert(#menu.options==2)
+ menu.options[1].callback();assert(guildSent[#guildSent].command=='recoveryExport')
+ local recoverySent=#guildSent
+ menu.options[2].callback();assert(modal and #guildSent==recoverySent)
+ modal.callback(nil,{internal='NO'});assert(#guildSent==recoverySent)
+ modal.callback(nil,{internal='YES'})
+ assert(guildSent[#guildSent].command=='recoveryRun' and guildSent[#guildSent].args.confirmed==true)
+ subject.getAccessLevel=nil;win:visibleChildren();assert(not win.recoveryButton.visible)
+
  local foundBonus,foundRule=false,false
  for _,draw in ipairs(win.homePane.draws)do
   if draw.text==getText('IGUI_MewrenGuild_CurrentBonus') then foundBonus=draw.y<win.layout.homeHero.h end

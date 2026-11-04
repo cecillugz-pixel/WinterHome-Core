@@ -556,24 +556,55 @@ function S.applyContributionRecovery(actor,args)
  if not W.isTitleAdmin(actor) then return false,'admin_required' end
  return applyContributionRecovery(args,actor)
 end
+function S.runContributionRecoveryFile(actor)
+ if not W.isTitleAdmin(actor) then return false,'admin_required' end
+ -- Keep a fresh diagnostic backup before the explicitly requested operation.
+ S.exportContributionRecovery()
+ local path,report=ContributionRecovery.applyFile(function(entry)return applyContributionRecovery(entry,actor)end)
+ if not path then return false,'IGUI_MewrenGuild_RecoveryFileMissing' end
+ local restored,review=0,0
+ for _,entry in ipairs(report.entries) do
+  if entry.ok and entry.code=='recovered' then restored=restored+1 elseif not entry.ok then review=review+1 end
+ end
+ print('[MewrenGuild] admin contribution recovery by '..actor:getUsername()..': '..path)
+ if report.needsReview then
+  local latest=S.exportContributionRecovery()
+  print('[MewrenGuild] updated contribution diagnostics for review: '..latest)
+ end
+ return true,G.tr('IGUI_MewrenGuild_RecoveryDone')..' '..restored..' / '..G.tr('IGUI_MewrenGuild_RecoveryReview')..' '..review
+end
 local recoveryExported=false
 local function startContributionRecovery()
  if recoveryExported then return end
- -- Export BEFORE any approved repair. These files are diagnostic backups only.
+ -- Startup only exports diagnostics. It NEVER executes a recovery file.
  local ok,path=pcall(S.exportContributionRecovery)
  if not ok then print('[MewrenGuild] contribution backup failed: '..tostring(path));return end
  recoveryExported=true
  print('[MewrenGuild] contribution diagnostic backup: '..tostring(path))
- local applied,result=pcall(ContributionRecovery.applyFile,applyContributionRecovery)
- if not applied then print('[MewrenGuild] contribution recovery plan rejected: '..tostring(result))
- elseif result then print('[MewrenGuild] contribution recovery results: '..result) end
 end
+local recoveryRates=setmetatable({},{__mode='k'})
 if Events.OnServerStarted then Events.OnServerStarted.Add(startContributionRecovery) end
 if Events.OnGameStart then Events.OnGameStart.Add(startContributionRecovery) end
 
 local function process(player,command,args)
  W.rotate()
  args=type(args)=='table' and args or {}
+ if command=='recoveryExport' or command=='recoveryRun' then
+  if not W.isTitleAdmin(player) then reply(player,false,'IGUI_MewrenGuild_RecoveryAdminOnly');return end
+  if command=='recoveryRun' and args.confirmed~=true then reply(player,false,'IGUI_MewrenGuild_RecoveryConfirmRequired');return end
+  local now=getTimestampMs()
+  if recoveryRates[player] and now-recoveryRates[player]<5000 then reply(player,false,'IGUI_MewrenGuild_RecoveryBusy');return end
+  recoveryRates[player]=now
+  local safe,ok,message=pcall(function()
+   if command=='recoveryExport' then
+    local path=S.exportContributionRecovery();print('[MewrenGuild] admin diagnostic export by '..player:getUsername()..': '..path)
+    return true,'IGUI_MewrenGuild_RecoveryExported'
+   end
+   return S.runContributionRecoveryFile(player)
+  end)
+  if not safe then print('[MewrenGuild] manual recovery failed: '..tostring(ok));ok=false;message='IGUI_MewrenGuild_RecoveryInvalid' end
+  reply(player,ok,message);return
+ end
  if command=='sync' then reply(player,true,'');return end
  local user=G.username(player)
  if user=='' then reply(player,false,G.tr("IGUI_MewrenGuild_V021_d1748a31f615"));return end

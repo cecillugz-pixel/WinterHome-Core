@@ -50,16 +50,19 @@ function R.export(guilds)
  local path=ROOT..base..'-index.json';F.write(path,J.encode(index))
  return path
 end
-function R.applyFile(apply)
- local raw=F.read(ROOT..'approved-contribution-merges.json',false,true)
+function R.applyFile(apply,provided)
+ local raw=provided or F.read(ROOT..'approved-contribution-merges.json',false,true)
  if not raw then return nil end
  local plan=J.decode(raw)
  assert(plan.schemaVersion==1 and plan.approved==true and type(plan.entries)=='table','invalid approved contribution recovery plan')
+ for _,entry in ipairs(plan.entries) do assert(type(entry)=='table','invalid contribution recovery entry') end
  local result={schemaVersion=1,serverTime=getTimestamp(),entries={}}
  for _,entry in ipairs(plan.entries) do
   local safe,ok,why=pcall(apply,entry)
-  result.entries[#result.entries+1]={guild=entry.guild,username=entry.username,ok=safe and ok==true,code=safe and why or tostring(ok)}
+  local code=safe and why or tostring(ok)
+  result.entries[#result.entries+1]={guild=entry.guild,username=entry.username,ok=safe and ok==true,code=code}
+  if code=='stale_recovery_plan' or code=='source_changed' or code=='recovery_identity_changed' or code=='identity_pending' then result.needsReview=true end
  end
- local path=ROOT..'merge-results-'..tostring(getTimestamp())..'.json';F.write(path,J.encode(result));return path
+ local path=ROOT..'merge-results-'..tostring(getTimestamp())..'.json';F.write(path,J.encode(result));return path,result
 end
 return R
