@@ -1,0 +1,30 @@
+{
+  "uploaded_mod_files": 1373,
+  "all_files_match_reference": true,
+  "reference_commit": "0b1d003",
+  "reference_tree": "0389f5263d67a45ce419e74e440db18427263eef",
+  "joined_zip_sha256": "875429ec7808c7bf928fbbe9e7e2221ca7ff6a218d2d6ab110e9507e81afbeef",
+  "input_sha256": {
+    "mods.z01": "ae7a4a24a7635054aca267f9669b403216163a0ae18ea6ecaff691fec28a3646",
+    "mods.z02": "4339704018babaebd716fef29944959550cde27cb1d2f72018dff8e281132376",
+    "mods.zip": "e6fe59773493474693652c5f60d1a82680f3847f90d81660c7ab6783f55d25ee"
+  },
+  "additional_uploaded_changes": [],
+  "release": "20261105-character-accounts-auto-recovery",
+  "new_mod_changed_files": [
+    "42/media/lua/client/WinterHome/WH_HonorClient.lua",
+    "42/media/lua/server/MewrenActivity/MAC_Server.lua",
+    "42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
+    "42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua",
+    "42/media/lua/server/MewrenGuild/MewrenGuild_Contributions.lua",
+    "42/media/lua/server/WinterHome/WH_Recovery.lua",
+    "42/media/lua/server/WinterHome/WH_Rewards.lua",
+    "42/media/lua/server/WinterHome/WH_Store.lua",
+    "42/media/lua/shared/Translate/CN/IG_UI.json",
+    "42/media/lua/shared/Translate/EN/IG_UI.json"
+  ],
+  "new_mod_added_files": [],
+  "new_mod_removed_files": [],
+  "all_other_uploaded_files_preserved": true,
+  "contains_player_saves": false
+}

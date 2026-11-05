@@ -68,6 +68,9 @@ world[G.DATA_KEY]={guilds={[guild.name]={progressId='guild_1',reputation=2000,co
 -- Simulate a player who already earned 20 after the faulty migration and spent 7.
 local saved=Store.load('contribution_guild_1_'..officer.steam,{value={total=20,available=13,weekly=20,week=G.weekKey(),donationDay=tonumber(G.dayKey())-1}})
 Store.save('contribution_guild_1_'..officer.steam,saved)
+local roleIndex=Store.load('contribution_roles_guild_1',{users={}})
+roleIndex.users[officer.name]={username=officer.name,key='contribution_guild_1_'..officer.steam,legacyId=officer.steam}
+Store.save('contribution_roles_guild_1',roleIndex)
 require 'MewrenGuild/MewrenGuild_Backend';local S=MewrenGuildServer
 local W=require 'WinterHome/WH_Progress'
 local function send(p,cmd,args)at=at+1;S.process(p,cmd,args or {});return response end
@@ -95,7 +98,7 @@ request.expectedSeq=plan.expectedSeq
 request.sources[1].signature='changed-source-sentinel'
 local altered,code=S.applyContributionRecovery(owner,request);assert(not altered and code=='source_changed')
 request.sources[1].signature=source.signature
-local wrong=C.copy(request);wrong.steamId=owner.steam
+local wrong=C.copy(request);wrong.guildId='wrong_guild'
 local wrongOk,wrongCode=S.applyContributionRecovery(owner,wrong);assert(not wrongOk and wrongCode=='recovery_identity_changed')
 -- Read-only export contains BOTH balances and does not write any source ledger.
 local before={};for path,raw in pairs(files)do if path:sub(1,11)=='WinterHome/'then before[path]=raw end end

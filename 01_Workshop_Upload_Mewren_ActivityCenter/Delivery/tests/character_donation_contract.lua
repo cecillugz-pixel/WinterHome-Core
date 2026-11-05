@@ -107,6 +107,10 @@ local pendingAlt=setmetatable({name='pending_alt',steam=pendingOwner.steam,coins
 local third=setmetatable({name='ReceiptGuild',owner=pendingOwner.name,players={pendingAlt.name},tag='RC'},{__index=guild});factions[#factions+1]=third
 world[G.DATA_KEY].guilds[third.name]={progressId='guild_3',reputation=0,contributions={},donations={}}
 local W=require 'WinterHome/WH_Progress';W.bind(pendingOwner);W.bind(pendingAlt)
+local priorKey='legacy_'..pendingOwner.name:gsub('.',function(c)return string.format('%02x',string.byte(c))end)
+local oldRole=Store.load('contribution_guild_3_'..pendingOwner.steam,{characterSchema=2,value={total=0,available=0,weekly=0,week=G.weekKey()},characters={[priorKey:sub(8)]={username=pendingOwner.name,value={total=0,available=0,weekly=0,week=G.weekKey()},revision=0,sources={},requests={}}}})
+Store.save('contribution_guild_3_'..pendingOwner.steam,oldRole)
+world[G.DATA_KEY].guilds[third.name].contributions[pendingOwner.steam]={total=0,available=0}
 local receipt=Store.load('donation_'..pendingOwner.steam,{pending={username=pendingOwner.name,day=G.dayKey(),week=G.weekKey(),guild='guild_3',paid=true,info={guildName=third.name,members={pendingOwner.steam}}}})
 Store.save('donation_'..pendingOwner.steam,receipt)
 assert(not send(pendingAlt,'sync').state.mine.dayDonated)
@@ -163,3 +167,37 @@ assert(m.contributions[legacyPlayer.name].available==10,'legacy evidence must re
 reboot();assert(send(legacyPlayer,'sync').state.mine.me.available==84)
 assert(S.exportContributionRecovery())
 print('PASS pre-index historical role remains accessible across authentication identity, old-row spending persists in place and stale legacy evidence is never added again')
+
+local never=function()error('guild must not request or register Steam identity')end
+Core.identity=never
+W=require 'WinterHome/WH_Progress';W.bind=never;W.accountForName=never
+getSteamIDFromUsername=never
+local native=setmetatable({name='native_only',coins=1000,inventory={items={},AddItem=owner.inventory.AddItem}},{__index=owner})
+local nf=setmetatable({name='NativeOnlyGuild',owner=native.name,players={},tag='NO'},{__index=guild});factions[#factions+1]=nf
+assert(send(native,'sync').state.mine.me.available==0)
+assert(send(native,'donate').ok and native.coins==900)
+assert(send(native,'buy',{id='role'}).ok)
+assert(send(native,'sync').state.mine.me.available==7 and send(native,'sync').state.mine.dayDonated)
+assert(not send(native,'donate').ok)
+assert(S.captureGuild(native).info.unresolved[1]==native.name)
+assert(S.donationState(native).username==native.name)
+S.addReputation(native,900,'native-test')
+local cfg=package.loaded['WinterHome/WH_Config']
+local oldReload=cfg.reload
+cfg.reload=function()return {packs={{threshold=1000,items={{type='Base.TestItem',count=1}}}},weeklyRewards={}}end
+local R=require 'WinterHome/WH_Rewards'
+assert(R.packs(native)[1].unlocked)
+assert(R.claimPack(native,1));assert(not R.claimPack(native,1))
+local nativeAlt=setmetatable({name='native_alt',coins=1000,inventory={items={},AddItem=owner.inventory.AddItem}},{__index=owner});nf:addPlayer(nativeAlt.name)
+assert(R.claimPack(nativeAlt,1))
+local recovered=require 'WinterHome/WH_Recovery';assert(recovered.inspect(owner,native,'pack').username==native.name)
+local packet
+package.loaded['MewrenActivity/MAC_Transport'].reply=function(_,_,_,args)packet=args end
+local handler;Events.OnClientCommand.Add=function(fn)handler=fn end
+package.loaded['WinterHome/WH_Rewards']=nil;R=require 'WinterHome/WH_Rewards'
+at=at+1;handler('WinterHomeProgress','guildStatus',native,{})
+assert(packet and packet.ok and packet.honor==nil and packet.packs[1].claimed)
+packet=nil;handler('WinterHomeProgress','pack',native,{tier=1})
+assert(packet and not packet.ok and packet.code=='already_claimed' and packet.honor==nil,'guild polling must not throttle a reward action')
+cfg.reload=oldReload
+print('PASS guild view, donate, buy, capture, native cooldown and guild reward query/claim all succeed with Steam helpers forbidden; guild reply performs no honor authentication')

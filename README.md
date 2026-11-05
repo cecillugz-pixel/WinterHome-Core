@@ -1,6 +1,6 @@
 # WinterHome-Core
 
-冬日之家**完整整合模组源码与资源**。当前版本 **0.9.7**，目标 Project Zomboid **Build 42.21.0**。
+冬日之家**完整整合模组源码与资源**。当前版本 **0.9.7 / 2026-11-05 角色账户自动恢复交付**，目标 Project Zomboid **Build 42.21.0**。
 
 ## 直接下载（无需编译）
 
@@ -14,6 +14,8 @@
 Workshop ID：`3817841960`；Mod ID：`Mewren_ActivityCenter`。基线为用户提供的 v0.8.57 Hotfix 2 完整分卷包。
 
 这里包含活动、每日/主线任务、签到、公告、交易站、公会、人物面板、排行、赌场、奖励桥、HUD，以及全部随包图片、声音、模型和纹理包。不是 NPC 示例工程。
+
+已用用户上传的服务器模组逐字节验证基线。本次公会按角色独立保存，历史账户由配套工具自动核对并汇总；导出后使用工坊包内 `RecoveryTool/恢复贡献.html` 生成导入文件。无需逐个角色填写金额。详见 [本次交付说明](01_Workshop_Upload_Mewren_ActivityCenter/Delivery/20261105-角色账户与自动恢复.md)。
 
 ## 目录
 
@@ -38,7 +40,7 @@ Workshop ID：`3817841960`；Mod ID：`Mewren_ActivityCenter`。基线为用户�
 
 ## 检查与构建
 
-需要 Python 3.9+，以及 Lua 5.3/5.4 或 LuaTeX。无需 JDK 或 NPC Agent。
+需要 Python 3.9+、Node.js，以及 Lua 5.3/5.4 或 LuaTeX。无需 JDK 或 NPC Agent。
 
 ```sh
 python tools/validate.py

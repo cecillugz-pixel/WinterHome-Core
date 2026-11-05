@@ -9,3 +9,4 @@ PASS unowned legacy paid receipt remains intact and is never copied to an arbitr
 PASS role storage remains stable when authentication Steam changes: same balance/cooldown, spending survives reload, no new Steam wallet or sibling balance changes
 [MewrenGuild] service initialized; native Faction + persistent ModData
 PASS pre-index historical role remains accessible across authentication identity, old-row spending persists in place and stale legacy evidence is never added again
+PASS guild view, donate, buy, capture, native cooldown and guild reward query/claim all succeed with Steam helpers forbidden; guild reply performs no honor authentication

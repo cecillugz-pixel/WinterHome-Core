@@ -242,9 +242,10 @@ local Rewards=require 'WinterHome/WH_Rewards'
 assert(Rewards.claimPack(a,1));assert(inventory.count==2)
 assert(not Rewards.claimPack(a,1));assert(inventory.count==2)
 local replacement=player(a.steam,'replacement');replacement.getInventory=a.getInventory
-assert(not Rewards.claimPack(replacement,1));assert(inventory.count==2)
+assert(Rewards.claimPack(replacement,1));assert(inventory.count==4)
+assert(not Rewards.claimPack(replacement,1))
 assert(not Rewards.claimPack(a,2))
-print('PASS actual resource bundle: threshold, one claim per SteamID across characters, empty unconfigured bundle rejected')
+print('PASS actual resource bundle: threshold, one claim per native character, independent roles without identity binding, empty unconfigured bundle rejected')
 -- Deferred offline roster qualifications survive settlement and later binding.
 local startWeek=W.week()
 local u=player('76561198000000091','later_join')
@@ -392,7 +393,7 @@ inv.failAt=4;assert(not Rewards.claimPack(bundle,2));assert(Rewards.packs(bundle
 local beforeRetry=inv.count;assert(not Rewards.claimPack(bundle,2));assert(inv.count==beforeRetry)
 local pendingWeek=W.week();at=W.ends(pendingWeek);active=0
 assert(not Rewards.packs(bundle)[1].unlocked)
-local receipts=require('WinterHome/WH_Store').load('packs_'..bundle.steam,{})
+local receipts=require('WinterHome/WH_Store').load(Rewards.packKey(bundle),{})
 assert(receipts.pendingArchive[pendingWeek..':2'].status=='pending' and next(receipts.claimed)==nil)
 active=3000;inv.failAt=nil;assert(Rewards.claimPack(bundle,1))
 bundle.leftGuild=true;assert(not Rewards.claimPack(bundle,3))

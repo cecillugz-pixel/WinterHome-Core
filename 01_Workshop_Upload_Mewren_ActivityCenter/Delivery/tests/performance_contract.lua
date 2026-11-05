@@ -99,7 +99,7 @@ MewrenLeaderboard={Window={getIsVisible=function()return true end}}
 local H=require 'WinterHome/WH_HonorClient'
 uiTick();assert(#sent==1 and sent[1]=='displays')
 sent={};at=at+3;uiTick();assert(#sent==1 and sent[1]=='displays')
-sent={};guildVisible=true;at=at+3;uiTick();assert(#sent==2 and sent[1]=='status' and sent[2]=='displays')
+sent={};guildVisible=true;at=at+3;uiTick();assert(#sent==2 and sent[1]=='guildStatus' and sent[2]=='displays')
 H.claimPending=true;H.packPending=true
 H.receive('WinterHomeProgress','honor',{request='status',code='status_ready'})
 assert(H.claimPending and H.packPending and H.claimCode==nil)

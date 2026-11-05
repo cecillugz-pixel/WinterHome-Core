@@ -5,6 +5,6 @@ PASS 12-member automatic login sync, first identity pending: 0 cleared balances,
 [MewrenGuild] service initialized; native Faction + persistent ModData
 PASS first request purchase binds identity, imports old101 and persists debit3 before showing98
 [MewrenGuild] service initialized; native Faction + persistent ModData
-PASS pending identity blocks all contribution purchase/donation mutations; ready first donation inherits101 then adds10
+PASS missing Steam identity does not block native guild purchase/donation or create a binding; original role source preserved and per-role cooldown enforced
 [MewrenGuild] service initialized; native Faction + persistent ModData
-PASS divergent old same-account snapshot archived once before replacement; no blind summing or unbounded history growth
+PASS old shared mirror is preserved without becoming a guild authentication or role-balance source

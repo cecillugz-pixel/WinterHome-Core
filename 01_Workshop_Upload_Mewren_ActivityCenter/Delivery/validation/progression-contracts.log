@@ -12,7 +12,7 @@ PASS actual activity milestone: two task claims unlock configured water reward; 
 PASS real task/activity integration: 0/1 incomplete; 2/3 complete with30 points; third claim and task-service restart never undo completion
 PASS actual daily server: shared account, seven tasks, three-claim cap, one reroll, completed preservation, reboot persistence and no non-combat reputation
 PASS actual combat claim: configured 50 coins plus configured 20 guild reputation; new-day activity resets without yesterday task credit
-PASS actual resource bundle: threshold, one claim per SteamID across characters, empty unconfigured bundle rejected
+PASS actual resource bundle: threshold, one claim per native character, independent roles without identity binding, empty unconfigured bundle rejected
 PASS deferred offline member badge and title eligibility; binding/restart do not duplicate
 PASS equipped percentage damage only against zombies, endurance recovery without feedback, expiry stops effects
 PASS admin permission, confirmed delivery recovery, stale-review rejection and durable audit
