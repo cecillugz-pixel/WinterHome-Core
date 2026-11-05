@@ -92,28 +92,24 @@ assert(m.contributions[owner.name].available==101,'original balance must remain 
 print('PASS first request purchase binds identity, imports old101 and persists debit3 before showing98')
 S,m,W,Store=fresh();Core.identity=function()return nil,'steam_pending'end
 local priorCoins=owner.coins
-assert(not request(S,owner,'buy',{id='first'}).ok)
-assert(not request(S,owner,'donate').ok)
-assert(#owner.inventory.items==0 and owner.coins==priorCoins and m.contributions[owner.name].available==101)
-assert(m.contributions[owner.steam]==nil)
-Core.identity=identities
+assert(request(S,owner,'buy',{id='first'}).ok)
 assert(request(S,owner,'donate').ok)
-assert(request(S,owner,'sync').state.mine.me.available==111)
-print('PASS pending identity blocks all contribution purchase/donation mutations; ready first donation inherits101 then adds10')
+assert(#owner.inventory.items==1 and owner.coins==priorCoins-100 and m.contributions[owner.name].available==101)
+assert(m.contributions[owner.steam]==nil)
+assert(request(S,owner,'sync').state.mine.me.available==108)
+assert(not W.accountForName(owner.name),'guild operations must not register Steam identity')
+Core.identity=identities
+assert(not request(S,owner,'donate').ok)
+print('PASS missing Steam identity does not block native guild purchase/donation or create a binding; original role source preserved and per-role cooldown enforced')
 S,m,W,Store=fresh()
 -- A divergent same-SteamID mirror must not be silently overwritten or summed.
 m.contributions[owner.steam]={total=300,available=180,weekly=0,week=G.weekKey()}
 local ledger=Store.load('contribution_guild_1_'..owner.steam,{value={total=0,available=0,weekly=0,week=G.weekKey()}})
 Store.save('contribution_guild_1_'..owner.steam,ledger)
 local shown=request(S,owner,'sync').state.mine.me
-assert(shown.available==0,'different old snapshots require review, not a guessed amount')
+assert(shown.available==101,'native character source must not be replaced by an unaffiliated shared-account mirror')
 local saved=Store.load('contribution_guild_1_'..owner.steam,{})
-assert(saved.migrationMirror and saved.migrationMirror.value.available==180 and saved.migrationMirror.canonicalValue.available==0 and m.contributions[owner.name].available==101)
-assert(saved.value.available==0)
-local backupSeq=saved.seq;request(S,owner,'sync');assert(saved.seq==backupSeq)
-local Contributions=require 'MewrenGuild/MewrenGuild_Contributions'
-local preview=Contributions.preview(m,owner.name,owner.steam);local mirrorSource
-for _,source in ipairs(preview.sources)do if source.key=='steam-mirror:'..owner.steam then mirrorSource=source end end
-assert(mirrorSource and mirrorSource.reviewOnly and mirrorSource.value.available==180)
+assert(saved.value.available==0 and m.contributions[owner.steam].available==180 and m.contributions[owner.name].available==101)
+assert(not W.accountForName(owner.name))
 assert(S.exportContributionRecovery())
-print('PASS divergent old same-account snapshot archived once before replacement; no blind summing or unbounded history growth')
+print('PASS old shared mirror is preserved without becoming a guild authentication or role-balance source')

@@ -4,6 +4,10 @@ local F=require 'MewrenActivity/Tasks/MAT_Config'
 local J=require 'MewrenActivity/Tasks/MAT_JSON'
 local S={}
 local cache={}
+function S.characterKey(username)
+ assert(type(username)=='string' and username~='','invalid_character')
+ return (username:gsub('.',function(c)return string.format('%02x',string.byte(c))end))
+end
 function S.load(key,initial)
  if cache[key] then return cache[key] end
  assert(key:match('^[%w_]+$'),'invalid ledger key')

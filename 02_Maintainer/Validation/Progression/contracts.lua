@@ -145,7 +145,40 @@ function a:getZombieKills()return self.kills end
 local function request(command,args)
  at=at+1;commands(Core.MODULE,command,a,args or {});return response
 end
+-- Load the real activity service beside the real task service, so quota
+-- changes must satisfy both sides of their existing public API contract.
+local activityResponse,activityCommand
+local activityInventory={count=0,AddItem=function(self)self.count=self.count+1;return {}end}
+ScriptManager={instance={getItem=function()return {}end}}
+package.loaded['MewrenUI/BannerServer']={reward=function()end}
+local transport=package.loaded['MewrenActivity/MAC_Transport']
+local priorRegister=transport.registerServer
+transport.registerServer=function(module,fn,init)
+ if module=='MewrenActivityCenter' then activityCommand=fn else priorRegister(module,fn,init) end
+end
+transport.rewardAccountId=function(player)return 'steam:'..player.steam end
+transport.accountId=function(player)return 'username:'..player:getUsername()end
+transport.reply=function(_,module,command,args)
+ if module=='MewrenActivityCenter' then
+  if command=='status' then activityResponse=args end
+ else response=args end
+end
+local activityWorld={};ModData={getOrCreate=function(key)activityWorld[key]=activityWorld[key] or {};return activityWorld[key]end}
+local activityConfig={options={enabled=true,activity_enabled=true,sign_in_enabled=false,target_activity=100,utc_offset_minutes=480},
+ actions={{id='daily_tasks_2',type='DAILY_TASKS_COMPLETED',target=2,points=30,label='two tasks'}},sign={},milestones={{points=20,items={{item='Base.WaterBottle',amount=1}}}}}
+MAC_Config={get=function()return activityConfig end,load=function()end}
+MAC_Journal={init=function()end,reconcile=function()end,begin=function()return true end,complete=function()return true end}
+package.loaded['MewrenActivity/MAC_Config']=MAC_Config;package.loaded['MewrenActivity/MAC_Journal']=MAC_Journal
+require 'MewrenActivity/MAC_Server'
+local function checkActivity(completed)
+ MewrenActivityServer.status(a)
+ assert(activityResponse and not activityResponse.error)
+ local action=activityResponse.actions[1]
+ assert(action.current==math.min(completed,2) and action.done==(completed>=2))
+ assert(activityResponse.activity==(completed>=2 and 30 or 0))
+end
 local first=request('status');assert(#first.tasks==7 and first.maxClaims==3)
+checkActivity(0)
 local original=JSON.encode(first.tasks)
 a=player(a.steam,'newcharacter');a.kills=0
 function a:getZombieKills()return self.kills end
@@ -166,16 +199,29 @@ local state=request('status');local claimed=0;local moneyBefore=money
 for _,task in ipairs(state.tasks)do
  if task.category=='CRAFT' and claimed<3 then
   request('claim',{day=state.day,id=task.id});assert(response.error=='claimed');claimed=claimed+1
+  checkActivity(claimed)
+  if claimed>=2 then
+   function a:getInventory()return activityInventory end
+   at=at+1;activityCommand('MewrenActivityCenter','claim',a,{kind='activity',points=20})
+   assert(activityInventory.count==1,'completed daily activity must unlock its configured milestone exactly once')
+  end
  end
 end
 assert(claimed==3 and response.claims==3 and money==moneyBefore+150 and reputation==0)
 local paidTotal=money
 daily=dailyBoot();local after=request('status');assert(after.claims==3)
+checkActivity(3)
+MewrenActivityServer=nil;package.loaded['MewrenActivity/MAC_Server']=nil
+require 'MewrenActivity/MAC_Server';checkActivity(3)
+at=at+1;activityCommand('MewrenActivityCenter','claim',a,{kind='activity',points=20})
+assert(activityInventory.count==1 and activityResponse.milestoneClaims['20'])
+print('PASS actual activity milestone: two task claims unlock configured water reward; third task claim and activity-service restart cannot duplicate the item')
+print('PASS real task/activity integration: 0/1 incomplete; 2/3 complete with30 points; third claim and task-service restart never undo completion')
 request('claim',{day=state.day,id=state.tasks[1].id});assert(money==paidTotal)
 print('PASS actual daily server: shared account, seven tasks, three-claim cap, one reroll, completed preservation, reboot persistence and no non-combat reputation')
 -- New real day uses a new task set, with combat reward from its saved config.
 at=at+86400
-local combatDay=request('status')
+local combatDay=request('status');checkActivity(0)
 a.kills=10;request('status')
 local combat
 for _,task in ipairs(response.tasks)do if task.category=='COMBAT' then combat=task;break end end
@@ -183,7 +229,8 @@ assert(combat and combat.progress==10)
 local beforeCombat=money
 request('claim',{day=combatDay.day,id=combat.id})
 assert(response.error=='claimed' and money==beforeCombat+50 and reputation==20)
-print('PASS actual combat claim: configured 50 coins plus configured 20 guild reputation')
+checkActivity(1)
+print('PASS actual combat claim: configured 50 coins plus configured 20 guild reputation; new-day activity resets without yesterday task credit')
 -- Exercise resource claims with real entitlement and durable receipt code.
 package.loaded['WinterHome/WH_Config']={reload=function()return {packs={{threshold=1000,items={{type='Base.TestItem',count=2}}},{threshold=2000,items={}},{threshold=3000,items={}}}}end}
 local inventory={count=0,AddItem=function(self)self.count=self.count+1;return {}end}
@@ -195,9 +242,10 @@ local Rewards=require 'WinterHome/WH_Rewards'
 assert(Rewards.claimPack(a,1));assert(inventory.count==2)
 assert(not Rewards.claimPack(a,1));assert(inventory.count==2)
 local replacement=player(a.steam,'replacement');replacement.getInventory=a.getInventory
-assert(not Rewards.claimPack(replacement,1));assert(inventory.count==2)
+assert(Rewards.claimPack(replacement,1));assert(inventory.count==4)
+assert(not Rewards.claimPack(replacement,1))
 assert(not Rewards.claimPack(a,2))
-print('PASS actual resource bundle: threshold, one claim per SteamID across characters, empty unconfigured bundle rejected')
+print('PASS actual resource bundle: threshold, one claim per native character, independent roles without identity binding, empty unconfigured bundle rejected')
 -- Deferred offline roster qualifications survive settlement and later binding.
 local startWeek=W.week()
 local u=player('76561198000000091','later_join')
@@ -345,7 +393,7 @@ inv.failAt=4;assert(not Rewards.claimPack(bundle,2));assert(Rewards.packs(bundle
 local beforeRetry=inv.count;assert(not Rewards.claimPack(bundle,2));assert(inv.count==beforeRetry)
 local pendingWeek=W.week();at=W.ends(pendingWeek);active=0
 assert(not Rewards.packs(bundle)[1].unlocked)
-local receipts=require('WinterHome/WH_Store').load('packs_'..bundle.steam,{})
+local receipts=require('WinterHome/WH_Store').load(Rewards.packKey(bundle),{})
 assert(receipts.pendingArchive[pendingWeek..':2'].status=='pending' and next(receipts.claimed)==nil)
 active=3000;inv.failAt=nil;assert(Rewards.claimPack(bundle,1))
 bundle.leftGuild=true;assert(not Rewards.claimPack(bundle,3))
@@ -403,3 +451,28 @@ approved.titles.kills[1].enabled=true
 assert(liveEffects.forPlayer(hotUser).damage==.25)
 assert(not Rewards.claimAll(hotUser) and money==winterBefore and mewMoney==mewBefore)
 print('PASS live title name/color/bonus/enable changes affect existing equipped titles without changing ownership, expiry, acquisition rules or payment receipts')
+-- A missing daily pool must be an explicit response, not a fabricated task set
+-- or a zeroed saved account; installing valid content can recover via the
+-- existing configuration scheduler without replacing the service.
+do
+ local savedA=a;local savedLoad=F.load;local savedReply=transport.reply
+ transport.reply=function(_,_,_,args)response=args end
+ local scheduler=package.loaded['MewrenActivity/MAC_ConfigScheduler'];local savedRegister=scheduler.register;local reloadTasks
+ scheduler.register=function(id,_,_,fn)if id=='tasks' then reloadTasks=fn end end
+ local savedScan=F.scan;F.scan=function(commit)commit()end
+ F.load=function()return nil end
+ a=player('76561198000009991','missing-pool-test');a.kills=0
+ function a:getZombieKills()return self.kills end
+ daily=dailyBoot()
+ local function writes()local n=0;for _ in pairs(files)do n=n+1 end;return n end
+ local fileCount=writes();assert(daily.completedDailyCount(a)==0 and writes()==fileCount)
+ local missing=request('status');assert(missing.error=='daily_empty' and #missing.tasks==0,JSON.encode(missing))
+ F.load=savedLoad;assert(reloadTasks);reloadTasks()
+ local ready=request('status');assert(not ready.error and #ready.tasks==7 and ready.maxClaims==3)
+ local savedTasks=JSON.encode(ready.tasks)
+ -- A saved day remains readable even if its external pool later disappears.
+ F.load=function()return nil end;daily=dailyBoot()
+ local retained=request('status');assert(not retained.error and JSON.encode(retained.tasks)==savedTasks)
+ F.load=savedLoad;F.scan=savedScan;scheduler.register=savedRegister;transport.reply=savedReply;a=savedA
+ print('PASS task loading lifecycle: missing pool reported, read-only activity allocates nothing, scheduled content recovery works, existing saved tasks survive missing external config')
+end

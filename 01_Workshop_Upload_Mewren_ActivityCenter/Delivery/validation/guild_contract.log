@@ -1,7 +1,7 @@
 [MewrenGuild] created empty shop configuration: MewrenGuild/MewrenGuildShop.txt
 [MewrenGuild] service initialized; native Faction + persistent ModData
 [MewrenGuild] service initialized; native Faction + persistent ModData
-PASS actual guild donation: 100 -> 10 contribution + 100 reputation, once per account/day, reboot and new character protected
+PASS actual guild donation: 100 -> 10 contribution + 100 reputation, once per character/day, reboot and same-character reconnect protected
 PASS all ten cumulative level thresholds/caps/bonuses, server reputation idempotence and weekly 1:1 activity
 [MewrenGuild] shop row 1 must have 6 tab-separated fields; keeping last valid catalog
 PASS actual guild applications, role permissions, hot-updated shop/limits/contribution accounting and offline native Faction ownership transfer

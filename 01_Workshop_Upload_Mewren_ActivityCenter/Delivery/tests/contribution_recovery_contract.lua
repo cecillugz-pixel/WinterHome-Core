@@ -201,7 +201,10 @@ assert(send(alt,'donate').ok);assert(send(alt,'sync').state.mine.me.available==7
 assert(send(officer,'sync').state.mine.me.available==officerBefore)
 assert(send(alt,'buy',{id='restored'}).ok);assert(send(alt,'sync').state.mine.me.available==72)
 assert(send(officer,'sync').state.mine.me.available==officerBefore)
-assert(not send(officer,'donate').ok,'Steam daily donation limit remains unchanged')
+assert(send(officer,'donate').ok,'different characters sharing a SteamID each donate once')
+officerBefore=officerBefore+10
+assert(send(officer,'sync').state.mine.me.available==officerBefore)
+assert(send(alt,'sync').state.mine.me.available==72)
 for _,name in ipairs({'WinterHome/WH_Store','WinterHome/WH_Progress','WinterHome/WH_Rewards','MewrenGuild/MewrenGuild_Backend','MewrenGuild/MewrenGuild_Contributions','MewrenGuild/MewrenGuild_ContributionRecovery'})do package.loaded[name]=nil end
 MewrenGuildServer=nil;require 'MewrenGuild/MewrenGuild_Backend';S=MewrenGuildServer
 assert(send(alt,'sync').state.mine.me.available==72)

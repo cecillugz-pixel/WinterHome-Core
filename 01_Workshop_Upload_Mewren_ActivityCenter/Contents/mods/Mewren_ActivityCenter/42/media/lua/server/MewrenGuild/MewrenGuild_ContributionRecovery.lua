@@ -3,6 +3,7 @@
 local F=require 'MewrenActivity/Tasks/MAT_Config'
 local J=require 'MewrenActivity/Tasks/MAT_JSON'
 local C=require 'MewrenActivity/Tasks/MAT_Core'
+local Contributions=require 'MewrenGuild/MewrenGuild_Contributions'
 local R={}
 local ROOT='MewrenGuild/Recovery/'
 local function readLedger(key)
@@ -22,22 +23,47 @@ function R.export(guilds)
  local ids=(readLedger('guild_ids') or {}).names or {}
  local base='contributions-'..tostring(getTimestamp());local suffix=1
  while F.read(ROOT..base..'-index.json',false,true) do suffix=suffix+1;base='contributions-'..tostring(getTimestamp())..'-'..suffix end
- local index={schemaVersion=1,kind='guild-contribution-diagnostics',accountVersion=2,serverTime=getTimestamp(),files={},identities=users}
+ local index={schemaVersion=1,kind='guild-contribution-diagnostics',accountVersion=2,recoveryVersion=4,serverTime=getTimestamp(),files={},identities=users}
  local guildNumber=0
  for name,m in pairs(guilds or {}) do
   guildNumber=guildNumber+1
   local keys={};for key in pairs(m.contributions or {}) do keys[#keys+1]=key end;table.sort(keys)
   local gid=m.progressId or ids[name]
+  local characterIndex=gid and readLedger('contribution_roles_'..gid)
+  local roleLedger=characterIndex
   local native=MewrenGuild and MewrenGuild.factionByName(name)
   local members={}
   if native then for user in pairs(MewrenGuild.members(native))do members[#members+1]=user end;table.sort(members) end
   for offset=1,math.max(1,#keys),32 do
-   local part={schemaVersion=1,guild=name,guildId=gid,owner=m.owner,reputation=m.reputation,contributions={},ledgers={},donationReceipts={},donations=C.copy(m.donations or {}),characterAccounts=true,members=members}
+   local part={schemaVersion=1,guild=name,guildId=gid,owner=m.owner,reputation=m.reputation,contributions={},ledgers={},donationReceipts={},characterDonationReceipts={},donations=C.copy(m.donations or {}),characterAccounts=true,members=members,characterIndex=characterIndex,characterKeys={}}
+   for _,user in ipairs(members)do part.characterKeys[user]=Contributions.legacyKey(user):sub(8) end
+   for user in pairs(characterIndex and characterIndex.users or {})do part.characterKeys[user]=Contributions.legacyKey(user):sub(8) end
+   if roleLedger then part.ledgers['contribution_roles_'..gid]=roleLedger end
+   for _,user in ipairs(members) do part.characterDonationReceipts[user]=readLedger(Contributions.donationKey(user)) end
    local function addLedger(id)
     if not gid or not id then return end
     local key='contribution_'..gid..'_'..id
     if not part.ledgers[key] then part.ledgers[key]=readLedger(key) end
+    local record=part.ledgers[key]
+    for _,role in pairs(record and record.characters or {})do
+     if type(role.username)=='string' then part.characterKeys[role.username]=Contributions.legacyKey(role.username):sub(8);part.characterDonationReceipts[role.username]=readLedger(Contributions.donationKey(role.username)) end
+    end
     if not id:match('^legacy_') and not part.donationReceipts[id] then part.donationReceipts[id]=readLedger('donation_'..id) end
+   end
+   -- Historical file identifiers are enumerated only for this manual export.
+   -- This is not an identity lookup or a normal guild-account dependency.
+   if offset==1 then
+    local seen={};for _,oldId in pairs(users)do
+     if type(oldId)=='string' and oldId:match('^%d+$') and not seen[oldId] then seen[oldId]=true;addLedger(oldId) end
+    end
+   end
+   for _,ref in pairs(characterIndex and characterIndex.users or {})do
+    if type(ref.key)=='string' then
+     local record=readLedger(ref.key);part.ledgers[ref.key]=record
+     for _,role in pairs(record and record.characters or {})do
+      if type(role.username)=='string' then part.characterKeys[role.username]=Contributions.legacyKey(role.username):sub(8);part.characterDonationReceipts[role.username]=readLedger(Contributions.donationKey(role.username)) end
+     end
+    end
    end
    for i=offset,math.min(#keys,offset+31) do
     local key=keys[i];part.contributions[key]=C.copy(m.contributions[key])
@@ -65,7 +91,7 @@ function R.applyFile(apply,provided)
   local safe,ok,why=pcall(apply,entry)
   local code=safe and why or tostring(ok)
   result.entries[#result.entries+1]={guild=entry.guild,username=entry.username,ok=safe and ok==true,code=code}
-  if code=='stale_recovery_plan' or code=='source_changed' or code=='recovery_identity_changed' or code=='identity_pending' then result.needsReview=true end
+  if code=='stale_recovery_plan' or code=='source_changed' or code=='recovery_identity_changed' or code=='identity_pending' or code=='recovery_target_changed' or code=='pool_insufficient' then result.needsReview=true end
  end
  local path=ROOT..'merge-results-'..tostring(getTimestamp())..'.json';F.write(path,J.encode(result));return path,result
 end

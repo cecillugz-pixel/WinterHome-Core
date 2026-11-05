@@ -16,6 +16,14 @@ f=fixture({pool:value(120,80,30),mirror:value(120,90,30)});r=api.build(f.files);
 f=fixture({pool:value(30,0,10)});r=api.build(f.files);assert.equal(r.entries[0].pool.available,0);assert.equal(r.changes[0].after.total,30);
 f=fixture({names:['alpha','beta','gamma'],pool:value(10,10,10),donations:{alpha:day,beta:day-1,gamma:day-1}});f.latest.ledgers['contribution_guild_1_'+id].characters[api.legacyKey('alpha').slice(7)].requests['donation_guild_1_'+id+'_'+day]={signature:'previous approved transfer'};r=api.build(f.files);assert.equal(r.entries.length,0);assert.equal(r.review[0].remaining.available,10);
 f=fixture();delete f.files['contributions-'+t+'-g1-p1.json'];assert.throws(()=>api.build(f.files),/缺少/);
+// Two current authentication IDs can reference the same historical storage.
+// Neither one's login may make the shared evidence look like a sole-role pool.
+f=fixture({names:['alpha','beta'],pool:value(180,150,30),donations:{alpha:day-1,beta:day-1}});
+for(const [name,part]of Object.entries(f.files)){
+ if(name.endsWith('-index.json'))part.identities.beta='76561198000000022';
+ else part.characterIndex={users:{alpha:{username:'alpha',key:'contribution_guild_1_'+id,legacyId:id},beta:{username:'beta',key:'contribution_guild_1_'+id,legacyId:id}}};
+}
+r=api.build(f.files);assert.equal(r.entries.length,0);assert.equal(r.review[0].remaining.available,150);
 assert.equal(api.legacyKey('中文'), 'legacy_4e2d6587');
 console.log('PASS offline planner: full-pool conservation, distinct roles, guarded independent sources, ambiguity retained, canonical mirror balance, spending retained, donation proof replay guard, missing-part rejection, UTF-16 role encoding, immutable inputs');
 module.exports={fixture};

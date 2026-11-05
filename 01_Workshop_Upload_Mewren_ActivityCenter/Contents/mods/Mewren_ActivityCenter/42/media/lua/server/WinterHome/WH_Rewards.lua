@@ -4,41 +4,66 @@ local F=require 'WinterHome/WH_Config'
 local Store=require 'WinterHome/WH_Store'
 local R={}
 WinterHomeRewards=R
-local function rollover(id,receipts)
+function R.packKey(player)
+ local user=player and player.getUsername and player:getUsername()
+ return 'packs_role_'..Store.characterKey(user)
+end
+local function rollover(key,receipts)
  if receipts.week==W.week() then return end
  receipts.pendingArchive=receipts.pendingArchive or {}
  for tier,claim in pairs(receipts.claimed or {}) do
   if claim.status=='pending' then receipts.pendingArchive[tostring(receipts.week)..':'..tier]=claim end
  end
- receipts.week=W.week();receipts.claimed={};Store.save('packs_'..id,receipts)
+ receipts.week=W.week();receipts.claimed={};Store.save(key,receipts)
+end
+function R.packState(player)
+ local user=player:getUsername();local key=R.packKey(player)
+ local receipts=Store.load(key,{week=W.week(),claimed={},username=user})
+ assert(not receipts.username or receipts.username==user,'character_pack_mismatch')
+ if not receipts.characterSchema then
+  local guild=MewrenGuildServer
+  local ref=guild and guild.characterReference and guild.characterReference(player)
+  if ref and ref.legacyId then
+   local old=Store.load('packs_'..ref.legacyId,{})
+   if old.username==user then
+    receipts.week=old.week or W.week();receipts.claimed=require('MewrenActivity/Tasks/MAT_Core').copy(old.claimed or {})
+    receipts.pendingArchive=require('MewrenActivity/Tasks/MAT_Core').copy(old.pendingArchive or {})
+   elseif old.week==W.week() and next(old.claimed or {}) then
+    -- Unowned historical item receipts are retained for manual attribution;
+    -- they are neither authentication nor an 'already claimed by every alt'.
+    receipts.legacyReview={week=old.week,key='packs_'..ref.legacyId,claimed=require('MewrenActivity/Tasks/MAT_Core').copy(old.claimed)}
+   end
+  end
+  receipts.characterSchema=2;receipts.username=user;Store.save(key,receipts)
+ end
+ rollover(key,receipts)
+ return receipts,key,user
 end
 function R.packs(player)
  local guild=MewrenGuildServer
  if type(guild)~='table' or type(guild.weeklyActivity)~='function' then return {},'guild_unavailable' end
  local cfg=F.reload();local activity=guild.weeklyActivity(player)
- local id=W.bind(player);local receipts=id and Store.load('packs_'..id,{week=W.week(),claimed={}})
- if receipts then rollover(id,receipts) end
+ local receipts=R.packState(player)
  local rows={}
- for i,p in ipairs(cfg.packs) do rows[i]={threshold=p.threshold,unlocked=activity>=p.threshold,claimed=receipts and receipts.claimed[tostring(i)]~=nil,status=receipts and receipts.claimed[tostring(i)] and receipts.claimed[tostring(i)].status,configured=#p.items>0,items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)} end
+ for i,p in ipairs(cfg.packs) do rows[i]={threshold=p.threshold,unlocked=activity>=p.threshold and not (receipts.legacyReview and receipts.legacyReview.week==W.week() and receipts.legacyReview.claimed[tostring(i)]),claimed=receipts and receipts.claimed[tostring(i)]~=nil,status=receipts and receipts.claimed[tostring(i)] and receipts.claimed[tostring(i)].status,configured=#p.items>0,items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)} end
  return rows
 end
 function R.claimPack(player,tier)
  if type(MewrenGuildServer)~='table' or type(MewrenGuildServer.weeklyActivity)~='function' then return false,'guild_unavailable' end
  if type(tier)~='number' or tier%1~=0 or tier<1 or tier>3 then return false,'invalid_tier' end
- local id=W.bind(player);if not id then return false,'identity_pending' end
  if not MewrenGuild or not MewrenGuild.playerFaction(player) then return false,'no_guild' end
  local p=F.reload().packs[tier]
  if not p or #p.items==0 then return false,'reward_unconfigured' end
  if MewrenGuildServer.weeklyActivity(player)<p.threshold then return false,'tier_locked' end
- local receipts=Store.load('packs_'..id,{week=W.week(),claimed={}})
- rollover(id,receipts)
+ local receipts,receiptKey=R.packState(player)
  local key=tostring(tier)
+ if receipts.legacyReview and receipts.legacyReview.week==W.week() and receipts.legacyReview.claimed[key] then return false,'review_required' end
  if receipts.claimed[key] then return false,receipts.claimed[key].status=='done' and 'already_claimed' or 'review_required' end
  -- Validate entire bundle before starting. Uncertain partial grants stay locked.
  for _,item in ipairs(p.items) do if not getScriptManager():FindItem(item.type) then return false,'missing_item' end end
  local inv=player:getInventory();if not inv then return false,'inventory_unavailable' end
  receipts.claimed[key]={status='pending',items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)}
- Store.save('packs_'..id,receipts)
+ Store.save(receiptKey,receipts)
  for _,item in ipairs(p.items) do
   for i=1,item.count do
    local object=inv:AddItem(item.type)
@@ -47,14 +72,16 @@ function R.claimPack(player,tier)
    elseif isServer() and sendAddItemToContainer then sendAddItemToContainer(inv,object) end
   end
  end
- receipts.claimed[key].status='done';Store.save('packs_'..id,receipts);return true
+ receipts.claimed[key].status='done';Store.save(receiptKey,receipts);return true
 end
 local T=require 'MewrenActivity/MAC_Transport'
 local function reply(player,ok,code,results,request)
  local safe,payload=pcall(function()
   local packs,unavailable
-  if request==nil or request=='status' or request=='pack' then packs,unavailable=R.packs(player) end
-  return {ok=ok and not unavailable,code=unavailable or code,honor=W.honor(player),packs=packs,serverTime=getTimestamp(),results=results,request=request}
+  if request==nil or request=='status' or request=='guildStatus' or request=='pack' then packs,unavailable=R.packs(player) end
+  local honor
+  if request~='guildStatus' and request~='pack' then honor=W.honor(player) end
+  return {ok=ok and not unavailable,code=unavailable or code,honor=honor,packs=packs,serverTime=getTimestamp(),results=results,request=request}
  end)
  if not safe then payload={ok=false,code='storage_or_delivery_error',serverTime=getTimestamp(),request=request} end
  T.reply(player,'WinterHomeProgress','honor',payload)
@@ -82,7 +109,7 @@ local rates=setmetatable({},{__mode='k'})
 local function command(module,cmd,player,args)
  if module~='WinterHomeProgress' or not player then return end
  local at=getTimestampMs();rates[player]=rates[player] or {}
- local bucket=(cmd=='status' or cmd=='displays') and cmd or 'action'
+ local bucket=(cmd=='status' or cmd=='guildStatus' or cmd=='displays') and cmd or 'action'
  if rates[player][bucket] and at-rates[player][bucket]<250 then return end;rates[player][bucket]=at
  args=type(args)=='table' and args or {}
  local ok,success,code,results=pcall(function()
@@ -116,7 +143,7 @@ local function command(module,cmd,player,args)
    T.reply(player,'WinterHomeProgress','adminTitleRemoved',{ok=removed,code=result,username=args.username})
    return removed,result
   end
-  if cmd=='status' then return true end
+  if cmd=='status' or cmd=='guildStatus' then return true end
   if cmd=='equip' then return W.equip(player,args.key,args.category) end
   if cmd=='claimAll' then return R.claimAll(player) end
   if cmd=='pack' then return R.claimPack(player,args.tier) end

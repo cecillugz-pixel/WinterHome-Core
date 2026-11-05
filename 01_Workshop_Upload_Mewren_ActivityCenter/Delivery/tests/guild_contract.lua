@@ -61,13 +61,13 @@ local before=owner.coins
 assert(send(owner,'donate').ok);assert(owner.coins==before-100)
 st=send(owner,'sync');assert(st.state.mine.me.total==10 and st.state.mine.me.available==10 and st.state.mine.me.weekly==10 and st.state.mine.reputation==100 and st.state.weeklyActivity==100)
 assert(not send(owner,'donate').ok);assert(owner.coins==before-100)
--- New character with same account cannot donate again.
+-- Reconnected native object with the same login name retains its daily receipt.
 local replacement=setmetatable({name='owner',steam=owner.steam,coins=owner.coins},{__index=owner})
 assert(not send(replacement,'donate').ok)
 -- Reconstruction preserves receipt and contributions.
 MewrenGuildServer=nil;package.loaded['MewrenGuild/MewrenGuild_Backend']=nil;require 'MewrenGuild/MewrenGuild_Backend';S=MewrenGuildServer
 assert(not send(owner,'donate').ok);assert(send(owner,'sync').state.mine.me.total==10)
-print('PASS actual guild donation: 100 -> 10 contribution + 100 reputation, once per account/day, reboot and new character protected')
+print('PASS actual guild donation: 100 -> 10 contribution + 100 reputation, once per character/day, reboot and same-character reconnect protected')
 for i,threshold in ipairs(G.LEVEL_REPUTATION)do assert(G.level(threshold)==i and G.cap(threshold)==5+(i-1)*3 and G.bonus(threshold)==i*3);if i>1 then assert(G.level(threshold-1)==i-1)end end
 assert(G.level(999999)==10)
 assert(S.addReputation(owner,3400,'growth-test'));st=send(owner,'sync');assert(st.state.mine.level==2 and st.state.weeklyActivity==3500)
