@@ -140,7 +140,7 @@ Events.OnTick.Add(function()
  if not getSpecificPlayer(0) then return end
  local at=getTimestampMs()
  local guild=MewrenGuildClient and MewrenGuildClient.window
- if guild and guild:getIsVisible() and at-lastStatus>=3000 then lastStatus=at;H.send('status') end
+ if guild and guild:getIsVisible() and at-lastStatus>=3000 then lastStatus=at;H.send('guildStatus') end
  if at-lastDisplay>=2500 then lastDisplay=at;H.send('displays') end
 end)
 local function reset()

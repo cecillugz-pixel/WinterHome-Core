@@ -416,8 +416,10 @@ local function dailyTaskCount(player)
     end
     if type(tasks)~="table" or type(tasks.completedDailyCount)~="function" then return 0 end
     local ok,count=pcall(tasks.completedDailyCount,player)
-    if not ok or type(count)~="number" or count~=math.floor(count) or count<0 or count>2 then return 0 end
-    return count
+    if not ok or type(count)~="number" or count~=math.floor(count) or count<0 or count==math.huge then return 0 end
+    -- The task service permits three claims. This activity requires at least
+    -- two: the third claim must never undo an already satisfied condition.
+    return math.min(count,2)
 end
 local function currentCount(row,kind,cfg,player)
     local day=row.day

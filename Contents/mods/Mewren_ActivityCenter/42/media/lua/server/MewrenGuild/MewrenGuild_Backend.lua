@@ -8,7 +8,7 @@ local W=require 'WinterHome/WH_Progress'
 require 'WinterHome/WH_Rewards'
 local Store=require 'WinterHome/WH_Store'
 local Contributions=require 'MewrenGuild/MewrenGuild_Contributions'
-local function identity(player) return W.bind(player) end
+local function isAdmin(player)return player and player.getAccessLevel and tostring(player:getAccessLevel()):lower()=='admin' or false end
 local function db()
  local t=ModData.getOrCreate(G.DATA_KEY)
  t.guilds=type(t.guilds)=='table' and t.guilds or {}
@@ -143,13 +143,8 @@ local function meta(f)
  return m
 end
 local function guildInfo(f,m)
- local ids,seen,unresolved={},{},{}
- for name in pairs(G.members(f)) do
-  local id=W.accountForName(name)
-  if id and not seen[id] then ids[#ids+1]=id;seen[id]=true elseif not id then unresolved[#unresolved+1]=name end
- end
- local count=0;for _ in pairs(G.members(f)) do count=count+1 end
- return {guildName=G.factionName(f),owner=G.owner(f),memberCount=count,level=G.level(m.reputation or 0),members=ids,unresolved=unresolved}
+ local names={};for name in pairs(G.members(f))do names[#names+1]=name end;table.sort(names)
+ return {guildName=G.factionName(f),owner=G.owner(f),memberCount=#names,level=G.level(m.reputation or 0),members={},unresolved=names}
 end
 W.refreshGuilds=function(rows)
  for id,row in pairs(rows) do
@@ -215,10 +210,27 @@ local function can(f,m,user,action)
  return false
 end
 local function account(m,user)
- return Contributions.open(m,user,W.accountForName(user))
+ return Contributions.open(m,user)
 end
 local function saveContribution(m,user)
- Contributions.save(m,user,assert(W.accountForName(user),'identity_pending'))
+ Contributions.save(m,user)
+end
+local function donationAccount(m,user,id)
+ local first=tonumber(db().dailyAccounts[user]);local second=m and tonumber(m.donations[user])
+ local day=first and second and math.max(first,second) or first or second
+ local _,legacyId
+ if m then _,legacyId=Contributions.characterLedgerKey(m,user,id) end
+ return Contributions.donation(user,id,day,legacyId)
+end
+function S.donationState(player)
+ local user=G.username(player);if user=='' then return nil,nil,nil end
+ local f=G.playerFaction(player);local row,key=donationAccount(f and meta(f),user)
+ return row,key,user
+end
+function S.characterReference(player)
+ local f=G.playerFaction(player);if not f then return nil end
+ local user=G.username(player);local key,legacyId=Contributions.characterLedgerKey(meta(f),user)
+ return {username=user,key=key,legacyId=legacyId}
 end
 local function factionList()
  local out={}
@@ -267,7 +279,6 @@ end
 local function snapshot(player)
  reloadShop(false)
  local user=G.username(player)
- identity(player)
  local f=G.playerFaction(player)
  local pending=db().pendingCreates[user]
  if pending then f=nil end
@@ -312,8 +323,7 @@ local function snapshot(player)
    return a.name<b.name
   end)
   local me=account(m,user)
-  local steam=identity(player)
-  local donation=steam and Store.load('donation_'..steam,{})
+  local donation=donationAccount(m,user)
   data.weeklyActivity=W.guildActivity(m.progressId)
   local globalShop=db().shopAccounts[user]
   local availablePurchases={}
@@ -453,7 +463,6 @@ local function finishCreation(player)
  syncNative(f);reply(player,true,G.tr('IGUI_MewrenGuild_CreateSuccess'))
 end
 local function purchase(player,m,user,item)
- if not identity(player) then return false,G.tr('IGUI_MewrenGuild_IdentityPending') end
  local a=account(m,user)
  local date=G.dayKey()
  if not date then return false,G.tr("IGUI_MewrenGuild_V021_2129089e832d") end
@@ -515,29 +524,32 @@ function S.finishDonation(id,donations)
  -- A pre-R17 paid receipt has no character owner. Never guess from the
  -- currently connected alt; retain the paid receipt for reviewed recovery.
  local user=pending.username
- if not user or W.accountForName(user)~=id then return false,'character_recovery_required' end
+ if not user or donations.username~=user or donations.characterSchema~=2 or (id~=nil and id~=user) then return false,'character_recovery_required' end
  local target
  for _,candidate in pairs(db().guilds)do if candidate.progressId==pending.guild then target=candidate;break end end
  if not target then return false,'guild_not_found' end
- Contributions.creditDonation(target,user,id,pending.day,pending.week)
- S.addGuildReputation(pending.guild,100,'donation:'..id..':'..pending.day,pending.info)
- donations.day=pending.day;donations.lastUsername=user;donations.lastGuild=pending.guild;donations.pending=nil;Store.save('donation_'..id,donations)
+ Contributions.creditDonation(target,user,nil,pending.day,pending.week)
+ local token=pending.reputationToken or ('donation-role:'..Contributions.legacyKey(user)..':'..tostring(pending.day))
+ local ok,code=S.addGuildReputation(pending.guild,100,token,pending.info)
+ if not ok then return false,code end
+ donations.day=pending.day;donations.lastUsername=user;donations.lastGuild=pending.guild;donations.pending=nil;Store.save(Contributions.donationKey(user),donations)
+ target.donations=target.donations or {};target.donations[user]=donations.day;db().dailyAccounts[user]=donations.day;touch()
  return true
 end
 local ContributionRecovery=require 'MewrenGuild/MewrenGuild_ContributionRecovery'
 local function recoveryTarget(args)
  if type(args)~='table' or type(args.guild)~='string' or type(args.username)~='string' then return nil,nil,'invalid_request' end
  local f=G.factionByName(args.guild);if not f then return nil,nil,'guild_not_found' end
- local m=meta(f);local id=W.accountForName(args.username)
- if not id then return nil,nil,'identity_pending' end
- if args.steamId~=id or args.guildId~=m.progressId then return nil,nil,'recovery_identity_changed' end
- return m,id
+ local m=meta(f)
+ if not G.validText(args.username,100) then return nil,nil,'invalid_request' end
+ if args.guildId~=m.progressId then return nil,nil,'recovery_identity_changed' end
+ return m,nil
 end
 function S.exportContributionRecovery()
  return ContributionRecovery.export(db().guilds)
 end
 function S.previewContributionRecovery(actor,args)
- if not W.isTitleAdmin(actor) then return nil,'admin_required' end
+ if not isAdmin(actor) then return nil,'admin_required' end
  local m,id,err=recoveryTarget(args);if not m then return nil,err end
  return Contributions.preview(m,args.username,id)
 end
@@ -545,14 +557,15 @@ local function applyContributionRecovery(args,actor)
  local m,id,err=recoveryTarget(args);if not m then return false,err end
  local request=require('MewrenActivity/Tasks/MAT_Core').copy(args)
  request.actor=actor and actor:getUsername() or 'server-approved-file'
+ if request.mode=='transfer_character' or request.mode=='transfer_character_role' then return Contributions.transfer(m,args.username,request) end
  return Contributions.apply(m,args.username,id,request)
 end
 function S.applyContributionRecovery(actor,args)
- if not W.isTitleAdmin(actor) then return false,'admin_required' end
+ if not isAdmin(actor) then return false,'admin_required' end
  return applyContributionRecovery(args,actor)
 end
 function S.runContributionRecoveryFile(actor)
- if not W.isTitleAdmin(actor) then return false,'admin_required' end
+ if not isAdmin(actor) then return false,'admin_required' end
  -- Keep a fresh diagnostic backup before the explicitly requested operation.
  S.exportContributionRecovery()
  local path,report=ContributionRecovery.applyFile(function(entry)return applyContributionRecovery(entry,actor)end)
@@ -585,7 +598,7 @@ local function process(player,command,args)
  W.rotate()
  args=type(args)=='table' and args or {}
  if command=='recoveryExport' or command=='recoveryRun' then
-  if not W.isTitleAdmin(player) then reply(player,false,'IGUI_MewrenGuild_RecoveryAdminOnly');return end
+  if not isAdmin(player) then reply(player,false,'IGUI_MewrenGuild_RecoveryAdminOnly');return end
   if command=='recoveryRun' and args.confirmed~=true then reply(player,false,'IGUI_MewrenGuild_RecoveryConfirmRequired');return end
   local now=getTimestampMs()
   if recoveryRates[player] and now-recoveryRates[player]<5000 then reply(player,false,'IGUI_MewrenGuild_RecoveryBusy');return end
@@ -726,8 +739,8 @@ local function process(player,command,args)
   touch();reply(player,true,G.tr('IGUI_MewrenGuild_DisbandSuccess'));return
  elseif command=='donate' then
   if not G.dayKey() then reply(player,false,G.tr("IGUI_MewrenGuild_V021_0a1b4cad715a"));return end
-  local id=identity(player);if not id then reply(player,false,'identity_pending');return end
-  local donations=Store.load('donation_'..id,{})
+  local id=user
+  local donations,donationKey=donationAccount(m,user)
   if donations.pending then
    local ok,code=S.finishDonation(id,donations);reply(player,ok,code or '');return
   end
@@ -736,11 +749,12 @@ local function process(player,command,args)
   local enough,reason=creationFunds(player,cost)
   if not enough then reply(player,false,reason);return end
   account(m,user);saveContribution(m,user)
-  donations.pending={username=user,day=G.dayKey(),week=G.weekKey(),guild=m.progressId,info=guildInfo(f,m)};Store.save('donation_'..id,donations)
+  donations.pending={username=user,day=G.dayKey(),week=G.weekKey(),guild=m.progressId,info=guildInfo(f,m),reputationToken='donation-role:'..Contributions.legacyKey(user)..':'..tostring(G.dayKey())};Store.save(donationKey,donations)
   local ok,err=marketPay(player,cost)
   if not ok then reply(player,false,err);return end
-  donations.pending.paid=true;Store.save('donation_'..id,donations)
-  S.finishDonation(id,donations)
+  donations.pending.paid=true;Store.save(donationKey,donations)
+  local committed,why=S.finishDonation(id,donations)
+  if not committed then reply(player,false,why or 'review_required');return end
   m.reputation=Store.load(m.progressId,{}).reputation
   m.donations[user]=G.dayKey();db().dailyAccounts[user]=G.dayKey()
   touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_caade5499bd5")..cp..G.tr("IGUI_MewrenGuild_V021_053e6f52fad2")..rep..G.tr("IGUI_MewrenGuild_V021_d029a89e36c1"));return

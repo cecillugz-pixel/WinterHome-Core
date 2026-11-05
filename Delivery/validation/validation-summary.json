@@ -19,5 +19,7 @@
   "performance_contract_exit_code": 0,
   "contribution_recovery_contract_exit_code": 0,
   "contribution_login_contract_exit_code": 0,
+  "character_donation_contract_exit_code": 0,
+  "cross_ledger_recovery_contract_exit_code": 0,
   "passed": true
 }

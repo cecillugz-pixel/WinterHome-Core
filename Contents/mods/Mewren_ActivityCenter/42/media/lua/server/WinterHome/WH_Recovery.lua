@@ -7,11 +7,17 @@ local function admin(player)
  return player and player.getAccessLevel and tostring(player:getAccessLevel()):lower()=='admin'
 end
 local function state(player,scope)
- local id=C.identity(player);if not id then error('identity_pending') end
  if scope=='daily' then
+  local id=C.identity(player);if not id then error('identity_pending') end
   return MAT_Server and MAT_Server.pendingState(player),nil,id
  end
- local prefix=({donation='donation_',title='honor_',pack='packs_'})[scope]
+ if scope=='donation' then
+  assert(MewrenGuildServer and MewrenGuildServer.donationState,'guild_unavailable')
+  local row,key,user=MewrenGuildServer.donationState(player);assert(row and user,'character_unavailable');return row,key,user
+ end
+ if scope=='pack' then return require('WinterHome/WH_Rewards').packState(player) end
+ local id=C.identity(player);if not id then error('identity_pending') end
+ local prefix=({title='honor_'})[scope]
  assert(prefix,'invalid_scope')
  return Store.load(prefix..id,{}),prefix..id,id
 end
@@ -29,12 +35,12 @@ function R.resolve(actor,target,args)
  -- Intent is durable before mutation. Repeating the same review requires a
  -- fresh sequence; an interrupted review remains visible to the administrator.
  local audit=Store.load('recovery_audit',{entries={}})
- local record={actor=actor:getUsername(),target=id,scope=args.scope,key=args.key,reason=args.reason,decision=args.decision,seq=row.seq,at=getTimestamp(),status='intent'}
+ local record={actor=actor:getUsername(),target=id,targetUsername=target:getUsername(),scope=args.scope,key=args.key,reason=args.reason,decision=args.decision,seq=row.seq,at=getTimestamp(),status='intent'}
  audit.entries[#audit.entries+1]=record;Store.save('recovery_audit',audit)
  local ok,why
  if args.scope=='daily' then ok,why=MAT_Server.recoverPending(target,yes)
  elseif args.scope=='donation' then
-  assert(row.pending,'no_pending')
+  assert(row.pending and row.pending.username==target:getUsername(),'no_character_pending')
   if yes then row.pending.paid=true;Store.save(key,row);ok,why=MewrenGuildServer.finishDonation(id,row)
   else assert(not row.pending.paid,'payment_already_confirmed');row.pending=nil;Store.save(key,row);ok=true end
  elseif args.scope=='title' then

@@ -5,9 +5,14 @@ PASS Monday boundary, frozen settlement resumes after crash, badges neither over
 PASS manual claim, one equipped title, ownership validation, duplicate claim across reboot and Monday expiry
 PASS corrupt durable slot fails closed
 ALL PROGRESSION CONTRACTS PASSED (stubbed PZ APIs; not multiplayer acceptance)
+[MewrenActivity] MIGRATED username:taskuser -> steam:76561198000000011 for 202611/20261109
+[MewrenActivity] MIGRATED username:newcharacter -> steam:76561198000000011 for 202611/20261109
+[MewrenActivity] CLAIM activity:20261109:20 steam:76561198000000011
+PASS actual activity milestone: two task claims unlock configured water reward; third task claim and activity-service restart cannot duplicate the item
+PASS real task/activity integration: 0/1 incomplete; 2/3 complete with30 points; third claim and task-service restart never undo completion
 PASS actual daily server: shared account, seven tasks, three-claim cap, one reroll, completed preservation, reboot persistence and no non-combat reputation
-PASS actual combat claim: configured 50 coins plus configured 20 guild reputation
-PASS actual resource bundle: threshold, one claim per SteamID across characters, empty unconfigured bundle rejected
+PASS actual combat claim: configured 50 coins plus configured 20 guild reputation; new-day activity resets without yesterday task credit
+PASS actual resource bundle: threshold, one claim per native character, independent roles without identity binding, empty unconfigured bundle rejected
 PASS deferred offline member badge and title eligibility; binding/restart do not duplicate
 PASS equipped percentage damage only against zombies, endurance recovery without feedback, expiry stops effects
 PASS admin permission, confirmed delivery recovery, stale-review rejection and durable audit
@@ -20,3 +25,4 @@ PASS all three configured pack thresholds, independent weekly tier locks, partia
 PASS reported half-initialized guild: 100 repeated status requests return unavailable without Lua exceptions; reply ledger failures are protected
 PASS approved ranks 1-10 in both personal boards pay Mew Coins 200/150/100/50; guild ranks 1-3 pay Winter Coins 500/400/300 independently; repeat claims do not pay twice
 PASS live title name/color/bonus/enable changes affect existing equipped titles without changing ownership, expiry, acquisition rules or payment receipts
+PASS task loading lifecycle: missing pool reported, read-only activity allocates nothing, scheduled content recovery works, existing saved tasks survive missing external config

@@ -1,0 +1,29 @@
+[MewrenGuild] created empty shop configuration: MewrenGuild/MewrenGuildShop.txt
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS real guild repair: old160 + new13 =173, previous spending preserved, recovery/shop replay cannot duplicate, no reputation/activity regrant
+PASS unresolved/offline member list never moves or zeroes the old balance; later Steam binding seeds old money before a new donation
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS restart keeps merged balance, consumed contribution and recovery idempotency; unaffected player remains unchanged
+PASS reviewed recovery-file replay reports already_recovered without paying twice; diagnostic export is separate from active configuration
+[MewrenGuild] contribution diagnostic backup: MewrenGuild/Recovery/contributions-1793635218-index.json
+[MewrenGuild] manual recovery failed: ...tyCenter/42/media/lua/shared/MewrenActivity/MAC_JSON.lua:9: JSON character 19: expected comma or closing bracket
+[MewrenGuild] admin contribution recovery by owner: MewrenGuild/Recovery/merge-results-1793635832.json
+[MewrenGuild] admin contribution recovery by owner: MewrenGuild/Recovery/merge-results-1793635840.json
+PASS admin-only manual live recovery: file placement/startup/time never pay; non-admin/unconfirmed/partial file rejected; confirmed click adds40 without restart; repeat click cannot duplicate
+[MewrenGuild] admin diagnostic export by owner: MewrenGuild/Recovery/contributions-1793635848-index.json
+PASS admin may refresh read-only diagnostics online without any scheduled scan or money mutation
+[MewrenGuild] admin contribution recovery by owner: MewrenGuild/Recovery/merge-results-1793635859.json
+[MewrenGuild] updated contribution diagnostics for review: MewrenGuild/Recovery/contributions-1793635859-2-index.json
+PASS stale manual plan preserves current balance and exports a fresh diagnostic online
+[MewrenGuild] service initialized; native Faction + persistent ModData
+PASS same Steam different characters: independent legacy import, donation recipient, spending and restart; old shared-wallet plans rejected
+PASS first-login cannot claim an unknown pool; atomic reviewed transfer conserves money; role/pool revisions reject target changes and allow independent alt operations
+PASS real admin backend without Steam: independent existing roles, exact old-pool split, preserved new earnings/spending, conservation, replay and token conflict
+PASS target changes reject stale plan without debiting source; over-allocation is rejected
+[MewrenGuild] admin contribution recovery by audit_admin: MewrenGuild/Recovery/merge-results-1793635873.json
+[MewrenGuild] admin contribution recovery by audit_admin: MewrenGuild/Recovery/merge-results-1793635873.json
+PASS exact offline-generated native JSON executes against real Lua accounts, preserving current income/spending and total pool conservation
+PASS actual interruption before/after credit, durable debit, manual resume, intervening income, module reload and repeated replay never duplicate or lose funds
+PASS legacy same-ledger transfer remains atomic and native index is unchanged
+PASS next-week manual resume preserves total/available and does not add old weekly contribution into the new week
+PASS multiple historical accounts for one native role: route remains independent, imported old snapshot is not cloned, two current account balances accumulate once with spending retained

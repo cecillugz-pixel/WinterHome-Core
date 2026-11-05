@@ -1,7 +1,6 @@
 {
-  "delivery": "R18-admin-title-grant-and-removal",
+  "delivery": "20261105-character-accounts-auto-recovery",
   "version": "0.9.7",
-  "merged_main": "78bb63a3474fc4a126d9164ad99013825cf3c70f",
   "native_game_tested": false,
   "steam_published": false,
   "original_tabs_preserved": [
@@ -18,12 +17,21 @@
   "guild_weekly_config_generated": false,
   "optimization_base": "191624db0940090e2ba67e11eaa9b58fd9807afd",
   "recovery_requires_server_diagnostics": true,
-  "contribution_recovery_mode": "admin_manual_online",
+  "contribution_recovery_mode": "automatic_reconcile_manual_import",
   "contribution_recovery_polling": false,
   "login_migration_regression": true,
-  "guild_contribution_account": "authenticated_steam_with_independent_characters",
-  "shared_contribution_pool": "preserved_for_reviewed_allocation",
-  "character_recovery_plan_version": 2,
+  "guild_contribution_account": "native_character_username",
+  "shared_contribution_pool": "preserved_and_automatically_allocated_when_role_ownership_is_proven",
+  "character_recovery_plan_version": 4,
   "includes_admin_title_grant": true,
-  "admin_title_expiry": "current_week_end"
+  "admin_title_expiry": "current_week_end",
+  "baseline_verified_from_user_upload": true,
+  "uploaded_mod_files": 1373,
+  "uploaded_matches_repository_R18": true,
+  "uploaded_combined_sha256": "875429ec7808c7bf928fbbe9e7e2221ca7ff6a218d2d6ab110e9507e81afbeef",
+  "guild_requires_steam_authentication": false,
+  "automatic_recovery_tool": "RecoveryTool/恢复贡献.html",
+  "requires_manual_role_amounts": false,
+  "includes_daily_activity_completion_threshold_fix": true,
+  "ready_for_server_acceptance_test": true
 }
