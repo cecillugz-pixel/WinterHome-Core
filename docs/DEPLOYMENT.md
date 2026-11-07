@@ -1,4 +1,4 @@
-# 0.9.11 部署说明
+# 0.9.12 部署说明
 
 1. 下载`workshop-latest`分支ZIP，解压到干净目录。解压根目录直接包含`Contents`、`preview.png`、`workshop.txt`；不要叠加旧包留下已删除的Lua。
 2. 在游戏工坊上传器选择该根目录，沿用Workshop ID `3817841960`及Mod ID `Mewren_ActivityCenter`。完整项目中的同一目录是`01_Workshop_Upload_Mewren_ActivityCenter/`。
@@ -8,3 +8,5 @@
 6. 启动日志`Quota loaded accounts=... purchased=... restored=...`可辅助核对。用一个已购车位的普通账户验证总车位，管理员无限车位显示不能用于核对付费记录。
 
 GitHub同步、Steam工坊发布和正式服部署是不同步骤。本次只完成GitHub同步；游戏内验收尚未执行。
+
+个人面板本轮验收与接入方式见[CHARACTER_BONUSES.md](CHARACTER_BONUSES.md)及根目录个人面板加成说明.txt。

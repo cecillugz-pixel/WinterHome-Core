@@ -18,14 +18,14 @@ MOD = WORKSHOP + '/Contents/mods/Mewren_ActivityCenter'
 def validate(output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads((ROOT / 'docs/release-0.9.11-manifest.json').read_text(encoding='utf-8'))
+    version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+    manifest = json.loads((ROOT / ('docs/release-' + version + '-manifest.json')).read_text(encoding='utf-8'))
     expected = {r['path']: r['sha256'] for r in manifest['files']}
     current = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                for p in (ROOT / WORKSHOP).rglob('*') if p.is_file()}
     failures = []
     for p in sorted(expected.keys() | current.keys()):
         if expected.get(p) != current.get(p): failures.append('Release snapshot mismatch: ' + p)
-    version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
     info = (ROOT / MOD / '42/mod.info').read_text(encoding='utf-8-sig')
     workshop = (ROOT / WORKSHOP / 'workshop.txt').read_text(encoding='utf-8-sig')
     for pattern, body, label in [

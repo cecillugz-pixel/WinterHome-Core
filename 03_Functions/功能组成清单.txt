@@ -197,3 +197,5 @@ Mod ID：Mewren_ActivityCenter
 配置、存档、接口与注意事项：42/media/sandbox-options.txt（包含原VCM全部11项设置）；42/media/sound/MinidoracatPackThrow/；42/media/scripts/MinidoracatPackThrow_sounds.txt；沿用 VCM 原数据标识/命令与车主权限
 适用权限：车主与授权者；管理员入口沿用 VCM 权限规则
 加入/来源：本整合包首次加入 v0.9.8；源文件基于本次提供的 VehicleClaimManager 1.5.0.4，保留 Lu5ck、Minidoracat 与其他来源署名，Real 音效实现未改动
+
+0.9.12新增：个人面板MewrenCharacterPanel提供自研加成汇总，服务端读取公会/称号生效结果，右侧同级标题及短金线，悬停明细，不纳入原版职业、特质与技能加成。

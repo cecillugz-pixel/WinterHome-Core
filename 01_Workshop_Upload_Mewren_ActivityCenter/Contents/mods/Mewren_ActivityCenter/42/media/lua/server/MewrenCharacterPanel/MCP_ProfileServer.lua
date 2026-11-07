@@ -1,4 +1,5 @@
 if isClient and isClient() then return end
+require "MewrenCharacterPanel/MCP_BonusServer"
 local D=require "MewrenCharacterPanel/MCP_ProfileData"
 MewrenCharacterProfiles=MewrenCharacterProfiles or {}
 local S=MewrenCharacterProfiles

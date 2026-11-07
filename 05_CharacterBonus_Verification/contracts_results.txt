@@ -1,0 +1,2 @@
+PASS authoritative source aggregation; dynamic titles/new effect fields; sum/multiply/scope/flat; expiry; provider isolation; native exclusion; self-only correlated and throttled server requests
+PASS production guild adapter: actual reputation bonus, rename, pending creation and no membership

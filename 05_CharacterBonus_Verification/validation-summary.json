@@ -1,0 +1,14 @@
+{
+  "version": "0.9.12",
+  "workshop_files": 1448,
+  "lua_files": 483,
+  "lua_syntax": {
+    "state": "passed",
+    "files": 483
+  },
+  "snapshot_matches": true,
+  "failures": [],
+  "passed": true,
+  "native_game_tested": false,
+  "steam_published": false
+}

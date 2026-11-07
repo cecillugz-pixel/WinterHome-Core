@@ -63,6 +63,7 @@ function D.capture(player)
         characterName=tostring(D.call(descriptor,'getForename') or '')..' '..tostring(D.call(descriptor,'getSurname') or ''),
         honor=WinterHomeProgress and WinterHomeProgress.publicHonor(player) or nil,
         favouriteWeapon=D.favouriteWeapon(player),
+        bonuses=MewrenCharacterBonusServer and MewrenCharacterBonusServer.snapshot(player) or nil,
         female=D.call(player,"isFemale")==true,
         health=D.call(D.call(player,"getBodyDamage"),"getHealth"),endurance=endurance,
         hours=D.call(player,"getHoursSurvived"),kills=D.call(player,"getZombieKills"),

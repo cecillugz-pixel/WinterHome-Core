@@ -1,8 +1,8 @@
-# 0.9.11 验证范围
+# 0.9.12 验证范围
 
 ## 发布快照
 
-`release-0.9.11-manifest.json`记录本次完整工坊目录的逐文件SHA-256。`python tools/validate.py`核对当前目录路径集合和每个文件的原始字节，检查Mod/Workshop ID、版本、JSON/XML及JAR CRC；Lua语法检查在存在Lua5.3/5.4共享库的环境执行，缺少时明确标记跳过。
+`release-0.9.12-manifest.json`记录本次完整工坊目录的逐文件SHA-256。`python tools/validate.py`核对当前目录路径集合和每个文件的原始字节，检查Mod/Workshop ID、版本、JSON/XML及JAR CRC；Lua语法检查在存在Lua5.3/5.4共享库的环境执行，缺少时明确标记跳过。
 
 ## 车辆改动
 
@@ -15,3 +15,7 @@
 `04_UI_Verification/`内保留了本轮检查时的工作目录路径约定；直接运行这两个原始脚本需重建其模拟工作目录。仓库通用入口为`tools/validate.py`，不声称它重新运行全部游戏行为回归。
 
 正式服真实存档未提供。本次不能证明正式服全部历史数据完整，也未执行真实恢复、Steam发布或服务器部署。
+
+## 本轮个人面板加成
+
+新增483个Lua语法检查、24组窗口布局及公会/称号/扩展来源、过期、身份隔离、单机事件桥和离线资料回归。脚本及日志在05_CharacterBonus_Verification；接口见CHARACTER_BONUSES.md。

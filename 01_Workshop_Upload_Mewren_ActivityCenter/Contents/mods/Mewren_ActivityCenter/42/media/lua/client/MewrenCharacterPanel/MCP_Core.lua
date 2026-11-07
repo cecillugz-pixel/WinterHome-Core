@@ -1,7 +1,7 @@
 MewrenCharacterPanel = MewrenCharacterPanel or {}
 local MCP = MewrenCharacterPanel
 MCP.MOD_ID = "Mewren_CharacterPanel"
-MCP.VERSION = "0.8.57"
+MCP.VERSION = "0.9.12"
 MCP._warnings = MCP._warnings or {}
 
 function MCP.safe(fn, fallback)

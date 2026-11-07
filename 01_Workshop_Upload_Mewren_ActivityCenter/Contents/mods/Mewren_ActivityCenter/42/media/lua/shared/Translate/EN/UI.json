@@ -181,5 +181,20 @@
   "UI_NoticeBoardActivities_ExchangeCount": "Owned: ",
   "UI_NoticeBoardActivities_Campaign_RewardPending": "Rewards pending; participation is still tracked",
   "UI_NoticeBoardActivities_Campaign_Result_reward_pending": "Reward quantities are pending; your progress is retained.",
-  "UI_NoticeBoardActivities_Journal_Stage": "Stage %1"
+  "UI_NoticeBoardActivities_Journal_Stage": "Stage %1",
+  "UI_MCP_Bonuses": "Bonuses",
+  "UI_MCP_BonusXP": "Skill experience",
+  "UI_MCP_BonusDamage": "Attack damage",
+  "UI_MCP_BonusEndurance": "Endurance recovery",
+  "UI_MCP_BonusGuild": "Guild",
+  "UI_MCP_BonusTitle": "Title",
+  "UI_MCP_BonusUnrecorded": "No bonus snapshot for this character",
+  "UI_MCP_BonusLoading": "Syncing bonuses...",
+  "UI_MCP_BonusEmpty": "No WinterHome bonuses active",
+  "UI_MCP_BonusHint": "Hover to view bonus sources",
+  "UI_MCP_BonusOffline": "Offline profile: last recorded bonuses",
+  "UI_MCP_BonusPartial": "Some sources unavailable; refreshing later",
+  "UI_MCP_BonusXPScope": "Active skill XP only; excludes Strength and Fitness.",
+  "UI_MCP_BonusPoints": "Unit: percentage points",
+  "UI_MCP_BonusMinutes": "%1 minutes remaining"
 }

@@ -1,0 +1,3 @@
+PASS 24 production window/pane layouts across resolutions/font options; no overlap; badge space preserved; plain header and rows; existing pages preserved
+PASS client correlation/target isolation, offline snapshot labeling, hidden-window polling suppression, refresh interval and independent scrolling
+PASS single-player real server/client bridge and duplicate-load guards
