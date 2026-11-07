@@ -15,7 +15,7 @@ local W=MAC_JournalWindow
 -- Same body geometry as the task journal: 1240x710 at 100%, body from 135.
 function W:new(options)
     local core=getCore();local sw,sh=core:getScreenWidth(),core:getScreenHeight()
-    local scale=math.min(1,math.max(1,sw-24)/1240,math.max(1,sh-24)/710)
+    local scale=require("MewrenUI/ResolutionScale").fit(1240,710,sw,sh)
     local width=math.floor(1240*scale);local height=math.floor(710*scale)
     local o=ISPanel.new(self,math.floor((sw-width)/2),math.floor((sh-height)/2),width,height)
     options=options or {}

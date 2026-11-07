@@ -23,7 +23,7 @@ end
 MNC_Window=ISPanel:derive("MNC_Window")
 function MNC_Window:new()
     local core=getCore();local sw,sh=core:getScreenWidth(),core:getScreenHeight()
-    local scale=math.min(1,math.max(1,sw-24)/1240,math.max(1,sh-24)/660)
+    local scale=require("MewrenUI/ResolutionScale").fit(1240,660,sw,sh)
     local w,h=math.floor(1240*scale),math.floor(660*scale)
     local o=ISPanel.new(self,math.floor((sw-w)/2),math.floor((sh-h)/2),w,h)
     local metrics=Style.shellMetrics(scale)

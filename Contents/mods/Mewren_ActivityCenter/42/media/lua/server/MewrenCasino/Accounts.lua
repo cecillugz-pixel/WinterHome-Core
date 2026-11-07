@@ -1,6 +1,7 @@
 if isClient() then return end
 local C = require "MewrenCasino/Config"
 local E = {}; C.Accounts=E
+local ActivityIdentity = require "MewrenActivity/Tasks/MAT_Core"
 local function fresh() return {r=0,b=0} end
 function E.db()
     local key=C.usesSteamIdentity() and "MewrenCasino_V2" or "MewrenCasino_CharacterTest_V1"
@@ -30,15 +31,19 @@ function E.id(p)
         end
         return nil
     end
-    if not E.bridgeReady() then return nil end
-    local function valid(v)
-        return type(v)=="string" and v:match("^7656119%d%d%d%d%d%d%d%d%d%d$") and v or nil
+    -- This is the same authenticated Steam account key as the Activity Center.
+    -- Its identity resolver caches a stable result per player/login name.
+    if ActivityIdentity.useSteamID() and (isServer() or isClient()) then
+        local id=ActivityIdentity.identity(p)
+        if type(id)=="string" and id:match("^7656119%d%d%d%d%d%d%d%d%d%d$") then return id end
+        return nil
     end
-    -- Use the same Agent-backed lookup as Activity Center. Do not replace an
-    -- unavailable authenticated identity with a username, character or Lua number.
+    -- Rare mixed sandbox configuration, or standalone single-player: preserve
+    -- the original direct Steam lookup, never substitute a character wallet key.
+    if isServer() and not E.bridgeReady() then return nil end
     if getSteamIDFromUsername then
         local ok,id=pcall(getSteamIDFromUsername,p:getUsername())
-        if ok and valid(id) then return id end
+        if ok and type(id)=="string" and id:match("^7656119%d%d%d%d%d%d%d%d%d%d$") then return id end
     end
     return nil
 end
@@ -160,7 +165,7 @@ function E.state(p)
     for sku,g in pairs(C.Services and C.Services.Gifts or {}) do gifts[#gifts+1]={sku=sku,label=g.label,price=g.price,item=g.item} end
     table.sort(gifts,function(x,y)return x.sku<y.sku end)
     local market=C.Services and C.Services.market(p)
-    return {sid=a.sid,identityMode=C.usesSteamIdentity() and "steam" or "character",member=a.member==true,cardPrice=C.Config.cardPrice,ticketPrices=C.Config.ticketPrices,
+    return {sid=a.sid,identityMode=C.usesSteamIdentity() and "steam" or "character",member=a.member==true,cardPrice=C.Config.cardPrice,reissuePrice=C.Config.reissuePrice,ticketPrices=C.Config.ticketPrices,
         marketReady=market~=nil,marketCoins=market and market.coins or nil,gifts=gifts,nextTier=nextTier,pointsPer=C.Config.pointsPer,total=E.total(a),redeemable=a.r,reward=a.b,growth=a.growth/C.Config.pointScale,
         points=a.points/C.Config.pointScale,tier=tier.id,tierName=C.text("IGUI_MewrenCasino_Local_0051")..tier.name..C.text("IGUI_MewrenCasino_Local_0052"),
         hasCard=E.card(p)~=nil,losersNeed=tier.second,zones=C.Config.zones,servicePoints=C.Config.servicePoints}

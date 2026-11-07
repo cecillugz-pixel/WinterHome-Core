@@ -214,7 +214,7 @@ function Theme.DrawCatalogueCard(ui,hovered)
     ui:drawRect(1,1,w-2,1,hovered and .18 or .035,1,.94,.79)
 end
 local navArt={goods="goods",animals="animals",furniture="furniture",vehicles="vehicles",mew="mew",
-    traits="traits",skillRestore="skillRestore",safehouse="safehouse",
+    traits="traits",skillRestore="skillRestore",
     marketManage="goods",animalManage="animals",vehicleManage="vehicles",furnitureManage="furniture",
     accountManage="account",redeemManage="lottery",mewManage="mew",trade="trade",auction="trade",
     recycle="recycle",pending="goods",redeem="lottery",myListings="trade",myBuyOrders="trade",history="account",guide="guide"}

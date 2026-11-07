@@ -2451,7 +2451,32 @@ function YeseMarketServer.RewardZombieKill(zombie)
     end
 
     clearZombieRewardAttackerKey(zombie)
-    YeseMarketServer.RewardZombieKillForPlayer(killer)
+    -- Optional observer only. Never change the market's owner, dedup or payout.
+    -- Activity progress is independent from the random currency reward roll.
+    local feed = MewrenActivityKillFeed
+    if feed and type(feed.publish) == "function" then
+        local ok, err = pcall(feed.publish, killer, zombie)
+        if not ok then
+            print("[YeseMarket] activity kill observer failed: " .. tostring(err))
+        end
+    end
+    -- Only select the payment rule after the unmodified kill ownership and
+    -- duplicate checks above. Never award both ordinary and special payouts.
+    local payoutCategory = nil
+    if C.SPECIAL_ZOMBIE_KILL_MONEY_ENABLED == true then
+        local conditions = MAC_Conditions
+        if type(conditions) ~= "table" or type(conditions.killRewardCategory) ~= "function" then
+            local ok, loaded = pcall(require, "MewrenActivity/MAC_Conditions")
+            if ok then conditions = loaded end
+        end
+        if type(conditions) == "table" and type(conditions.killRewardCategory) == "function" then
+            local ok, category = pcall(conditions.killRewardCategory, zombie)
+            if ok and (category == "special" or category == "boss") then
+                payoutCategory = "special"
+            end
+        end
+    end
+    YeseMarketServer.RewardZombieKillForPlayer(killer, nil, payoutCategory)
 end
 
 local function notifyZombieKillReward(player, amount)
@@ -2467,7 +2492,7 @@ local function notifyZombieKillReward(player, amount)
     })
 end
 
-function YeseMarketServer.RewardZombieKillsForPlayer(player, killCount, deferState)
+function YeseMarketServer.RewardZombieKillsForPlayer(player, killCount, deferState, rewardCategory)
     if not YeseMarketServer.IsPlayerObject(player) then
         return 0
     end
@@ -2479,9 +2504,13 @@ function YeseMarketServer.RewardZombieKillsForPlayer(player, killCount, deferSta
 
     local amount = 0
     local rewardedKillCount = 0
+    local special = rewardCategory == "special" and C.SPECIAL_ZOMBIE_KILL_MONEY_ENABLED == true
+    local chance = special and C.SPECIAL_ZOMBIE_KILL_MONEY_CHANCE or C.ZOMBIE_KILL_MONEY_CHANCE
+    local minimum = special and C.SPECIAL_ZOMBIE_KILL_MONEY_MIN or C.ZOMBIE_KILL_MONEY_MIN
+    local maximum = special and C.SPECIAL_ZOMBIE_KILL_MONEY_MAX or C.ZOMBIE_KILL_MONEY_MAX
     for index = 1, killCount do
-        if percentRoll(C.ZOMBIE_KILL_MONEY_CHANCE) then
-            amount = amount + randomInt(C.ZOMBIE_KILL_MONEY_MIN, C.ZOMBIE_KILL_MONEY_MAX)
+        if percentRoll(chance) then
+            amount = amount + randomInt(minimum, maximum)
             rewardedKillCount = rewardedKillCount + 1
         end
     end
@@ -2499,8 +2528,8 @@ function YeseMarketServer.RewardZombieKillsForPlayer(player, killCount, deferSta
     return amount
 end
 
-function YeseMarketServer.RewardZombieKillForPlayer(player, deferState)
-    return YeseMarketServer.RewardZombieKillsForPlayer(player, 1, deferState)
+function YeseMarketServer.RewardZombieKillForPlayer(player, deferState, rewardCategory)
+    return YeseMarketServer.RewardZombieKillsForPlayer(player, 1, deferState, rewardCategory)
 end
 
 if Events and Events.OnTick then

@@ -55,8 +55,7 @@ function V.find(p,id) return p:getInventory():getItemWithIDRecursiv(tonumber(id)
 function V.market(p)
     local S=YeseMarketServer
     if not S or type(S.PlayerData)~="function" or type(S.PlayerKey)~="function"
-        or type(S.Transmit)~="function" or type(S.SendPlayerStateByPlayerKey)~="function"
-        or type(S.RecordPlayerFlowByKey)~="function" then
+        or type(S.Transmit)~="function" then
         return nil,C.text("IGUI_MewrenCasino_Local_0055")
     end
     local ok,bucket,key=pcall(function()return S.PlayerData(p),S.PlayerKey(p)end)
@@ -71,8 +70,13 @@ end
 function V.exchange(p,n,direction,ref)
     if not E.integer(n,1,C.Config.maxTransaction) then return false,C.text("IGUI_MewrenCasino_Local_0056") end
     local a=E.account(p);local m,key=V.market(p);if not m then return false,key end
-    if a.exchangeConflict then V.reconcile(p) end
-    if a.exchangeConflict then return false,C.text("IGUI_MewrenCasino_Local_0057") end
+    -- Both characters share a Steam casino ledger but have different market wallets.
+    -- Never replay a completed exchange against the other character wallet.
+    if a.exchangeJournal and a.exchangeJournal[ref] then
+        return true,C.text("IGUI_MewrenCasino_Local_0059")
+    end
+    -- Historical mismatch is retained in the journal for later examination.
+    -- It does not prohibit an independent, new transfer between valid current wallets.
     if direction~="in" and direction~="out" then return false,C.text("IGUI_MewrenCasino_Local_0058") end
     m.mcCasinoTransfers=m.mcCasinoTransfers or {}
     if m.mcCasinoTransfers[ref] then return true,C.text("IGUI_MewrenCasino_Local_0059") end
@@ -80,8 +84,6 @@ function V.exchange(p,n,direction,ref)
     if direction=="out" and a.r<n then return false,C.text("IGUI_MewrenCasino_Local_0061") end
     local delta=direction=="in" and n or -n
     if E.total(a)+delta>C.Config.maxBalance or m.coins-delta>C.Config.maxBalance then return false,C.text("IGUI_MewrenCasino_Local_0062") end
-    m.mcCasinoTransfers=m.mcCasinoTransfers or {}
-    if m.mcCasinoTransfers[ref] then return true,C.text("IGUI_MewrenCasino_Local_0059") end
     local row={sid=a.sid,marketKey=key,delta=delta,beforeMarket=m.coins,afterMarket=m.coins-delta,beforeCasino=a.r,afterCasino=a.r+delta,ref=ref}
     a.exchangeJournal=a.exchangeJournal or {};a.exchangeJournal[ref]=row
     m.coins=row.afterMarket;a.r=row.afterCasino
@@ -89,12 +91,16 @@ function V.exchange(p,n,direction,ref)
     E.log(a,"exchange",delta,0,ref)
     -- Casino escrow is authoritative here; market balance and client view are updated together.
     local okRecord,errRecord=pcall(function()
-        YeseMarketServer.RecordPlayerFlowByKey(key,direction=="in" and "out" or "in","casino_exchange","",1,n,{label=getText("IGUI_MewrenCasino_Local_0063"),peer=ref})
+        if type(YeseMarketServer.RecordPlayerFlowByKey)=="function" then
+            YeseMarketServer.RecordPlayerFlowByKey(key,direction=="in" and "out" or "in","casino_exchange","",1,n,{label=getText("IGUI_MewrenCasino_Local_0063"),peer=ref})
+        end
     end)
     if not okRecord then print("[MewrenCasino] market flow record failed: "..tostring(errRecord)) end
     local okSync,errSync=pcall(function()
         YeseMarketServer.Transmit(key)
-        YeseMarketServer.SendPlayerStateByPlayerKey(key)
+        if type(YeseMarketServer.SendPlayerStateByPlayerKey)=="function" then
+            YeseMarketServer.SendPlayerStateByPlayerKey(key)
+        end
     end)
     if not okSync then print("[MewrenCasino] market sync error: "..tostring(errSync)) end
     Quest.record(p,"CASINO_EXCHANGE_SETTLED",{direction=direction,value=n},n,ref)
@@ -119,12 +125,10 @@ function V.card(p,bindId,reissue)
     end
     if reissue and not a.member then return false,C.text("IGUI_MewrenCasino_Local_0067") end
     if not reissue and a.member then return false,C.text("IGUI_MewrenCasino_Local_0118") end
-    local m,key
-    if not reissue then
-        m,key=V.market(p)
-        if not m then return false,key end
-        if m.coins<C.Config.cardPrice then return false,C.text("IGUI_MewrenCasino_Local_0060") end
-    end
+    local m,key=V.market(p)
+    if not m then return false,key end
+    local price=reissue and C.Config.reissuePrice or C.Config.cardPrice
+    if m.coins<price then return false,C.text("IGUI_MewrenCasino_Local_0060") end
     local serial=E.uid("card")
     -- Production purchases are bound on issue; old blank cards can still be bound separately.
     local item=V.give(p,"KnoxGamble.RewardsCard",function(md)
@@ -132,18 +136,21 @@ function V.card(p,bindId,reissue)
     end)
     if not item then return false,C.text("IGUI_MewrenCasino_Local_0068") end
     E.db().cards=E.db().cards or {};E.db().cards[serial]=a.sid;a.member=true
-    if not reissue then
-        m.coins=m.coins-C.Config.cardPrice
-        local okRecord,errRecord=pcall(function()
-            YeseMarketServer.RecordPlayerFlowByKey(key,"out","casino_card","",1,C.Config.cardPrice,{label=getText("IGUI_MewrenCasino_Local_0069")})
-        end)
-        if not okRecord then print("[MewrenCasino] card flow record failed: "..tostring(errRecord)) end
-        local okSync,errSync=pcall(function()
-            YeseMarketServer.Transmit(key)
+    m.coins=m.coins-price
+    local okRecord,errRecord=pcall(function()
+        if type(YeseMarketServer.RecordPlayerFlowByKey)=="function" then
+            YeseMarketServer.RecordPlayerFlowByKey(key,"out",reissue and "casino_card_reissue" or "casino_card","",1,price,
+                {label=getText(reissue and "IGUI_MewrenCasino_UI_043" or "IGUI_MewrenCasino_Local_0069")})
+        end
+    end)
+    if not okRecord then print("[MewrenCasino] card flow record failed: "..tostring(errRecord)) end
+    local okSync,errSync=pcall(function()
+        YeseMarketServer.Transmit(key)
+        if type(YeseMarketServer.SendPlayerStateByPlayerKey)=="function" then
             YeseMarketServer.SendPlayerStateByPlayerKey(key)
-        end)
-        if not okSync then print("[MewrenCasino] card market sync error: "..tostring(errSync)) end
-    end
+        end
+    end)
+    if not okSync then print("[MewrenCasino] card market sync error: "..tostring(errSync)) end
     V.sync(p,item)
     return true,reissue and C.text("IGUI_MewrenCasino_Local_0070") or C.text("IGUI_MewrenCasino_Local_0119")
 end
@@ -290,32 +297,48 @@ function V.handshake(p)
         for _,kind in ipairs(a.pendingTickets) do if not V.issue(p,kind) then waiting[#waiting+1]=kind end end
         a.pendingTickets=#waiting>0 and waiting or nil
     end
-    a.serviceNonce=a.serviceNonce or E.uid("service");E.push(p)
-    C.emit(p,"Mewren_Casino","ServiceToken",{nonce=a.serviceNonce})
+    E.push(p)
 end
 function V.call(p,cmd,args)
     local a=E.account(p);if not a then return false,C.text("IGUI_MewrenCasino_Local_0085") end
     args=args or {}
     if cmd=="state" then V.handshake(p);return true end
-    if cmd~="reissueCard" and cmd~="registerCard" and not V.near(p,cmd,args) then return false,C.text("IGUI_MewrenCasino_Local_0086") end
-    if args.nonce~=a.serviceNonce or not args.nonce then
-        if a.lastService and args.nonce==a.lastService.nonce and cmd==a.lastService.command then return a.lastService.ok,a.lastService.message end
+    -- Existing request correlation now doubles as a small durable receipt cache.
+    -- It is not an identity or permission gate; service access is checked below.
+    local ref=args.mcRequestId
+    if type(ref)~="string" or #ref>96 or not ref:match("^%d+%-%d+%-%d+$") then
         return false,C.text("IGUI_MewrenCasino_Local_0087")
     end
-    local ref=a.serviceNonce;a.serviceNonce=E.uid("service")
+    local fingerprint=table.concat({tostring(cmd),tostring(args.direction),tostring(args.amount),
+        tostring(args.kind),tostring(args.sku),tostring(args.itemId),tostring(args.username)},"|")
+    a.serviceReceipts=a.serviceReceipts or {}
+    a.serviceOrder=a.serviceOrder or {}
+    local prior=a.serviceReceipts[ref]
+    if prior then
+        if prior.fingerprint~=fingerprint then return false,C.text("IGUI_MewrenCasino_Local_0087") end
+        return prior.ok,prior.message
+    end
+    if cmd~="registerCard" and not V.near(p,cmd,args) then return false,C.text("IGUI_MewrenCasino_Local_0086") end
     local ok,message
     if cmd=="exchange" then ok,message=V.exchange(p,tonumber(args.amount),args.direction,ref)
     elseif cmd=="buyCard" then ok,message=V.card(p)
     elseif cmd=="bindCard" or cmd=="registerCard" then
         if args.itemId then ok,message=V.card(p,args.itemId) else ok,message=false,C.text("IGUI_MewrenCasino_Local_0065") end
-    elseif cmd=="reissueCard" then if V.admin(p) then local target=args.username and E.player(tostring(args.username)) or p;if target then ok,message=V.card(target,nil,true);E.push(target) else ok,message=false,C.text("IGUI_MewrenCasino_Local_0088") end else ok,message=false,C.text("IGUI_MewrenCasino_Local_0089") end
+    elseif cmd=="reissueCard" then ok,message=V.card(p,nil,true)
     elseif cmd=="ticket" then ok,message=V.redeemPoints(p,args.kind)
     elseif cmd=="cashTickets" then ok,message=V.cashTickets(p)
     elseif cmd=="tradeLosers" then ok,message=V.tradeLosers(p)
     elseif cmd=="gift" then ok,message=V.gift(p,args.sku)
     else ok,message=false,C.text("IGUI_MewrenCasino_Local_0090") end
-    a.lastService={nonce=ref,command=cmd,ok=ok,message=message}
-    E.push(p);C.emit(p,"Mewren_Casino","ServiceToken",{nonce=a.serviceNonce})
+    -- The receipt does not grant permission on its own; it only prevents the
+    -- same completed request from spending twice after an ACK is lost.
+    a.serviceReceipts[ref]={fingerprint=fingerprint,ok=ok,message=message}
+    a.serviceOrder[#a.serviceOrder+1]=ref
+    if #a.serviceOrder>64 then
+        local oldest=table.remove(a.serviceOrder,1)
+        a.serviceReceipts[oldest]=nil
+    end
+    E.push(p)
     return ok,message
 end
 return V

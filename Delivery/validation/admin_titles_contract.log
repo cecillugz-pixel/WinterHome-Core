@@ -1,7 +1,0 @@
-PASS strict admin role, specific-title revocation, auto unequip, untouched badges and payment receipt, idempotency
-PASS persisted removal after restart and unclaimed currency paid once without restoring revoked title
-PASS server command spoof rejection, online target honor sync and offline account administration
-PASS revoked-title guards cover equip menu, XP, damage/endurance and overhead title
-PASS configured admin grant: strict role, disabled/invalid titles rejected, weekly expiry, no auto-equip/currency/badges, duplicate idempotency and remove/re-add
-PASS grant command spoof rejection, online target sync, offline known-account grant and persistence
-PASS real client add menu, server catalog ownership flags, native confirmation, action-race guard and live admin-role recheck

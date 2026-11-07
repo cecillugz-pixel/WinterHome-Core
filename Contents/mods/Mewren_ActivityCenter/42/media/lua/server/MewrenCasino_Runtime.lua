@@ -9,7 +9,7 @@ require "MewrenCasino/QuestBridge"
 local function message(p,ok,text,command,requestId)
     C.emit(p,"Mewren_Casino","Result",{ok=ok,message=text or "",command=command,requestId=requestId})
     if command~="state" or not ok then
-        print("[MewrenCasino] command="..tostring(command).." request="..tostring(requestId).." result="..(ok and "ok" or "rejected"))
+        print("[MewrenCasino] command="..tostring(command).." request="..tostring(requestId).." result="..(ok and "ok" or "rejected")..(ok and "" or " reason="..tostring(text)))
     end
 end
 local function nearby(p,args)
@@ -41,22 +41,17 @@ function V.spawn(p,args)
     for _,obj in ipairs(spawned) do pcall(function() obj:transmitCompleteItemToClients() end) end
     return true,C.text("IGUI_MewrenCasino_Local_0095")..C.text(def.labelKey)..C.text("IGUI_MewrenCasino_Local_0096")..args.face..C.text("IGUI_MewrenCasino_Local_0097")
 end
-local last={}
 local function onCommand(module,cmd,p,args)
     if module~="Mewren_Casino" or not p then return end
     args=type(args)=="table" and args or {}
-    if not E.bridgeReady() then
-        return message(p,false,C.text("IGUI_MewrenCasino_SteamBridgeMissing"),cmd,args.mcRequestId)
+    -- One trusted identity resolution per request; no separate protocol gate,
+    -- repeated lookup, or 150ms rejection of valid transactions.
+    if not E.id(p) then
+        local errorKey=(C.usesSteamIdentity() and not E.bridgeReady())
+            and "IGUI_MewrenCasino_SteamBridgeMissing"
+            or (C.usesSteamIdentity() and "IGUI_MewrenCasino_Local_0098" or "IGUI_MewrenCasino_CharacterIdentityPending")
+        return message(p,false,C.text(errorKey),cmd,args.mcRequestId)
     end
-    if not E.id(p) then return message(p,false,C.text(C.usesSteamIdentity() and "IGUI_MewrenCasino_Local_0098" or "IGUI_MewrenCasino_CharacterIdentityPending"),cmd,args.mcRequestId) end
-    local sid=E.id(p);local now=getTimestampMs()
-    local bucket=last[sid] or {};last[sid]=bucket
-    local channel=cmd=="state" and "state" or "action"
-    if bucket[channel] and now-bucket[channel]<150 then
-        if channel=="action" then message(p,false,C.text("IGUI_MewrenCasino_CommandTooFast"),cmd,args.mcRequestId) end
-        return
-    end
-    bucket[channel]=now
     local ok,result,notice=pcall(function()
         if cmd=="state" then V.handshake(p);return true end
         if cmd=="spawn" or cmd=="zoneStart" or cmd=="zoneEnd" then

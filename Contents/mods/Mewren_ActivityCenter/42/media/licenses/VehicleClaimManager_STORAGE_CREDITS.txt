@@ -1,0 +1,3 @@
+VCM empty-vehicle storage integration (B42.21.0)
+Original vehicle snapshot, two-copy bucket storage, footprint, FX and spawn algorithms and assets: Minidoracat Pack & Throw for B42 by Minidoracat, from the user-provided mod archive (0.5.4).
+Adapted to VehicleClaimManager V1.4.1 by the present project. The capsule, animal, cargo, trade and crafting gameplay is not installed.

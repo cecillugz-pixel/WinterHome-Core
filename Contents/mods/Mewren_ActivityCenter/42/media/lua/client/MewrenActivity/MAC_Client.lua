@@ -183,7 +183,7 @@ function MAC_ActivityWindow:new()
     local sw,sh=core:getScreenWidth(),core:getScreenHeight()
     -- Only the functional canvas fits the available space. The shell retains
     -- the exact pixels of the approved 1550x935 Trading Station window.
-    local scale=math.min(1,math.max(1,sw-24)/W,math.max(1,sh-24)/710)
+    local scale=require("MewrenUI/ResolutionScale").fit(W,710,sw,sh)
     local width=math.floor(W*scale)
     local height=math.floor(710*scale)
     local o=ISPanel.new(self,math.floor((sw-width)/2),math.floor((sh-height)/2),width,height)

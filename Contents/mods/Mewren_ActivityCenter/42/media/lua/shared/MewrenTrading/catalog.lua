@@ -28,7 +28,11 @@ end
 
 function YeseMarket.GetScriptItem(fullType)
     fullType = tostring(fullType or "")
-    if fullType == "" or not ScriptManager or not ScriptManager.instance then
+    -- Service identifiers are not qualified script types. Native getSpecificItem
+    -- logs a Java exception even when the Lua caller wraps it in pcall.
+    local separator = string.find(fullType, ".", 1, true)
+    if not separator or separator == 1 or separator == #fullType
+        or not ScriptManager or not ScriptManager.instance then
         return nil
     end
 

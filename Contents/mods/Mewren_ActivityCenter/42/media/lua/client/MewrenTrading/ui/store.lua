@@ -235,7 +235,6 @@ function Store.Snapshot(player)
         managedCatalog = Store.ManagedCatalogView(),
         animalCatalog = Store.AnimalCatalogView(),
         adminAccounts = { rows = copyValue(YeseMarket.AdminAccountRows or {}) },
-        safehouse = copyValue(YeseMarket.SafehouseClientState or {}),
     }
     return snapshot
 end

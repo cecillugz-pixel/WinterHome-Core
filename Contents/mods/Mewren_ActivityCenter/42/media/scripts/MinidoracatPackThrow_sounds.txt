@@ -1,0 +1,22 @@
+module Base
+{
+    sound PackThrowPopReal
+    {
+        category = Item,
+        clip
+        {
+            file = media/sound/MinidoracatPackThrow/PackThrowPopReal.ogg,
+            distanceMax = 20,
+        }
+    }
+
+    sound PackThrowPackReal
+    {
+        category = Item,
+        clip
+        {
+            file = media/sound/MinidoracatPackThrow/PackThrowPackReal.ogg,
+            distanceMax = 20,
+        }
+    }
+}

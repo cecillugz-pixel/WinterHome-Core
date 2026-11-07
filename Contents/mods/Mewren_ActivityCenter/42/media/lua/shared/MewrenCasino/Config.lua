@@ -20,7 +20,7 @@ function C.localizeData(value)
 end
 C.Config = {
     maxTransaction = 1000000, maxBalance = 2000000000,
-    cardPrice = 100, pointsPer = 10, pointScale = 100,
+    cardPrice = 100, reissuePrice = 100, pointsPer = 10, pointScale = 100,
     tiers = {
         {id="bronze",name=C.text("IGUI_MewrenCasino_Local_0111"),at=0,second=10,days=1,spins=1},
         {id="silver",name=C.text("IGUI_MewrenCasino_Local_0112"),at=1000,second=7,days=1,spins=1},

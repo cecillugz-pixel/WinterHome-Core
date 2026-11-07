@@ -19,7 +19,6 @@ require "MewrenTrading/animal_service"
 require "MewrenTrading/furniture_service"
 require "MewrenTrading/fuel_service"
 require "MewrenTrading/extra_life_service"
-require "MewrenTrading/safehouse_service"
 require "MewrenTrading/admin_commands"
 require "MewrenTrading/mew_currency_service"
 require "MewrenTrading/mew_market_service"
@@ -163,9 +162,6 @@ local handlers = {
     [C2S.RedeemScratchWinner] = YeseMarketServer.RedeemScratchWinner,
     [C2S.RecycleScratchLosers] = YeseMarketServer.RecycleScratchLosers,
     [C2S.OpenMysteryBox] = YeseMarketServer.OpenMysteryBox,
-    [C2S.PreviewSafehousePurchase] = YeseMarketServer.PreviewSafehousePurchase,
-    [C2S.BuySafehouse] = YeseMarketServer.BuySafehouse,
-    [C2S.ExpandSafehouse] = YeseMarketServer.ExpandSafehouse,
     [C2S.CreateAuction] = YeseMarketServer.CreateAuction,
     [C2S.BidAuction] = YeseMarketServer.BidAuction,
     [C2S.CancelAuction] = YeseMarketServer.CancelAuction,
@@ -259,9 +255,6 @@ local function onServerStart()
     end
     if YeseMarket.ApplySandboxOptions then
         YeseMarket.ApplySandboxOptions()
-    end
-    if YeseMarketServer.EnforceSafehousePurchaseServerOptions then
-        YeseMarketServer.EnforceSafehousePurchaseServerOptions()
     end
     if YeseMarketServer.PreloadAuthoritativeBuckets then
         YeseMarketServer.PreloadAuthoritativeBuckets()

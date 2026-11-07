@@ -134,7 +134,7 @@ function M.open(m,user,id)
  m.contributions=m.contributions or {}
  local saved,changed=load(m,user,id);local row=rowFor(saved,user,id)
  if not row then
-  row={username=user,steamId=id,value=normalized(nil),sources={},requests={},revision=0}
+  row={username=user,value=normalized(nil),sources={},requests={},revision=0}
   local originalPool=signature(saved.value)
   local unique,first,count={},nil,0;local all=sources(m,user,id,saved)
   for _,source in ipairs(all)do
@@ -241,7 +241,7 @@ function M.apply(m,user,id,request)
   addTotal=addTotal+amount(found.value.total);addAvailable=addAvailable+amount(found.value.available)
  end
  if debit.total+addTotal==0 and debit.available+addAvailable==0 and debit.weekly==0 then return false,'empty_character_allocation' end
- local row=C.copy(existing or {username=user,steamId=id,value={},sources={},requests={}})
+ local row=C.copy(existing or {username=user,value={},sources={},requests={}})
  row.sources=row.sources or {};row.requests=row.requests or {}
  local value=normalized(row.value);local before=C.copy(value)
  value.total=value.total+debit.total+addTotal;value.available=value.available+debit.available+addAvailable;value.weekly=value.weekly+debit.weekly+addWeekly

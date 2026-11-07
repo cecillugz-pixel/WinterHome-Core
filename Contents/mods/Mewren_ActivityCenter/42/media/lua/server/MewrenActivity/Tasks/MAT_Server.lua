@@ -139,7 +139,7 @@ local function submit(player,row,task)
     if o.type~="TURN_IN_ITEM" then return "invalid_action" end
     local needed=o.target-task.progress;if needed<=0 then return "goal_ready" end
     local items=collect(player,o,needed)
-    if #items==0 then return end
+    if #items==0 then return "no_items" end
     local ok=Inventory.consume(items,function()
         local ids={};for _,pair in ipairs(items) do ids[#ids+1]=tostring(pair.item:getID()) end
         row.pending={kind="SUBMIT",task=task.definition.id,username=player:getUsername(),amount=#items,items=ids}
@@ -161,16 +161,27 @@ local function claim(player,row,task)
     local ok,before,room=pcall(function() return tonumber(market.PlayerData(player).coins),market.CoinRoom(player) end)
     if not ok or not before or type(room)~="number" then return "market_unavailable" end
     if room<amount then return "wallet_full" end
-    row.pending={kind="CLAIM",task=task.definition.id,username=player:getUsername(),before=before,amount=amount,guild=MewrenGuildServer and MewrenGuildServer.captureGuild and MewrenGuildServer.captureGuild(player)}
+    local reputation=tonumber(task.definition.rewards and task.definition.rewards.guildReputation) or 0
+    local guild=nil
+    if reputation>0 and MewrenGuild and MewrenGuild.playerFaction and MewrenGuild.playerFaction(player) then
+        if not MewrenGuildServer or not MewrenGuildServer.captureGuild or not MewrenGuildServer.addGuildReputation then
+            return "guild_unavailable"
+        end
+        guild=MewrenGuildServer.captureGuild(player)
+        if not guild or type(guild.id)~="string" or guild.id=="" then return "guild_unavailable" end
+    end
+    row.pending={kind="CLAIM",task=task.definition.id,username=player:getUsername(),before=before,amount=amount,guild=guild}
     D.save(row)
     local paid,result=pcall(market.AddCoins,player,amount)
     local readable,after=pcall(function() return tonumber(market.PlayerData(player).coins) end)
     if readable and after==before+amount then
         row.pending.paid=true;D.save(row)
-        local reputation=task.definition.rewards and task.definition.rewards.guildReputation or 0
-        if reputation>0 and MewrenGuild and MewrenGuild.playerFaction(player) then
+        if reputation>0 and row.pending.guild then
             local guild=MewrenGuildServer
-            if not guild or not guild.addReputation or not guild.addReputation(player,reputation,'task:'..row.account..':'..row.day..':'..task.definition.id) then return 'review_required' end
+            if not guild or not guild.addGuildReputation then return 'review_required' end
+            local ok,credited=pcall(guild.addGuildReputation,row.pending.guild.id,reputation,
+                'task:'..row.account..':'..row.day..':'..task.definition.id,row.pending.guild.info)
+            if not ok or credited~=true then return 'review_required' end
         end
         task.claimed=true;row.claims=row.claims+1;row.pending=nil;D.save(row)
         if market.RecordPlayerFlow then pcall(market.RecordPlayerFlow,player,"in","activity_center",task.definition.id,1,amount,{label=getText("IGUI_MewrenTasks_RewardFlowLabel")}) end
@@ -196,7 +207,9 @@ function S.recoverPending(player,delivered)
   local reputation=task.definition.rewards and task.definition.rewards.guildReputation or 0
   if reputation>0 and pending.guild then
    if not MewrenGuildServer or not MewrenGuildServer.addGuildReputation then return false,'guild_unavailable' end
-   MewrenGuildServer.addGuildReputation(pending.guild.id,reputation,'task:'..row.account..':'..row.day..':'..task.definition.id,pending.guild.info)
+   local ok,credited,reason=pcall(MewrenGuildServer.addGuildReputation,pending.guild.id,reputation,
+       'task:'..row.account..':'..row.day..':'..task.definition.id,pending.guild.info)
+   if not ok or credited~=true then return false,reason or 'guild_unavailable' end
   end
   if not task.claimed then task.claimed=true;row.claims=row.claims+1 end
  else return false,'invalid_pending' end

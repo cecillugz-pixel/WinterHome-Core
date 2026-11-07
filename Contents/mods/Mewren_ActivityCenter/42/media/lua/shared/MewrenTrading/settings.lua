@@ -168,13 +168,7 @@ YeseMarket.Const = {
     MONEY_DEPOSIT_LIMIT = 1000,
     TRANSFER_FEE_RATE = 0,
     ALLOW_TRANSFERS = false,
-    SAFEHOUSE_PURCHASE_ENABLED = false,
     TRAIT_SHOP_ENABLED = true,
-    SAFEHOUSE_TILE_PRICE = 1,
-    SAFEHOUSE_MAX_WIDTH = 60,
-    SAFEHOUSE_MAX_HEIGHT = 60,
-    SAFEHOUSE_MIN_WIDTH = 3,
-    SAFEHOUSE_MIN_HEIGHT = 3,
 
     SCRATCH_TICKET_TYPE = "Base.ScratchTicket",
     SCRATCH_WINNER_TYPE = "Base.ScratchTicket_Winner",
@@ -202,6 +196,12 @@ YeseMarket.Const = {
     ZOMBIE_KILL_MONEY_CHANCE = 15,
     ZOMBIE_KILL_MONEY_MIN = 1,
     ZOMBIE_KILL_MONEY_MAX = 3,
+    -- Opt-in special-infected payout. Disabled means byte-for-byte equivalent
+    -- ordinary/other zombie payout behavior until an admin enables it.
+    SPECIAL_ZOMBIE_KILL_MONEY_ENABLED = false,
+    SPECIAL_ZOMBIE_KILL_MONEY_CHANCE = 100,
+    SPECIAL_ZOMBIE_KILL_MONEY_MIN = 10,
+    SPECIAL_ZOMBIE_KILL_MONEY_MAX = 20,
     ZOMBIE_KILL_OVERHEAD_NOTIFY = false,
 
     TOP_STATUS_H = 52,
@@ -296,18 +296,16 @@ YeseMarket.SandboxOptionDefs = {
     { option = "MoneyDepositLimit", key = "MONEY_DEPOSIT_LIMIT", kind = "integer", default = 1000, min = 1, max = 100000 },
     { option = "TransferFeeRate", key = "TRANSFER_FEE_RATE", kind = "double", default = 0, min = 0, max = 1 },
     { option = "AllowTransfers", key = "ALLOW_TRANSFERS", kind = "boolean", default = false },
-    { option = "SafehousePurchaseEnabled", key = "SAFEHOUSE_PURCHASE_ENABLED", kind = "boolean", default = false },
     { option = "TraitShopEnabled", key = "TRAIT_SHOP_ENABLED", kind = "boolean", default = true },
     { option = "TraitRemovePrice", key = "TRAIT_REMOVE_PRICE", kind = "integer", default = 2000, min = 1, max = 10000 },
     { option = "TraitRestorePrice", key = "TRAIT_RESTORE_PRICE", kind = "integer", default = 1000, min = 1, max = 999999 },
-    { option = "SafehouseTilePrice", key = "SAFEHOUSE_TILE_PRICE", kind = "integer", default = 1, min = 1, max = 999999 },
-    { option = "SafehouseMaxWidth", key = "SAFEHOUSE_MAX_WIDTH", kind = "integer", default = 60, min = 1, max = 1000 },
-    { option = "SafehouseMaxHeight", key = "SAFEHOUSE_MAX_HEIGHT", kind = "integer", default = 60, min = 1, max = 1000 },
-    { option = "SafehouseMinWidth", key = "SAFEHOUSE_MIN_WIDTH", kind = "integer", default = 3, min = 1, max = 1000 },
-    { option = "SafehouseMinHeight", key = "SAFEHOUSE_MIN_HEIGHT", kind = "integer", default = 3, min = 1, max = 1000 },
     { option = "ZombieKillMoneyChance", key = "ZOMBIE_KILL_MONEY_CHANCE", kind = "integer", default = 15, min = 0, max = 100 },
     { option = "ZombieKillMoneyMin", key = "ZOMBIE_KILL_MONEY_MIN", kind = "integer", default = 1, min = 0, max = 1000 },
     { option = "ZombieKillMoneyMax", key = "ZOMBIE_KILL_MONEY_MAX", kind = "integer", default = 3, min = 0, max = 1000 },
+    { option = "SpecialZombieKillMoneyEnabled", key = "SPECIAL_ZOMBIE_KILL_MONEY_ENABLED", kind = "boolean", default = false },
+    { option = "SpecialZombieKillMoneyChance", key = "SPECIAL_ZOMBIE_KILL_MONEY_CHANCE", kind = "integer", default = 100, min = 0, max = 100 },
+    { option = "SpecialZombieKillMoneyMin", key = "SPECIAL_ZOMBIE_KILL_MONEY_MIN", kind = "integer", default = 10, min = 0, max = 1000 },
+    { option = "SpecialZombieKillMoneyMax", key = "SPECIAL_ZOMBIE_KILL_MONEY_MAX", kind = "integer", default = 20, min = 0, max = 1000 },
     { option = "ZombieKillOverheadNotify", key = "ZOMBIE_KILL_OVERHEAD_NOTIFY", kind = "boolean", default = false },
 
     { option = "MaxRecycleAmount", key = "MAX_RECYCLE_AMOUNT", kind = "integer", default = 100, min = 1, max = 10000 },
@@ -440,6 +438,7 @@ end
 local function normalizeSandboxConstants(C)
     C.MONEY_DEPOSIT_LIMIT = math.max(C.MONEY_PER_COIN or 1, C.MONEY_DEPOSIT_LIMIT or C.MONEY_PER_COIN or 1)
     C.ZOMBIE_KILL_MONEY_MAX = math.max(C.ZOMBIE_KILL_MONEY_MIN or 0, C.ZOMBIE_KILL_MONEY_MAX or 0)
+    C.SPECIAL_ZOMBIE_KILL_MONEY_MAX = math.max(C.SPECIAL_ZOMBIE_KILL_MONEY_MIN or 0, C.SPECIAL_ZOMBIE_KILL_MONEY_MAX or 0)
     C.GAS_PUMP_PRICE_MAX_FACTOR = math.max(C.GAS_PUMP_PRICE_MIN_FACTOR or 0, C.GAS_PUMP_PRICE_MAX_FACTOR or 0)
     C.TRAIT_ROLL_PRICE_TIER_2 = math.max(C.TRAIT_ROLL_PRICE_TIER_1 or 1, C.TRAIT_ROLL_PRICE_TIER_2 or 1)
     C.TRAIT_ROLL_PRICE_TIER_3 = math.max(C.TRAIT_ROLL_PRICE_TIER_2 or 1, C.TRAIT_ROLL_PRICE_TIER_3 or 1)
