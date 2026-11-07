@@ -142,6 +142,15 @@ local function meta(f)
  m.roles.officerEditManifesto=m.roles.officerEditManifesto==true
  return m
 end
+-- Public character-panel source; use the same native membership and reputation
+-- ledger as the actual guild XP effect. Never expose the private guild registry.
+function S.characterBonus(player)
+ local user=G.username(player)
+ if db().pendingCreates[user] then return nil end
+ local f=G.playerFaction(player);if not f then return nil end
+ local m=meta(f);if not m then return nil end
+ return {name=G.factionName(f),bonus=G.bonus(m.reputation or 0)/100}
+end
 local function guildInfo(f,m)
  local names={};for name in pairs(G.members(f))do names[#names+1]=name end;table.sort(names)
  return {guildName=G.factionName(f),owner=G.owner(f),memberCount=#names,level=G.level(m.reputation or 0),members={},unresolved=names}

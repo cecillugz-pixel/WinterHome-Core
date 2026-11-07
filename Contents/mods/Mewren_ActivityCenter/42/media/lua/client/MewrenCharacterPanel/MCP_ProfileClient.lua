@@ -14,6 +14,9 @@ local function receive(module,command,args)
             or args.requestId~=MCP.profileRequestId then return end
     if args.status=="ready" and type(args.data)=="table" and args.data.username==args.username then
         window.viewPlayer=D.preview(args.data)
+        window.bonusSnapshot=args.data.bonuses
+        window.bonusOffline=args.online~=true
+        window.bonusReceivedAt=MCP.now()
         window.profileStatus=MCP.text(args.online and "ProfileOnline" or "ProfileOffline","")
         window.profileDetail=nil
     else

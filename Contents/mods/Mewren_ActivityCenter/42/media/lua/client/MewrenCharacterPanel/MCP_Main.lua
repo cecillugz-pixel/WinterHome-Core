@@ -2,6 +2,9 @@
 -- Three pages only. No original character window replacement.
 require "ISUI/ISPanel"
 require "ISUI/ISButton"
+local BonusClient=require "MewrenCharacterPanel/MCP_BonusClient"
+local BonusPane=require "MewrenCharacterPanel/MCP_BonusPane"
+local Resolution=require "MewrenUI/ResolutionScale"
 local Honor=require "WinterHome/WH_HonorClient"
 local ProfileData=require "MewrenCharacterPanel/MCP_ProfileData"
 local Native=require "MewrenCharacterPanel/MCP_NativeUI"
@@ -14,7 +17,7 @@ local Colors = Theme.colors
 MewrenCharacterPanel = MewrenCharacterPanel or {}
 local MCP = MewrenCharacterPanel
 MCP.MOD_ID = "Mewren_CharacterPanel"
-MCP.VERSION = "0.8.57"
+MCP.VERSION = "0.9.12"
 MCP.window = MCP.window or nil
 
 local function try(fn, fallback)
@@ -113,10 +116,13 @@ function Window:createChildren()
     self.skills:initialise(); self.skills:instantiate(); self:addChild(self.skills)
     self.traits = Pages.Traits:new(18,self.bodyTop,self.width-36,self.bodyHeight)
     self.traits:initialise(); self.traits:instantiate(); self:addChild(self.traits)
-    local preferred=MCP.EquipmentPanel.preferredWidth(self.bodyHeight)
-    local leftW=math.min(preferred,self.width-52-300)
-    self.rightX=18+leftW+16
-    self.rightW=self.width-self.rightX-18
+    local u=self.width/1400
+    local leftW=math.floor(476*u)
+    local gap=math.floor(16*u)
+    local bonusW=math.floor(300*u)
+    self.rightX=18+leftW+gap
+    self.rightW=self.width-self.rightX-18-gap-bonusW
+    self.bonusX=self.rightX+self.rightW+gap
     self.equipment = MCP.EquipmentPanel:new(18,self.bodyTop,leftW,self.bodyHeight,self)
     self.equipment:initialise(); self.equipment:instantiate(); self:addChild(self.equipment)
     self.profilePane=ISPanel:new(self.rightX,self.bodyTop,self.rightW,self.bodyHeight)
@@ -124,6 +130,8 @@ function Window:createChildren()
     pane.prerender=function(p)self:renderOverview(p)end
     pane.onMouseWheel=function(p,delta)Native.hideTooltip(p);p.scrollY=math.max(0,math.min(p.maxScroll or 0,p.scrollY-delta*32));return true end
     self:addChild(pane)
+    self.bonusPane=BonusPane:new(self.bonusX,self.bodyTop,bonusW,self.bodyHeight,self)
+    self.bonusPane:initialise();self.bonusPane:instantiate();self:addChild(self.bonusPane)
     self.titleSelect=ISButton:new(0,0,100,34,'',self,function(window)
         if not window.readOnly then Honor.titleMenu(window.titleSelect) end
     end)
@@ -153,6 +161,10 @@ end
 function Window:resetTarget(readOnly,username)
     Native.hideTooltip(self.profilePane)
     if self.skills.hideTooltip then self.skills:hideTooltip() end
+    Native.hideTooltip(self.bonusPane)
+    BonusClient.invalidate()
+    self.bonusSnapshot=nil;self.bonusReceivedAt=nil;self.bonusOffline=false
+    self.bonusPane.scrollY=0
     self.readOnly=readOnly==true;self.targetName=username
     self.viewPlayer=nil;self.loadingProfile=false;self.profileStatus=nil;self.profileDetail=nil
     self.overviewCache={level=0,traits=0,profession="-"}
@@ -183,6 +195,9 @@ function Window:selectPageById(page)
     if page == "overview" then self.equipment.needsRefresh = true
     else self.equipment:deactivate() end
     self.profilePane:setVisible(page=='overview' and ready)
+    self.bonusPane:setVisible(page=='overview' and ready)
+    if page~='overview' then Native.hideTooltip(self.bonusPane) end
+    if page=='overview' and not self.readOnly then BonusClient.request() end
     self.skills:setVisible(page == "skills" and ready)
     self.traits:setVisible(page == "traits" and ready)
     for _,b in ipairs(self.tabs) do
@@ -203,6 +218,7 @@ end
 function Window:update()
     ISPanel.update(self)
     if self:getIsVisible() then
+        if self.current=="overview" and not self.readOnly then BonusClient.request() end
         self.frameCounter = self.frameCounter + 1
         if self.frameCounter >= 120 then
             self.frameCounter = 0
@@ -339,6 +355,7 @@ function Window:renderOverview(pane)
 end
 
 function Window:close()
+    Native.hideTooltip(self.bonusPane)
     Native.hideTooltip(self.profilePane)
     if self.skills.hideTooltip then self.skills:hideTooltip() end
     if self.equipment then self.equipment:deactivate() end
@@ -350,7 +367,7 @@ function MCP.open()
     if not MCP.window then
         local sw = getCore():getScreenWidth()
         local sh = getCore():getScreenHeight()
-        local width,height = math.min(1064,sw-32),math.min(884,sh-36)
+        local width,height = Resolution.window(1400,884,sw,sh,36)
         MCP.window = Window:new(math.max(10,math.floor((sw-width)/2)),math.max(10,math.floor((sh-height)/2)),width,height)
         MCP.window:initialise()
         MCP.window:instantiate()
@@ -388,6 +405,7 @@ require "MewrenCharacterPanel/MCP_HUDEntry"
 local function onResolutionChanged()
     if MCP.window then
         Native.hideTooltip(MCP.window.profilePane)
+        Native.hideTooltip(MCP.window.bonusPane)
         if MCP.window.skills.hideTooltip then MCP.window.skills:hideTooltip() end
         if MCP.window.equipment then MCP.window.equipment:dispose() end
         MCP.window:setVisible(false)
