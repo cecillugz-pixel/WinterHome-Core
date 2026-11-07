@@ -1,0 +1,7 @@
+{
+    "ContextMenu_VCM_ClaimVehicle": "认领车辆",
+    "ContextMenu_VCM_UnclaimVehicle": "释放车辆",
+    "ContextMenu_VCM_ClientUserUI": "车辆管理",
+    "ContextMenu_VCM_AdminUserUI": "车辆管理后台",
+    "ContextMenu_VCM_StoreVehicle": "收纳车辆"
+}

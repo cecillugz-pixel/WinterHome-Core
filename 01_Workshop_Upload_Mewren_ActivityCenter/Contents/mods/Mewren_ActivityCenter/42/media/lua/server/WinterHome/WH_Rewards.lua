@@ -4,6 +4,11 @@ local F=require 'WinterHome/WH_Config'
 local Store=require 'WinterHome/WH_Store'
 local R={}
 WinterHomeRewards=R
+local function hasEntries(items)
+ if type(items)~='table' then return false end
+ for _ in pairs(items) do return true end
+ return false
+end
 function R.packKey(player)
  local user=player and player.getUsername and player:getUsername()
  return 'packs_role_'..Store.characterKey(user)
@@ -28,7 +33,7 @@ function R.packState(player)
    if old.username==user then
     receipts.week=old.week or W.week();receipts.claimed=require('MewrenActivity/Tasks/MAT_Core').copy(old.claimed or {})
     receipts.pendingArchive=require('MewrenActivity/Tasks/MAT_Core').copy(old.pendingArchive or {})
-   elseif old.week==W.week() and next(old.claimed or {}) then
+   elseif old.week==W.week() and hasEntries(old.claimed) then
     -- Unowned historical item receipts are retained for manual attribution;
     -- they are neither authentication nor an 'already claimed by every alt'.
     receipts.legacyReview={week=old.week,key='packs_'..ref.legacyId,claimed=require('MewrenActivity/Tasks/MAT_Core').copy(old.claimed)}

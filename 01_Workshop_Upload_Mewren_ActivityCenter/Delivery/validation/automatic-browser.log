@@ -1,7 +1,0 @@
-PASS offline planner: full-pool conservation, distinct roles, guarded independent sources, ambiguity retained, canonical mirror balance, spending retained, donation proof replay guard, missing-part rejection, UTF-16 role encoding, immutable inputs
-PASS native recovery: no identity map, orphan pools, explicit partial/multi-role splits, separate existing accounts, guarded amounts, pending debit/credit replay
-PASS historical role snapshots: explicit independent-source confirmation, guarded source import, applied aliases never reoffered as transferable funds
-PASS numeric character login1234 remains a native role source, never classified as a Steam shared wallet
-PASS automatic recovery: role-name ledger accumulation, receipt-based multi-role pool split, old aliases deduped, current spending/weekly retained, duplicate export snapshots ignored, no amount inputs
-PASS Chromium automatic role merge: recorded per-role amounts detected and accumulated, no manual amounts/checkboxes, one-click executable file download; unowned funds retained
-PASS real Chromium rendered HTML: folder load, exact170 preview, automatic matching, native file download, no HTTP traffic

@@ -234,6 +234,7 @@ function P:initialise()
   self:button(660,446,182,36,L("ViewCard"),function(t)
    U.openMembership();t.cardDetail=K.rwWindow
   end,false,"inspect")
+  self.reissueButton=self:action(470,496,372,44,L("ReissueCard",num(C.Config.reissuePrice)),"reissueCard",nil,"reissue")
  else
   self.ticketRows={}
   for i,kind in ipairs(TICKETS) do
@@ -326,7 +327,7 @@ function P:renderMembership(s)
  self:rule(L("MemberLosers",num(s.losersNeed or tier.second)),470,306,372)
  self:text(L("CardCost",num(s.cardPrice or C.Config.cardPrice)),470,350,WHITE,self.fontM,372)
  self.buyButton:setTitle(L(s.member and "AlreadyMember" or "BuyCard"))
- self:rule(L("BindHelp"),470,498,372)
+ self:rule(L("BindHelp"),470,545,372)
 end
 function P:renderTickets(s)
  self:stat(20,272,L("Points"),num(s.points))
@@ -360,6 +361,10 @@ function P:disabledReason(b)
   if s.member then return L("AlreadyMember") end
   if not s.marketReady then return L("MarketOffline") end
   if (s.marketCoins or 0)<(s.cardPrice or C.Config.cardPrice) then return L("CoinsLow") end
+ elseif guard=="reissue" then
+  if not s.member then return L("NotMember") end
+  if not s.marketReady then return L("MarketOffline") end
+  if (s.marketCoins or 0)<(s.reissuePrice or C.Config.reissuePrice) then return L("CoinsLow") end
  elseif guard=="bind" then
   if not self.blankCardID then return L("NoBlankCard") end
  elseif guard=="inspect" then

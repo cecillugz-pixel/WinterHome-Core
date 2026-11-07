@@ -1256,11 +1256,10 @@ Events.OnGameStart.Add(ensureLoaded)
 Events.OnServerStarted.Add(ensureLoaded)
 Events.OnClientCommand.Add(onCommand)
 Events.OnTickEvenPaused.Add(onTick)
--- Shared native-entry router, while keeping all original campaign goal
--- attribution and counting code (including its independent death dedup).
-KillRouter.subscribe("campaigns_legacy",{
+-- Boss identity observation only. Campaign kills are committed exclusively
+-- through Actions.onKill from the market's confirmed-kill observer.
+KillRouter.subscribe("campaigns_special_identity",{
     onCreate=MACE_Campaign.onZombieCreate,
-    onDead=MACE_Campaign.onZombieDead,
     onHit=MACE_Campaign.onHitZombie,
     onWeaponHit=MACE_Campaign.onWeaponHit,
 })

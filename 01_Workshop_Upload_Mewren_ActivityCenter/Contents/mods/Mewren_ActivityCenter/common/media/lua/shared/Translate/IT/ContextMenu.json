@@ -1,0 +1,6 @@
+{
+    "ContextMenu_VCM_ClaimVehicle": "Reclama Veicolo",
+    "ContextMenu_VCM_UnclaimVehicle": "Abbandona Veicolo",
+    "ContextMenu_VCM_ClientUserUI": "Gestore Veicoli Reclamati",
+    "ContextMenu_VCM_AdminUserUI": "Admin gestore Veicoli"
+}

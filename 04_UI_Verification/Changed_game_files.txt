@@ -1,0 +1,11 @@
+common/media/lua/server/VCMServer.lua
+common/media/lua/server/VCMClaimExpiry.lua
+common/media/lua/server/VCMQuotaPersistence.lua
+common/media/lua/client/VCMClient.lua
+common/media/lua/shared/VCMShared.lua
+common/media/lua/client/UI/VCMUserManagerMain.lua
+common/media/lua/client/UI/VCMUserPermissionPanel.lua
+common/media/lua/client/UI/VCMAdminManagerMain.lua
+common/media/lua/client/VCM/VCM_WinterHomeSkin.lua
+42/media/sandbox-options.txt
+另更新mod.info中的版本号。

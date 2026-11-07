@@ -7,7 +7,7 @@ S.colors={
     Action=rgb(217,187,132),Success=rgb(154,202,157),Black=rgb(39,32,23),
     Danger=rgb(204,132,113),BorderSoft=rgb(116,108,91),
 }
-function S.unit(owner)return math.min(1,owner.scale or owner.width/1240)end
+function S.unit(owner)return owner.scale or owner.width/1240 end
 function S.px(value,scale)return math.max(1,math.floor(value*(scale or 1)+.5))end
 -- Geometry measured from the supplied 1591 x 910 reference window.
 function S.shellMetrics(scale)

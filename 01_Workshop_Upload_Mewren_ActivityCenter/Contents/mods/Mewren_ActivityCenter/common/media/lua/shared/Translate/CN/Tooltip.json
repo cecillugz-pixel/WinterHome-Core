@@ -1,0 +1,5 @@
+{
+    "Tooltip_VCM_Owner": "车主",
+    "Tooltip_VCM_Towed": "车辆正在牵引或被牵引时无法操作",
+    "Tooltip_VCM_ExceedLimit": "已达到车辆认领数量上限"
+}

@@ -7,8 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import zipfile
-from audit_integration import ROOT, WORKSHOP
-from validate import validate
+from validate import ROOT, WORKSHOP, validate
 
 EXCLUDED = {".git", "dist", "work", "__pycache__", ".winterhome-patch-backups"}
 
@@ -47,8 +46,11 @@ def main():
     if not validate(output / "validation"):
         raise SystemExit("Validation failed; no release ZIP was created")
     version = (ROOT / "VERSION").read_text().strip()
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip())
+    try:
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+        dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip())
+    except (OSError, subprocess.CalledProcessError):
+        commit, dirty = None, True  # A downloaded ZIP has no Git metadata.
     definitions = [
         ("WinterHome_Workshop_v" + version, ROOT / WORKSHOP),
         ("WinterHome_Integrated_v" + version, ROOT),
@@ -69,3 +71,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

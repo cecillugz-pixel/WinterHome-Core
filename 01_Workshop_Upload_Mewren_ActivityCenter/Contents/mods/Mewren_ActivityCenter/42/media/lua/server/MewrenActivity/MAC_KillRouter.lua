@@ -1,17 +1,21 @@
--- One centralized kill event source for the Activity Center.
--- Preferred: YeseMarket authoritative server kill (last hit + death + dedup).
--- Compatibility: the pre-v0.5.2 native handlers run if the market lacks our
--- explicit ActivityKillFeedEnabled capability. Never count both paths.
+-- The market is the only authoritative source of a confirmed player kill.
+-- This module does not alter market attribution, deduplication or payouts.
 if isClient and isClient() then return end
 MAC_KillRouter = MAC_KillRouter or {}
 local R = MAC_KillRouter
 if R.loaded then return R end
 R.loaded = true
+
 local lists = {create={},dead={},hit={},weaponHit={},confirmed={}}
 local slots = {create="onCreate",dead="onDead",hit="onHit",weaponHit="onWeaponHit",confirmed="onKill"}
 
+-- Derive readiness from the existing market runtime state. No extra protocol
+-- flag is needed and no code in market event registration needs changing.
 function R.marketEnabled()
-    return type(YeseMarketServer)=="table" and YeseMarketServer.ActivityKillFeedEnabled==true
+    local market=YeseMarketServer
+    return type(market)=="table" and type(market.RewardZombieKill)=="function"
+        and (market.EventsLoaded==true
+            or (YeseMarket and YeseMarket.SinglePlayerServerLoaded==true))
 end
 
 function R.subscribe(name,handlers)
@@ -38,48 +42,59 @@ local function dispatch(event,...)
         end
     end
 end
+
+-- Invoked solely AFTER the market's original RewardZombieKill() has resolved
+-- the player and passed the original zombieRewardAlreadyPaid() check.
 function R.publish(player,zombie)
-    -- Called only by the market after validating a player and deduplicating
-    -- the dead zombie, not from client commands or a random coin reward.
-    if not R.marketEnabled() or not player or not zombie then return end
+    if not player or not zombie then return false end
     dispatch("confirmed",player,zombie)
+    return true
 end
--- Optional one-line bridge for any special mod that mutates HP inside its own
--- callback. Calling this before setHealth/damage guarantees attribution is
--- latched even if death fires synchronously before later event listeners.
+
+-- Optional hit observation for special mods. It never increments kill progress.
 function R.notePlayerDamage(player,zombie)
     if not player or not zombie then return false end
     dispatch("hit",zombie,player)
     return true
 end
-MewrenActivityKillFeed={
+MewrenActivityKillFeed = {
     publish=function(player,zombie) return R.publish(player,zombie) end,
     notePlayerDamage=function(player,zombie) return R.notePlayerDamage(player,zombie) end,
 }
 
--- Creation and hit observation stay active in both modes. They never increment
--- progress; consumers use them only to latch this incarnation's owner/type
--- before a custom damage handler can synchronously kill the zombie. Only the
--- death submission switches between native fallback and confirmed market feed.
 if Events.OnZombieCreate then
-    Events.OnZombieCreate.Add(function(zombie)
-        dispatch("create",zombie)
-    end)
+    Events.OnZombieCreate.Add(function(zombie) dispatch("create",zombie) end)
 end
+-- Only older non-Boss consumers may use the standalone native fallback.
+-- Campaign/Boss no longer subscribes to this error-prone death path.
 if Events.OnZombieDead then
     Events.OnZombieDead.Add(function(zombie)
         if not R.marketEnabled() then dispatch("dead",zombie) end
     end)
-else
-    print("[MewrenActivity/KillRouter] WARNING: OnZombieDead unavailable")
 end
 if Events.OnHitZombie then
-    Events.OnHitZombie.Add(function(zombie,attacker)
-        dispatch("hit",zombie,attacker)
-    end)
+    Events.OnHitZombie.Add(function(zombie,attacker) dispatch("hit",zombie,attacker) end)
+end
+-- Some Tank skills can apply lethal damage during OnWeaponHitCharacter,
+-- before the usual market OnHitZombie hook runs. For identified Boss targets
+-- only, pass that same trusted player hit to the market's EXISTING last-hit
+-- marker. This does not change market ownership, dedup or reward code.
+local Special=require "MewrenActivity/MAC_Conditions"
+local function noteBossHitToMarket(attacker,target)
+    if not R.marketEnabled() or type(instanceof)~="function" then return end
+    if not instanceof(attacker,"IsoPlayer") or not instanceof(target,"IsoZombie") then return end
+    local kind=Special.specialType(target)
+    if not Special.isBossType(kind) then return end
+    local market=YeseMarketServer
+    if market and type(market.MarkZombieKillRewardAttacker)=="function" then
+        local ok,err=pcall(market.MarkZombieKillRewardAttacker,target,attacker)
+        if not ok then print("[MewrenActivity/KillRouter] boss hit marker failed: "..tostring(err)) end
+    end
 end
 if Events.OnWeaponHitCharacter then
     Events.OnWeaponHitCharacter.Add(function(attacker,target,...)
+        -- Keep other action observers unchanged; they only snapshot Boss type.
+        noteBossHitToMarket(attacker,target)
         dispatch("weaponHit",attacker,target,...)
     end)
 end

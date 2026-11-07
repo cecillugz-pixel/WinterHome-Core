@@ -1,0 +1,21 @@
+喵喵人的车辆认领管理
+Mewren's Vehicle Claim Manager
+
+当前开发与维护：喵喵人
+Current developer and maintainer: Mewren
+
+Based on the locally supplied Build 42 source of Another Vehicle Claim System by Lu5ck.
+
+The upstream source comments also identify code references from:
+- CarWanna
+- Vehicle Recycling
+- KI5's Mods
+
+The integrated optional salvage hook is based on the locally supplied VehicleRepairOverhaulAVCSCompatibilityPatch by Lu5ck.
+
+No explicit LICENSE or COPYING file was present in either supplied archive. This notice records authorship and source only and does not invent or replace an upstream license.
+
+Vehicle preview stage, drag rotation and viewport-fit zoom in v1.4.0 are adapted
+from the locally supplied Aegis AP archive (AegisPageVehicles.lua and
+AegisPlayerPageVehicles.lua). The native scene is embedded in VCM without an
+Aegis runtime dependency. This records the supplied source reference only.

@@ -222,13 +222,6 @@ local function buildManual(owner)
         },
     }
     blocks[#blocks + 1] = {
-        key = "Safehouse",
-        paragraphs = {
-            paragraph(owner, "Guide_Safehouse_Body"),
-            paragraph(owner, "Guide_Safehouse_Result"),
-        },
-    }
-    blocks[#blocks + 1] = {
         key = "MewMarket",
         paragraphs = {
             paragraph(owner, "Guide_MewMarket_Body"),
@@ -268,6 +261,10 @@ local function buildManual(owner)
         table.insert(blockByKey.Economy.paragraphs, 3, paragraph(owner, "Guide_Economy_KillRewardValues",
             percentageFromWhole(constants.ZOMBIE_KILL_MONEY_CHANCE),
             numberText(constants.ZOMBIE_KILL_MONEY_MIN), numberText(constants.ZOMBIE_KILL_MONEY_MAX)))
+        table.insert(blockByKey.Economy.paragraphs, 4, paragraph(owner, "Guide_Economy_SpecialKillRewardValues",
+            featureState(constants.SPECIAL_ZOMBIE_KILL_MONEY_ENABLED),
+            percentageFromWhole(constants.SPECIAL_ZOMBIE_KILL_MONEY_CHANCE),
+            numberText(constants.SPECIAL_ZOMBIE_KILL_MONEY_MIN), numberText(constants.SPECIAL_ZOMBIE_KILL_MONEY_MAX)))
         table.insert(blockByKey.Economy.paragraphs, paragraph(owner, "Guide_Economy_FuelValues",
             featureState(constants.FUEL_CHARGING_ENABLED), numberText(constants.GAS_PUMP_BASE_PRICE), numberText(constants.GAS_PUMP_PRICE_PERIOD_DAYS),
             percentageFromRate(constants.GAS_PUMP_PRICE_MIN_FACTOR),
@@ -298,9 +295,6 @@ local function buildManual(owner)
             numberText(constants.TRAIT_REMOVE_PRICE)))
         table.insert(blockByKey.SkillRestore.paragraphs, paragraph(owner, "Guide_SkillRestore_Value",
             numberText(constants.SKILL_RESTORE_COST)))
-        table.insert(blockByKey.Safehouse.paragraphs, 2, paragraph(owner, "Guide_Safehouse_Values",
-            featureState(constants.SAFEHOUSE_PURCHASE_ENABLED), numberText(constants.SAFEHOUSE_TILE_PRICE),
-            numberText(constants.SAFEHOUSE_MAX_WIDTH), numberText(constants.SAFEHOUSE_MAX_HEIGHT)))
         table.insert(blockByKey.MewMarket.paragraphs, paragraph(owner, "Guide_MewMarket_Values",
             featureState(constants.MEW_MARKET_ENABLED)))
         table.insert(blockByKey.Scratch.paragraphs, paragraph(owner, "Guide_Scratch_Values",

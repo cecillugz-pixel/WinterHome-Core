@@ -11,6 +11,7 @@ A.loaded=true
 -- Stable public services: consumers depend on these APIs, not each other's
 -- private storage or event registration details.
 A.inventory=require "MewrenActivity/MAC_ActionInventory"
+A.conditions=require "MewrenActivity/MAC_Conditions"
 A.matchesAction=B.matchesAction
 local consumers,order={},{}
 local failedOnce={}

@@ -1,0 +1,16 @@
+以下内容用于核对服务器SandboxVars中的VCM配置节；如需填写，请替换原有VCM节，勿重复添加。
+已存在的显式配置不会被新默认值强制覆盖。
+
+VCM = {
+    MaxVehicle = 1,
+    AllowBuyClaimSlots = true,
+    EnableAutodriveNavigation = true,
+    ClaimSlotPrice = 500,
+    VehicleCoordinateUpdateThrottle = 10,
+    ClaimRetentionDays = 14,
+    ClaimSlotMaxTotal = 5,
+    AllowBuySecondClaimSlots = true,
+    ClaimSlotSecondPrice = 500,
+    ClaimSlotSecondMaxTotal = 10,
+    ClaimSlotSecondCurrency = "mewCoins",
+},

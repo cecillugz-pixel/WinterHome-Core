@@ -34,7 +34,6 @@ local NAVIGATION = {
     { id = "mew", key = "NavMewMarket", section = "shop", group = "mew", icon = "nav_mew_market.png" },
     { id = "traits", key = "NavTraits", section = "shop", group = "services", icon = "nav_traits.png" },
     { id = "skillRestore", key = "NavSkillRestore", section = "shop", group = "services", icon = "nav_skill_restore.png" },
-    { id = "safehouse", key = "NavSafehouse", section = "shop", group = "services", icon = "nav_safehouse.png" },
     { id = "trade", key = "NavTrade", section = "trade", icon = "nav_trade.png" },
     { id = "auction", key = "NavAuction", section = "trade", icon = "nav_trade.png" },
     { id = "recycle", key = "NavRecycle", section = "recycle", icon = "nav_recycle.png" },

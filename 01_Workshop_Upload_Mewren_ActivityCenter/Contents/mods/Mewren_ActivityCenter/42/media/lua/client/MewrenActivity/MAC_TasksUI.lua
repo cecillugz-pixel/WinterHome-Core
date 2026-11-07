@@ -52,7 +52,7 @@ for _,name in ipairs({"px","py","contentY","sz","drawBox","drawLine","tex","font
 end
 function MAC_TasksWindow:new()
     local core=getCore();local sw,sh=core:getScreenWidth(),core:getScreenHeight()
-    local scale=math.min(1,math.max(1,sw-24)/1240,math.max(1,sh-24)/710)
+    local scale=require("MewrenUI/ResolutionScale").fit(1240,710,sw,sh)
     local width=math.floor(1240*scale);local height=math.floor(710*scale)
     local o=ISPanel.new(self,math.floor((sw-width)/2),math.floor((sh-height)/2),width,height)
     o.scale=scale;o.dx=0;o.dy=0;o.bodyOffset=(135-181)*scale

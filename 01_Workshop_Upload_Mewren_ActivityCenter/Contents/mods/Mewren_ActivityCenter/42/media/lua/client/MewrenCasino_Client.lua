@@ -1,13 +1,15 @@
 if isServer() then return end
 require "ISUI/ISPanel"
 require "ISUI/ISButton"
-require "ISUI/ISTextEntryBox"
 require "KnoxGamble_Client"
 local C=require "MewrenCasino/Config"
 local furniture=require "MewrenCasino/Furniture"
 MewrenCasinoClient=MewrenCasinoClient or {state={},gameSeq=0}
 local U=MewrenCasinoClient
 U.pendingRequests=U.pendingRequests or {};U.requestSeq=U.requestSeq or 0
+-- Request IDs are correlation/idempotency keys, NOT authentication tokens.
+-- A new client session cannot accidentally reuse the last session's sequence.
+U.serviceSession=tostring(getTimestampMs()).."-"..tostring(ZombRand(1000000000))
 local panel,hud
 local function money(n)return KnoxGamble.money(n or 0)end
 local function notify(ok,text)
@@ -19,10 +21,6 @@ end
 local function request(cmd,args)
  args=args or {}
  if cmd~="state" and U.inflight then return end
- if cmd~="state" and not U.nonce then
-  U.waitingService={command=cmd,args=args};request("state");return
- end
- args.nonce=U.nonce
  local grant=panel and panel.context
  if grant and cmd~="state" and cmd~="registerCard" then
   if not grant.valid then notify(false,getText("IGUI_MewrenCasino_UI_001"));return end
@@ -30,8 +28,9 @@ local function request(cmd,args)
    args.npcID=grant.npcID;args.npcAction=grant.actionID;args.npcTicket=grant.ticket
   end
  end
- U.requestSeq=U.requestSeq+1;args.mcRequestId=U.requestSeq
- if cmd~="state" then U.inflight=U.requestSeq;U.pendingRequests[U.requestSeq]={command=cmd,time=getTimestampMs()} end
+ U.requestSeq=U.requestSeq+1
+ args.mcRequestId=U.serviceSession.."-"..tostring(U.requestSeq)
+ if cmd~="state" then U.inflight=args.mcRequestId;U.pendingRequests[args.mcRequestId]={command=cmd,time=getTimestampMs()} end
  if isClient() then sendClientCommand(getPlayer(),"Mewren_Casino",cmd,args)
  else require "MewrenCasino_Runtime";C.LocalCommand("Mewren_Casino",cmd,getPlayer(),args) end
 end
@@ -47,15 +46,6 @@ local function blankCard()
   end
  end
  return scan(getPlayer():getInventory(),0)
-end
-local function button(win,x,y,w,text,fn)
- local b=ISButton:new(x,y,w,34,text,win,fn)
- b:initialise();b:instantiate()
- b.backgroundColor={r=.12,g=.115,b=.10,a=.94}
- b.backgroundColorMouseOver={r=.38,g=.30,b=.13,a=.98}
- b.borderColor={r=.72,g=.57,b=.28,a=.95}
- b.textColor={r=1,g=.94,b=.75,a=1}
- win:addChild(b);return b
 end
 local P=require "MewrenCasino/ServiceUI"(U,C,request,blankCard,notify)
 -- Leave the service through its existing NPC interaction grant, then ask the NPC
@@ -100,12 +90,6 @@ end
 function U.openMembership(player,item)
  require "KnoxGamble_Rewards"
  KnoxGamble.Client.openRewards(player or getPlayer(),item)
-end
-function U.openReissue()
- local win=ISPanel:new((getCore():getScreenWidth()-440)/2,(getCore():getScreenHeight()-140)/2,440,140);win.moveWithMouse=true;win:initialise()
- local entry=ISTextEntryBox:new(getPlayer():getUsername(),20,28,400,30);entry:initialise();entry:instantiate();win:addChild(entry)
- button(win,20,86,190,getText("IGUI_MewrenCasino_UI_043"),function(target)request("reissueCard",{username=entry:getText()});target:removeFromUIManager()end)
- button(win,230,86,190,getText("IGUI_MewrenCasino_UI_044"),function(target)target:removeFromUIManager()end);win:addToUIManager()
 end
 local H=ISPanel:derive("MewrenCasinoBalanceHUD")
 function H:render()
@@ -167,9 +151,6 @@ local function onServer(module,cmd,args)
   if args.error then notify(false,args.error) end
  elseif cmd=="ItemMetadata" then
   U.itemMetadata=U.itemMetadata or {};U.itemMetadata[args.itemId]={md=args.md,time=getTimestampMs()}
- elseif cmd=="ServiceToken" then
-  U.nonce=args.nonce
-  if U.waitingService then local q=U.waitingService;U.waitingService=nil;request(q.command,q.args) end
  elseif cmd=="Result" then
   if args.requestId then U.pendingRequests[args.requestId]=nil;if U.inflight==args.requestId then U.inflight=nil end end
   notify(args.ok,args.message)
@@ -198,7 +179,6 @@ local function worldMenu(num,context,objects,test)
     if localAdmin(p) then
         local opt=context:addOption(getText("IGUI_MewrenCasino_Menu_AdminTools"),nil,nil);local sub=ISContextMenu:getNew(context);context:addSubMenu(opt,sub)
         local function add(title,cmd,args) sub:addOption(title,nil,function() request(cmd,args or {}) end) end
-        sub:addOption(getText("IGUI_MewrenCasino_UI_047"),nil,U.openReissue)
         local at={x=sq:getX(),y=sq:getY(),z=sq:getZ()}
         add(getText("IGUI_MewrenCasino_Admin_SetFirstCorner"),"zoneStart",at);add(getText("IGUI_MewrenCasino_Admin_SetSecondCorner"),"zoneEnd",at)
         local kinds={};for kind in pairs(furniture) do kinds[#kinds+1]=kind end;table.sort(kinds)

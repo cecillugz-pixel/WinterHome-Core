@@ -1,0 +1,9 @@
+1280x720 | main 1039x690 button 38 close 30 | permission 784x681 row 37
+1366x768 | main 1111x738 button 41 close 32 | permission 839x724 row 40
+1600x900 | main 1310x870 button 48 close 37 | permission 960x844 row 46
+1935x888 | main 1292x858 button 47 close 37 | permission 960x844 row 46
+1920x1080 | main 1400x930 button 52 close 40 | permission 960x844 row 46
+2560x1440 | main 1400x930 button 52 close 40 | permission 960x844 row 46
+3840x2160 | main 1820x1209 button 67 close 52 | permission 1248x1089 row 59
+PASS 28 resolution/font cases; production createChildren/render, containment, pairwise overlap, header text, tick hitboxes, font-independent geometry
+Lua 5.4 syntax: 479 files passed

@@ -110,20 +110,13 @@ option YeseMarket.AllowTransfers
     translation = YeseMarket_AllowTransfers,
 }
 
-option YeseMarket.SectionSafehouse
-{
-    type = boolean,
-    default = false,
-    page = YeseMarket,
-    translation = YeseMarket_SectionSafehouse,
-}
 
 option YeseMarket.SafehousePurchaseEnabled
 {
     type = boolean,
-    default = false,
-    page = YeseMarket,
-    translation = YeseMarket_SafehousePurchaseEnabled,
+    default = true,
+    page = MewrenSafehouse,
+    translation = MewrenSafehouse_SafehousePurchaseEnabled,
 }
 
 option YeseMarket.SafehouseTilePrice
@@ -131,9 +124,9 @@ option YeseMarket.SafehouseTilePrice
     type = integer,
     min = 1,
     max = 999999,
-    default = 1,
-    page = YeseMarket,
-    translation = YeseMarket_SafehouseTilePrice,
+    default = 4,
+    page = MewrenSafehouse,
+    translation = MewrenSafehouse_SafehouseTilePrice,
 }
 
 option YeseMarket.SafehouseMaxWidth
@@ -141,9 +134,9 @@ option YeseMarket.SafehouseMaxWidth
     type = integer,
     min = 1,
     max = 1000,
-    default = 60,
-    page = YeseMarket,
-    translation = YeseMarket_SafehouseMaxWidth,
+    default = 100,
+    page = MewrenSafehouse,
+    translation = MewrenSafehouse_SafehouseMaxWidth,
 }
 
 option YeseMarket.SafehouseMaxHeight
@@ -151,9 +144,9 @@ option YeseMarket.SafehouseMaxHeight
     type = integer,
     min = 1,
     max = 1000,
-    default = 60,
-    page = YeseMarket,
-    translation = YeseMarket_SafehouseMaxHeight,
+    default = 100,
+    page = MewrenSafehouse,
+    translation = MewrenSafehouse_SafehouseMaxHeight,
 }
 
 option YeseMarket.SafehouseMinWidth
@@ -162,8 +155,8 @@ option YeseMarket.SafehouseMinWidth
     min = 1,
     max = 1000,
     default = 3,
-    page = YeseMarket,
-    translation = YeseMarket_SafehouseMinWidth,
+    page = MewrenSafehouse,
+    translation = MewrenSafehouse_SafehouseMinWidth,
 }
 
 option YeseMarket.SafehouseMinHeight
@@ -172,8 +165,8 @@ option YeseMarket.SafehouseMinHeight
     min = 1,
     max = 1000,
     default = 3,
-    page = YeseMarket,
-    translation = YeseMarket_SafehouseMinHeight,
+    page = MewrenSafehouse,
+    translation = MewrenSafehouse_SafehouseMinHeight,
 }
 
 option YeseMarket.SectionKillRewards
@@ -212,6 +205,44 @@ option YeseMarket.ZombieKillMoneyMax
     default = 3,
     page = YeseMarket,
     translation = YeseMarket_ZombieKillMoneyMax,
+}
+
+option YeseMarket.SpecialZombieKillMoneyEnabled
+{
+    type = boolean,
+    default = false,
+    page = YeseMarket,
+    translation = YeseMarket_SpecialZombieKillMoneyEnabled,
+}
+
+option YeseMarket.SpecialZombieKillMoneyChance
+{
+    type = integer,
+    min = 0,
+    max = 100,
+    default = 100,
+    page = YeseMarket,
+    translation = YeseMarket_SpecialZombieKillMoneyChance,
+}
+
+option YeseMarket.SpecialZombieKillMoneyMin
+{
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 10,
+    page = YeseMarket,
+    translation = YeseMarket_SpecialZombieKillMoneyMin,
+}
+
+option YeseMarket.SpecialZombieKillMoneyMax
+{
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 20,
+    page = YeseMarket,
+    translation = YeseMarket_SpecialZombieKillMoneyMax,
 }
 
 option YeseMarket.ZombieKillOverheadNotify
@@ -1250,4 +1281,70 @@ option MewrenCasino.PlatinumLosers
 {
  type = integer, min = 3, max = 100, default = 5,
  page = MewrenCasino, translation = MewrenCasino_PlatinumLosers,
+}
+
+option VCM.MaxVehicle
+{
+        type = integer, min = 1, max = 999, default = 1,
+        page = VCM, translation = VCM_MaxVehicle,
+}
+
+option VCM.AllowBuyClaimSlots
+{
+        type = boolean, default = true,
+        page = VCM, translation = VCM_AllowBuyClaimSlots,
+}
+
+option VCM.EnableAutodriveNavigation
+{
+        type = boolean, default = true,
+        page = VCM, translation = VCM_EnableAutodriveNavigation,
+}
+
+option VCM.ClaimSlotPrice
+{
+        type = integer, min = 1, max = 1000000, default = 500,
+        page = VCM, translation = VCM_ClaimSlotPrice,
+}
+
+option VCM.VehicleCoordinateUpdateThrottle
+{
+        type = integer, min = 1, max = 60, default = 10,
+        page = VCM, translation = VCM_VehicleCoordinateUpdateThrottle,
+}
+
+option VCM.ClaimRetentionDays
+{
+        type = integer, min = 0, max = 3650, default = 14,
+        page = VCM, translation = VCM_ClaimRetentionDays,
+}
+
+option VCM.ClaimSlotMaxTotal
+{
+        type = integer, min = 1, max = 999, default = 5,
+        page = VCM, translation = VCM_ClaimSlotMaxTotal,
+}
+
+option VCM.AllowBuySecondClaimSlots
+{
+        type = boolean, default = true,
+        page = VCM, translation = VCM_AllowBuySecondClaimSlots,
+}
+
+option VCM.ClaimSlotSecondPrice
+{
+        type = integer, min = 1, max = 1000000, default = 500,
+        page = VCM, translation = VCM_ClaimSlotSecondPrice,
+}
+
+option VCM.ClaimSlotSecondMaxTotal
+{
+        type = integer, min = 1, max = 999, default = 10,
+        page = VCM, translation = VCM_ClaimSlotSecondMaxTotal,
+}
+
+option VCM.ClaimSlotSecondCurrency
+{
+        type = string, default = mewCoins,
+        page = VCM, translation = VCM_ClaimSlotSecondCurrency,
 }

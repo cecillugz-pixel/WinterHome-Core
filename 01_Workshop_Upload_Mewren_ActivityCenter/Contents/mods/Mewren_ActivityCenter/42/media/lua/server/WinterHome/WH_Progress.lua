@@ -8,7 +8,51 @@ local samplingOnline,onlineDirty=false,false
 local function now()return getTimestamp()end
 function W.week(at)return math.floor((math.floor(((at or now())+28800)/86400)-4)/7)end
 function W.ends(week)return ((week+1)*7+4)*86400-28800 end
-local function db()return Store.load('weeks',{week=W.week(),players={},guilds={}})end
+-- Character names are the persistent game-world identities. Keep SteamID only
+-- for account-level honors and per-board reward eligibility.
+local function roleId(name)
+ if type(name)~='string' or name=='' then return nil end
+ return 'role_'..Store.characterKey(name)
+end
+function W.roleId(player)
+ return player and roleId(player:getUsername()) or nil
+end
+local function db()
+ local d=Store.load('weeks',{week=W.week(),players={},guilds={},playerSchema=2})
+ if d.playerSchema==2 then return d end
+ -- Preserve the exact pre-upgrade account-keyed snapshot before any writes.
+ -- This one-time archive is never rewritten, even on a crash/retry.
+ local archiveKey='weekly_legacy_'..tostring(d.week)
+ local archive=Store.load(archiveKey,{})
+ if archive.broken then error('weekly legacy archive unavailable') end
+ if not archive.original then
+  archive.original=C.copy(d);archive.createdAt=now()
+ end
+ -- A failed write can leave an unsaved archive in the in-memory cache. Never
+ -- migrate the active week unless the original snapshot was actually saved.
+ if (archive.seq or 0)==0 then Store.save(archiveKey,archive) end
+ local characters,assignments,unassigned={},{},{}
+ for id,record in pairs(d.players or {}) do
+  local name=type(record)=='table' and record.username
+  local character=roleId(name)
+  if type(id)=='string' and id:sub(1,5)=='role_' then character=id end
+  if character and not characters[character] then
+   local row=C.copy(record)
+   -- Preserve provenance for future manual splitting. A display name is the
+   -- best available attribution, not proof that all historical kills belong to it.
+   if character~=id then row.accountId=id end
+   characters[character]=row
+   assignments[#assignments+1]={sourceId=id,roleKey=character,username=name,kills=row.kills or 0,seconds=row.seconds or 0}
+  else
+   -- Never invent a character when the old record lacks a reliable display name.
+   unassigned[#unassigned+1]={sourceId=id,record=C.copy(record)}
+  end
+ end
+ d.players=characters;d.playerSchema=2
+ d.playerMigration={archive=archiveKey,week=d.week,at=now(),assigned=assignments,unassigned=unassigned}
+ Store.save('weeks',d)
+ return d
+end
 local function identities()return Store.load('identities',{users={}})end
 function W.bind(player)
  local id=C.identity(player);if not id then return nil end
@@ -44,7 +88,7 @@ function W.rank(records,field)
  for i,row in ipairs(rows) do if row.value~=previous then rank=i;previous=row.value end row.rank=rank end
  return rows
 end
-local function award(id,board,week,rank)
+local function award(id,board,week,rank,recipientRole)
  local h=honors(id);local key=tostring(week)..':'..board
  if h.applied[board] and h.applied[board]>=week then return end
  if board=='guild' then h.badges.guildTop3=h.badges.guildTop3+1
@@ -52,7 +96,7 @@ local function award(id,board,week,rank)
  elseif rank<=10 then h.badges.personalTop10=h.badges.personalTop10+1 end
  if rank<=10 then
   -- Reward entitlements for personal places 4-10 carry no title.
-  h.titles[key]={board=board,rank=rank,hasTitle=rank<=3,expires=W.ends(week+1),claimed=false}
+  h.titles[key]={board=board,rank=rank,hasTitle=rank<=3,expires=W.ends(week+1),claimed=false,recipientRole=recipientRole}
  end
  h.applied[board]=week
  -- Only current award entitlements are kept, never detailed historical boards.
@@ -92,10 +136,11 @@ function W.rotate()
   if W.beforeRotate then W.recovering=true;local ok,err=pcall(W.beforeRotate);W.recovering=false;if not ok then error(err) end end
   for player,session in pairs(sessions) do
    if session.alive and session.at<W.ends(d.week) and now()-session.at<=5 and not player:isDead() then
-    local id=C.identity(player);local seconds=W.ends(d.week)-session.at
-    if id and seconds>0 then
-     local row=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
-     row.seconds=row.seconds+seconds;d.players[id]=row;session.at=W.ends(d.week)
+    local character=W.roleId(player);local seconds=W.ends(d.week)-session.at
+    if character and seconds>0 then
+     local row=d.players[character] or {username=player:getUsername(),kills=0,seconds=0}
+     row.seconds=row.seconds+seconds;row.accountId=row.accountId or W.bind(player)
+     d.players[character]=row;session.at=W.ends(d.week)
     end
    end
   end
@@ -110,7 +155,14 @@ function W.rotate()
     local seen={}
     for _,id in ipairs(row.members or {}) do if not seen[id] then award(id,board,frozen.week,row.rank);seen[id]=true end end
     for _,name in ipairs(row.unresolved or {}) do offlineAward(name,frozen.week,row.rank) end
-   elseif board~='guild' and row.rank<=10 then award(row.id,board,frozen.week,row.rank) end
+   elseif board~='guild' and row.rank<=10 then
+    -- The leaderboard is character-ranked. Personal rewards retain the
+    -- existing account-wide receipt: only the best-ranked character of this
+    -- account can earn a reward in the same board/week.
+    local account=row.accountId or W.accountForName(row.username)
+    if not account and type(row.id)=='string' and row.id:sub(1,5)~='role_' then account=row.id end
+    if account then award(account,board,frozen.week,row.rank,row.username) end
+   end
   end
  end
  -- Crash during awards resumes the same frozen week; per-account markers
@@ -118,19 +170,21 @@ function W.rotate()
  d.week=week;d.players={};d.guilds={};d.frozen=nil;Store.save('weeks',d)
 end
 function W.kill(player)
- W.rotate();local id=W.bind(player);if not id then return end
+ W.rotate();local id=W.roleId(player);if not id then return end
  local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
- d.players[id]=p;p.username=player:getUsername();p.kills=p.kills+1;Store.save('weeks',d)
+ d.players[id]=p;p.username=player:getUsername();p.accountId=p.accountId or W.bind(player)
+ p.kills=p.kills+1;Store.save('weeks',d)
 end
 function W.online(player,at)
  at=at or now();W.rotate()
- local id=W.bind(player);if not id then return end
+ local id=W.roleId(player);if not id then return end
  local prior=sessions[player];sessions[player]={at=at,alive=not player:isDead(),week=W.week(at)}
  if player:isDead() or not prior or not prior.alive or at-prior.at>5 or at<prior.at then return end
  local start=math.max(prior.at,W.ends(W.week(at)-1))
  local seconds=at-start;if seconds<=0 then return end
  local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
  d.players[id]=p;p.seconds=p.seconds+seconds;p.username=player:getUsername()
+ p.accountId=p.accountId or W.bind(player)
  if samplingOnline then onlineDirty=true else Store.save('weeks',d) end
 end
 -- Batch only the synchronous online sampling pass. Kill/reward/reputation and
@@ -171,7 +225,7 @@ function W.updateGuildInfo(id,info)
 end
 function W.guildActivity(id)W.rotate();local row=db().guilds[id];return row and row.reputation or 0 end
 function W.snapshot(player)
- W.rotate();local d=db();local id=W.bind(player);local boards={}
+ W.rotate();local d=db();local id=W.roleId(player);local boards={}
  for _,spec in ipairs({{'weeklyKills','kills',d.players},{'weeklySurvival','seconds',d.players},{'weeklyGuild','reputation',d.guilds}}) do
   local rows,selfRow={},nil
   local faction=spec[1]=='weeklyGuild' and MewrenGuild and MewrenGuild.playerFaction(player)
@@ -179,6 +233,8 @@ function W.snapshot(player)
   for i,row in ipairs(W.rank(spec[3],spec[2])) do
    row.value=spec[2]=='seconds' and row.value/3600 or row.value
    row.tokens=nil;row.members=nil;row.unresolved=nil
+   -- Never expose the authenticated account key or migration provenance to clients.
+   row.accountId=nil
    if (myGuild and row.guildName==myGuild) or (spec[1]~='weeklyGuild' and row.id==id) then selfRow=row end
    if i<=20 then rows[#rows+1]=row end
   end
@@ -206,7 +262,17 @@ function W.honorForId(id)
  if key and (not h.titles[key] or h.titles[key].revoked) then h.equipped={} end
  return h
 end
-function W.honor(player)return W.honorForId(W.bind(player)) end
+function W.honor(player)
+ local h=W.honorForId(W.bind(player))
+ if not h then return nil end
+ -- The account owns badges/titles, but only the ranked character may collect
+ -- a personal currency prize into that character's existing wallet.
+ local user=player:getUsername()
+ for key,t in pairs(h.titles) do
+  if t.recipientRole and not t.claimed and t.recipientRole~=user then h.titles[key]=nil end
+ end
+ return h
+end
 function W.publicHonorForId(id)
  local h=W.honorForId(id);if not h then return nil end
  local out={badges=h.badges,equipped={},titles={}}
@@ -297,6 +363,7 @@ function W.claim(player,key,amount,currency)
  if type(key)~='string' then return false,'invalid_request' end
  local h=honors(id);local t=h.titles[key]
  if not t or t.expires<=now() then return false,'expired' end
+ if t.recipientRole and t.recipientRole~=player:getUsername() then return false,'character_only' end
  if t.claimed and not t.currencyUnconfigured then return false,'already_claimed' end
  if t.pending then return false,'review_required' end
  if amount==nil then t.claimed=true;t.currencyUnconfigured=true;Store.save('honor_'..id,h);return true,'currency_unconfigured' end

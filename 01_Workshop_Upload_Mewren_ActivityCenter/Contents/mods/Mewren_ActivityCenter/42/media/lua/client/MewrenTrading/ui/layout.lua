@@ -48,19 +48,21 @@ function Layout.MinimumWindowSize(screenW, screenH)
 end
 
 function Layout.WindowSize(screenW, screenH)
-    local w, h = screenArea(screenW, screenH)
-    local scale = math.min(Layout.WINDOW_SCALE, w/Layout.TARGET_WIDTH, h/Layout.TARGET_HEIGHT)
-    return math.floor(Layout.TARGET_WIDTH*scale), math.floor(Layout.TARGET_HEIGHT*scale)
+    -- 1612x923 is THIS window's 2K-approved size; not the task or guild size.
+    local R = require "MewrenUI/ResolutionScale"
+    return R.window(Layout.TARGET_WIDTH*Layout.WINDOW_SCALE,
+        Layout.TARGET_HEIGHT*Layout.WINDOW_SCALE,screenW,screenH)
 end
 
 function Layout.ComputeShell(width, height, showNavigation)
     local metrics = Theme.RefreshMetrics()
     width = math.max(1, math.floor(numberOr(width, Layout.TARGET_WIDTH)))
     height = math.max(1, math.floor(numberOr(height, Layout.TARGET_HEIGHT)))
-    local scale = math.min(Layout.WINDOW_SCALE,width/Layout.TARGET_WIDTH,height/Layout.TARGET_HEIGHT)
+    local scale = math.min(Layout.WINDOW_SCALE * require("MewrenUI/ResolutionScale").HighResolutionCap,
+        width/Layout.TARGET_WIDTH,height/Layout.TARGET_HEIGHT)
     local function px(v) return math.floor(v*scale+.5) end
     -- The title/header and its utility controls retain their original size.
-    local headerScale = math.min(1, scale)
+    local headerScale = scale / Layout.WINDOW_SCALE
     local function headerPx(v) return math.floor(v*headerScale+.5) end
     local compact = scale < .9
     local inset, bodyY, bottom = px(26), headerPx(135), math.max(px(21), (metrics.SmallFontHeight or 18) + 14)

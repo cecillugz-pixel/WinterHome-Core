@@ -1,17 +1,10 @@
-冬日之家综合模组 0.9.7
+冬日之家综合模组 0.9.11
 
-本目录是完整整合项目，不是 NPC 专项补丁。工坊上传目录：
-01_Workshop_Upload_Mewren_ActivityCenter
+工坊上传目录：01_Workshop_Upload_Mewren_ActivityCenter
+Mod ID：Mewren_ActivityCenter
+Workshop ID：3817841960
 
-Mod ID Mewren_ActivityCenter、Workshop ID 3817841960 不变。
-NPC 已替换为固定坐标人形展示；旧僵尸载体、保护、AI、血量同步与旧动画已退出。
-活动、任务、交易、公会、赌场、HUD、图片、声音、模型和原 SteamBridge 保留。
-
-先阅读 docs/DEPLOYMENT.md，再用完整新目录替换旧目录。不能覆盖解压后留下已删除的旧 Lua。
-仅移除 NPCGuard 专用参数，保留原 SteamBridge、身份、存档、封禁等其他组件。
-备份实际存档与外部配置，完整重启服务器和客户端。玩家只需工坊。
-
-已完成离线与打包验证；未完成目标游戏显示、实弹和长期多人验收。
-0.9.7 停止世界人物/人台实验，恢复已实际显示成功的 UI 人物模型。
-NPC 可以覆盖玩家；不再处理世界遮挡。实际大小和多人表现仍待客户端验收，详见 docs/WORLD_DISPLAY.md。
-历史 Hotfix 资料在 02_Maintainer/history/v0.8.57，不作为新版部署说明。
+解压到干净目录，使用完整上传工程，避免覆盖旧目录留下已删除的代码。
+完整改动见车辆UI修正说明.txt；部署见docs/DEPLOYMENT.md。
+沙盒默认值见02_Maintainer/VCM_沙盒配置参考.txt，实际已有配置不会被强制覆盖。
+本次只同步GitHub，未发布Steam、未部署正式服，也未完成游戏内实测。

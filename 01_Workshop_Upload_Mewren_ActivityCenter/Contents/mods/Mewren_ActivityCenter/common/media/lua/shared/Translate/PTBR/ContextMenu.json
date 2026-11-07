@@ -1,0 +1,6 @@
+{
+    "ContextMenu_VCM_ClaimVehicle": "Reivindicar Veículo",
+    "ContextMenu_VCM_UnclaimVehicle": "Liberar Veículo",
+    "ContextMenu_VCM_ClientUserUI": "Gerenciar Veículos",
+    "ContextMenu_VCM_AdminUserUI": "Gerenciar Veículos [admin]"
+}

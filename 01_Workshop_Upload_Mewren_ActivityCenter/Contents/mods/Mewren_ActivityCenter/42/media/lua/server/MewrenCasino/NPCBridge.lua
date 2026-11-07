@@ -1,7 +1,7 @@
 if isClient() then return end
 local R=require "MewrenCasino/NPCDefinitions"
 local V=require "MewrenCasino/Services"
-local permissions={buyCard="membership",bindCard="membership",exchange="chips",ticket="tickets",cashTickets="tickets",tradeLosers="tickets",gift="gifts"}
+local permissions={buyCard="membership",bindCard="membership",reissueCard="membership",exchange="chips",ticket="tickets",cashTickets="tickets",tradeLosers="tickets",gift="gifts"}
 local linked=false
 local function register()
     if linked then return end
@@ -13,10 +13,10 @@ local function register()
     -- on registered services. Preset deletion must NOT remove these entries.
     -- Preserve the original action IDs for already-saved NPC assignments.
     local serviceNames={
-        membership="IGUI_MewrenNPC_UI_023", -- 会员办理
-        chips="IGUI_MewrenNPC_UI_024",      -- 筹码兑换
-        tickets="IGUI_MewrenNPC_UI_025",    -- 彩票服务
-        gifts="IGUI_MewrenNPC_UI_026",      -- 礼品商店
+        membership="IGUI_MewrenNPC_UI_023", -- member registration
+        chips="IGUI_MewrenNPC_UI_024",      -- chip exchange
+        tickets="IGUI_MewrenNPC_UI_025",    -- ticket services
+        gifts="IGUI_MewrenNPC_UI_026",      -- gift counter
     }
     for _,section in ipairs({"membership","chips","tickets","gifts"}) do
         local sectionID=section

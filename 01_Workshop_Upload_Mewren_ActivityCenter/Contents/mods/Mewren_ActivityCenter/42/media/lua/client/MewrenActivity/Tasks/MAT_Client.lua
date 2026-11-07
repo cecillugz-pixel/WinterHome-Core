@@ -26,7 +26,7 @@ local messages={
  busy=tx("Busy"),review_required=tx("ReviewRequired"),
  quota_reached=tx("QuotaReached"),invalid_task=tx("InvalidTask"),
  invalid_action=tx("InvalidAction"),goal_ready=tx("GoalReady"),
- submitted=tx("Submitted"),already_claimed=tx("AlreadyClaimed"),
+ submitted=tx("Submitted"),no_items=tx("NoItems"),already_claimed=tx("AlreadyClaimed"),
  goal_incomplete=tx("GoalIncomplete"),market_unavailable=tx("MarketUnavailable"),
  wallet_full=tx("WalletFull"),claimed=tx("ClaimSuccess")
 }
@@ -186,7 +186,7 @@ local function receive(module,command,args)
             if view.owner.section=="daily" and view.selected==result.id and args.day==result.day then
                 view.message=""
                 -- Unsuccessful submissions are silent; durable pending state is shown separately.
-                if args.error and args.error~="no_items" and (result.kind~="submit" or args.error=="submitted") then
+                if args.error then
                     view.message=messages[args.error] or tx("Unavailable")
                 end
                 view.messageTask=result.id;view.messageDay=result.day

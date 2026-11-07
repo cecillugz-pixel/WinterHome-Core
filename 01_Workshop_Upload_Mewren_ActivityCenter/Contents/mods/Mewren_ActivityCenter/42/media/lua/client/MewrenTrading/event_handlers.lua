@@ -9,7 +9,6 @@ require "MewrenTrading/extra_life"
 require "MewrenTrading/vehicle_ticket_patch"
 require "MewrenTrading/managed_catalog_client"
 require "MewrenTrading/animal_catalog_client"
-require "MewrenTrading/safehouse_client"
 require "MewrenTrading/ui/bootstrap"
 require "ISUI/ISInventoryPaneContextMenu"
 
@@ -982,11 +981,6 @@ function YeseMarket.HandleServerCommand(command, args, player)
         refreshWindowState("stats")
     elseif command == S2C.FuelPrepayResult and YeseMarket.HandleFuelPrepayResult then
         YeseMarket.HandleFuelPrepayResult(player, args or {})
-    elseif command == S2C.SafehousePurchasePreview and YeseMarket.ApplySafehousePurchasePreview then
-        YeseMarket.ApplySafehousePurchasePreview(args or {})
-    elseif command == S2C.SafehouseSync and YeseMarket.ApplySafehouseSync then
-        YeseMarket.ApplySafehouseSync(args or {})
-        refreshWindowState("safehouse")
     elseif command == S2C.TraitRollResult and YeseMarket.HandleTraitRollResult then
         YeseMarket.HandleTraitRollResult(player, args or {})
     elseif command == S2C.MysteryBoxRollResult and YeseMarket.HandleMysteryBoxRollResult then

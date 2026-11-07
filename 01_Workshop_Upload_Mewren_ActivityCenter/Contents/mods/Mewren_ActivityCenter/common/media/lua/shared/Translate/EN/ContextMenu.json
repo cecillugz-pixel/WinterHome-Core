@@ -1,0 +1,7 @@
+{
+    "ContextMenu_VCM_ClaimVehicle": "Claim Vehicle",
+    "ContextMenu_VCM_UnclaimVehicle": "Unclaim Vehicle",
+    "ContextMenu_VCM_ClientUserUI": "Vehicle Manager",
+    "ContextMenu_VCM_AdminUserUI": "Vehicle Administration",
+    "ContextMenu_VCM_StoreVehicle": "Store Vehicle"
+}
