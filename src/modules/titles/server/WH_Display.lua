@@ -19,7 +19,7 @@ local function line(h)
  local key=h and h.equipped and h.equipped.title
  local t=key and h.titles[key]
  if t and not t.revoked and t.claimed and t.rank<=3 and t.enabled~=false and t.expires>getTimestamp() then
-  return {labelKey='IGUI_WH_title_'..t.board..t.rank,expiresAt=t.expires,name=t.name,color=t.color}
+  return {labelKey='IGUI_WH_title_'..t.board..t.rank,expiresAt=t.expires,name=t.name,color=t.color,board=t.board,rank=t.rank}
  end
 end
 local function otherLine(player)
