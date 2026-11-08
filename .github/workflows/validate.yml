@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - maintenance/repository-audit-20261108
+      - feature/weekly-claim-prelaunch-guard-0.9.12
   pull_request:
     branches:
       - main
