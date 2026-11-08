@@ -1,7 +1,9 @@
--- WinterHome B42 overhead honors: quiet world-space plaque.
--- Built on the 0.9.12 user-verified OnPostRender + getNameCoords camera sync.
--- Visual-only change: no data, combat, ranking, nameplate or server mutation.
+-- WinterHome B42 overhead honors: cached black-gold plaque in one UI render pass.
+-- Player-visible titles only; server honor/reward data and personal panel untouched.
+-- Projection follows the B42 camera/viewport convention used for native overhead
+-- labels. No interpolation, correction timer or player-position polling.
 if isServer() and not isClient() then return end
+require 'ISUI/ISUIElement'
 
 local Honor = require 'WinterHome/WH_HonorClient'
 local FONT = UIFont.Small
@@ -22,12 +24,11 @@ local FAMILIES = {
 
 local records, lastPacket = {}, nil
 local lastStatus = nil
-local nativeCoord = nil
-local nativeCoordDisabled = false
-local coordProbeFailed = false
 local paintFailed = false
 local firstDrawLogged = false
 local lastFontHeight = nil
+local frameSeen, frameSerial = {}, 0
+local layer = nil
 
 local function status(code)
     if code ~= lastStatus then
@@ -38,8 +39,10 @@ end
 
 local function reset()
     records, lastPacket, lastStatus = {}, nil, nil
-    nativeCoord, nativeCoordDisabled, coordProbeFailed = nil, false, false
     paintFailed, firstDrawLogged, lastFontHeight = false, false, nil
+    frameSeen, frameSerial = {}, 0
+    if layer and layer.removeFromUIManager then layer:removeFromUIManager() end
+    layer = nil
 end
 
 local function parseBoardAndRank(t)
@@ -99,7 +102,7 @@ local function rebuild()
     end
 end
 
-local function visible(viewer, target)
+local function visible(viewer, target, view)
     if target:isDead() then return false end
     if target == viewer then return true end
     if (target.isInvisible and target:isInvisible()) or
@@ -107,42 +110,43 @@ local function visible(viewer, target)
     local dx, dy = target:getX() - viewer:getX(), target:getY() - viewer:getY()
     if dx * dx + dy * dy > 400 or math.abs(target:getZ() - viewer:getZ()) > 1 then return false end
     local square = target:getCurrentSquare()
-    if not square or not square.getCanSee or not square:getCanSee(0) then return false end
+    if not square or not square.getCanSee or not square:getCanSee(view.playerIndex) then return false end
     return true
 end
 
--- Do not replace with isoToScreenXY, OnPreUIDraw or a camera-smoothing lerp:
--- those alternatives regressed during the already-verified 0.9.12 test.
-local function getNameAnchor(player, zoom)
-    if not nativeCoord and not nativeCoordDisabled then
-        if not (Vector2 and Vector2.new and IsoGameCharacter and IsoGameCharacter.getNameCoords) then
-            if not coordProbeFailed then
-                coordProbeFailed = true
-                print('[WinterHomeTitle] Name-coordinate helper unavailable; title skipped')
-            end
-            nativeCoordDisabled = true
-        else
-            local ok, coord = pcall(function() return Vector2.new() end)
-            if ok then nativeCoord = coord else nativeCoordDisabled = true end
-        end
+-- Recompute ONLY the camera projection each UI frame.  Native names are
+-- projected from world coordinates plus their sprite offsets into final UI
+-- pixels. Camera offsets, zoom and viewport origin must come from one frame.
+-- The exact camera convention is cross-checked with the supplied B42 Arcadia
+-- and RoleDisplay references; unlike getNameCoords this is phase-local.
+local function cameraFrame(viewer)
+    if not (IsoUtils and IsoUtils.XToScreen and IsoUtils.YToScreen and IsoCamera
+        and IsoCamera.getOffX and IsoCamera.getOffY) then
+        status('WAIT_CAMERA_API')
+        return nil
     end
-    if nativeCoord and IsoGameCharacter and IsoGameCharacter.getNameCoords then
-        local ok, x, y = pcall(function()
-            IsoGameCharacter.getNameCoords(
-                player:getX(), player:getY(), player:getZ(),
-                player.getOffsetX and player:getOffsetX() or 0,
-                (player.getOffsetY and player:getOffsetY() or 0) + 128,
-                zoom, nativeCoord)
-            return nativeCoord:getX(), nativeCoord:getY()
-        end)
-        if ok and type(x) == 'number' and type(y) == 'number' then return x, y end
-        if not coordProbeFailed then
-            coordProbeFailed = true
-            print('[WinterHomeTitle] Name-coordinate invocation failed: ' .. tostring(x))
-        end
-        nativeCoord, nativeCoordDisabled = nil, true
-    end
-    return nil, nil
+    local playerIndex = viewer.getPlayerNum and viewer:getPlayerNum() or 0
+    local core = getCore()
+    local zoom = core and core:getZoom(playerIndex) or 1
+    if type(zoom)~='number' or zoom<=0 then zoom=1 end
+    local tileScale = Core and Core.getTileScale and Core.getTileScale() or 2
+    local left = getPlayerScreenLeft and getPlayerScreenLeft(playerIndex) or 0
+    local top = getPlayerScreenTop and getPlayerScreenTop(playerIndex) or 0
+    return {
+        playerIndex=playerIndex, zoom=zoom,
+        offX=IsoCamera.getOffX(playerIndex), offY=IsoCamera.getOffY(playerIndex),
+        tileScale=tileScale, left=left, top=top,
+    }
+end
+
+local function getNameAnchor(player, view)
+    local worldX,worldY,worldZ=player:getX(),player:getY(),player:getZ()
+    local offX=player.getOffsetX and player:getOffsetX() or 0
+    local offY=player.getOffsetY and player:getOffsetY() or 0
+    local x=(IsoUtils.XToScreen(worldX,worldY,worldZ,0)-view.offX-offX)/view.zoom+view.left
+    local y=(IsoUtils.YToScreen(worldX,worldY,worldZ,0)-view.offY-offY
+        -64*view.tileScale)/view.zoom+view.top
+    return x,y
 end
 
 local function poly(r, x1, y1, x2, y2, x3, y3, x4, y4, c, alpha)
@@ -207,15 +211,15 @@ local function plaque(r, centerX, top, rec, nowMs)
     end
 end
 
-local function drawOne(target, rec, zoom, nowMs)
-    local x, y = getNameAnchor(target, zoom)
+local function drawOne(target, rec, view, nowMs)
+    local x, y = getNameAnchor(target, view)
     if not x or not y then return end
     local tm = getTextManager()
     local nameHeight = target.getUserNameHeight and target:getUserNameHeight() or rec.height
 
-    -- Preserve 0.9.12's known-good head-to-username distance.
+    -- Title and frame use the exact same *unrounded* screen anchor.
+    -- Do not quantize the camera position independently of the native name.
     local textTop = y - math.max(rec.height, nameHeight) - rec.height - 6
-    x, textTop = math.floor(x + 0.5), math.floor(textTop + 0.5)
     local plateTop = textTop - PLATE_PAD_Y
     local r = SpriteRenderer and SpriteRenderer.instance
 
@@ -237,44 +241,61 @@ local function drawOne(target, rec, zoom, nowMs)
     tm:DrawStringCentre(FONT, x, textTop, rec.label, c.r, c.g, c.b, 1)
     if not firstDrawLogged then
         firstDrawLogged = true
-        status('DRAW_OK phase=OnPostRender anchor=getNameCoords plaque=' ..
+        status('DRAW_OK phase=UIElement.render anchor=cameraFrame plaque=' ..
             tostring(not paintFailed and r ~= nil))
     end
 end
 
-local function draw()
+-- Pure render: never network-request, read mod config, parse text or create
+-- TextDrawObjects here.  Only visible characters with a cached equipped title
+-- enter the projection and plaque draw path.
+local function drawFrame()
     rebuild()
     local viewer = getSpecificPlayer(0)
     local packet = Honor.displays
-    if not viewer or type(packet) ~= 'table' or type(packet.entries) ~= 'table' or
-       not Honor.displaysAt or getTimestampMs() - Honor.displaysAt > 7500 then return end
-    local nowMs = getTimestampMs()
-    local serverNow = (packet.serverTime or 0) +
-        math.max(0, (nowMs - Honor.displaysAt) / 1000)
-    local zoom = getCore():getZoom(0)
-    if not zoom or zoom <= 0 then zoom = 1 end
-    local drawn = {}
-
+    if not viewer or type(packet)~='table' or type(packet.entries)~='table' or
+        not Honor.displaysAt or getTimestampMs()-Honor.displaysAt>7500 then return end
+    local nowMs=getTimestampMs()
+    local serverNow=(packet.serverTime or 0)+math.max(0,(nowMs-Honor.displaysAt)/1000)
+    local view=cameraFrame(viewer)
+    if not view then return end
+    frameSerial=frameSerial+1
+    local frame=frameSerial
     local function consider(p)
         if not p or not p.getOnlineID then return end
-        local id = tostring(p:getOnlineID())
-        if drawn[id] then return end
-        drawn[id] = true
-        local rec = records[id]
-        if rec and rec.expiresAt > serverNow and visible(viewer, p) then
-            drawOne(p, rec, zoom, nowMs)
+        local id=tostring(p:getOnlineID())
+        if frameSeen[id]==frame then return end
+        frameSeen[id]=frame
+        local rec=records[id]
+        if rec and rec.expiresAt>serverNow and visible(viewer,p,view) then
+            drawOne(p,rec,view,nowMs)
         end
     end
-    local online = getOnlinePlayers and getOnlinePlayers()
-    if online then
-        for i = 0, online:size() - 1 do consider(online:get(i)) end
-    end
+    local online=getOnlinePlayers and getOnlinePlayers()
+    if online then for i=0,online:size()-1 do consider(online:get(i)) end end
     consider(viewer)
 end
 
-Events.OnPostRender.Add(draw)
-if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
-if Events.OnCreatePlayer then
-    Events.OnCreatePlayer.Add(function(index) if index == 0 then reset() end end)
+-- Use a normal game UI element like the B42 Satou overhead renderer, rather
+-- than submitting UI-pixel glyphs/rectangles into a zoomed world framebuffer.
+-- This owns no focus, no keyboard handling, and no position correction timer.
+local PlateLayer=ISUIElement:derive('WinterHomeTitlePlateLayer')
+function PlateLayer:render()
+    ISUIElement.render(self)
+    drawFrame()
 end
-if Events.OnGameStart then Events.OnGameStart.Add(reset) end
+local function ensureLayer()
+    if layer then return end
+    layer=PlateLayer:new(0,0,1,1)
+    layer:initialise()
+    layer:addToUIManager()
+    layer:setVisible(true)
+end
+
+if Events.OnGameStart then Events.OnGameStart.Add(ensureLayer) end
+if Events.OnCreatePlayer then
+    Events.OnCreatePlayer.Add(function(index)
+        if index==0 then reset();ensureLayer() end
+    end)
+end
+if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
