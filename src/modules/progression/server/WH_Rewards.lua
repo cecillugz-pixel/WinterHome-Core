@@ -94,7 +94,7 @@ end
 function R.claimAll(player)
  local h=W.honor(player);if not h then return false,'identity_pending',{} end
  local keys={};for key,t in pairs(h.titles or {}) do
-  if not t.claimed or t.currencyUnconfigured then keys[#keys+1]=key end
+  if not t.revoked and (not t.claimed or t.currencyUnconfigured) then keys[#keys+1]=key end
  end
  table.sort(keys)
  local results,success,failed,unconfigured={},false,false,false
