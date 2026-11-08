@@ -1,4 +1,4 @@
-"""B42 honor plaque contract: native camera anchor, clipped frame, tier colors, no side emblems."""
+"""B42 native username tag prefix contract: preserve staff prefixes and restore cleanly."""
 import ctypes
 import ctypes.util
 from pathlib import Path
@@ -40,86 +40,82 @@ HARNESS = r"""
 isServer=function()return false end
 isClient=function()return true end
 package.preload['WinterHome/WH_HonorClient']=function()return H end
-local function ev() return {Add=function()end} end
-Events={OnPostRender=ev(),OnPreUIDraw=ev(),OnDisconnect=ev(),OnCreatePlayer=ev(),OnGameStart=ev()}
-Events.OnPostRender.Add=function(fn) renderFrame=fn end
-Events.OnPreUIDraw.Add=function() error('old UI phase activated') end
-UIFont={Small='small'}
-calls={rect={},poly={},text={}}
-SpriteRenderer={instance={
- renderRect=function(_,x,y,w,h,r,g,b,a)
-  table.insert(calls.rect,{x=x,y=y,w=w,h=h,r=r,g=g,b=b,a=a})
- end,
- renderPoly=function(_,x1,y1,x2,y2,x3,y3,x4,y4,r,g,b,a)
-  table.insert(calls.poly,{x1=x1,y1=y1,x2=x2,y2=y2,x3=x3,y3=y3,x4=x4,y4=y4})
- end
-}}
-Vector2={new=function()return {getX=function(self)return self.x end,getY=function(self)return self.y end}end}
-IsoGameCharacter={getNameCoords=function(x,y,z,ox,oy,zoom,v)
- assert(ox==0 and oy==128 and zoom==1)
- v.x=300;v.y=100
-end}
-local player={}
-function player:getOnlineID()return 42 end
-function player:getX()return 10 end
-function player:getY()return 10 end
-function player:getZ()return 0 end
-function player:getOffsetX()return 0 end
-function player:getOffsetY()return 0 end
-function player:getUserNameHeight()return 15 end
-function player:isDead()return false end
-getSpecificPlayer=function()return player end
-getOnlinePlayers=function()return nil end
-getTimestampMs=function()return 5000 end
-getCore=function()return {getZoom=function()return 1 end}end
-getTextManager=function()return {
- getFontHeight=function()return 14 end,
- MeasureStringX=function()return 80 end,
- DrawStringCentre=function(_,font,x,y,label,r,g,b,a)
-  assert(font=='small')
-  table.insert(calls.text,{x=x,y=y,label=label,r=r,g=g,b=b,a=a})
- end,
-}end
+local function ev()return {Add=function()end}end
+Events={OnTick=ev(),OnPreUIDraw=ev(),OnPostRender=ev(),OnDisconnect=ev(),OnCreatePlayer=ev(),OnGameStart=ev()}
+Events.OnTick.Add=function(fn)tick=fn end
+Events.OnPreUIDraw.Add=function()error('no custom UI title drawing allowed')end
+Events.OnPostRender.Add=function()error('no world-space title drawing allowed')end
+now=5000
+getTimestampMs=function()return now end
 getText=function(x)return x end
-H={displaysAt=4900,displays={serverTime=100,entries={['42']={lines={{
- name='生存大师',labelKey='IGUI_WH_title_survival2',
- board=BOARD,rank=RANK,expiresAt=200,color={r=1,g=0.8,b=0.3}
-}}}}}}
+ColorInfo={new=function(r,g,b,a)
+ return {r=r,g=g,b=b,a=a,getR=function(self)return self.r end,
+ getG=function(self)return self.g end,getB=function(self)return self.b end,
+ getA=function(self)return self.a end}
+end}
+local function player(id,tag,access,r,g,b)
+ local p={id=id,tag=tag,access=access,shown=false,color=ColorInfo.new(r,g,b,1),writes=0}
+ function p:getOnlineID()return self.id end
+ function p:getTagPrefix()return self.tag end
+ function p:setTagPrefix(v)self.tag=v;self.writes=self.writes+1 end
+ function p:isShowTag()return self.shown end
+ function p:setShowTag(v)self.shown=v end
+ function p:getTagColor()return self.color end
+ function p:setTagColor(v)self.color=v end
+ function p:getAccessLevel()return self.access end
+ function p:updateUsername()self.repaints=(self.repaints or 0)+1 end
+ function p:isDead()return false end
+ return p
+end
+normal=player(42,'','none',.7,.7,.7)
+admin=player(43,'admin','admin',1,.12,.08)
+getSpecificPlayer=function()return normal end
+getOnlinePlayers=function()return {
+ size=function()return 2 end,
+ get=function(_,i)return i==0 and normal or admin end,
+}end
+H={displaysAt=4900,displays={serverTime=100,entries={
+ ['42']={lines={{name='杀戮之王',rank=1,expiresAt=200}}},
+ ['43']={lines={{name='生存大师',rank=2,expiresAt=200}}},
+}}}
 """
 
-
-def test(board, rank, expected_polygons):
-    source = CLIENT.read_text(encoding="utf-8")
-    harness = HARNESS.replace("BOARD", repr(board)).replace("RANK", str(rank))
-    run_lua(harness + "\n" + source + r"""
-renderFrame()
-assert(#calls.text==4, 'one soft shadow plus two fine color glows and main text')
-local fg = calls.text[#calls.text]
-assert(fg.x==300 and fg.y==65, 'native coordinate must be text center')
-assert(fg.label=='生存大师', 'icon must not rely on Unicode text glyph')
-assert(#calls.poly==10, 'only five paired beveled layers; no side emblems')
-local upper, lower = calls.poly[5], calls.poly[6]
-assert(upper.x1+upper.x2==600, 'upper plate must be symmetric around name')
-assert(lower.x3+lower.x4==600, 'lower plate must be symmetric around name')
-assert(upper.y1==60 and lower.y3==84, 'font box + 5px top/bottom padding')
-assert(#calls.rect == 3 + 3 * (4 - RANK), 'only interior trims and tier pips')
-local expected = ({[1]={1,0.84,0.42},[2]={0.90,0.73,1},[3]={0.72,0.86,1}})[RANK]
-assert(math.abs(fg.r-expected[1]) < 0.001 and math.abs(fg.g-expected[2]) < 0.001
-    and math.abs(fg.b-expected[3]) < 0.001, 'tier palette must override old config color')
-""".replace("RANK", str(rank)))
-
+CHECKS = r"""
+assert(type(tick)=='function','native prefix event not registered')
+tick()
+assert(normal.tag=='[杀戮之王]','ordinary player native prefix wrong')
+assert(admin.tag=='[生存大师] admin','must retain admin native label')
+assert(normal.shown and admin.shown,'native tags must be enabled')
+assert(math.abs(normal.color.r-1)<.001 and math.abs(normal.color.g-.84)<.001
+ and math.abs(normal.color.b-.42)<.001, 'rank1 palette mismatch')
+assert(math.abs(admin.color.r-1)<.001 and math.abs(admin.color.g-.12)<.001,
+ 'admin color must not be overwritten')
+local writes=normal.writes+admin.writes
+tick()
+assert(writes==normal.writes+admin.writes,'no repeated writes per frame')
+now=6100;tick()
+assert(writes==normal.writes+admin.writes,'no redundant native updates')
+-- A native role change between snapshots must not lose the new admin prefix.
+admin.tag='moderator'
+now=7200;tick()
+assert(admin.tag=='[生存大师] moderator','external role prefix not preserved')
+-- Revocation/unequip: return other player to its new original role label,
+-- normal player to its prior color and showTag state.
+H.displays.entries={}
+now=8300;tick()
+assert(normal.tag=='' and normal.shown==false,'ordinary native tag not restored')
+assert(math.abs(normal.color.r-.7)<.001,'ordinary prior color not restored')
+assert(admin.tag=='moderator' and admin.shown==false,'admin role must restore')
+assert(math.abs(admin.color.g-.12)<.001,'admin prior color corrupted')
+assert(normal.repaints>0 and admin.repaints>0,'native username not refreshed')
+print('Native nameplate title: no independent renderer, rank color, role preservation and restore passed')
+"""
 
 if __name__ == "__main__":
-    test("kills", 1, 10)    # gold tier, 3 pips
-    test("survival", 2, 10) # lilac tier, 2 pips
-    test("guild", 3, 10)    # ice-blue tier, 1 pip
-    code = CLIENT.read_text(encoding="utf-8")
-    assert "Events.OnPostRender.Add(draw)" in code
-    assert "Events.OnPreUIDraw.Add(draw)" not in code
-    assert "IsoGameCharacter.getNameCoords" in code
-    assert "ISUIElement:derive" not in code
-    assert "TextDrawObject" not in code.replace("TextDrawObject's align flag", "")
-    assert "board=t.board,rank=t.rank" in SERVER.read_text(encoding="utf-8")
-    assert "local function emblem(" not in code
-    assert "local lc, rc" not in code
-    print("Refined title plaque: center, clipped layers, no side emblems, tier colors passed")
+    source = CLIENT.read_text(encoding="utf-8")
+    assert "Events.OnTick.Add(scan)" in source
+    assert "Events.OnPostRender.Add(draw)" not in source
+    assert "Events.OnPreUIDraw.Add(draw)" not in source
+    assert "setTagPrefix" in source and "setShowTag" in source
+    assert "SpriteRenderer" not in source and "getNameCoords" not in source
+    run_lua(HARNESS + "\n" + source + "\n" + CHECKS)
