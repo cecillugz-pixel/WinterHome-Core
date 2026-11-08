@@ -55,9 +55,9 @@ end
 
 local function onTradeExpiryTick()
     expireTradeListings()
-    if YeseMarketServer.ProcessLowPriceListingRecycles then
+    if YeseMarketServer.MaybeProcessLowPriceListingRecycles then
         local ok, err = pcall(function()
-            YeseMarketServer.ProcessLowPriceListingRecycles()
+            YeseMarketServer.MaybeProcessLowPriceListingRecycles()
         end)
         if not ok then
             print(string.format("[YeseMarket] low-price listing recycle failed: %s", tostring(err)))

@@ -243,6 +243,10 @@ function YeseMarketServer.PendingItemAvailableAt(delaySeconds, now)
     return now + delaySeconds
 end
 
+-- This clock is only a lightweight wake-up hint, not a persistent queue or a new
+-- authority. Queue contents and settlement/retry rules remain unchanged.
+local nextLowPriceRecycleCheckAt = 0
+
 function YeseMarketServer.ScheduleLowPriceListingRecycle(trades, listing, retryDelay)
     if type(trades) ~= "table" or type(listing) ~= "table" then return nil end
     local now = realTimeSeconds()
@@ -262,6 +266,11 @@ function YeseMarketServer.ScheduleLowPriceListingRecycle(trades, listing, retryD
         end
     end
     if not inserted then table.insert(trades.lowPriceRecycleQueue, node) end
+    -- Newly scheduled/retried work must wake a sleeping OnTick consumer, even
+    -- when its previous queue head was later (or the queue had been empty).
+    if nextLowPriceRecycleCheckAt == 0 or node.dueAt < nextLowPriceRecycleCheckAt then
+        nextLowPriceRecycleCheckAt = node.dueAt
+    end
     return node.dueAt
 end
 
@@ -2435,6 +2444,40 @@ function YeseMarketServer.ProcessLowPriceListingRecycles(now, maxSettlements)
         YeseMarketServer.Transmit(C.TRADE_KEY)
         YeseMarketServer.BroadcastTradeState()
         YeseMarketServer.BroadcastStatsState()
+    end
+    return changed
+end
+
+-- OnTick calls this cheap time gate rather than reopening the trade data bucket
+-- on every frame. The queue itself remains the persisted source of truth.
+function YeseMarketServer.MaybeProcessLowPriceListingRecycles(now, maxSettlements)
+    now = math.floor(tonumber(now) or realTimeSeconds())
+    if now <= 0 or nextLowPriceRecycleCheckAt > now then return false end
+
+    local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
+    local queue = trades and trades.lowPriceRecycleQueue
+    local head = type(queue) == "table" and queue[1] or nil
+    if type(head) ~= "table" then
+        -- Idle: one check per real second, not once per rendered/server tick.
+        -- ScheduleLowPriceListingRecycle wakes us earlier if needed.
+        nextLowPriceRecycleCheckAt = now + 1
+        return false
+    end
+    local dueAt = math.floor(tonumber(head.dueAt) or 0)
+    if dueAt > now then
+        nextLowPriceRecycleCheckAt = dueAt
+        return false
+    end
+
+    local changed = YeseMarketServer.ProcessLowPriceListingRecycles(now, maxSettlements)
+    queue = trades.lowPriceRecycleQueue
+    head = type(queue) == "table" and queue[1] or nil
+    if type(head) == "table" then
+        dueAt = math.floor(tonumber(head.dueAt) or 0)
+        -- A due backlog keeps the original next-tick, max-20 drain behavior.
+        nextLowPriceRecycleCheckAt = dueAt > now and dueAt or now
+    else
+        nextLowPriceRecycleCheckAt = now + 1
     end
     return changed
 end
