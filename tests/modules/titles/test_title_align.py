@@ -1,4 +1,4 @@
-"""Title overlay contract: preserve stable world-render name anchor and symmetric box."""
+"""B42 honor plaque contract: native camera anchor, centered text and glyph-free emblems."""
 import ctypes
 import ctypes.util
 from pathlib import Path
@@ -7,10 +7,11 @@ ROOT = Path(__file__).resolve().parents[3]
 CLIENT = ROOT / "src/modules/titles/client/WH_Overhead.lua"
 SERVER = ROOT / "src/modules/titles/server/WH_Display.lua"
 
+
 def run_lua(source):
     so = ctypes.util.find_library("lua5.4") or ctypes.util.find_library("lua5.3")
     if not so:
-        raise AssertionError("Lua library unavailable: cannot skip title rendering tests")
+        raise AssertionError("Lua library unavailable: tests must not silently skip")
     lua = ctypes.CDLL(so)
     lua.luaL_newstate.restype = ctypes.c_void_p
     lua.luaL_openlibs.argtypes = [ctypes.c_void_p]
@@ -34,7 +35,8 @@ def run_lua(source):
     finally:
         lua.lua_close(st)
 
-HARNESS = """
+
+HARNESS = r"""
 isServer=function()return false end
 isClient=function()return true end
 package.preload['WinterHome/WH_HonorClient']=function()return H end
@@ -43,23 +45,15 @@ Events={OnPostRender=ev(),OnPreUIDraw=ev(),OnDisconnect=ev(),OnCreatePlayer=ev()
 Events.OnPostRender.Add=function(fn) renderFrame=fn end
 Events.OnPreUIDraw.Add=function() error('old UI phase activated') end
 UIFont={Small='small'}
-calls={}
-TextDrawObject={new=function()
- local o={}
- function o:setDefaultFont(f) assert(f=='small') end
- function o:setDefaultColors() end
- function o:setOutlineColors() end
- function o:setHorizontalAlign(a)assert(a=='center');o.align=a end
- function o:setDrawBackground(v)assert(v==false) end
- function o:ReadString(s)o.value=s end
- function o:getWidth()return 80 end
- function o:getHeight()return 18 end
- function o:Draw(x,y,outline)assert(outline and o.align=='center');calls.text={x=x,y=y,value=o.value}end
- return o
-end}
-SpriteRenderer={instance={renderRect=function(_,x,y,w,h,r,g,b,a)
- calls.rect={x=x,y=y,w=w,h=h}
-end}}
+calls={rect={},poly={},text={}}
+SpriteRenderer={instance={
+ renderRect=function(_,x,y,w,h,r,g,b,a)
+  table.insert(calls.rect,{x=x,y=y,w=w,h=h,r=r,g=g,b=b,a=a})
+ end,
+ renderPoly=function(_,x1,y1,x2,y2,x3,y3,x4,y4,r,g,b,a)
+  table.insert(calls.poly,{x1=x1,y1=y1,x2=x2,y2=y2,x3=x3,y3=y3,x4=x4,y4=y4})
+ end
+}}
 Vector2={new=function()return {getX=function(self)return self.x end,getY=function(self)return self.y end}end}
 IsoGameCharacter={getNameCoords=function(x,y,z,ox,oy,zoom,v)
  assert(ox==0 and oy==128 and zoom==1)
@@ -78,33 +72,49 @@ getSpecificPlayer=function()return player end
 getOnlinePlayers=function()return nil end
 getTimestampMs=function()return 5000 end
 getCore=function()return {getZoom=function()return 1 end}end
-getTextManager=function()return {getFontHeight=function()return 14 end,MeasureStringX=function()return 80 end,DrawStringCentre=function()error('fallback')end}end
+getTextManager=function()return {
+ getFontHeight=function()return 14 end,
+ MeasureStringX=function()return 80 end,
+ DrawStringCentre=function(_,font,x,y,label,r,g,b,a)
+  assert(font=='small')
+  table.insert(calls.text,{x=x,y=y,label=label})
+ end,
+}end
 getText=function(x)return x end
 H={displaysAt=4900,displays={serverTime=100,entries={['42']={lines={{
  name='生存大师',labelKey='IGUI_WH_title_survival2',
- board='survival',rank=2,expiresAt=200,color={r=1,g=0.8,b=0.3}
+ board=BOARD,rank=RANK,expiresAt=200,color={r=1,g=0.8,b=0.3}
 }}}}}}
 """
 
-def test(board, expected):
+
+def test(board, rank, expected_polygons):
     source = CLIENT.read_text(encoding="utf-8")
-    harness = HARNESS.replace("board='survival'", "board='" + board + "'")
-    run_lua(harness + "\n" + source + """
+    harness = HARNESS.replace("BOARD", repr(board)).replace("RANK", str(rank))
+    run_lua(harness + "\n" + source + r"""
 renderFrame()
-assert(calls.text.x==300 and calls.text.y==61)
-assert(calls.rect.x==257 and calls.rect.y==59)
-assert(calls.rect.w==86 and calls.rect.h==21)
-assert(calls.rect.x+calls.rect.w/2==calls.text.x)
-assert(calls.text.value==EXPECTED)
-""".replace("EXPECTED", "'" + expected + " 生存大师'"))
+assert(#calls.text==3, 'two-pass outline + one primary text')
+local fg = calls.text[#calls.text]
+assert(fg.x==300 and fg.y==65, 'native coordinate must be text center')
+assert(fg.label=='生存大师', 'icon must not rely on Unicode text glyph')
+assert(#calls.poly==EXPECTED_POLYGONS, 'board emblem geometry missing')
+local upper, lower = calls.poly[1], calls.poly[2]
+assert(upper.x1+upper.x2==600, 'upper plate must be symmetric around name')
+assert(lower.x3+lower.x4==600, 'lower plate must be symmetric around name')
+assert(upper.y1==61 and lower.y3==83, 'font box + 4px top/bottom padding')
+assert(#calls.rect >= 11, 'soft shadow + trims + rank marks required')
+""".replace("EXPECTED_POLYGONS", str(expected_polygons)))
+
 
 if __name__ == "__main__":
-    for group, symbol in [("kills","▲"),("survival","★"),("guild","◆")]:
-        test(group, symbol)
+    test("kills", 1, 4)    # two tapered plate polygons + two spearheads
+    test("survival", 2, 12)  # two plate polygons + ten five-point star facets
+    test("guild", 3, 4)    # two plate polygons + two diamonds
     code = CLIENT.read_text(encoding="utf-8")
     assert "Events.OnPostRender.Add(draw)" in code
     assert "Events.OnPreUIDraw.Add(draw)" not in code
+    assert "IsoGameCharacter.getNameCoords" in code
     assert "ISUIElement:derive" not in code
-    assert "rec.text:Draw(x, y, true)" in code
+    assert "TextDrawObject" not in code.replace("TextDrawObject's align flag", "")
     assert "board=t.board,rank=t.rank" in SERVER.read_text(encoding="utf-8")
-    print("Title alignment and emblems: 6 checks passed")
+    print("Honor plaque: native alignment, 3 emblem families, camera phase and metadata passed")
