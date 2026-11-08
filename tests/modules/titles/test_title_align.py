@@ -78,11 +78,8 @@ cameraOffY=22
 viewportLeft=0
 viewportTop=0
 IsoCamera={
- -- The visible camera frame and the live update intentionally disagree:
- -- live offsets can already belong to the next tick while the UI draws.
- frameState={playerIndex=0,OffX=700,OffY=22,frameCount=100},
- getOffX=function(index)assert(index==0)return cameraOffX+180 end,
- getOffY=function(index)assert(index==0)return cameraOffY-110 end,
+ getOffX=function(index)assert(index==0)return cameraOffX end,
+ getOffY=function(index)assert(index==0)return cameraOffY end
 }
 IsoUtils={
  XToScreen=function(x,y,z,index)assert(index==0)return x*100 end,
@@ -178,8 +175,6 @@ for _,v in ipairs({
  {zoom=2,  offX=740, offY=56, left=15, top=30},
 }) do
  cameraZoom,cameraOffX,cameraOffY=v.zoom,v.offX,v.offY
- IsoCamera.frameState.OffX, IsoCamera.frameState.OffY=v.offX,v.offY
- IsoCamera.frameState.frameCount=IsoCamera.frameState.frameCount+1
  viewportLeft,viewportTop=v.left,v.top
  calls={rect={},poly={},text={}}
  nativeLayer:render()
@@ -187,32 +182,20 @@ for _,v in ipairs({
  local x=(1000-v.offX)/v.zoom+v.left
  local y=(250-v.offY-128)/v.zoom+v.top-35
  assert(math.abs(fg.x-x)<.001 and math.abs(fg.y-y)<.001,
- 'UI label must follow rendered frame state, not next-tick live camera')
+ 'zoom/camera offset caused lag or drift')
  assert(#calls.poly==10,'all zoom scales retain full background')
  local upper=calls.poly[5]
  assert(math.abs(upper.x2-upper.x1-94)<.001,'plate must stay fixed-size')
  assert(math.abs(upper.x1+upper.x2-2*x)<.001,'plaque must stay centered')
 end
--- Deliberately move the LIVE camera independently of the rendered frame.
--- The old source would jitter because it reads the mutated live offset.
-local frozen=IsoCamera.frameState.OffX
-cameraOffX=cameraOffX+210
-cameraOffY=cameraOffY-90
+-- B42.21.0 exposes IsoCamera.frameState as a Java FrameState object,
+-- whose instance fields CANNOT be indexed in client Lua. This is intentionally
+-- non-table; any attempt to read frameState.playerIndex/OffX causes an exception.
+IsoCamera.frameState=7
 calls={rect={},poly={},text={}}
 nativeLayer:render()
-local frozenTitle=calls.text[#calls.text]
-assert(math.abs(frozenTitle.x-((1000-frozen)/cameraZoom+viewportLeft))<.001,
- 'live camera update leaked into render-frame anchor')
--- Fallback must work on a build where Java frameState fields are unavailable.
-IsoCamera.frameState=nil
-cameraOffX,cameraOffY=700,22
-calls={rect={},poly={},text={}}
-nativeLayer:render()
-local fallback=calls.text[#calls.text]
-assert(math.abs(fallback.x-((1000-880)/cameraZoom+viewportLeft))<.001,
- 'camera fallback must not break the title renderer')
-IsoCamera.frameState={playerIndex=0,OffX=700,OffY=22,frameCount=110}
-cameraOffX,cameraOffY=700,22
+assert(#calls.text==4 and #calls.poly==10,
+ 'title renderer must never inspect non-table Java frameState')
 -- Simulate a newly received server display snapshot visible to two clients.
 H.displays={serverTime=100,entries={
  ['42']={lines={{name='生存大师',board='kills',rank=1,expiresAt=200}}},
@@ -231,7 +214,7 @@ H.displaysAt=-3000 -- 8000ms older than 7500ms display freshness window
 calls={rect={},poly={},text={}}
 nativeLayer:render()
 assert(#calls.text==0,'stale titles must disappear')
-print('PASS: six zoom levels, frame-state mismatch isolation, two-way multiplayer, stale packet')
+print('PASS: six camera zooms/pans, both multiplayer viewpoints, fixed plate, stale packet')
 """)
 
 if __name__ == "__main__":
@@ -245,7 +228,8 @@ if __name__ == "__main__":
     assert "Events.OnPreUIDraw.Add(draw)" not in code
     assert "IsoUtils.XToScreen" in code
     assert "IsoCamera.getOffX" in code
-    assert "frameState.OffX" in code and "frameState.OffY" in code
+    assert "IsoCamera.frameState" not in code, "Java frameState is not indexable in B42 client Lua"
+    assert "FRAME_SNAPSHOT_UNAVAILABLE_USE_LIVE_FALLBACK" not in code
     assert "IsoGameCharacter.getNameCoords" not in code
     assert "board=t.board,rank=t.rank" in SERVER.read_text(encoding="utf-8")
     assert "local function emblem(" not in code
