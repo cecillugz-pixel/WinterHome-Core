@@ -1,6 +1,6 @@
 # 目录整理分支部署说明（0.9.12）
 
-**本分支用于校验与测试，不是正式服更新指令。main 和 workshop-latest 未被本次仓库重排修改。**
+**本轮仓库结构整理经过字节一致性校验，但尚未经正式游戏环境验收，不是正式服更新指令。原 workshop-latest 发布分支未被本次源码重排修改。**
 
 1. 运行 python tools/validate.py，要求逐文件 SHA-256 与 0.9.12 冻结清单一致。
 2. 运行 python tools/build.py，检查 dist/SHA256SUMS.txt。
