@@ -4,7 +4,7 @@
 ## 当前已执行（2026-11-08）
 
 - 已按本规范把 1,448 个工坊文件物理迁移到 src/assets/config/third_party，并建立 config/build/path-map.json。Git blob SHA 对照旧主分支 1,448/1,448 一致。
-- 已迁移 23 个原维护与测试文件到 docs/tests/config/server-examples。旧工坊源码根目录从整理分支删除，main/workshop-latest 均未改变。
+- 已迁移 23 个原维护与测试文件到 docs/tests/config/server-examples。旧工坊源码根目录从整理分支删除，workshop-latest 发布镜像未改变。
 - 工坊包由 tools/build.py 按路径映射生成；GitHub Actions 首次检查已成功。
 - **并非所有目标子目录都已有文件**，例如 identity/permissions 的公共抽象尚待真实边界厘清，不能为目录好看强行重写代码。
 - 后续阶段：识别真正无用的旧代码和资源、统一公共服务、确认真实最新游戏测试分支，最后实测并发布。
@@ -170,7 +170,7 @@ dist/workshop/Contents/mods/Mewren_ActivityCenter/
 3. 构建后的相对路径与文件 SHA 必须与迁移前 0.9.12 冻结基线完全相同（仅目录搬迁阶段）。**即使改仓库结构，发布工坊二进制仍然零差异**。
 4. **已完成**：整理分支已删除作为源码副本的旧工坊根目录；构建包仍输出全部原 B42 运行路径，避免两份源码并行。
 5. 再对单项功能逐步处理逻辑去重与路径迁移，每项改动单独 PR、版本清单、单机和多人回归。
-6. **仅整理分支已移走旧工坊源码树**；正式 main/workshop-latest 在多人验收和合并批准之前不会变更。
+6. **仅整理分支已移走旧工坊源码树**；workshop-latest 工坊镜像在新发布版本通过多人验收和批准之前不会变更。
 7. `workshop-latest` 始终由构建产生，使用固定输出 SHA 校验；**它是产物镜像，不是第二个可手工修改的源码库**。
 
 ## 五、迁移次序
