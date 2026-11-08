@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 stable OnPostRender + inverse world-zoom for title text and black-gold plaque (test; weekly unchanged)",
+  "source_delivery": "0.9.12 inverse-zoom black-gold title preserved; 2026-11-09 legacy guild/weekly rollover hotfix (no award amount/claim changes)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2074,8 +2074,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
-      "bytes": 46608,
-      "sha256": "48a975d9921527b82b13a8068e70b75229acd46c47cd787aab309a9ce833cce6"
+      "bytes": 47967,
+      "sha256": "968262e9afa4eb6a466d658ff79218f2bce1bc09b50073f24b8efcd75e822d18"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua",
@@ -2304,8 +2304,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
-      "bytes": 19573,
-      "sha256": "9d945073150a509b6b8ea77e36e128d5d6238d6986248131aaf9b9acb227bad5"
+      "bytes": 19945,
+      "sha256": "77f25f58106a6a7e72944c3dc66b9dcdf383ba6f2e61c79d92d20dc4510e87f9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua",
