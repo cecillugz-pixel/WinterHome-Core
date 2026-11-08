@@ -10,11 +10,11 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/icon.png"
     },
     {
-      "source": "assets/casino/42/actiongroups/MewrenCasino_keep_directory.txt",
+      "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/actiongroups/MewrenCasino_keep_directory.txt"
     },
     {
-      "source": "assets/casino/42/AnimSets/MewrenCasino_keep_directory.txt",
+      "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/MewrenCasino_keep_directory.txt"
     },
     {
@@ -1666,7 +1666,7 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/Story.lua"
     },
     {
-      "source": "src/modules/casino/shared/MewrenCasino_PackageFingerprint.lua",
+      "source": "src/integrations/casino/shared/MewrenCasino_PackageFingerprint.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCasino_PackageFingerprint.lua"
     },
     {
@@ -5186,11 +5186,11 @@
       "output": "Contents/mods/Mewren_ActivityCenter/common/java/Mewren_ActivityCenter_SteamBridge.jar"
     },
     {
-      "source": "assets/casino/common/actiongroups/MewrenCasino_keep_directory.txt",
+      "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/actiongroups/MewrenCasino_keep_directory.txt"
     },
     {
-      "source": "assets/casino/common/AnimSets/MewrenCasino_keep_directory.txt",
+      "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/AnimSets/MewrenCasino_keep_directory.txt"
     },
     {
@@ -5286,7 +5286,7 @@
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Store.lua"
     },
     {
-      "source": "src/modules/casino/shared/common/MewrenCasino_PackageFingerprint.lua",
+      "source": "src/integrations/casino/shared/MewrenCasino_PackageFingerprint.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/MewrenCasino_PackageFingerprint.lua"
     },
     {
@@ -5798,5 +5798,5 @@
       "output": "workshop.txt"
     }
   ],
-  "shared_source_files": 5
+  "shared_source_files": 7
 }
