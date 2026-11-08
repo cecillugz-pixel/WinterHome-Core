@@ -26,6 +26,8 @@ jobs:
         run: python -m unittest discover -s tests/architecture -p 'test_*.py'
       - name: Inspect legacy entrypoints and per-event ownership
         run: python tools/phase2_audit.py
+      - name: Test low-price recycle wake-up against the real Lua function
+        run: python -m unittest discover -s tests/modules/market -p 'test_*.py'
       - name: Build reproducible Workshop archive
         run: python tools/build.py
       - name: Inspect ZIP entries and CRC
