@@ -25,8 +25,8 @@ local S={
     study={r=.96,g=.76,b=.41,a=1},
 }
 local TOP_H=46
-local LEGEND_H=42
 local CELL_GAP=2
+local SKILL_NAME_SIZE=23 -- fixed: 15% larger than the previous 20px rows
 
 local Skills=ISPanel:derive("MCPSkillCards")
 Pages.Skills=Skills
@@ -78,53 +78,75 @@ end
 -- Preserve native group IDs and the existing stable three-column ordering.
 local skillPlacement={
     combat={1,1},melee={1,1},firearm={1,2},crafting={2,1},
-    physicalcategory={3,1},survivalist={3,2},farmingcategory={3,3},
+    physicalcategory={3,1},survivalist={3,2},farmingcategory={2,2},
 }
 function Skills:layoutCards()
+    -- All native groups fit one screen at the standard 3-column viewport.
+    -- Agriculture follows Crafting in lane 2, freeing the tall right lane.
     local columns=self.width>=1120 and 3 or 2
     local gap=14
     local pad=self.height<620 and 10 or 13
     local cardW=math.floor((self.width-gap*(columns-1))/columns)
-    local rowH=self.height<620 and 34 or self.height<760 and 39 or 44
-    self.listBottom=self.height-(self.height>=640 and LEGEND_H or 0)
+    local desiredRowH=self.height<620 and 34 or self.height<760 and 39 or 44
+    self.listBottom=self.height -- no footer legend
     local ordered,extra={},{}
     for i,g in ipairs(self.groups) do
         local placement=skillPlacement[tostring(g.id):lower()]
         if placement then
             ordered[#ordered+1]={group=g,column=placement[1],rank=placement[2],index=i}
-        else
-            extra[#extra+1]=g
-        end
+        else extra[#extra+1]=g end
     end
     table.sort(ordered,function(a,b)
         if a.column~=b.column then return a.column<b.column end
         if a.rank~=b.rank then return a.rank<b.rank end
         return a.index<b.index
     end)
-    local bottoms={}
-    for i=1,columns do bottoms[i]=TOP_H+4 end
-    self.cards={};self.maxBottom=TOP_H
-    local function shortest()
-        local column=1
-        for j=2,columns do if bottoms[j]<bottoms[column] then column=j end end
-        return column
+    local plans,counts,rows,load={},{},{},{}
+    for i=1,columns do counts[i]=0;rows[i]=0;load[i]=0 end
+    local function assign(group,column)
+        plans[#plans+1]={group=group,column=column}
+        counts[column]=counts[column]+1
+        rows[column]=rows[column]+#group.rows
+        load[column]=load[column]+44+pad+#group.rows*desiredRowH+gap
     end
-    local function place(group,column)
-        local h=44+#group.rows*rowH+pad
-        local card={
-            x=(column-1)*(cardW+gap),y=bottoms[column],
-            w=cardW,h=h,group=group,rowH=rowH,
-        }
+    for _,item in ipairs(ordered) do
+        if item.column<=columns then assign(item.group,item.column)
+        else
+            local shortest=1
+            for col=2,columns do if load[col]<load[shortest] then shortest=col end end
+            assign(item.group,shortest)
+        end
+    end
+    -- Non-native modded categories use the shortest lane, never discarded.
+    for _,group in ipairs(extra) do
+        local shortest=1
+        for col=2,columns do if load[col]<load[shortest] then shortest=col end end
+        assign(group,shortest)
+    end
+    local rowH=desiredRowH
+    for col=1,columns do
+        if rows[col]>0 then
+            local fixed=TOP_H+4+counts[col]*(44+pad)+math.max(0,counts[col]-1)*gap
+            rowH=math.min(rowH,math.floor((self.height-8-fixed)/rows[col]))
+        end
+    end
+    rowH=math.max(26,rowH)
+    local bottoms={}
+    for col=1,columns do bottoms[col]=TOP_H+4 end
+    self.cards={};self.maxBottom=TOP_H
+    for _,item in ipairs(plans) do
+        local group,col=item.group,item.column
+        local height=44+#group.rows*rowH+pad
+        local card={x=(col-1)*(cardW+gap),y=bottoms[col],
+            w=cardW,h=height,group=group,rowH=rowH}
         card.metrics=Skills.rowLayout(card)
         self.cards[#self.cards+1]=card
-        bottoms[column]=bottoms[column]+h+gap
-        self.maxBottom=math.max(self.maxBottom,bottoms[column]-gap)
+        bottoms[col]=bottoms[col]+height+gap
+        self.maxBottom=math.max(self.maxBottom,bottoms[col]-gap)
     end
-    for _,entry in ipairs(ordered) do
-        place(entry.group,entry.column<=columns and entry.column or shortest())
-    end
-    for _,group in ipairs(extra) do place(group,shortest()) end
-    self.maxScroll=math.max(0,self.maxBottom-self.listBottom+8)
+    -- Normally zero; only genuinely undersized windows or unusually many
+    -- third-party skill categories may need this safety fallback.
+    self.maxScroll=math.max(0,self.maxBottom-self.height+8)
     self.scrollY=math.max(0,math.min(self.scrollY,self.maxScroll))
 end
 function Skills.rowLayout(card)
@@ -168,32 +190,6 @@ local function studyBadge(ui,x,y,size)
     T.rect(ui,cx+1,cy-3,3,2,S.study,.95)
     T.rect(ui,cx-1,cy-5,3,2,S.paleGold,.98)
 end
-local function skillLegend(ui,width,top)
-    T.rect(ui,0,top,width,LEGEND_H,S.dark,.67)
-    T.rect(ui,12,top,width-24,1,C.border,.42)
-    local legend={
-        {label="已掌握",kind="full",color=S.gold},
-        {label="当前进度",kind="progress",color=S.ivory},
-        {label="刚升级",kind="full",color=S.mint},
-        {label="阅读加成",kind="book",color=S.study},
-    }
-    local x=22
-    for _,item in ipairs(legend) do
-        local yy=top+13
-        if item.kind=="book" then
-            studyBadge(ui,x,yy-3,19)
-        else
-            T.rect(ui,x,yy,14,13,S.dark,1)
-            T.border(ui,x,yy,14,13,C.border,.68)
-            T.rect(ui,x+2,yy+2,10,9,item.color,.90)
-        end
-        T.write(ui,item.label,x+24,top+10,16,C.muted)
-        x=x+24+T.measure(item.label,UIFont.Small,16)+21
-    end
-    if width-x>195 then
-        T.write(ui,"悬停查看原版技能说明",width-17,top+10,16,C.weak,"right")
-    end
-end
 function Skills:prerender()
     local h=self.listBottom or self.height
     -- The centered literature button and existing total-level value stay put.
@@ -229,7 +225,7 @@ function Skills:prerender()
                 local layout=card.metrics
                 local rowMid=ry+math.floor(card.rowH/2)
                 local cellY=rowMid-9
-                local textY=rowMid-11
+                local textY=rowMid-12
                 local key=tostring(card.group.id)..":"..tostring(r.id)
                 local levelUp=(self.recentLevels[key] or 0)>now
                 local over=mouseOver and mx>=card.x and mx<card.x+card.w
@@ -243,8 +239,8 @@ function Skills:prerender()
                     T.rect(self,card.x+3,ry+5,2,card.rowH-10,S.gold,.57)
                 end
                 local lineX=card.x+13
-                T.write(self,T.fit(r.name,layout.nameW-3,UIFont.Small,20),
-                    lineX, textY,20,levelUp and S.mint or S.ivory)
+                T.write(self,T.fit(r.name,layout.nameW-3,UIFont.Small,SKILL_NAME_SIZE),
+                    lineX, textY,SKILL_NAME_SIZE,levelUp and S.mint or S.ivory)
                 -- Book multiplier is separate from profession/trait XP boosts.
                 local xp=self.subject and self.subject:getXp()
                 local multiplier=xp and xp:getMultiplier(r.perk:getType()) or 0
@@ -291,7 +287,6 @@ function Skills:prerender()
         T.rect(self,self.width-4,TOP_H+(viewport-thumb)*self.scrollY/self.maxScroll,
             3,thumb,C.action,.76)
     end
-    if self.height>=640 then skillLegend(self,self.width,h) end
 end
 function Skills:render()
     local hover=self.hoverSkill
