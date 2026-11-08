@@ -48,6 +48,7 @@ jobs:
         with:
           name: winterhome-source-validation
           path: |
+            dist/WinterHome_Workshop_v0.9.13.zip
             dist/SHA256SUMS.txt
             dist/validation/validation-summary.json
             dist/audit/dependency-audit.json
