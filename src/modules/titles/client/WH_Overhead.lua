@@ -133,32 +133,10 @@ local function cameraFrame(viewer)
     local tileScale = Core and Core.getTileScale and Core.getTileScale() or 2
     local left = getPlayerScreenLeft and getPlayerScreenLeft(playerIndex) or 0
     local top = getPlayerScreenTop and getPlayerScreenTop(playerIndex) or 0
-    -- B42's rendered world uses IsoCamera.frameState, a frame-specific
-    -- snapshot. In a UI render callback the live IsoCamera.getOffX/Y may
-    -- already reflect the *next* camera update while the visible world still
-    -- uses the last rendered frame. This creates the observed snap/jitter.
-    -- Keep both axes from ONE snapshot; never mix snapshot and live offsets.
-    local offX,offY,source
-    local frameState=IsoCamera.frameState
-    if frameState then
-        local ok,idx,x,y=pcall(function()
-            return tonumber(frameState.playerIndex),
-                tonumber(frameState.OffX),tonumber(frameState.OffY)
-        end)
-        if ok and idx==playerIndex and x and y then
-            offX,offY,source=x,y,'frameState'
-        end
-    end
-    if not source then
-        -- Compatibility fallback for builds where public Java fields are
-        -- unavailable to Lua. Do not guess an earlier/later frame offset.
-        offX,offY=IsoCamera.getOffX(playerIndex),IsoCamera.getOffY(playerIndex)
-        source='live'
-    end
     return {
         playerIndex=playerIndex, zoom=zoom,
-        offX=offX,offY=offY,source=source,
-        tileScale=tileScale,left=left,top=top,
+        offX=IsoCamera.getOffX(playerIndex), offY=IsoCamera.getOffY(playerIndex),
+        tileScale=tileScale, left=left, top=top,
     }
 end
 
@@ -282,9 +260,6 @@ local function drawFrame()
     local serverNow=(packet.serverTime or 0)+math.max(0,(nowMs-Honor.displaysAt)/1000)
     local view=cameraFrame(viewer)
     if not view then return end
-    if not firstDrawLogged and view.source=='live' then
-        status('FRAME_SNAPSHOT_UNAVAILABLE_USE_LIVE_FALLBACK')
-    end
     frameSerial=frameSerial+1
     local frame=frameSerial
     local function consider(p)
