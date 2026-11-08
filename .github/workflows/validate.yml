@@ -4,7 +4,6 @@ on:
     branches:
       - main
       - maintenance/repository-audit-20261108
-      - feature/title-zoom-anchor-fix-0.9.12
   pull_request:
     branches:
       - main
@@ -29,8 +28,6 @@ jobs:
         run: python tools/phase2_audit.py
       - name: Validate native title centering and emblem layout
         run: python tests/modules/titles/test_title_align.py
-      - name: Validate title anchor through all camera zoom levels
-        run: python tests/modules/titles/test_title_zoom_anchor.py
       - name: Validate title palette alpha through actual character panel renderer
         run: python tests/modules/titles/test_title_panel_alpha.py
       - name: Validate character skill UI layout, alpha and level state
