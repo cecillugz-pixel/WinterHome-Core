@@ -1,7 +1,7 @@
 """Regression for weekly title award revocation and ordinary-player claimAll."""
 from pathlib import Path
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "titles"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "titles"))
 from test_title_align import run_lua
 
 ROOT = Path(__file__).resolve().parents[3]
