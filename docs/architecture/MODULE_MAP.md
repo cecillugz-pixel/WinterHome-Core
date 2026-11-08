@@ -1,102 +1,106 @@
-# WinterHome-Core 模块与公共层地图（初稿，2026-11-08）
+# 冬日之家综合模组｜当前源码模块地图
+2026-11-08；整理分支：maintenance/repository-audit-20261108
 
-> **基线**：当前 `main` 0.9.12（B42.21.0），从 `03_Functions/功能组成清单.txt` 与 `01_Workshop_Upload_Mewren_ActivityCenter/` 的源码目录整理。此为**静态模块归属表**，不是已经解析完整调用图或已验证的运行拓扑。
->
-> **重要原则**：本阶段先明确边界，暂时**不移动游戏运行目录**。PZ 的 `client/server/shared` 与 `42/common` 具有实际加载语义，移动路径须单独审核 `require`、事件、原生脚本和资源约定。
+> 本文反映**已实际迁移的目录**。原 B42 工坊的运行路径由 config/build/path-map.json 还原，现有 Lua require 与脚本 ID 尚未批量重命名。对于 Legacy 名称、历史兼容入口和跨模块引用，必须审计并实测后才能删除。
 
-## 1. 当前发布目录
+## 1. 一级 / 二级 / 三级目录
 
-```text
-01_Workshop_Upload_Mewren_ActivityCenter/
-  workshop.txt
-  preview.png
-  Contents/mods/Mewren_ActivityCenter/
-    42/
-      mod.info
-      media/
-        lua/{client,server,shared}/
-        textures/ sound/ models_X/ scripts/
-        WinterHomeDefaults/ MewrenActivity/ MewrenNPC/ ...
-    common/
-      media/lua/{client,server,shared}/
-      media/textures/ media/scripts/ ...
-      java/          # 二进制组件：保留原文件及来源声明
-```
+- src/core/*：公共完成行为、击杀分发、网络、UI 与条件工具。
+- src/modules/*：每个业务系统独立平级，无“公会套在活动里”之类历史从属。
+- src/integrations/*：旧路径转发与外部系统交接；这些文件在仓库中集中但构建时输出原路径。
+- assets/<system>/*、assets/shared/*：业务和共用美术、音频、模型。
+- config/build/path-map.json：整理后来源到原游戏输出的唯一映射。
+- third_party/*：需要保留的二进制和来源声明。
+- tests/modules/*：按业务归档的模拟验收，不能冒充原生引擎测试。
 
-### 工程目录与职责
+## 2. 当前实际源码目录及物理文件数量
 
-| 当前路径 | 角色 | 未来原则 |
-|---|---|---|
-| `01_Workshop_Upload_Mewren_ActivityCenter/` | 真实工坊可安装输入目录 | 不为视觉整齐而破坏 B42 加载路径 |
-| `02_Maintainer/` | 维护记录和配置参考 | 持续归档，避免重复“当前说明” |
-| `03_Functions/` | 现有 19 个功能领域的总目录 | 修复过期版本标识并作为模块索引来源 |
-| `03_Server_Config/` | 独立服务端示例配置 | 不得当作游戏安装内容自动覆盖服务器实配 |
-| `04_UI_Verification/` 与 `05_CharacterBonus_Verification/` | 现有 UI/加成模拟测试脚本 | 逐步迁到统一 `tests/`，保留历史验证证据 |
-| `docs/` | 发布、验证与历史文档 | 扩展 `architecture/`、`maintenance/` |
-| `tools/` | 发布校验与打包脚本 | 在保留现有 SHA 清单校验前提下增强 |
-| `workshop-latest` | 根目录即 `Contents`/预览/工坊文本的发布镜像 | 只发布构建产物，不作源码日常编辑 |
+以下数字是**当前仓库唯一源文件数**，同一文件经映射输出两个或更多游戏路径时只计一次；不含图片、JSON、配置和历史维护资料。
 
-## 2. 十九个功能领域的初步归属
+| 目录 | 源码文件 |
+|---|---:|
+| core/actions/ | 1 |
+| core/conditions/ | 1 |
+| core/inventory/ | 1 |
+| core/kills/ | 1 |
+| core/network/ | 1 |
+| core/rewards/ | 2 |
+| core/scheduler/ | 1 |
+| core/storage/ | 1 |
+| core/ui/ | 9 |
+| integrations/casino/ | 2 |
+| integrations/legacy/ | 102 |
+| modules/activity/ | 38 |
+| modules/casino/ | 59 |
+| modules/character/ | 21 |
+| modules/guild/ | 12 |
+| modules/leaderboard/ | 8 |
+| modules/mainline/ | 14 |
+| modules/market/ | 87 |
+| modules/notices/ | 18 |
+| modules/npc/ | 35 |
+| modules/progression/ | 9 |
+| modules/safehouse/ | 17 |
+| modules/tasks/ | 7 |
+| modules/titles/ | 3 |
+| modules/vehicles/ | 30 |
+| modules/world/ | 2 |
 
-下表“运行目录”均相对于 `Contents/mods/Mewren_ActivityCenter/`。一项功能可能同时依赖多个子模块或外部模组。
+## 3. 业务职责与公共依赖
 
-| 序号 | 功能领域 | 当前主要模块 | 关联数据/共享依赖（待核查） |
+| 系统 | 当前目标目录 | 应拥有的数据与行为 | 共享依赖 |
 |---|---|---|---|
-| 01 | HUD / UI 基础设施 | `42/media/lua/client/MewrenHUD/`, `MewrenUI/`, `MewrenActivity/MAC_UITheme.lua` | 分辨率、布局、入口注册 |
-| 02 | 公告中心 | `42/media/lua/{client,server,shared}/MewrenNotice/` | `shared/MewrenNotice/Legacy/` 仍有真实引用 |
-| 03 | 活动 / 签到 | `42/media/lua/{client,server,shared}/MewrenActivity/` | `42/media/MewrenActivity/`, `WinterHomeDefaults/` |
-| 04 | 每日任务 | `42/media/lua/{client,server,shared}/MewrenActivity/Tasks/` | 任务定义与活动存档 |
-| 05 | 主线 / 剧情 / 日志 | `42/media/lua/{client,server,shared}/MewrenActivity/Mainline/`, `client/MewrenActivity/Journal/` | NPC、赌场、公告富文本 |
-| 06 | 公会 | `42/media/lua/{client,server,shared}/MewrenGuild/` 与根级 `MewrenGuild_*.lua` | 成员、账户、贡献、声望 |
-| 07 | 个人面板 / 称号 | `42/media/lua/{client,server,shared}/MewrenCharacterPanel/`, `WinterHome/WH_Overhead.lua` | 角色资料、称号、加成显示 |
-| 08 | 排行榜 / 周榜 | `42/media/lua/{client,server,shared}/MewrenLeaderboard/` | 击杀、生存、公会排行 |
-| 09 | 进度 / 荣誉 / 奖励 | `42/media/lua/{client,server,shared}/WinterHome/` | 奖励、称号定义、显示协议 |
-| 10 | 安全屋 | `42/media/lua/{client,server,shared}/MewrenSafehouse/` | 权限、续期、复活、角色身份 |
-| 11 | 交易站 / 账户 | `42/media/lua/{client,server,shared}/MewrenTrading/` | 经济账户、交易协议 |
-| 12 | 玩家交易 / 拍卖 | `client/MewrenTrading/ui/pages/{trade,auction}.lua`; `server/MewrenTrading/{trade,auction}_service.lua` | 交易、货币、记录 |
-| 13 | 商城 / 目录轮换 | `client/MewrenTrading/ui/pages/{goods,managed_catalog}.lua`; `server/MewrenTrading/{catalog_service,market_rotation}.lua` | 商品、轮换、商店私有存储 |
-| 14 | 动物 / 家具 / 交易站车辆服务 | `client/MewrenTrading/ui/pages/{animals,furniture,vehicles}.lua`; `server/MewrenTrading/*_service.lua` | 独立于 VCM 的交易服务 |
-| 15 | 兑换 / 刮刮乐 / 恢复 | `client/MewrenTrading/ui/pages/{redeem_code,traits,skill_restore}.lua` 与服务端对应服务 | 兑换规则、技能/特质、账户 |
-| 16 | 赌场 / 小游戏 | `42/media/lua/{client,server,shared}/MewrenCasino/`, `KnoxGamble*` | 声音、模型、彩票、奖励 |
-| 17 | NPC / 固定交互角色 | `client/MewrenBandit/`, `client/MewrenIntegrated/NPC/`, `server/MewrenBandit/` | NPC 来源声明与服务端交互 |
-| 18 | 世界交互 | `client/MewrenInteraction/`, `client/MewrenTrading/*patch.lua` 等 | 回收、家具、燃油、交通 |
-| 19 | 车辆认领 / 车位 / 收纳召唤 | `common/media/lua/{client,server,shared}/VCM*`, `VCMStorage/`, `common/media/lua/client/UI/VCM*.lua` | 存档键、权限、车辆票据、UI |
+| 公会 | src/modules/guild/ | 成员、公会声望、角色贡献、管理 | 身份/权限、通用 UI |
+| 活动 / 签到 | src/modules/activity/ | 活动配置、每日/阶段进度、活动奖励 | 行为总线、击杀分发、通用条件 |
+| 每日任务 | src/modules/tasks/ | 任务抽取、完成进度、领取次数、账户存档 | 行为总线、击杀分发、通用条件 |
+| 主线 / 剧情 | src/modules/mainline/ | 章节进度、NPC/赌场目标、奖励存档 | 行为总线、条件、交易站 |
+| 排行榜 | src/modules/leaderboard/ | 击杀/生存/公会统计与排行结算 | 角色身份、真实击杀事件 |
+| 称号 | src/modules/titles/ | 装备/到期、称号收益及头顶显示 | 排行榜奖励、角色面板展示 |
+| 个人面板 | src/modules/character/ | 个人资料、外观、加成及资料 UI | 公会、称号的只读效果 |
+| 安全屋 | src/modules/safehouse/ | 成员、权限、续期、复活点 | 账户角色、游戏安全屋接口 |
+| 市场 / 交易 / 拍卖 | src/modules/market/ | 经济账本、交易、商城与商品服务 | 角色身份、车辆服务 |
+| 赌场 | src/modules/casino/ | 小游戏、票据与奖励 | 经济账户、NPC 剧情 |
+| NPC | src/modules/npc/ | 交互、角色展示、任务对话 | 主线、赌场、第三方兼容 |
+| 车辆 | src/modules/vehicles/ | 认领、车位、权限、收纳/召唤 | 经济票据、原 VCM 存档 |
+| 公告 | src/modules/notices/ | 公告、富文本、图片与发布管理 | Legacy 解析代码仍被引用 |
+| 成长与荣誉 | src/modules/progression/ | 原成长系统、奖励记录 | 称号/排行榜、经济 |
+| 世界交互 | src/modules/world/ | 客户端世界交互入口 | 市场、VCM、游戏事件 |
 
-上述第 07 项特别注意：**称号业务、个人面板和头顶显示分散在 `MewrenCharacterPanel` 与 `WinterHome`**；整理时必须按“一个功能跨多个子模块”建依赖，不能凭文件夹隔离后再删旧实现。
+## 4. 公共行为库：已有真实实现
 
-## 3. 公共层候选（不等于现在可移动）
-
-| 候选公共能力 | 主要出现位置 | 整理前必须收集的证据 |
+| 新归属 | 现有 Lua 文件 | 定位 |
 |---|---|---|
-| HUD 注册、统一窗口皮肤、缩放 | `MewrenHUD`、`MewrenUI`、`MewrenActivity/Mainline` | 各个页面真实入口、比例、贴图和字体调用 |
-| 角色身份 / 账户 / 权限 | `MewrenTrading`、`MewrenGuild`、`MewrenSafehouse`、`MewrenCharacterPanel` | 实际身份来源、存档键和越权风险 |
-| 称号 / 排名 / 加成 | `WinterHome`、`MewrenLeaderboard`、`MewrenCharacterPanel` | 奖励与显示分界、当前装备、到期 |
-| 奖励、任务、物品扣除 | `MewrenActivity`、`WinterHome`、`MewrenTrading`、`MewrenCasino` | 服务端权威、事务幂等与失败回滚 |
-| 消息总线 / 单机桥 | 各模块客户端/服务端、根级转发 Lua | 网络命令、事件注册及单机分支 |
-| 车辆状态 / 票据 / 权限 | `common/VCM*` 与 `MewrenTrading` | 两套服务的职责、原始 ID 与第三方兼容 |
-| 富文本解析与公告图片流 | `MewrenNotice/Legacy` 与活动文本 | 当前明确 require，绝不可因 Legacy 命名而删除 |
+| src/core/kills/server/ | MAC_KillRouter.lua | 发布“可信已确认击杀”；市场仍是原来的归属、防重及支付权威 |
+| src/core/actions/server/ | MAC_ActionCore.lua | 客户端不可上报的服务器行为完成事件总线 |
+| src/core/conditions/shared/ | MAC_Conditions.lua | 通用任务条件；部分 Boss 特例以后可拆出 |
+| src/core/inventory/shared/ | MAC_ActionInventory.lua | 通用物品匹配和扣取工具 |
+| src/core/network/shared/ | MAC_Transport.lua | 通用网络通信包装 |
+| src/core/ui/ | MewrenHUD/MewrenUI 与样式代码 | UI 主题、布局、通知等 |
+| src/core/rewards/ | MAC_RewardGrant、MAC_TaskRewardState | 共享奖励适配和状态，不接管每个业务结算 |
+| src/core/scheduler/ | MAC_ConfigScheduler.lua | 配置扫描与节流 |
+| src/integrations/legacy/ | 旧根级 Lua 转发入口 | 兼容旧 require；未证明无用前保留 |
 
-## 4. 逐模块审计卡片（后续逐项填写）
+活动、每日任务和主线各自使用公共事件，但仍拥有**自己的条件完成状态、幂等领取和持久化**。后续不应让 core 变成第二套业务数据库。
 
-每个模块建议建立一份 `docs/architecture/modules/<module>.md`，包含：
+## 5. 字节一致的工坊还原
 
-1. **职责**：此系统负责什么、不负责什么，与谁共享职责。
-2. **入口**：所有 Lua 自动加载文件、`require`、`Events.*.Add`、右键菜单/HUD/快捷键。
-3. **数据**：服务端存储位置、账号/角色 ID、数据键、迁移/恢复、向客户端下发的只读数据。
-4. **依赖**：跨模块 API、第三方前置、所有兼容转发文件，资源纹理/声音/模型 ID。
-5. **状态**：哪些 `ACTIVE`、哪些 `COMPAT`、哪些 `TEST_ONLY`、哪些待证实。
-6. **验收**：离线静态检查、单机、多人与正式服条件；不会损坏旧档案的证明。
-7. **变更记录**：为何增加/删除/替代，历史版本和回退入口。
+路径例子：
 
-## 5. 下一轮审计顺序
+    src/modules/tasks/server/MAT_Server.lua
+      -> Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Tasks/MAT_Server.lua
 
-优先按**跨系统影响范围**来排，而非按文件夹的字母顺序：
+    src/core/kills/server/MAC_KillRouter.lua
+      -> Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_KillRouter.lua
 
-1. 统一 UI/HUD 与个人面板、称号、排行榜、公会之间的引用。
-2. 角色身份、存储、经济与公会／安全屋的真实数据边界。
-3. 交易站与 VCM 的车辆、权限、票据边界。
-4. 公告、活动、NPC、赌场联动中的 Legacy/Bridge 依赖。
-5. 资源引用索引、测试入口清理、事件注册频率与优化。
-6. 工坊发布清单生成、版本发布和回归验收。
+    assets/shared/ui/UI_Close.png
+      -> 5 个原 UI 贴图路径（构建阶段复制，原名称和字节不变）
 
-> **保护约束**：不删除真实在用的 Legacy/Bridge 文件，不改变现有存档和命令 ID，不覆盖用户近期尚未提交 GitHub 的开发包，不绕开 `validate.py` 的发布快照校验。
+**整理分支的旧 01_Workshop_Upload_Mewren_ActivityCenter/ 已物理移除。** 不在游戏目录里直接新建 src/modules；工坊上传根目录仍以 Contents/ 为入口。主分支与 workshop-latest 尚未变动。
+
+## 6. 下一轮逻辑清理的证据标准
+
+1. 校验所有实际的 require、自动加载、网络命令、存档键、事件注册、动态纹理 ID。
+2. 只从有证据的候选开始；每个运行文件删除需要单独测试和回退记录。
+3. 不合并授权/语义不同的 CN/EN 资源，即便今天恰好二进制相同。
+4. 优先核实旧兼容转发、死的测试入口、重复计时器和旧 NPC 方案。
+5. 所有改动必须跑自动构建，涉及行为的改动还需要 B42.21.0 单机与多人测试。
