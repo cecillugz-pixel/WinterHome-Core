@@ -30,6 +30,13 @@ jobs:
         run: python tests/modules/titles/test_title_align.py
       - name: Build reproducible Workshop archive
         run: python tools/build.py
+      - name: Upload complete Steam Workshop test delivery package
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinterHome-Workshop-0.9.12-HonorPlaque-TEST
+          path: dist/WinterHome_Workshop_v0.9.12.zip
+          if-no-files-found: error
+          compression-level: 0
       - name: Inspect ZIP entries and CRC
         run: |
           python - <<'PY'
