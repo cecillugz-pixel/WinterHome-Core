@@ -202,7 +202,7 @@ calls={rect={},poly={},text={}}
 nativeLayer:render()
 assert(#calls.text==8,'the other viewer must see both players and titles')
 -- Packet gone -> no titles; there is no residual native tag / hidden engine state.
-H.displaysAt=0
+H.displaysAt=-3000 -- 8000ms older than 7500ms display freshness window
 calls={rect={},poly={},text={}}
 nativeLayer:render()
 assert(#calls.text==0,'stale titles must disappear')
