@@ -6,10 +6,6 @@ if isServer() and not isClient() then return end
 local Honor = require 'WinterHome/WH_HonorClient'
 local FONT = UIFont.Small
 local PLATE_PAD_X, PLATE_PAD_Y = 14, 5
--- This renderer and TextManager operate in final UI pixels (not the zoomed
--- offscreen buffer).  getNameCoords must receive 1.0 here: passing Core:getZoom()
--- scales the already camera-projected screen coordinate a *second* time.
-local NAME_COORD_UI_ZOOM = 1.0
 -- The same bright MMORPG rarity palette can be reused for later titles.
 -- 1 gold / 2 lilac / 3 ice blue; white, mint and warm red remain future options.
 local TITLE_RANK_COLORS = {
@@ -117,7 +113,7 @@ end
 
 -- Do not replace with isoToScreenXY, OnPreUIDraw or a camera-smoothing lerp:
 -- those alternatives regressed during the already-verified 0.9.12 test.
-local function getNameAnchor(player)
+local function getNameAnchor(player, zoom)
     if not nativeCoord and not nativeCoordDisabled then
         if not (Vector2 and Vector2.new and IsoGameCharacter and IsoGameCharacter.getNameCoords) then
             if not coordProbeFailed then
@@ -136,7 +132,7 @@ local function getNameAnchor(player)
                 player:getX(), player:getY(), player:getZ(),
                 player.getOffsetX and player:getOffsetX() or 0,
                 (player.getOffsetY and player:getOffsetY() or 0) + 128,
-                NAME_COORD_UI_ZOOM, nativeCoord)
+                zoom, nativeCoord)
             return nativeCoord:getX(), nativeCoord:getY()
         end)
         if ok and type(x) == 'number' and type(y) == 'number' then return x, y end
@@ -211,8 +207,8 @@ local function plaque(r, centerX, top, rec, nowMs)
     end
 end
 
-local function drawOne(target, rec, nowMs)
-    local x, y = getNameAnchor(target)
+local function drawOne(target, rec, zoom, nowMs)
+    local x, y = getNameAnchor(target, zoom)
     if not x or not y then return end
     local tm = getTextManager()
     local nameHeight = target.getUserNameHeight and target:getUserNameHeight() or rec.height
@@ -255,6 +251,8 @@ local function draw()
     local nowMs = getTimestampMs()
     local serverNow = (packet.serverTime or 0) +
         math.max(0, (nowMs - Honor.displaysAt) / 1000)
+    local zoom = getCore():getZoom(0)
+    if not zoom or zoom <= 0 then zoom = 1 end
     local drawn = {}
 
     local function consider(p)
@@ -264,7 +262,7 @@ local function draw()
         drawn[id] = true
         local rec = records[id]
         if rec and rec.expiresAt > serverNow and visible(viewer, p) then
-            drawOne(p, rec, nowMs)
+            drawOne(p, rec, zoom, nowMs)
         end
     end
     local online = getOnlinePlayers and getOnlinePlayers()
