@@ -1,3 +1,5 @@
+-- Character skills: readable three-lane black-metal skill ledger (UI only).
+-- Live PZ perks, book multipliers, native tooltip and literature entry unchanged.
 require "ISUI/ISPanel"
 require "ISUI/ISButton"
 local Native=require "MewrenCharacterPanel/MCP_NativeUI"
@@ -7,12 +9,33 @@ local T=require "MewrenCharacterPanel/MCP_Theme"
 local C=T.colors
 local Pages={}
 MCP.ProfilePages=Pages
+
+-- All overlay colors include alpha: T.write calls the native Java DrawText overload.
+local S={
+    card={r=.105,g=.103,b=.100,a=1},
+    header={r=.19,g=.177,b=.151,a=1},
+    row={r=.20,g=.184,b=.155,a=1},
+    hover={r=.29,g=.251,b=.191,a=1},
+    dark={r=.073,g=.070,b=.066,a=1},
+    darkInset={r=.12,g=.115,b=.105,a=1},
+    gold={r=.94,g=.75,b=.45,a=1},
+    paleGold={r=1.00,g=.86,b=.63,a=1},
+    ivory={r=.96,g=.92,b=.85,a=1},
+    mint={r=.67,g=.88,b=.65,a=1},
+    study={r=.96,g=.76,b=.41,a=1},
+}
+local TOP_H=46
+local LEGEND_H=42
+local CELL_GAP=2
+
 local Skills=ISPanel:derive("MCPSkillCards")
 Pages.Skills=Skills
 function Skills:new(x,y,w,h)
     local o=ISPanel.new(self,x,y,w,h)
-    o.background=false;o.groups={};o.cards={};o.scrollY=0;o.total=0
-    o.bookMultiplierArrow=getTexture("media/ui/ArrowUp.png")
+    o.background=false
+    o.groups={};o.cards={};o.scrollY=0;o.total=0
+    o.previousLevels=nil;o.recentLevels={};o.lastSubject=nil
+    o.listBottom=h
     return o
 end
 function Skills:createChildren()
@@ -27,120 +50,248 @@ function Skills:setVisible(visible)
     if not visible then self:hideTooltip() end
 end
 function Skills:refresh(player)
-    self:hideTooltip();self.subject=player
+    self:hideTooltip()
+    self.subject=player
     if self.training then self.training:setVisible(player~=nil and player._mcpProfile==nil) end
-    self.groups,self.total=P.skills(player)
+    local groups,total=P.skills(player)
+    -- Only compare snapshots already collected by the existing panel refresh.
+    -- No extra polling, server traffic or perk-level callbacks are introduced.
+    if self.lastSubject~=player then
+        self.previousLevels=nil;self.recentLevels={};self.lastSubject=player
+    end
+    local levels={}
+    local now=getTimestampMs()
+    for _,group in ipairs(groups) do
+        for _,row in ipairs(group.rows) do
+            local key=tostring(group.id)..":"..tostring(row.id)
+            levels[key]=row.level
+            if self.previousLevels and self.previousLevels[key]~=nil
+                and row.level>self.previousLevels[key] and not (player and player._mcpProfile) then
+                self.recentLevels[key]=now+4700
+            end
+        end
+    end
+    self.previousLevels=levels
+    self.groups,self.total=groups,total
     self:layoutCards()
 end
--- Use native category IDs so localization cannot change the column order.
+-- Preserve native group IDs and the existing stable three-column ordering.
 local skillPlacement={
     combat={1,1},melee={1,1},firearm={1,2},crafting={2,1},
     physicalcategory={3,1},survivalist={3,2},farmingcategory={3,3},
 }
 function Skills:layoutCards()
-    local columns=self.width>=900 and 3 or 2
-    local gap,pad=14,self.height<620 and 10 or 14
+    local columns=self.width>=1120 and 3 or 2
+    local gap=14
+    local pad=self.height<620 and 10 or 13
     local cardW=math.floor((self.width-gap*(columns-1))/columns)
-    local rowH=self.height<620 and 26 or 34
+    local rowH=self.height<620 and 34 or self.height<760 and 39 or 44
+    self.listBottom=self.height-(self.height>=640 and LEGEND_H or 0)
     local ordered,extra={},{}
     for i,g in ipairs(self.groups) do
         local placement=skillPlacement[tostring(g.id):lower()]
         if placement then
             ordered[#ordered+1]={group=g,column=placement[1],rank=placement[2],index=i}
-        else extra[#extra+1]=g end
+        else
+            extra[#extra+1]=g
+        end
     end
     table.sort(ordered,function(a,b)
         if a.column~=b.column then return a.column<b.column end
         if a.rank~=b.rank then return a.rank<b.rank end
         return a.index<b.index
     end)
-    local bottoms={};for i=1,columns do bottoms[i]=46 end
-    self.cards={};self.maxBottom=46
+    local bottoms={}
+    for i=1,columns do bottoms[i]=TOP_H+4 end
+    self.cards={};self.maxBottom=TOP_H
     local function shortest()
         local column=1
         for j=2,columns do if bottoms[j]<bottoms[column] then column=j end end
         return column
     end
-    local function place(g,column)
-        local height=42+#g.rows*rowH+pad
-        local card={x=(column-1)*(cardW+gap),y=bottoms[column],w=cardW,h=height,group=g,rowH=rowH}
+    local function place(group,column)
+        local h=44+#group.rows*rowH+pad
+        local card={
+            x=(column-1)*(cardW+gap),y=bottoms[column],
+            w=cardW,h=h,group=group,rowH=rowH,
+        }
         card.metrics=Skills.rowLayout(card)
         self.cards[#self.cards+1]=card
-        bottoms[column]=bottoms[column]+height+gap
+        bottoms[column]=bottoms[column]+h+gap
         self.maxBottom=math.max(self.maxBottom,bottoms[column]-gap)
     end
     for _,entry in ipairs(ordered) do
-        -- At narrow widths keep combat/crafting anchored, then fit the remaining
-        -- categories in two columns. Normal widths use the requested three lanes.
         place(entry.group,entry.column<=columns and entry.column or shortest())
     end
-    -- Additional mod categories remain visible below the native categories.
-    for _,g in ipairs(extra) do place(g,shortest()) end
-    self.maxScroll=math.max(0,self.maxBottom-self.height)
+    for _,group in ipairs(extra) do place(group,shortest()) end
+    self.maxScroll=math.max(0,self.maxBottom-self.listBottom+8)
     self.scrollY=math.max(0,math.min(self.scrollY,self.maxScroll))
 end
 function Skills.rowLayout(card)
-    local measured=0
-    for _,row in ipairs(card.group.rows) do measured=math.max(measured,T.measure(row.name,UIFont.Small,19)) end
-    local labelW=math.max(38,math.min(measured,104,card.w-224))
-    local cellW=math.max(7,math.min(14,math.floor((card.w-28-labelW-12-54-10-18)/10)))
-    return {labelW=labelW,barX=14+labelW+12,cellW=cellW,barW=cellW*10+18}
+    -- Allocate from the actual card width: no fixed 14px cap or 104px label
+    -- bottleneck. Keep an independent 22px study badge beside the name.
+    local inset=13
+    local nameW=math.min(math.floor(card.w*.30),146)
+    nameW=math.max(76,nameW)
+    local badgeW=22
+    local digitW=49
+    local nameGap,studyGap,levelGap=7,9,10
+    local badgeX=inset+nameW+nameGap
+    local barX=badgeX+badgeW+studyGap
+    local levelRight=card.w-inset
+    local barAvailable=levelRight-digitW-levelGap-barX
+    local cellW=math.max(5,math.floor((barAvailable-9*CELL_GAP)/10))
+    -- Remaining space stays between last cell and the right-aligned level.
+    local barW=10*cellW+9*CELL_GAP
+    return {
+        inset=inset,nameW=nameW,badgeX=badgeX,badgeW=badgeW,
+        barX=barX,cellW=cellW,barW=barW,
+        digitW=digitW,levelRight=levelRight,
+    }
 end
 function Skills:onMouseWheel(delta)
     self:hideTooltip()
-    self.scrollY=math.max(0,math.min(self.maxScroll or 0,self.scrollY-delta*42))
+    self.scrollY=math.max(0,math.min(self.maxScroll or 0,self.scrollY-delta*48))
     return true
 end
+-- Pixel-only artwork. Unlike font glyphs and subpixel triangles, this reliably
+-- renders through the same ISPanel drawRect calls already used in the UI.
+local function studyBadge(ui,x,y,size)
+    T.rect(ui,x,y,size,size,S.dark,.94)
+    T.border(ui,x,y,size,size,S.gold,.44)
+    local cx=x+math.floor(size/2)
+    local cy=y+math.floor(size/2)
+    T.rect(ui,cx-1,cy-1,3,7,S.study,.95)
+    T.rect(ui,cx-5,cy-1,3,2,S.study,.95)
+    T.rect(ui,cx+3,cy-1,3,2,S.study,.95)
+    T.rect(ui,cx-3,cy-3,3,2,S.study,.95)
+    T.rect(ui,cx+1,cy-3,3,2,S.study,.95)
+    T.rect(ui,cx-1,cy-5,3,2,S.paleGold,.98)
+end
+local function skillLegend(ui,width,top)
+    T.rect(ui,0,top,width,LEGEND_H,S.dark,.67)
+    T.rect(ui,12,top,width-24,1,C.border,.42)
+    local legend={
+        {label="已掌握",kind="full",color=S.gold},
+        {label="当前进度",kind="progress",color=S.ivory},
+        {label="刚升级",kind="full",color=S.mint},
+        {label="阅读加成",kind="book",color=S.study},
+    }
+    local x=22
+    for _,item in ipairs(legend) do
+        local yy=top+13
+        if item.kind=="book" then
+            studyBadge(ui,x,yy-3,19)
+        else
+            T.rect(ui,x,yy,14,13,S.dark,1)
+            T.border(ui,x,yy,14,13,C.border,.68)
+            T.rect(ui,x+2,yy+2,10,9,item.color,.90)
+        end
+        T.write(ui,item.label,x+24,top+10,16,C.muted)
+        x=x+24+T.measure(item.label,UIFont.Small,16)+21
+    end
+    if width-x>195 then
+        T.write(ui,"悬停查看原版技能说明",width-17,top+10,16,C.weak,"right")
+    end
+end
 function Skills:prerender()
-    T.write(self,MCP.text("Skills",getText("IGUI_YeseMarket_SkillRestore_ListSkill")),2,3,25,C.text,nil,UIFont.Medium)
-    T.write(self,MCP.text("Level",getText("IGUI_MewrenGuild_TableLevel")).."  "..tostring(self.total),self.width-4,6,22,C.action,"right",UIFont.Medium)
-    if self.training then self.training:setX(math.floor((self.width-self.training.width)/2));self.training:setY(0) end
+    local h=self.listBottom or self.height
+    -- The centered literature button and existing total-level value stay put.
+    T.rect(self,0,0,self.width,TOP_H-5,S.header,.35)
+    T.rect(self,0,TOP_H-6,self.width,1,C.border,.48)
+    T.write(self,MCP.text("Skills",getText("IGUI_YeseMarket_SkillRestore_ListSkill")),10,6,25,C.text,nil,UIFont.Medium)
+    T.write(self,MCP.text("Level",getText("IGUI_MewrenGuild_TableLevel")).."  "..tostring(self.total),
+        self.width-10,9,22,C.action,"right",UIFont.Medium)
+    if self.training then
+        self.training:setX(math.floor((self.width-self.training.width)/2))
+        self.training:setY(2)
+    end
     self.hoverSkill=nil
-    self:setStencilRect(0,42,self.width,self.height-42)
+    local mouseOver=self:isMouseOver()
+    local mx,my=0,0
+    if mouseOver then mx,my=self:getMouseX(),self:getMouseY() end
+    local now=getTimestampMs()
+    self:setStencilRect(0,TOP_H,self.width,math.max(1,h-TOP_H))
     for _,card in ipairs(self.cards) do
         local y=card.y-self.scrollY
-        if y+card.h>42 and y<self.height then
-            T.panel(self,card.x,y,card.w,card.h)
-            T.rect(self,card.x,y,3,32,C.action,.70)
-            T.write(self,T.fit(card.group.name,card.w-28,UIFont.Medium,22),card.x+14,y+8,22,C.action,nil,UIFont.Medium)
+        if y+card.h>TOP_H and y<h then
+            -- A three-tone inner header, metallic hairline and muted lower body.
+            T.rect(self,card.x,y,card.w,card.h,S.card,.96)
+            T.border(self,card.x,y,card.w,card.h,C.border,.49)
+            T.rect(self,card.x+1,y+1,card.w-2,39,S.header,.67)
+            T.rect(self,card.x+1,y+1,3,37,S.gold,.64)
+            T.rect(self,card.x+12,y+39,card.w-24,2,C.border,.48)
+            T.rect(self,card.x+12,y+40,card.w-24,1,S.gold,.23)
+            T.write(self,T.fit(card.group.name,card.w-34,UIFont.Medium,23),
+                card.x+17,y+7,23,S.ivory,nil,UIFont.Medium)
             for i,r in ipairs(card.group.rows) do
-                local ry=y+42+(i-1)*card.rowH
+                local ry=y+44+(i-1)*card.rowH
                 local layout=card.metrics
-                local labelW=layout.labelW
-                T.write(self,T.fit(r.name,labelW,UIFont.Small,19),card.x+14+labelW,ry+3,19,C.text,"right")
-                local bx=card.x+layout.barX
-                local cellW=layout.cellW
-                -- Read the live book multiplier, not the profession/trait XP boost.
+                local rowMid=ry+math.floor(card.rowH/2)
+                local cellY=rowMid-9
+                local textY=rowMid-11
+                local key=tostring(card.group.id)..":"..tostring(r.id)
+                local levelUp=(self.recentLevels[key] or 0)>now
+                local over=mouseOver and mx>=card.x and mx<card.x+card.w
+                    and my>=math.max(TOP_H,ry) and my<math.min(h,ry+card.rowH)
+                if i%2==1 then T.rect(self,card.x+2,ry,card.w-4,card.rowH,S.row,.105) end
+                if levelUp then
+                    T.rect(self,card.x+2,ry+1,card.w-4,card.rowH-2,S.mint,.115)
+                    T.rect(self,card.x+3,ry+5,2,card.rowH-10,S.mint,.72)
+                elseif over then
+                    T.rect(self,card.x+2,ry+1,card.w-4,card.rowH-2,S.hover,.32)
+                    T.rect(self,card.x+3,ry+5,2,card.rowH-10,S.gold,.57)
+                end
+                local lineX=card.x+13
+                T.write(self,T.fit(r.name,layout.nameW-3,UIFont.Small,20),
+                    lineX, textY,20,levelUp and S.mint or S.ivory)
+                -- Book multiplier is separate from profession/trait XP boosts.
                 local xp=self.subject and self.subject:getXp()
                 local multiplier=xp and xp:getMultiplier(r.perk:getType()) or 0
-                if multiplier>0 and r.level<10 and self.bookMultiplierArrow then
-                    self:drawTextureScaled(self.bookMultiplierArrow,bx-10,ry+7,8,12,1,C.action.r,C.action.g,C.action.b)
+                if multiplier>0 and r.level<10 then
+                    studyBadge(self,card.x+layout.badgeX,rowMid-11,layout.badgeW)
                 end
+                local bx=card.x+layout.barX
+                local cellW=layout.cellW
+                local fillColor=levelUp and S.mint or S.gold
                 for n=1,10 do
-                    local px=bx+(n-1)*(cellW+2)
-                    T.rect(self,px,ry+6,cellW,15,C.shell)
-                    if n<=r.level then T.rect(self,px+1,ry+7,cellW-2,13,C.action,.90)
+                    local px=bx+(n-1)*(cellW+CELL_GAP)
+                    T.rect(self,px,cellY,cellW,18,S.dark,.95)
+                    if n<=r.level then
+                        T.rect(self,px+1,cellY+1,cellW-2,16,fillColor,.84)
+                        T.rect(self,px+2,cellY+2,cellW-4,2,S.paleGold,levelUp and .15 or .32)
+                        T.rect(self,px+1,cellY+15,cellW-2,2,S.darkInset,.25)
                     elseif n==r.level+1 and r.progress>0 then
-                        T.rect(self,px+1,ry+7,(cellW-2)*r.progress,13,C.endurance,.90)
+                        local prog=math.max(1,math.floor((cellW-2)*r.progress+.5))
+                        T.rect(self,px+1,cellY+1,prog,16,S.ivory,.92)
+                        T.rect(self,px+1,cellY+1,prog,2,S.paleGold,.30)
                     end
-                    T.border(self,px,ry+6,cellW,15,C.border,.75)
+                    T.border(self,px,cellY,cellW,18,C.border,.62)
                 end
-                T.write(self,tostring(r.level).."/10",bx+layout.barW+10,ry+3,18,C.muted)
-                if self:isMouseOver() then
-                    local mx,my=self:getMouseX(),self:getMouseY()
-                    if mx>=card.x and mx<card.x+card.w and my>=math.max(42,ry) and my<ry+card.rowH then
-                        local index=mx>=bx and math.floor((mx-bx)/(cellW+2)) or math.max(0,r.level-1)
-                        self.hoverSkill={row=r,index=math.max(0,math.min(9,index)),y=ry+card.rowH}
-                    end
+                T.write(self,tostring(r.level).."/10",
+                    card.x+layout.levelRight,textY-1,21,levelUp and S.mint or S.ivory,
+                    "right",UIFont.Medium)
+                T.rect(self,card.x+13,ry+card.rowH-1,card.w-26,1,C.border,.27)
+                if over then
+                    local index=mx>=bx and math.floor((mx-bx)/(cellW+CELL_GAP))
+                        or math.max(0,r.level-1)
+                    self.hoverSkill={
+                        row=r,index=math.max(0,math.min(9,index)),y=ry+card.rowH,
+                    }
                 end
             end
         end
     end
     self:clearStencilRect()
     if self.maxScroll>0 then
-        local thumb=math.max(28,(self.height-42)^2/(self.maxBottom-42))
-        T.rect(self,self.width-3,42+(self.height-42-thumb)*self.scrollY/self.maxScroll,3,thumb,C.action,.8)
+        local viewport=math.max(1,h-TOP_H)
+        local content=math.max(viewport,self.maxBottom-TOP_H+8)
+        local thumb=math.max(27,viewport*viewport/content)
+        thumb=math.min(thumb,viewport)
+        T.rect(self,self.width-4,TOP_H+(viewport-thumb)*self.scrollY/self.maxScroll,
+            3,thumb,C.action,.76)
     end
+    if self.height>=640 then skillLegend(self,self.width,h) end
 end
 function Skills:render()
     local hover=self.hoverSkill
