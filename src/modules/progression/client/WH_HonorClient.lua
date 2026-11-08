@@ -23,9 +23,9 @@ end
 function H.titleName(t)return t.name or getText('IGUI_WH_title_'..t.board..t.rank)end
 -- Same RGB triplets as the overhead plaque; display only.
 local rankTextColors={
- [1]={r=1.00,g=0.84,b=0.42},
- [2]={r=0.90,g=0.73,b=1.00},
- [3]={r=0.72,g=0.86,b=1.00},
+ [1]={r=1.00,g=0.84,b=0.42,a=1},
+ [2]={r=0.90,g=0.73,b=1.00,a=1},
+ [3]={r=0.72,g=0.86,b=1.00,a=1},
 }
 function H.titleColor(t)
  if not t then return nil end
