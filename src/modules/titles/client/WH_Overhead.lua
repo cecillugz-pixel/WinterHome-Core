@@ -5,8 +5,15 @@ if isServer() and not isClient() then return end
 
 local Honor = require 'WinterHome/WH_HonorClient'
 local FONT = UIFont.Small
-local PLATE_PAD_X, PLATE_PAD_Y = 12, 4
-local RANK_GLOW = { [1] = 0.11, [2] = 0.06, [3] = 0.035 }
+local PLATE_PAD_X, PLATE_PAD_Y = 14, 5
+-- The same bright MMORPG rarity palette can be reused for later titles.
+-- 1 gold / 2 lilac / 3 ice blue; white, mint and warm red remain future options.
+local TITLE_RANK_COLORS = {
+    [1] = { r = 1.00, g = 0.84, b = 0.42 }, -- #FFD66B gold
+    [2] = { r = 0.90, g = 0.73, b = 1.00 }, -- #E6BAFF lilac
+    [3] = { r = 0.72, g = 0.86, b = 1.00 }, -- #B8DBFF ice blue
+}
+local RANK_GLOW = { [1] = 0.08, [2] = 0.055, [3] = 0.045 }
 local FAMILIES = {
     kills    = { r = 0.83, g = 0.31, b = 0.28 },
     survival = { r = 0.33, g = 0.71, b = 0.63 },
@@ -21,20 +28,6 @@ local coordProbeFailed = false
 local paintFailed = false
 local firstDrawLogged = false
 local lastFontHeight = nil
-
--- Geometric icons do not depend on whether the game's font contains ▲ / ★ / ◆.
--- The five-point star's vertices are precomputed, never allocated per frame.
-local STAR = {}
-for i = 0, 4 do
-    local angle = -math.pi / 2 + i * (2 * math.pi / 5)
-    local before = angle - math.pi / 5
-    local after = angle + math.pi / 5
-    STAR[i + 1] = {
-        ax = math.cos(before) * 2.4, ay = math.sin(before) * 2.4,
-        bx = math.cos(angle) * 5.5,  by = math.sin(angle) * 5.5,
-        cx = math.cos(after) * 2.4, cy = math.sin(after) * 2.4,
-    }
-end
 
 local function status(code)
     if code ~= lastStatus then
@@ -82,8 +75,9 @@ local function rebuild()
                 label = tostring(label):gsub('[%c]', ' ')
                 if label ~= '' then
                     local board, rank = parseBoardAndRank(t)
+                    -- Visual rarity only; honor calculation and server payload stay untouched.
                     local c = t.color or {}
-                    local color = {
+                    local color = TITLE_RANK_COLORS[rank] or {
                         r = type(c.r) == 'number' and c.r or 0.90,
                         g = type(c.g) == 'number' and c.g or 0.75,
                         b = type(c.b) == 'number' and c.b or 0.47,
@@ -155,76 +149,61 @@ local function poly(r, x1, y1, x2, y2, x3, y3, x4, y4, c, alpha)
     r:renderPoly(x1, y1, x2, y2, x3, y3, x4, y4, c.r, c.g, c.b, alpha)
 end
 
-local function emblem(r, board, cx, cy, c)
-    if board == 'kills' then
-        -- Spearhead / hunter emblem.
-        poly(r, cx, cy - 6, cx + 5, cy + 3, cx, cy + 1,
-             cx - 5, cy + 3, c, 0.96)
-        r:renderRect(cx - 1, cy + 1, 2, 4, c.r, c.g, c.b, 0.85)
-    elseif board == 'guild' then
-        -- Linked diamond / fellowship emblem.
-        poly(r, cx, cy - 6, cx + 5, cy, cx, cy + 6,
-             cx - 5, cy, c, 0.96)
-        r:renderRect(cx - 1, cy - 2, 2, 4, 0.04, 0.04, 0.06, 0.48)
-    else
-        -- True five-point star, constructed from geometry instead of a glyph.
-        for i = 1, 5 do
-            local v = STAR[i]
-            poly(r, cx, cy, cx + v.ax, cy + v.ay, cx + v.bx,
-                 cy + v.by, cx + v.cx, cy + v.cy, c, 0.96)
-        end
-    end
+-- Two beveled halves share one center and do not introduce a square frame.
+-- Border and insets use 2px bands, which survive real-game zoom better than
+-- low-alpha 1px marks. All geometry remains fixed in the native render frame.
+local function fillBevel(r, left, top, right, bottom, cut, color, alpha)
+    local mid = math.floor((top + bottom) / 2)
+    poly(r, left + cut, top, right - cut, top, right, mid,
+         left, mid, color, alpha)
+    poly(r, left, mid, right, mid, right - cut, bottom,
+         left + cut, bottom, color, alpha)
 end
 
 local function plaque(r, centerX, top, rec, nowMs)
     local w = math.ceil(rec.width) + PLATE_PAD_X * 2
     local h = rec.height + PLATE_PAD_Y * 2
-    local left = math.floor(centerX - w / 2 + 0.5)
+    -- An even width guarantees the title and frame share the same integer x.
+    if w % 2 ~= 0 then w = w + 1 end
+    local left = centerX - w / 2
     local right, bottom = left + w, top + h
-    local middle = math.floor(top + h / 2)
-    local accent = FAMILIES[rec.board]
-    local metallic = rec.color
+    local c = rec.color
+    local ink = { r = 0.045, g = 0.038, b = 0.044 }
 
-    -- Three quiet alpha layers soften the shadow; no opaque square frame.
-    r:renderRect(left - 6, top + 4, w + 12, h - 8, 0, 0, 0, 0.06)
-    r:renderRect(left - 4, top + 2, w + 8, h - 4, 0, 0, 0, 0.12)
-    r:renderRect(left - 2, top + 1, w + 4, h - 2, 0, 0, 0, 0.15)
+    -- Real beveled silhouettes, not a rectangle overpainted at the corners.
+    fillBevel(r, left - 4, top + 3, right + 4, bottom + 4,
+              8, ink, 0.16)
+    fillBevel(r, left - 2, top + 2, right + 2, bottom + 3,
+              8, ink, 0.28)
+    fillBevel(r, left, top, right, bottom, 7,
+              c, rec.rank == 1 and 0.58 or 0.48)
+    fillBevel(r, left + 2, top + 2, right - 2, bottom - 2,
+              5, ink, 0.96)
 
-    local ink = { r = 0.035, g = 0.043, b = 0.056 }
-    poly(r, left + 6, top, right - 6, top, right, middle,
-         left, middle, ink, 0.74)
-    poly(r, left, middle, right, middle, right - 6, bottom,
-         left + 6, bottom, ink, 0.74)
+    -- Soft inner tint: brighter on the high rank but never moves any points.
+    local aura = RANK_GLOW[rec.rank] or 0.045
+    if rec.rank == 1 then
+        aura = aura + 0.016 * (1 + math.sin(nowMs / 1200))
+    end
+    fillBevel(r, left + 5, top + 4, right - 5, bottom - 4,
+              3, c, aura)
 
-    -- Low-frequency rank-1 halo: alpha only, never moves a single pixel.
-    local aura = RANK_GLOW[rec.rank]
-    if rec.rank == 1 then aura = aura + 0.025 * (1 + math.sin(nowMs / 1100)) end
-    r:renderRect(left + 9, top + 2, w - 18, h - 4,
-        accent.r, accent.g, accent.b, aura)
+    -- Crisp and restrained upper/lower glints inside the border.
+    r:renderRect(left + 11, top + 2, w - 22, 2,
+                 c.r, c.g, c.b, 0.33)
+    r:renderRect(left + 11, bottom - 4, w - 22, 2,
+                 c.r, c.g, c.b, 0.25)
+    r:renderRect(left + 12, top + 4, w - 24, 2,
+                 1, 1, 1, 0.045)
 
-    -- Thin metallic double-end details, not a thick picture-frame border.
-    r:renderRect(left + 10, top, w - 20, 1,
-        metallic.r, metallic.g, metallic.b, rec.rank == 1 and 0.56 or 0.32)
-    r:renderRect(left + 10, bottom - 1, w - 20, 1,
-        metallic.r, metallic.g, metallic.b, 0.32)
-    r:renderRect(left + 7, top + 5, 1, h - 10,
-        accent.r, accent.g, accent.b, 0.58)
-    r:renderRect(right - 8, top + 5, 1, h - 10,
-        accent.r, accent.g, accent.b, 0.58)
-
-    -- Bilaterally balanced emblems keep the TEXT and the WHOLE plate centered.
-    local lc, rc = left - 13, right + 13
-    r:renderRect(left - 8, middle, 5, 1, accent.r, accent.g, accent.b, 0.46)
-    r:renderRect(right + 3, middle, 5, 1, accent.r, accent.g, accent.b, 0.46)
-    emblem(r, rec.board, lc, middle, accent)
-    emblem(r, rec.board, rc, middle, accent)
-
-    -- Three / two / one very small rank marks, integrated into the lower edge.
+    -- Rank pips stay at the central lower edge: 3 / 2 / 1.
+    -- No crests, side icons, ticks or floating lines outside the plate.
     local marks = 4 - rec.rank
     for i = 1, marks do
-        local sx = centerX - (marks - 1) * 3 + (i - 1) * 6
-        r:renderRect(math.floor(sx), bottom - 2, 2, 1,
-            metallic.r, metallic.g, metallic.b, 0.82)
+        local mx = centerX - (marks - 1) * 4 + (i - 1) * 8
+        r:renderRect(mx - 2, bottom - 5, 5, 4, 0, 0, 0, 0.34)
+        r:renderRect(mx - 1, bottom - 4, 3, 3, c.r, c.g, c.b, 0.86)
+        r:renderRect(mx, bottom - 4, 1, 1, 1, 1, 1, 0.42)
     end
 end
 
@@ -251,8 +230,10 @@ local function drawOne(target, rec, zoom, nowMs)
     -- DrawStringCentre owns horizontal alignment. Never subtract half-width
     -- again and never mix TextDrawObject's align flag with rectangle coords.
     local c = rec.color
-    tm:DrawStringCentre(FONT, x + 1, textTop + 1, rec.label, 0, 0, 0, 0.88)
-    tm:DrawStringCentre(FONT, x - 1, textTop, rec.label, 0, 0, 0, 0.82)
+    tm:DrawStringCentre(FONT, x + 1, textTop + 1, rec.label, 0, 0, 0, 0.82)
+    -- Soft one-pixel color fringe, not large offset shadows or flashing text.
+    tm:DrawStringCentre(FONT, x - 1, textTop, rec.label, c.r, c.g, c.b, 0.15)
+    tm:DrawStringCentre(FONT, x + 1, textTop, rec.label, c.r, c.g, c.b, 0.15)
     tm:DrawStringCentre(FONT, x, textTop, rec.label, c.r, c.g, c.b, 1)
     if not firstDrawLogged then
         firstDrawLogged = true
