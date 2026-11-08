@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 compact one-page skills: legend removed, agriculture after crafting, fixed 23pt names (test)",
+  "source_delivery": "0.9.12 prelaunch weekly reward audit: block revoked unclaimed prize (test only)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1484,8 +1484,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua",
-      "bytes": 8742,
-      "sha256": "d72d0fb613c8b990d607d0594101a9052aefcb408cf9b1f9670385ca75854351"
+      "bytes": 8760,
+      "sha256": "fa2ee6d7040c4988020d1486f55193fbf5d09e8f631ea409b7f31e2ba9bcb562"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua",
@@ -2304,8 +2304,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
-      "bytes": 19573,
-      "sha256": "9d945073150a509b6b8ea77e36e128d5d6238d6986248131aaf9b9acb227bad5"
+      "bytes": 19629,
+      "sha256": "3bd0f978f10c5c3feb007e362ebad61ae2164099718e30199f9091ea1c76a5b7"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua",
@@ -2314,8 +2314,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Rewards.lua",
-      "bytes": 9689,
-      "sha256": "d8760056971b5a049b4be5d8ced03e40cb1173a71c7fdfe8ac87200d0c07488f"
+      "bytes": 9709,
+      "sha256": "478724459c4b896a5ac153a33c942579400699edc1f32fdb698772f4778a06e5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Store.lua",
