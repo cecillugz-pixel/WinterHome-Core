@@ -5,7 +5,7 @@ on:
       - main
       - maintenance/repository-audit-20261108
       - feature/title-frame-synced-plaque-0.9.12-test
-      - feature/title-render-frame-snapshot-0.9.12-test
+      - hotfix/title-framestate-bridge-spam-0.9.12
   pull_request:
     branches:
       - main
