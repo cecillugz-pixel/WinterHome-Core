@@ -49,10 +49,14 @@ function worldPaint:renderPoly(x1,y1,x2,y2,x3,y3,x4,y4,r,g,b,a)
     self.base:renderPoly(x1*z,y1*z,x2*z,y2*z,x3*z,y3*z,x4*z,y4*z,r,g,b,a)
 end
 function worldPaint:renderRect(x,y,w,h,r,g,b,a)
-    -- SpriteRenderer:renderRect takes integers. A zoomed rect needs floats
-    -- for subpixel positions/line thickness, so emit the identical quad as
-    -- a polygon instead of rounding away the inverse-zoom compensation.
     local z=self.zoom
+    if z==1 then
+        -- At 100% preserve exactly the original, player-approved renderer.
+        self.base:renderRect(x,y,w,h,r,g,b,a)
+        return
+    end
+    -- SpriteRenderer:renderRect takes integers. For fractional zoom use a
+    -- float quad rather than rounding away inverse-zoom compensation.
     local left,top,right,bottom=x*z,y*z,(x+w)*z,(y+h)*z
     self.base:renderPoly(left,top,right,top,right,bottom,left,bottom,r,g,b,a)
 end
@@ -267,8 +271,14 @@ local function drawOne(target, rec, zoom, nowMs)
     local c = rec.color
     local left = x - rec.width / 2
     local function drawCentered(dx,dy,r,g,b,a)
-        tm:DrawString(FONT, (left+dx)*zoom, (textTop+dy)*zoom,
-                      zoom, rec.label, r,g,b,a)
+        if zoom==1 then
+            -- Preserve original font centering in the previously stable view.
+            tm:DrawStringCentre(FONT, x+dx, textTop+dy,
+                                rec.label, r,g,b,a)
+        else
+            tm:DrawString(FONT, (left+dx)*zoom, (textTop+dy)*zoom,
+                          zoom, rec.label, r,g,b,a)
+        end
     end
     drawCentered(1,1,0,0,0,0.82)
     drawCentered(-1,0,c.r,c.g,c.b,0.15)
