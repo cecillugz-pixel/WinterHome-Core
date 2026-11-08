@@ -198,7 +198,7 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_UITheme.lua"
     },
     {
-      "source": "src/modules/mainline/client/MML_CasinoTestContext.lua",
+      "source": "src/integrations/legacy/42/client/MewrenActivity/Mainline/MML_CasinoTestContext.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_CasinoTestContext.lua"
     },
     {
@@ -230,7 +230,7 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/Client.lua"
     },
     {
-      "source": "src/modules/npc/client/InteractionUI.lua",
+      "source": "src/integrations/legacy/npc/InteractionUI.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/InteractionUI.lua"
     },
     {
@@ -250,7 +250,7 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/StationaryRenderer.lua"
     },
     {
-      "source": "src/modules/npc/client/Theme.lua",
+      "source": "src/integrations/legacy/npc/Theme.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/Theme.lua"
     },
     {
@@ -418,11 +418,11 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenHUD/MewrenHUD_StandaloneEntry.lua"
     },
     {
-      "source": "src/modules/npc/client/NPC/InteractionUI.lua",
+      "source": "src/integrations/legacy/npc/InteractionUI.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenIntegrated/NPC/InteractionUI.lua"
     },
     {
-      "source": "src/modules/npc/client/NPC/Theme.lua",
+      "source": "src/integrations/legacy/npc/Theme.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenIntegrated/NPC/Theme.lua"
     },
     {
