@@ -16,6 +16,7 @@ local TITLE_RANK_COLORS = {
     [3] = { r = 0.72, g = 0.86, b = 1.00 }, -- #B8DBFF ice blue
 }
 local RANK_GLOW = { [1] = 0.08, [2] = 0.055, [3] = 0.045 }
+local PLAQUE_INK = { r = 0.045, g = 0.038, b = 0.044 }
 local FAMILIES = {
     kills    = { r = 0.83, g = 0.31, b = 0.28 },
     survival = { r = 0.33, g = 0.71, b = 0.63 },
@@ -27,7 +28,7 @@ local lastStatus = nil
 local paintFailed = false
 local firstDrawLogged = false
 local lastFontHeight = nil
-local frameSeen, frameSerial = {}, 0
+local frameSeen, frameSerial = setmetatable({}, {__mode='k'}), 0
 local layer = nil
 
 local function status(code)
@@ -40,7 +41,7 @@ end
 local function reset()
     records, lastPacket, lastStatus = {}, nil, nil
     paintFailed, firstDrawLogged, lastFontHeight = false, false, nil
-    frameSeen, frameSerial = {}, 0
+    frameSeen, frameSerial = setmetatable({}, {__mode='k'}), 0
     if layer and layer.removeFromUIManager then layer:removeFromUIManager() end
     layer = nil
 end
@@ -172,7 +173,7 @@ local function plaque(r, centerX, top, rec, nowMs)
     local left = centerX - w / 2
     local right, bottom = left + w, top + h
     local c = rec.color
-    local ink = { r = 0.045, g = 0.038, b = 0.044 }
+    local ink = PLAQUE_INK
 
     -- Real beveled silhouettes, not a rectangle overpainted at the corners.
     fillBevel(r, left - 4, top + 3, right + 4, bottom + 4,
@@ -264,8 +265,8 @@ local function drawFrame()
     local function consider(p)
         if not p or not p.getOnlineID then return end
         local id=tostring(p:getOnlineID())
-        if frameSeen[id]==frame then return end
-        frameSeen[id]=frame
+        if frameSeen[p]==frame then return end
+        frameSeen[p]=frame
         local rec=records[id]
         if rec and rec.expiresAt>serverNow and visible(viewer,p,view) then
             drawOne(p,rec,view,nowMs)
