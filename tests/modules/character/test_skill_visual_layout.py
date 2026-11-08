@@ -65,7 +65,25 @@ package.preload['MewrenCharacterPanel/MCP_Theme']=function()return T end
 local currentLevel=4
 local perk={getType=function()return "Axe" end}
 local P={}
+local screenshotFixture=false
+local function makeRows(prefix,number)
+ local list={}
+ for i=1,number do
+  list[#list+1]={id=prefix..i,name=prefix..i,perk=perk,level=3,progress=.25}
+ end
+ return list
+end
 function P.skills(player)
+ if screenshotFixture then
+  return {
+    {id="combat",name="Melee",rows=makeRows("m",7)},
+    {id="firearm",name="Firearm",rows=makeRows("g",2)},
+    {id="crafting",name="Crafting",rows=makeRows("c",12)},
+    {id="physicalcategory",name="Physical",rows=makeRows("p",6)},
+    {id="survivalist",name="Survival",rows=makeRows("s",5)},
+    {id="farmingcategory",name="Farming",rows=makeRows("f",1)},
+  },207
+ end
  return {{
   id="combat",name="Combat",rows={{
     id="axe",name="Axes",perk=perk,level=currentLevel,progress=.62
@@ -98,7 +116,7 @@ for _,width in ipairs({850,1119,1120,1360,1510}) do
  local expectedColumns=width>=1120 and 3 or 2
  local cw=math.floor((width-14*(expectedColumns-1))/expectedColumns)
  assert(#page.cards==4)
- assert(page.listBottom==738, "legend must reserve its own bottom band")
+ assert(page.listBottom==780, "full viewport reserved for skill categories")
  for _,card in ipairs(page.cards) do
   local m=card.metrics
   assert(card.w==cw, "card column width")
@@ -118,9 +136,25 @@ for _,width in ipairs({850,1119,1120,1360,1510}) do
  page:prerender()
  currentLevel=4
 end
+screenshotFixture=true
+for _,height in ipairs({700,740,780,820}) do
+ local page=skills:new(0,0,1360,height)
+ page:refresh(player)
+ assert(#page.cards==6, "all screenshot skill groups present")
+ assert(page.maxScroll==0, "standard screenshot must fit without scrolling")
+ assert(page.maxBottom<=page.height-8, "no cut-off groups")
+ local craft,farm=nil,nil
+ for _,card in ipairs(page.cards) do
+  if card.group.id=="crafting" then craft=card end
+  if card.group.id=="farmingcategory" then farm=card end
+ end
+ assert(craft and farm and farm.x==craft.x
+   and farm.y>=craft.y+craft.h, "agriculture directly below crafting")
+ page:prerender()
+end
 assert(not tostring(CLIENT_SOURCE):find("drawTextureScaled%(%s*self.bookMultiplierArrow"),
  "unsupported 8x12 native triangle must be removed")
-print("Skill UI: five viewport widths, 3/2 lanes, all bars, alpha, hover/level state passed")
+print("Skill UI: five widths and full-page screenshot layout, no legend, farming lane 2 and 23px names passed")
 """
 
 if __name__=="__main__":
@@ -129,5 +163,9 @@ if __name__=="__main__":
     assert "Native.skillMessage(self.subject,hover.row.perk,hover.index)" in source
     assert "Native.openLiterature(page)" in source
     assert "function Skills:onMouseWheel" in source
+    assert "SKILL_NAME_SIZE=23" in source
+    assert "skillLegend" not in source and "LEGEND_H" not in source
+    assert "farmingcategory={2,2}" in source
+    assert "已掌握" not in source and "阅读加成" not in source
     run_lua(STUBS+"\nCLIENT_SOURCE=[[skills module]]\n"+
             "assert(load([==["+source+"]==]))()\n"+TESTS)
