@@ -49,4 +49,4 @@ python tools/build.py
 
 当前离线检查已通过；尚未完成游戏引擎内实测，不以离线预览或模拟接口代替游戏验收。服务器真实历史存档未提供，不能声称已经检查或恢复正式服数据。本次只同步GitHub，不执行Steam发布或服务器部署。
 
-旧版本源码保留在Git提交历史；[旧版文档](docs/history/pre-v0.9.12/)只供历史查阅。当前部署请以[部署说明](docs/DEPLOYMENT.md)和[验证说明](docs/VALIDATION.md)为准。
+旧版本源码保留在Git提交历史；[旧版文档](docs/history/pre-v0.9.11/)只供历史查阅。当前部署请以[部署说明](docs/DEPLOYMENT.md)和[验证说明](docs/VALIDATION.md)为准。
