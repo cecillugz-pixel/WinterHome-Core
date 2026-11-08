@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "冬日之家综合模组_0.9.12_个人面板加成汇总_工坊上传包.zip",
+  "source_delivery": "0.9.12 title centering/background test branch (not published)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1494,8 +1494,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua",
-      "bytes": 3073,
-      "sha256": "c7d50e7e3acaed9facb4069588da6c9ea653c96531c1970c285b8c9997ef4d91"
+      "bytes": 12508,
+      "sha256": "9aa0a761f80e336e95f351bd42f4c99b441860389da925e151c70e58229b9703"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua",
@@ -2294,8 +2294,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Display.lua",
-      "bytes": 2444,
-      "sha256": "91b7b145486a5b207beae987245a53b22e6b115ed5657c02ed7411b6ee49537a"
+      "bytes": 2470,
+      "sha256": "fa7671e40dae31a5b49c795190939b2a7d9fd951b6a0c281e55e54a9eb05e752"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Effects.lua",
