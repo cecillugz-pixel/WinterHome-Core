@@ -363,7 +363,6 @@ function W.claim(player,key,amount,currency)
  if type(key)~='string' then return false,'invalid_request' end
  local h=honors(id);local t=h.titles[key]
  if not t or t.expires<=now() then return false,'expired' end
- if t.revoked then return false,'title_unavailable' end
  if t.recipientRole and t.recipientRole~=player:getUsername() then return false,'character_only' end
  if t.claimed and not t.currencyUnconfigured then return false,'already_claimed' end
  if t.pending then return false,'review_required' end
