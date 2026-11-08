@@ -42,11 +42,11 @@ end)
 
 ## 复核
 
-`05_CharacterBonus_Verification/`保存模拟接口回归脚本及日志；直接从仓库根目录运行：
+`tests/modules/character/bonus_verification/`保存模拟接口回归脚本及日志；直接从仓库根目录运行：
 
 ```sh
-python 05_CharacterBonus_Verification/run.py 05_CharacterBonus_Verification/contracts.lua
-python 05_CharacterBonus_Verification/run.py 05_CharacterBonus_Verification/ui.lua
+python tests/modules/character/bonus_verification/run.py tests/modules/character/bonus_verification/contracts.lua
+python tests/modules/character/bonus_verification/run.py tests/modules/character/bonus_verification/ui.lua
 ```
 
 运行器需要系统Lua5.4共享库。API模拟测试不能代替游戏内多人验收。

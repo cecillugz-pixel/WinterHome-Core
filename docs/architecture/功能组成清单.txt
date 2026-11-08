@@ -1,0 +1,201 @@
+冬日之家综合模组｜功能组成清单
+当前模组版本：0.9.12
+工坊 ID：3817841960
+Mod ID：Mewren_ActivityCenter
+本清单是本地维护文档，不属于创意工坊上传内容。
+路径基准：Contents/mods/Mewren_ActivityCenter/。
+状态说明：以下按交付包源码实际存在登记，未进行 B42.21.0 正式游戏内运行验收；原有功能的首次加入版本无可靠记录时不作推断。
+外部配置：原始开发包自带的 ServerConfig、EnginePatch、RecoveryTool 等属于非工坊上传目录，不能据此替换服务器现用配置或外部安装。
+
+01. 统一 HUD 与界面组件
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：统一功能入口、图标状态、导航与公用界面样式。
+车辆界面UI补充：复用 MewrenActivity/Mainline/MML_JournalStyle.lua 的第三代九宫格边框、按钮及标题图片；不添加新的贴图。 标题栏图片限于左侧，右侧为深色；三枚分类图标来自独立车辆模组原包；权限使用 Journal_Idle/Journal_Done 状态贴图；车辆燃油翻译使用 %% 转义。
+客户端关键路径：42/media/lua/client/MewrenHUD/；42/media/lua/client/MewrenUI/（ResolutionScale.lua 用于独立2K窗口基准及分辨率缩放）；42/media/lua/client/MewrenActivity/MAC_UITheme.lua
+服务端关键路径：42/media/lua/server/MewrenUI/
+共享关键路径：42/media/lua/shared/MewrenUI/
+配置、存档、接口与注意事项：关联 42/media/textures/MewrenActivity/、42/media/textures/MewrenHUD/；保留既有 HUD 注册和窗口状态协议。任务、活动、公告、安全屋、交易站及车辆界面已接入分辨率适配；公会、排行榜及角色面板仍为原有固定布局。
+适用权限：所有可使用的客户端玩家；具体入口按现有权限
+加入/来源：既有模块；历史版本不详
+
+02. 公告中心
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：提供公告内容和客户端展示。
+客户端关键路径：42/media/lua/client/MewrenNotice/
+服务端关键路径：42/media/lua/server/MewrenNotice/
+共享关键路径：42/media/lua/shared/MewrenNotice/
+配置、存档、接口与注意事项：公告内容使用既有配置/消息接口
+适用权限：按原有服务器配置与权限
+加入/来源：既有模块；历史版本不详
+
+03. 活动与签到
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：活动内容、进度、领奖及签到界面。
+客户端关键路径：42/media/lua/client/MewrenActivity/
+服务端关键路径：42/media/lua/server/MewrenActivity/
+共享关键路径：42/media/lua/shared/MewrenActivity/
+配置、存档、接口与注意事项：42/media/MewrenActivity/；42/media/WinterHomeDefaults/MewrenActivityCenter/；活动进度持久化
+适用权限：玩家；活动管理按原有权限
+加入/来源：既有模块；历史版本不详
+
+04. 每日任务
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：每日任务进度、任务文案和奖励处理。
+客户端关键路径：42/media/lua/client/MewrenActivity/Tasks/
+服务端关键路径：42/media/lua/server/MewrenActivity/Tasks/
+共享关键路径：42/media/lua/shared/MewrenActivity/Tasks/
+配置、存档、接口与注意事项：42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/；沿用活动中心存档与接口
+适用权限：玩家；配置及管理按原权限
+加入/来源：既有模块；历史版本不详
+
+05. 主线与任务日志
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：主线剧情、引导文本、任务日志和领奖。
+客户端关键路径：42/media/lua/client/MewrenActivity/Mainline/；42/media/lua/client/MewrenActivity/Journal/
+服务端关键路径：42/media/lua/server/MewrenActivity/Mainline/
+共享关键路径：42/media/lua/shared/MewrenActivity/Mainline/
+配置、存档、接口与注意事项：42/media/MewrenMainline/；联动现有 NPC 与赌场内容
+适用权限：玩家；测试与管理入口按原权限
+加入/来源：既有模块；历史版本不详
+
+06. 公会系统
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：公会成员、声望、贡献、管理和界面。
+客户端关键路径：42/media/lua/client/MewrenGuild/；42/media/lua/client/MewrenGuild_*.lua
+服务端关键路径：42/media/lua/server/MewrenGuild/；42/media/lua/server/MewrenGuild_Server.lua
+共享关键路径：42/media/lua/shared/MewrenGuild/
+配置、存档、接口与注意事项：公会已有账户/角色存档接口；42/media/textures/MewrenGuild/；已删除未引用的旧42/media/ui/MewrenGuild/
+适用权限：公会玩家、房主/管理角色按既有实现
+加入/来源：既有模块；历史版本不详；保留 Satou 相关来源声明
+
+07. 个人面板与称号
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：角色信息、称号、个人展示和相关管理。
+客户端关键路径：42/media/lua/client/MewrenCharacterPanel/
+服务端关键路径：42/media/lua/server/MewrenCharacterPanel/
+共享关键路径：42/media/lua/shared/MewrenCharacterPanel/
+配置、存档、接口与注意事项：common/media/textures/MewrenCharacterPanel/；已有角色身份接口
+适用权限：玩家；相关管理入口按既有权限
+加入/来源：既有模块；历史版本不详
+
+08. 排行榜与周榜
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：玩家击杀、生存及公会排行等统计展示。
+客户端关键路径：42/media/lua/client/MewrenLeaderboard/
+服务端关键路径：42/media/lua/server/MewrenLeaderboard/
+共享关键路径：42/media/lua/shared/MewrenLeaderboard/
+配置、存档、接口与注意事项：排行榜与击杀统计的原有持久化及消息接口
+适用权限：玩家；管理按原权限
+加入/来源：既有模块；历史版本不详
+
+09. 冬日之家进度、荣誉与奖励
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：既有进度、荣誉展示、击杀奖励、恢复及服务端存储。
+客户端关键路径：42/media/lua/client/WinterHome/
+服务端关键路径：42/media/lua/server/WinterHome/
+共享关键路径：42/media/lua/shared/WinterHome/
+配置、存档、接口与注意事项：42/media/WinterHomeDefaults/WinterHome/；原有冬日之家持久化字段
+适用权限：玩家；管理按原权限
+加入/来源：既有模块；历史版本不详
+
+10. 安全屋管理
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：安全屋购买、成员权限、续期、地图和角色重生相关界面与服务。
+客户端关键路径：42/media/lua/client/MewrenSafehouse/
+服务端关键路径：42/media/lua/server/MewrenSafehouse/
+共享关键路径：42/media/lua/shared/MewrenSafehouse/
+配置、存档、接口与注意事项：沿用原有安全屋/角色账户与服务端数据；不改变服务器现用配置
+适用权限：玩家、安全屋所有者与受授权成员；管理员沿用原入口
+加入/来源：既有模块；历史版本不详
+
+11. 交易站与经济账户
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：交易站界面、货币账户、商品购买与服务命令。
+客户端关键路径：42/media/lua/client/MewrenTrading/
+服务端关键路径：42/media/lua/server/MewrenTrading/
+共享关键路径：42/media/lua/shared/MewrenTrading/
+配置、存档、接口与注意事项：沿用经济账户、交易存档、已有菜单与协议
+适用权限：玩家；管理按原权限
+加入/来源：既有模块；历史版本不详
+
+12. 玩家交易与拍卖
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：交易、拍卖、交易记录与相关界面。
+客户端关键路径：42/media/lua/client/MewrenTrading/ui/pages/trade.lua；42/media/lua/client/MewrenTrading/ui/pages/auction.lua
+服务端关键路径：42/media/lua/server/MewrenTrading/trade_service.lua；42/media/lua/server/MewrenTrading/auction_service.lua
+共享关键路径：42/media/lua/shared/MewrenTrading/
+配置、存档、接口与注意事项：依赖交易站原有经济与协议接口
+适用权限：交易玩家；管理按原权限
+加入/来源：既有模块；历史版本不详
+
+13. 商城、商品目录与轮换
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：交易站商品目录、分类、商品刷新和私有存储。
+客户端关键路径：42/media/lua/client/MewrenTrading/ui/pages/goods.lua；42/media/lua/client/MewrenTrading/ui/pages/managed_catalog.lua
+服务端关键路径：42/media/lua/server/MewrenTrading/catalog_service.lua；42/media/lua/server/MewrenTrading/market_rotation.lua
+共享关键路径：42/media/lua/shared/MewrenTrading/catalog.lua
+配置、存档、接口与注意事项：沿用交易站配置、目录及账户接口
+适用权限：玩家；商品管理按原权限
+加入/来源：既有模块；历史版本不详
+
+14. 动物、家具及交易站车辆服务
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：动物服务、家具处理、站内车辆交易与现有票据支持。
+客户端关键路径：42/media/lua/client/MewrenTrading/ui/pages/animals.lua；42/media/lua/client/MewrenTrading/ui/pages/furniture.lua；42/media/lua/client/MewrenTrading/ui/pages/vehicles.lua
+服务端关键路径：42/media/lua/server/MewrenTrading/animal_service.lua；42/media/lua/server/MewrenTrading/furniture_service.lua；42/media/lua/server/MewrenTrading/vehicle_service.lua
+共享关键路径：42/media/lua/shared/MewrenTrading/
+配置、存档、接口与注意事项：交易站经济与现有车辆票据/目录接口；与新增 VCM 认领管理属于不同子功能
+适用权限：玩家；管理按原权限
+加入/来源：既有模块；历史版本不详
+
+15. 兑换与额外服务
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：兑换码、刮刮乐、盲盒、特质和技能恢复等已存在服务。
+客户端关键路径：42/media/lua/client/MewrenTrading/ui/pages/redeem_code.lua；42/media/lua/client/MewrenTrading/ui/pages/traits.lua；42/media/lua/client/MewrenTrading/ui/pages/skill_restore.lua
+服务端关键路径：42/media/lua/server/MewrenTrading/redeem_code_service.lua；42/media/lua/server/MewrenTrading/scratch_service.lua；42/media/lua/server/MewrenTrading/mystery_box_service.lua；42/media/lua/server/MewrenTrading/skill_restore_service.lua
+共享关键路径：42/media/lua/shared/MewrenTrading/redeem_rules.lua
+配置、存档、接口与注意事项：既有兑换规则、经济账户和角色服务接口
+适用权限：玩家；管理按原权限
+加入/来源：既有模块；历史版本不详
+
+16. 赌场与小游戏
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：赌场界面、转盘、老虎机、麻将、桌面游戏及奖励。
+客户端关键路径：42/media/lua/client/MewrenCasino/；42/media/lua/client/KnoxGamble_*.lua
+服务端关键路径：42/media/lua/server/MewrenCasino/；42/media/lua/server/KnoxGamble_*.lua
+共享关键路径：42/media/lua/shared/MewrenCasino/；42/media/lua/shared/KnoxGamble/
+配置、存档、接口与注意事项：42/media/sound/KnoxGamble/；common/media/scripts/KnoxGamble_*.txt；相关资源署名位于运行目录
+适用权限：玩家；管理按原权限
+加入/来源：既有模块；历史版本不详；保留原美术与声音来源声明
+
+17. NPC 与固定交互角色
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：既有 NPC 展示、交互、界面及服务端控制。
+客户端关键路径：42/media/lua/client/MewrenIntegrated/NPC/；42/media/lua/client/MewrenBandit/
+服务端关键路径：42/media/lua/server/MewrenBandit/
+共享关键路径：42/media/lua/shared/MewrenBandit/
+配置、存档、接口与注意事项：42/media/MewrenNPC/；common/media/textures/MewrenNPC/；common/NPC_THIRD_PARTY_BANDITS.md；可能使用原有桥接组件
+适用权限：玩家；NPC 管理按原权限
+加入/来源：既有模块；历史版本不详；Bandits 相关来源声明原样保留
+
+18. 世界交互与便捷服务
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：已存在的回收、家具交互、加油及交通相关交互入口。
+客户端关键路径：42/media/lua/client/MewrenInteraction/；42/media/lua/client/MewrenTrading/recycle_context.lua；42/media/lua/client/MewrenTrading/gas_pump_patch.lua
+服务端关键路径：42/media/lua/server/MewrenTrading/fuel_service.lua；42/media/lua/server/MewrenTrading/furniture_service.lua
+共享关键路径：42/media/lua/shared/MewrenTrading/
+配置、存档、接口与注意事项：沿用已有交互与经济服务接口
+适用权限：玩家；管理按原权限
+加入/来源：既有模块；历史版本不详
+
+19. 车辆认领与管理
+状态：已纳入当前包（静态文件核对；未作游戏内验收）
+主要作用：车辆认领、权限共享、车位、离线到期、预览、空车收纳和召唤；玩家、管理员与权限窗口复用冬日之家第三代标题背景和九宫格纹理 UI/HUD。
+客户端关键路径：common/media/lua/client/VCMClient.lua；common/media/lua/client/VCMHudEntry.lua；common/media/lua/client/UI/VCM*.lua；common/media/lua/client/VCM/VCM_WinterHomeSkin.lua
+服务端关键路径：common/media/lua/server/VCMServer.lua；common/media/lua/server/VCMClaimExpiry.lua；common/media/lua/server/VCMStorage/
+共享关键路径：common/media/lua/shared/VCMShared.lua；common/media/lua/shared/VCMStorage/
+配置、存档、接口与注意事项：42/media/sandbox-options.txt（包含原VCM全部11项设置）；42/media/sound/MinidoracatPackThrow/；42/media/scripts/MinidoracatPackThrow_sounds.txt；沿用 VCM 原数据标识/命令与车主权限
+适用权限：车主与授权者；管理员入口沿用 VCM 权限规则
+加入/来源：本整合包首次加入 v0.9.8；源文件基于本次提供的 VehicleClaimManager 1.5.0.4，保留 Lu5ck、Minidoracat 与其他来源署名，Real 音效实现未改动
+
+0.9.12新增：个人面板MewrenCharacterPanel提供自研加成汇总，服务端读取公会/称号生效结果，右侧同级标题及短金线，悬停明细，不纳入原版职业、特质与技能加成。

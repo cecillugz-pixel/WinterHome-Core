@@ -1,12 +1,12 @@
-# 0.9.12 部署说明
+# 目录整理分支部署说明（0.9.12）
 
-1. 下载`workshop-latest`分支ZIP，解压到干净目录。解压根目录直接包含`Contents`、`preview.png`、`workshop.txt`；不要叠加旧包留下已删除的Lua。
-2. 在游戏工坊上传器选择该根目录，沿用Workshop ID `3817841960`及Mod ID `Mewren_ActivityCenter`。完整项目中的同一目录是`01_Workshop_Upload_Mewren_ActivityCenter/`。
-3. 服务器和客户端更新工坊后重新启动，按本次包的功能说明验收。不要把仓库历史版本文档当作当前Java参数或存档迁移指令。
-4. 沙盒默认值见`02_Maintainer/VCM_沙盒配置参考.txt`。缺项/空白值有运行时兜底；已有显式配置不会被新默认值覆盖。仓库原有`03_Server_Config/`独立配置未被覆盖，不应自动替换实际配置。
-5. 车位数据继续读取`VCMClaimQuota`，车辆归属继续读取`VCMByVehicleID`。新备份键`VCMClaimQuotaBackup`只能恢复有备份且主数据缺失的账户，不能恢复安装本版前已丢失且没有备份的数据，也不能替代服务器文件备份。
-6. 启动日志`Quota loaded accounts=... purchased=... restored=...`可辅助核对。用一个已购车位的普通账户验证总车位，管理员无限车位显示不能用于核对付费记录。
+**本轮仓库结构整理经过字节一致性校验，但尚未经正式游戏环境验收，不是正式服更新指令。原 workshop-latest 发布分支未被本次源码重排修改。**
 
-GitHub同步、Steam工坊发布和正式服部署是不同步骤。本次只完成GitHub同步；游戏内验收尚未执行。
+1. 运行 python tools/validate.py，要求逐文件 SHA-256 与 0.9.12 冻结清单一致。
+2. 运行 python tools/build.py，检查 dist/SHA256SUMS.txt。
+3. 解压 dist/WinterHome_Workshop_v0.9.12.zip，选择其中的 WinterHome_Workshop_v0.9.12 文件夹：它应直接包含 Contents、preview.png 和 workshop.txt。
+4. 在**干净的新目录**部署测试包，不要把它叠加在留有旧 Lua 的测试目录上。单机、多人测试应覆盖公会、每日任务、活动、主线、称号、经济、VCM、NPC 与登录。
+5. 游戏使用原有 Workshop ID 3817841960、Mod ID Mewren_ActivityCenter。构建工具不会修改服务器现有配置与玩家存档。
+6. config/server-examples/ 仅为示例，不能自动替换服务器实配；车辆原存档键 VCMClaimQuota、VCMByVehicleID 需要继续保持。
 
-个人面板本轮验收与接入方式见[CHARACTER_BONUSES.md](CHARACTER_BONUSES.md)及根目录个人面板加成说明.txt。
+这次仅调整 GitHub 目录和源码构建体系。未经 B42.21.0 原生游戏与多人验收，不声称所有功能已经验证。详见 [VALIDATION](VALIDATION.md)。
