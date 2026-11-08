@@ -1394,8 +1394,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/guide.lua",
-      "bytes": 19395,
-      "sha256": "8d76ff76481d1fcd814df4dc0a0585868e508ab2f96fa821231c257c471bba82"
+      "bytes": 18992,
+      "sha256": "b2c4afa90d56f868ac0ed36a5980dac89622186688f374e10e9d4111bccc050f"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/managed_catalog.lua",
@@ -2864,8 +2864,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 275387,
-      "sha256": "1c6093e1bd3a96a242b318cf98820ea29a95e48840a69e1d7685ad693e217e19"
+      "bytes": 274713,
+      "sha256": "84ee68c05a6a05cd096fb14de399d01a2900c679030eff4d46ce50569f36440a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -2899,8 +2899,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 288121,
-      "sha256": "95dfe7b202c3c600408e7e062d83e94df1082a9bd0f0a3eceda6b6fa2c320103"
+      "bytes": 287443,
+      "sha256": "216574422ddf9f3f95259cdc4e449083b008ec549f57a68e63897ba458305709"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -2934,8 +2934,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 288376,
-      "sha256": "f2d285f0770391b80a56992979dced6439e807b82f2f3c68025f9d31c1ce66e9"
+      "bytes": 287698,
+      "sha256": "dedd3dd77701b57942fca34cbdc7f96208e5d2a88c573d72db6ddc9fae75aee5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
