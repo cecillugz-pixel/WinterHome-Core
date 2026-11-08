@@ -28,6 +28,8 @@ jobs:
         run: python tools/phase2_audit.py
       - name: Validate native title centering and emblem layout
         run: python tests/modules/titles/test_title_align.py
+      - name: Validate title palette alpha through actual character panel renderer
+        run: python tests/modules/titles/test_title_panel_alpha.py
       - name: Build reproducible Workshop archive
         run: python tools/build.py
       - name: Upload complete Steam Workshop test delivery package
