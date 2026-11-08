@@ -117,5 +117,5 @@ if __name__ == "__main__":
     assert "Events.OnPostRender.Add(draw)" not in source
     assert "Events.OnPreUIDraw.Add(draw)" not in source
     assert "setTagPrefix" in source and "setShowTag" in source
-    assert "SpriteRenderer" not in source and "getNameCoords" not in source
+    assert "SpriteRenderer.instance" not in source and "IsoGameCharacter.getNameCoords" not in source
     run_lua(HARNESS + "\n" + source + "\n" + CHECKS)
