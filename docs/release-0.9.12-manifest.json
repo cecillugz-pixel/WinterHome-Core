@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 A-style refined responsive skills-page visual test (not published)",
+  "source_delivery": "0.9.12 compact one-page skills: legend removed, agriculture after crafting, fixed 23pt names (test)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -999,8 +999,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ProfilePages.lua",
-      "bytes": 18289,
-      "sha256": "8c1a86ae65903413c1485653a16a72558e03aee7c3b1e67667e68c6667062bb0"
+      "bytes": 18492,
+      "sha256": "ea59c5b83a2f71b7f5dac4d43607d75708b5debea31c0f4039c114747b97b0d4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ReferenceTheme.lua",
