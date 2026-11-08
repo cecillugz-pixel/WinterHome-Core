@@ -1,4 +1,4 @@
-"""B42 honor plaque contract: native camera anchor, clipped frame, tier colors, no side emblems."""
+"""B42 black-gold plaque: camera-synced UI layer, unchanged colors and geometry."""
 import ctypes
 import ctypes.util
 from pathlib import Path
@@ -40,10 +40,28 @@ HARNESS = r"""
 isServer=function()return false end
 isClient=function()return true end
 package.preload['WinterHome/WH_HonorClient']=function()return H end
-local function ev() return {Add=function()end} end
-Events={OnPostRender=ev(),OnPreUIDraw=ev(),OnDisconnect=ev(),OnCreatePlayer=ev(),OnGameStart=ev()}
-Events.OnPostRender.Add=function(fn) renderFrame=fn end
-Events.OnPreUIDraw.Add=function() error('old UI phase activated') end
+local function event() return {Add=function()end} end
+Events={OnGameStart=event(),OnCreatePlayer=event(),OnDisconnect=event(),
+ OnPostRender=event(),OnPreUIDraw=event()}
+Events.OnGameStart.Add=function(fn) createLayer=fn end
+Events.OnPostRender.Add=function()error('World render forbidden') end
+Events.OnPreUIDraw.Add=function()error('Global UI hook forbidden; use UIElement') end
+ISUIElement={}
+function ISUIElement:derive(name)
+ local cls={}; cls.__index=cls
+ return setmetatable(cls,{__index=self})
+end
+function ISUIElement:new(x,y,w,h)
+ return setmetatable({x=x,y=y,width=w,height=h},self)
+end
+function ISUIElement:initialise()end
+function ISUIElement:addToUIManager()
+ nativeLayer=self
+end
+function ISUIElement:setVisible(v)self.visible=v end
+function ISUIElement:render()end
+function ISUIElement:removeFromUIManager()end
+package.preload['ISUI/ISUIElement']=function()return ISUIElement end
 UIFont={Small='small'}
 calls={rect={},poly={},text={}}
 SpriteRenderer={instance={
@@ -51,16 +69,31 @@ SpriteRenderer={instance={
   table.insert(calls.rect,{x=x,y=y,w=w,h=h,r=r,g=g,b=b,a=a})
  end,
  renderPoly=function(_,x1,y1,x2,y2,x3,y3,x4,y4,r,g,b,a)
-  table.insert(calls.poly,{x1=x1,y1=y1,x2=x2,y2=y2,x3=x3,y3=y3,x4=x4,y4=y4})
+  table.insert(calls.poly,{x1=x1,y1=y1,x2=x2,y2=y2,x3=x3,y3=y3,x4=x4,y4=y})
  end
 }}
-Vector2={new=function()return {getX=function(self)return self.x end,getY=function(self)return self.y end}end}
-IsoGameCharacter={getNameCoords=function(x,y,z,ox,oy,zoom,v)
- assert(ox==0 and oy==128 and zoom==1)
- v.x=300;v.y=100
-end}
+cameraZoom=1
+cameraOffX=700
+cameraOffY=22
+viewportLeft=0
+viewportTop=0
+IsoCamera={
+ getOffX=function(index)assert(index==0)return cameraOffX end,
+ getOffY=function(index)assert(index==0)return cameraOffY end
+}
+IsoUtils={
+ XToScreen=function(x,y,z,index)assert(index==0)return x*100 end,
+ YToScreen=function(x,y,z,index)assert(index==0)return y*25 end
+}
+Core={getTileScale=function()return 2 end}
+getCore=function()return {getZoom=function(_,index)
+ assert(index==0)return cameraZoom
+end}end
+getPlayerScreenLeft=function(index)assert(index==0)return viewportLeft end
+getPlayerScreenTop=function(index)assert(index==0)return viewportTop end
 local player={}
 function player:getOnlineID()return 42 end
+function player:getPlayerNum()return 0 end
 function player:getX()return 10 end
 function player:getY()return 10 end
 function player:getZ()return 0 end
@@ -68,58 +101,126 @@ function player:getOffsetX()return 0 end
 function player:getOffsetY()return 0 end
 function player:getUserNameHeight()return 15 end
 function player:isDead()return false end
-getSpecificPlayer=function()return player end
-getOnlinePlayers=function()return nil end
-getTimestampMs=function()return 5000 end
-getCore=function()return {getZoom=function()return 1 end}end
+local remote={}
+function remote:getOnlineID()return 43 end
+function remote:getPlayerNum()return 0 end
+function remote:getX()return 12 end
+function remote:getY()return 11 end
+function remote:getZ()return 0 end
+function remote:getOffsetX()return 0 end
+function remote:getOffsetY()return 0 end
+function remote:getUserNameHeight()return 15 end
+function remote:isDead()return false end
+function remote:getCurrentSquare()return {
+ getCanSee=function(_,index) return index==0 end
+}end
+local viewer=player
+getSpecificPlayer=function()return viewer end
+getOnlinePlayers=function()
+ return {size=function()return 2 end,
+  get=function(_,i) return i==0 and player or remote end}
+end
+nowMs=5000
+getTimestampMs=function()return nowMs end
+measureCount=0
 getTextManager=function()return {
  getFontHeight=function()return 14 end,
- MeasureStringX=function()return 80 end,
+ MeasureStringX=function(_,font,text)measureCount=measureCount+1;return 80 end,
  DrawStringCentre=function(_,font,x,y,label,r,g,b,a)
   assert(font=='small')
   table.insert(calls.text,{x=x,y=y,label=label,r=r,g=g,b=b,a=a})
  end,
 }end
 getText=function(x)return x end
-H={displaysAt=4900,displays={serverTime=100,entries={['42']={lines={{
- name='生存大师',labelKey='IGUI_WH_title_survival2',
- board=BOARD,rank=RANK,expiresAt=200,color={r=1,g=0.8,b=0.3}
-}}}}}}
+H={displaysAt=4900,displays={serverTime=100,entries={
+ ['42']={lines={{name='生存大师',board=BOARD,rank=RANK,expiresAt=200}}},
+}}}
 """
 
-
-def test(board, rank, expected_polygons):
+def test(board, rank):
     source = CLIENT.read_text(encoding="utf-8")
     harness = HARNESS.replace("BOARD", repr(board)).replace("RANK", str(rank))
     run_lua(harness + "\n" + source + r"""
-renderFrame()
-assert(#calls.text==4, 'one soft shadow plus two fine color glows and main text')
-local fg = calls.text[#calls.text]
-assert(fg.x==300 and fg.y==65, 'native coordinate must be text center')
-assert(fg.label=='生存大师', 'icon must not rely on Unicode text glyph')
-assert(#calls.poly==10, 'only five paired beveled layers; no side emblems')
-local upper, lower = calls.poly[5], calls.poly[6]
-assert(upper.x1+upper.x2==600, 'upper plate must be symmetric around name')
-assert(lower.x3+lower.x4==600, 'lower plate must be symmetric around name')
-assert(upper.y1==60 and lower.y3==84, 'font box + 5px top/bottom padding')
-assert(#calls.rect == 3 + 3 * (4 - RANK), 'only interior trims and tier pips')
-local expected = ({[1]={1,0.84,0.42},[2]={0.90,0.73,1},[3]={0.72,0.86,1}})[RANK]
-assert(math.abs(fg.r-expected[1]) < 0.001 and math.abs(fg.g-expected[2]) < 0.001
-    and math.abs(fg.b-expected[3]) < 0.001, 'tier palette must override old config color')
+createLayer()
+assert(nativeLayer and nativeLayer.visible, 'UI layer missing')
+nativeLayer:render()
+assert(#calls.text==4, 'one shadow, two color glows and main title')
+local fg=calls.text[#calls.text]
+assert(fg.x==300 and fg.y==65, 'camera name-anchor mismatch')
+assert(fg.label=='生存大师')
+assert(#calls.poly==10, 'five paired beveled layers')
+local upper,lower=calls.poly[5],calls.poly[6]
+assert(upper.x1+upper.x2==600 and lower.x3+lower.x4==600,'plate center mismatch')
+assert(upper.y1==60 and lower.y3==84,'plaque height/padding changed')
+assert(#calls.rect==3+3*(4-RANK),'tier pips/trim changed')
+local expected=({[1]={1,.84,.42},[2]={.90,.73,1},[3]={.72,.86,1}})[RANK]
+assert(math.abs(fg.r-expected[1])<.001 and math.abs(fg.g-expected[2])<.001
+ and math.abs(fg.b-expected[3])<.001,'tier colors changed')
+local oldMeasurements=measureCount
+nativeLayer:render()
+assert(measureCount==oldMeasurements, 'text width was remeasured without changes')
 """.replace("RANK", str(rank)))
 
+def test_zoom_camera_and_remote():
+    source = CLIENT.read_text(encoding="utf-8")
+    run_lua(HARNESS.replace("BOARD","'kills'").replace("RANK","1") + "\n" + source + r"""
+createLayer()
+for _,v in ipairs({
+ {zoom=.5, offX=680, offY=10, left=0, top=0},
+ {zoom=.75,offX=685, offY=15, left=0, top=0},
+ {zoom=1,  offX=700, offY=22, left=0, top=0},
+ {zoom=1.25,offX=715, offY=30, left=15, top=30},
+ {zoom=1.5,offX=725, offY=44, left=15, top=30},
+ {zoom=2,  offX=740, offY=56, left=15, top=30},
+}) do
+ cameraZoom,cameraOffX,cameraOffY=v.zoom,v.offX,v.offY
+ viewportLeft,viewportTop=v.left,v.top
+ calls={rect={},poly={},text={}}
+ nativeLayer:render()
+ local fg=calls.text[#calls.text]
+ local x=(1000-v.offX)/v.zoom+v.left
+ local y=(250-v.offY-128)/v.zoom+v.top-35
+ assert(math.abs(fg.x-x)<.001 and math.abs(fg.y-y)<.001,
+ 'zoom/camera offset caused lag or drift')
+ assert(#calls.poly==10,'all zoom scales retain full background')
+ local upper=calls.poly[5]
+ assert(math.abs(upper.x2-upper.x1-94)<.001,'plate must stay fixed-size')
+ assert(math.abs(upper.x1+upper.x2-2*x)<.001,'plaque must stay centered')
+end
+-- Simulate a newly received server display snapshot visible to two clients.
+H.displays={serverTime=100,entries={
+ ['42']={lines={{name='生存大师',board='kills',rank=1,expiresAt=200}}},
+ ['43']={lines={{name='传说幸存者',board='survival',rank=2,expiresAt=200}}},
+}}
+calls={rect={},poly={},text={}}
+viewer=player
+nativeLayer:render()
+assert(#calls.text==8,'viewer must see its own and nearby remote title')
+viewer=remote
+calls={rect={},poly={},text={}}
+nativeLayer:render()
+assert(#calls.text==8,'the other viewer must see both players and titles')
+-- Packet gone -> no titles; there is no residual native tag / hidden engine state.
+H.displaysAt=0
+calls={rect={},poly={},text={}}
+nativeLayer:render()
+assert(#calls.text==0,'stale titles must disappear')
+print('PASS: six camera zooms/pans, both multiplayer viewpoints, fixed plate, stale packet')
+""")
 
 if __name__ == "__main__":
-    test("kills", 1, 10)    # gold tier, 3 pips
-    test("survival", 2, 10) # lilac tier, 2 pips
-    test("guild", 3, 10)    # ice-blue tier, 1 pip
+    test("kills",1)
+    test("survival",2)
+    test("guild",3)
+    test_zoom_camera_and_remote()
     code = CLIENT.read_text(encoding="utf-8")
-    assert "Events.OnPostRender.Add(draw)" in code
+    assert "ISUIElement:derive" in code
+    assert "Events.OnPostRender.Add(draw)" not in code
     assert "Events.OnPreUIDraw.Add(draw)" not in code
-    assert "IsoGameCharacter.getNameCoords" in code
-    assert "ISUIElement:derive" not in code
-    assert "TextDrawObject" not in code.replace("TextDrawObject's align flag", "")
+    assert "IsoUtils.XToScreen" in code
+    assert "IsoCamera.getOffX" in code
+    assert "IsoGameCharacter.getNameCoords" not in code
     assert "board=t.board,rank=t.rank" in SERVER.read_text(encoding="utf-8")
     assert "local function emblem(" not in code
     assert "local lc, rc" not in code
-    print("Refined title plaque: center, clipped layers, no side emblems, tier colors passed")
+    print("Camera-synchronized black-gold title: native UI layer, cached metrics and multiplayer passed")
