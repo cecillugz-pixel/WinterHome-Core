@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 compact one-page skills: legend removed, agriculture after crafting, fixed 23pt names (test)",
+  "source_delivery": "0.9.12 stable OnPostRender + inverse world-zoom for title text and black-gold plaque (test; weekly unchanged)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1494,8 +1494,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua",
-      "bytes": 11713,
-      "sha256": "87d933daad467a6446c4fa6eeed1c63bf7b1bc4acc919991cb7bbcd106a2c96d"
+      "bytes": 13792,
+      "sha256": "a831fac42fb41a1fc5dec8cf379051db0b9e78ac2e36beafeca46fad41656512"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua",
