@@ -18,6 +18,7 @@ RETIRED = (
     "ScheduleLowPriceListingRecycle",
     "ProcessLowPriceListingRecycles",
     "lowPriceRecycle",
+    "Guide_Admin_LowPriceRecycle",
 )
 ALLOWED_CHANGED = {
     PREFIX + MOD + "media/lua/server/MewrenTrading/trade_service.lua",
@@ -26,6 +27,10 @@ ALLOWED_CHANGED = {
     PREFIX + MOD + "media/sandbox-options.txt",
     PREFIX + MOD + "media/lua/shared/Translate/CN/Sandbox.json",
     PREFIX + MOD + "media/lua/shared/Translate/EN/Sandbox.json",
+    PREFIX + MOD + "media/lua/client/MewrenTrading/ui/pages/guide.lua",
+    PREFIX + MOD + "media/lua/shared/Translate/CN/IG_UI.json",
+    PREFIX + MOD + "media/lua/shared/Translate/EN/IG_UI.json",
+    PREFIX + MOD + "media/lua/shared/Translate/CH/IG_UI.json",
     PREFIX + MOD + "mod.info",
 }
 
@@ -140,10 +145,11 @@ class RetirementTests(unittest.TestCase):
 
     def test_sandbox_options_and_translations_gone(self):
         runtime = [SETTINGS, ROOT / "config/game/42/sandbox-options.txt"]
-        runtime += list((ROOT / "config/translations").rglob("Sandbox.json"))
+        runtime += list((ROOT / "config/translations").rglob("*.json"))
         for path in runtime:
             data = path.read_text(encoding="utf-8")
             self.assertNotIn("LowPriceListingRecycle", data, str(path))
+            self.assertNotIn("Guide_Admin_LowPriceRecycle", data, str(path))
             self.assertNotIn("LOW_PRICE_LISTING_RECYCLE", data, str(path))
             if path.suffix == ".json":
                 json.loads(data)
