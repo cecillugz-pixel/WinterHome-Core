@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - maintenance/repository-audit-20261108
+      - feature/title-frame-synced-plaque-0.9.12-test
   pull_request:
     branches:
       - main
