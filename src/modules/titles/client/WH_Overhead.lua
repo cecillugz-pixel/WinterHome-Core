@@ -15,10 +15,8 @@ local lastScan = -10000
 local INTERVAL_MS = 800
 local MAX_PACKET_AGE_MS = 7500
 
-local function nativeGet(player, method)
-    local f = player and player[method]
-    if not f then return nil end
-    local ok, value = pcall(f, player)
+local function safeGet(fn)
+    local ok, value = pcall(fn)
     if ok then return value end
     return nil
 end
@@ -64,7 +62,7 @@ end
 local function restore(player, state)
     if not state then return end
     -- If a different mod/admin has changed the prefix, never overwrite it.
-    local current = nativeGet(player, 'getTagPrefix')
+    local current = safeGet(function() return player:getTagPrefix() end)
     if current == state.applied and player.setTagPrefix then
         pcall(player.setTagPrefix, player, state.base)
         if state.changedColor and state.baseColor and player.setTagColor then
@@ -83,13 +81,13 @@ local function apply(player, label, rank)
         return
     end
     local st = states[player]
-    local current = nativeGet(player, 'getTagPrefix')
+    local current = safeGet(function() return player:getTagPrefix() end)
     if type(current)~='string' then current = '' end
     if not st then
         st = {
             base = current,
-            baseShow = nativeGet(player,'isShowTag'),
-            baseColor = colorCopy(nativeGet(player,'getTagColor')),
+            baseShow = safeGet(function() return player:isShowTag() end),
+            baseColor = colorCopy(safeGet(function() return player:getTagColor() end)),
             changedShow = false,
             changedColor = false,
         }
@@ -98,6 +96,10 @@ local function apply(player, label, rank)
         -- Engine or another mod updated the underlying role label.
         -- Rebase to that value; never discard an external admin/faction prefix.
         st.base = current
+        if st.base~='' and st.changedColor and st.baseColor and player.setTagColor then
+            pcall(player.setTagColor, player, st.baseColor)
+            st.changedColor=false
+        end
     end
 
     local prefix = '['..label..']'
@@ -110,13 +112,13 @@ local function apply(player, label, rank)
             return
         end
     end
-    if nativeGet(player,'isShowTag')~=true then
+    if safeGet(function() return player:isShowTag() end)~=true then
         local ok=pcall(player.setShowTag, player, true)
         if ok then st.changedShow = true end
     end
     -- Native TagPrefix has one color for the entire line. Do not recolor
     -- any existing admin/faction tag (or privileged player's native label).
-    local access = nativeGet(player,'getAccessLevel')
+    local access = safeGet(function() return player:getAccessLevel() end)
     local isStaff = type(access)=='string' and
         access:lower()~='none' and access:lower()~='user' and access~=''
     if st.base=='' and not isStaff and not st.changedColor then
