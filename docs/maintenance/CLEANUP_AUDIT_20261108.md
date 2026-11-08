@@ -88,3 +88,11 @@
 
 **可立即做文档修复、依赖/资源索引；暂不删核心 Lua、未证实无用的素材、历史兼容接口。**
 现行 0.9.12 发布镜像经 Git blob 对比与 main 对应子目录一致；不能把“Git 分支历史分叉”误当成“工坊内容不同步”。
+
+## 更新：结构迁移已实施（2026-11-08）
+
+- 实际移动 1,448 个原工坊文件，1,448/1,448 Git blob SHA 对比一致，旧工坊源码目录仅在整理分支中移除。
+- 另归档 23 个历史维护/测试/配置文件，改为 docs、tests 与 config/server-examples；重写 README、DEPLOYMENT、VALIDATION 以匹配当前目录。
+- 增加 config/build/path-map.json、tools/validate.py、tools/build.py 和 GitHub Actions，首次自动构建检查成功。
+- 增加 tools/audit.py：资源精确重复、require 解析、事件注册与 Legacy 命名统计；**不依据名称自动删除**。
+- 游戏运行逻辑未改变；历史称号渲染试验包未自动并入整理基线。下一阶段才是经过专项测试的运行时代码/素材淘汰。
