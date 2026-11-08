@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 B42 render-frame camera snapshot overhead plaque jitter fix (test only, weekly unchanged)",
+  "source_delivery": "0.9.12 camera-frame/UIElement title plaque with original black-gold art (test only; weekly claim unchanged)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1494,8 +1494,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua",
-      "bytes": 14017,
-      "sha256": "5c5b53c1aae787e292510a08b46de4729605ea29bcf1f0472345e0d46db90d24"
+      "bytes": 12885,
+      "sha256": "1606422af6064976fcaf2bf39909c7d772dac96836c4066674fb87c1bf59048b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua",
