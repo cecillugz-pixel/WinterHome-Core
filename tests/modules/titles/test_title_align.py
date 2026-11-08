@@ -201,7 +201,7 @@ cameraOffY=cameraOffY-90
 calls={rect={},poly={},text={}}
 nativeLayer:render()
 local frozenTitle=calls.text[#calls.text]
-assert(math.abs(frozenTitle.x-(1000-frozen)/cameraZoom+viewportLeft)<.001,
+assert(math.abs(frozenTitle.x-((1000-frozen)/cameraZoom+viewportLeft))<.001,
  'live camera update leaked into render-frame anchor')
 -- Fallback must work on a build where Java frameState fields are unavailable.
 IsoCamera.frameState=nil
