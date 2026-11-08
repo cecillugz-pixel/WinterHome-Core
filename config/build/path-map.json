@@ -3914,76 +3914,76 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity_CasinoLink.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenGuild/MewrenGuild_Client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Client.lua"
+      "source": "src/integrations/legacy/42/client/animal_catalog_client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/animal_catalog_client.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenGuild/MewrenGuild_HUDEntry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_HUDEntry.lua"
+      "source": "src/integrations/legacy/42/client/client_api.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/client_api.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenGuild/MewrenGuild_NativeUI.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_NativeUI.lua"
+      "source": "src/integrations/legacy/42/client/economy.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/economy.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenGuild/MewrenGuild_UILayout.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_UILayout.lua"
+      "source": "src/integrations/legacy/42/client/event_handlers.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/event_handlers.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenGuild/MewrenGuild_UITheme.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_UITheme.lua"
+      "source": "src/integrations/legacy/42/client/extra_life.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/extra_life.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenGuild/MewrenGuild_Window.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Window.lua"
+      "source": "src/integrations/legacy/42/client/furniture_context.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/furniture_context.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenLeaderboard/MewrenLeaderboard_Client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Client.lua"
+      "source": "src/integrations/legacy/42/client/gas_pump_patch.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/gas_pump_patch.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenLeaderboard/MewrenLeaderboard_HUDEntry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_HUDEntry.lua"
+      "source": "src/integrations/legacy/42/client/hud_entry.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/hud_entry.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenLeaderboard/MewrenLeaderboard_Window.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Window.lua"
+      "source": "src/integrations/legacy/42/client/managed_catalog_client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/managed_catalog_client.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/animal_catalog_client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/animal_catalog_client.lua"
+      "source": "src/integrations/legacy/42/client/MewrenGuild_Client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Client.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/client_api.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/client_api.lua"
+      "source": "src/integrations/legacy/42/client/MewrenGuild_HUDEntry.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_HUDEntry.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/economy.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/economy.lua"
+      "source": "src/integrations/legacy/42/client/MewrenGuild_NativeUI.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_NativeUI.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/event_handlers.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/event_handlers.lua"
+      "source": "src/integrations/legacy/42/client/MewrenGuild_UILayout.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_UILayout.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/extra_life.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/extra_life.lua"
+      "source": "src/integrations/legacy/42/client/MewrenGuild_UITheme.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_UITheme.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/furniture_context.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/furniture_context.lua"
+      "source": "src/integrations/legacy/42/client/MewrenGuild_Window.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Window.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/gas_pump_patch.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/gas_pump_patch.lua"
+      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_Client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Client.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/hud_entry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/hud_entry.lua"
+      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_HUDEntry.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_HUDEntry.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenTrading/managed_catalog_client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/managed_catalog_client.lua"
+      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_Window.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Window.lua"
     },
     {
       "source": "src/integrations/legacy/42/client/recycle_context.lua",
@@ -4146,76 +4146,76 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/vehicle_ticket_patch.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenGuild/MewrenGuild_Server.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Server.lua"
+      "source": "src/integrations/legacy/42/server/admin_commands.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/admin_commands.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenLeaderboard/MewrenLeaderboard_Guild.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Guild.lua"
+      "source": "src/integrations/legacy/42/server/animal_catalog_transfer.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/animal_catalog_transfer.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenLeaderboard/MewrenLeaderboard_KillTracker.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_KillTracker.lua"
+      "source": "src/integrations/legacy/42/server/animal_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/animal_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua"
+      "source": "src/integrations/legacy/42/server/auction_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/auction_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/admin_commands.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua"
+      "source": "src/integrations/legacy/42/server/catalog_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/catalog_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/animal_catalog_transfer.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_catalog_transfer.lua"
+      "source": "src/integrations/legacy/42/server/catalog_transfer.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/catalog_transfer.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/animal_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_service.lua"
+      "source": "src/integrations/legacy/42/server/command_router.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/command_router.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/auction_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/auction_service.lua"
+      "source": "src/integrations/legacy/42/server/economy_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/economy_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/catalog_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/catalog_service.lua"
+      "source": "src/integrations/legacy/42/server/extra_life_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/extra_life_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/catalog_transfer.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/catalog_transfer.lua"
+      "source": "src/integrations/legacy/42/server/fuel_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/fuel_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/command_router.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/command_router.lua"
+      "source": "src/integrations/legacy/42/server/furniture_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/furniture_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/economy_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/economy_service.lua"
+      "source": "src/integrations/legacy/42/server/market_rotation.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/market_rotation.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/extra_life_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/extra_life_service.lua"
+      "source": "src/integrations/legacy/42/server/mew_currency_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mew_currency_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/fuel_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/fuel_service.lua"
+      "source": "src/integrations/legacy/42/server/mew_market_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mew_market_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/furniture_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/furniture_service.lua"
+      "source": "src/integrations/legacy/42/server/MewrenGuild_Server.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild_Server.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/market_rotation.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/market_rotation.lua"
+      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_Guild.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Guild.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/mew_currency_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/mew_currency_service.lua"
+      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_KillTracker.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_KillTracker.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenTrading/mew_market_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/mew_market_service.lua"
+      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_Server.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Server.lua"
     },
     {
       "source": "src/integrations/legacy/42/server/mystery_box_service.lua",
@@ -4266,32 +4266,32 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/vehicle_service.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/MewrenGuild/MewrenGuild_Shared.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua"
+      "source": "src/integrations/legacy/42/shared/bus_stop_bridge.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/bus_stop_bridge.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/MewrenLeaderboard/MewrenLeaderboard_Shared.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard/MewrenLeaderboard_Shared.lua"
+      "source": "src/integrations/legacy/42/shared/catalog.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/catalog.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/MewrenTrading/bus_stop_bridge.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/bus_stop_bridge.lua"
+      "source": "src/integrations/legacy/42/shared/furniture_catalog.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/furniture_catalog.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/MewrenTrading/catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/catalog.lua"
+      "source": "src/integrations/legacy/42/shared/health_restore.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/health_restore.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/MewrenTrading/furniture_catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/furniture_catalog.lua"
+      "source": "src/integrations/legacy/42/shared/managed_catalog.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/managed_catalog.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/MewrenTrading/health_restore.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/health_restore.lua"
+      "source": "src/integrations/legacy/42/shared/MewrenGuild_Shared.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild_Shared.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/MewrenTrading/managed_catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/managed_catalog.lua"
+      "source": "src/integrations/legacy/42/shared/MewrenLeaderboard_Shared.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard_Shared.lua"
     },
     {
       "source": "src/integrations/legacy/42/shared/protocol.lua",
@@ -4803,27 +4803,27 @@
     },
     {
       "source": "src/modules/guild/client/MewrenGuild_Client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Client.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Client.lua"
     },
     {
       "source": "src/modules/guild/client/MewrenGuild_HUDEntry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_HUDEntry.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_HUDEntry.lua"
     },
     {
       "source": "src/modules/guild/client/MewrenGuild_NativeUI.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_NativeUI.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_NativeUI.lua"
     },
     {
       "source": "src/modules/guild/client/MewrenGuild_UILayout.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_UILayout.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_UILayout.lua"
     },
     {
       "source": "src/modules/guild/client/MewrenGuild_UITheme.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_UITheme.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_UITheme.lua"
     },
     {
       "source": "src/modules/guild/client/MewrenGuild_Window.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Window.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Window.lua"
     },
     {
       "source": "src/modules/guild/server/MewrenGuild_Backend.lua",
@@ -4839,7 +4839,7 @@
     },
     {
       "source": "src/modules/guild/server/MewrenGuild_Server.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild_Server.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Server.lua"
     },
     {
       "source": "src/modules/guild/shared/MewrenGuild_Backend.lua",
@@ -4847,15 +4847,15 @@
     },
     {
       "source": "src/modules/guild/shared/MewrenGuild_Shared.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild_Shared.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua"
     },
     {
       "source": "src/modules/leaderboard/client/MewrenLeaderboard_Client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Client.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Client.lua"
     },
     {
       "source": "src/modules/leaderboard/client/MewrenLeaderboard_HUDEntry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_HUDEntry.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_HUDEntry.lua"
     },
     {
       "source": "src/modules/leaderboard/client/MewrenLeaderboard_UITheme.lua",
@@ -4863,23 +4863,23 @@
     },
     {
       "source": "src/modules/leaderboard/client/MewrenLeaderboard_Window.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Window.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Window.lua"
     },
     {
       "source": "src/modules/leaderboard/server/MewrenLeaderboard_Guild.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Guild.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Guild.lua"
     },
     {
       "source": "src/modules/leaderboard/server/MewrenLeaderboard_KillTracker.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_KillTracker.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_KillTracker.lua"
     },
     {
       "source": "src/modules/leaderboard/server/MewrenLeaderboard_Server.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Server.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua"
     },
     {
       "source": "src/modules/leaderboard/shared/MewrenLeaderboard_Shared.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard_Shared.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard/MewrenLeaderboard_Shared.lua"
     },
     {
       "source": "src/modules/mainline/client/MML_CasinoTestContext.lua",
@@ -4939,39 +4939,39 @@
     },
     {
       "source": "src/modules/market/client/animal_catalog_client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/animal_catalog_client.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/animal_catalog_client.lua"
     },
     {
       "source": "src/modules/market/client/client_api.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/client_api.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/client_api.lua"
     },
     {
       "source": "src/modules/market/client/economy.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/economy.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/economy.lua"
     },
     {
       "source": "src/modules/market/client/event_handlers.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/event_handlers.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/event_handlers.lua"
     },
     {
       "source": "src/modules/market/client/extra_life.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/extra_life.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/extra_life.lua"
     },
     {
       "source": "src/modules/market/client/furniture_context.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/furniture_context.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/furniture_context.lua"
     },
     {
       "source": "src/modules/market/client/gas_pump_patch.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/gas_pump_patch.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/gas_pump_patch.lua"
     },
     {
       "source": "src/modules/market/client/hud_entry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/hud_entry.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/hud_entry.lua"
     },
     {
       "source": "src/modules/market/client/managed_catalog_client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/managed_catalog_client.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/managed_catalog_client.lua"
     },
     {
       "source": "src/modules/market/client/recycle_context.lua",
@@ -5139,59 +5139,59 @@
     },
     {
       "source": "src/modules/market/server/admin_commands.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/admin_commands.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua"
     },
     {
       "source": "src/modules/market/server/animal_catalog_transfer.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/animal_catalog_transfer.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_catalog_transfer.lua"
     },
     {
       "source": "src/modules/market/server/animal_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/animal_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_service.lua"
     },
     {
       "source": "src/modules/market/server/auction_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/auction_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/auction_service.lua"
     },
     {
       "source": "src/modules/market/server/catalog_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/catalog_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/catalog_service.lua"
     },
     {
       "source": "src/modules/market/server/catalog_transfer.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/catalog_transfer.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/catalog_transfer.lua"
     },
     {
       "source": "src/modules/market/server/command_router.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/command_router.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/command_router.lua"
     },
     {
       "source": "src/modules/market/server/economy_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/economy_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/economy_service.lua"
     },
     {
       "source": "src/modules/market/server/extra_life_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/extra_life_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/extra_life_service.lua"
     },
     {
       "source": "src/modules/market/server/fuel_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/fuel_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/fuel_service.lua"
     },
     {
       "source": "src/modules/market/server/furniture_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/furniture_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/furniture_service.lua"
     },
     {
       "source": "src/modules/market/server/market_rotation.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/market_rotation.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/market_rotation.lua"
     },
     {
       "source": "src/modules/market/server/mew_currency_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mew_currency_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/mew_currency_service.lua"
     },
     {
       "source": "src/modules/market/server/mew_market_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mew_market_service.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/mew_market_service.lua"
     },
     {
       "source": "src/modules/market/server/mystery_box_service.lua",
@@ -5243,23 +5243,23 @@
     },
     {
       "source": "src/modules/market/shared/bus_stop_bridge.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/bus_stop_bridge.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/bus_stop_bridge.lua"
     },
     {
       "source": "src/modules/market/shared/catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/catalog.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/catalog.lua"
     },
     {
       "source": "src/modules/market/shared/furniture_catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/furniture_catalog.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/furniture_catalog.lua"
     },
     {
       "source": "src/modules/market/shared/health_restore.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/health_restore.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/health_restore.lua"
     },
     {
       "source": "src/modules/market/shared/managed_catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/managed_catalog.lua"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/managed_catalog.lua"
     },
     {
       "source": "src/modules/market/shared/protocol.lua",
