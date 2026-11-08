@@ -1,11 +1,13 @@
--- WinterHome B42 overhead honors: quiet world-space plaque.
--- Built on the 0.9.12 user-verified OnPostRender + getNameCoords camera sync.
--- Visual-only change: no data, combat, ranking, nameplate or server mutation.
+-- WinterHome B42 overhead honors: fixed-size plaque in native camera-synced OnPostRender.
+-- BASE: the 0.9.12 user-verified jitter-free OnPostRender + getNameCoords combination.
+-- Only the world-FBO inverse-zoom compensation below is new; no new UI events,
+-- game-native tag overrides, camera-frame Java access, or server/reward changes.
 if isServer() and not isClient() then return end
 
 local Honor = require 'WinterHome/WH_HonorClient'
 local FONT = UIFont.Small
 local PLATE_PAD_X, PLATE_PAD_Y = 14, 5
+local PLAQUE_INK = { r = 0.045, g = 0.038, b = 0.044 }
 -- The same bright MMORPG rarity palette can be reused for later titles.
 -- 1 gold / 2 lilac / 3 ice blue; white, mint and warm red remain future options.
 local TITLE_RANK_COLORS = {
@@ -28,6 +30,33 @@ local coordProbeFailed = false
 local paintFailed = false
 local firstDrawLogged = false
 local lastFontHeight = nil
+
+-- OnPostRender is the phase that stayed *jitter-free* in real B42 tests,
+-- but its drawing goes into the zoomed world buffer before final compositing.
+-- Existing calls placed final-screen coordinates & unscaled glyphs straight
+-- into that buffer, making BOTH location and visual size drift with map zoom.
+-- Work in final-screen logical pixels in plaque()/drawOne(), then map every
+-- emitted vertex to the world framebuffer using the current camera zoom.
+-- DrawString's 9-arg overload likewise scales the glyph rasterization, unlike
+-- DrawStringCentre. The framebuffer zoom then cancels this transform.
+-- All of this happens within the same original camera-synchronous phase.
+local worldPaint = {
+    zoom = 1,
+    base = nil,
+}
+function worldPaint:renderPoly(x1,y1,x2,y2,x3,y3,x4,y4,r,g,b,a)
+    local z=self.zoom
+    self.base:renderPoly(x1*z,y1*z,x2*z,y2*z,x3*z,y3*z,x4*z,y4*z,r,g,b,a)
+end
+function worldPaint:renderRect(x,y,w,h,r,g,b,a)
+    -- SpriteRenderer:renderRect takes integers. A zoomed rect needs floats
+    -- for subpixel positions/line thickness, so emit the identical quad as
+    -- a polygon instead of rounding away the inverse-zoom compensation.
+    local z=self.zoom
+    local left,top,right,bottom=x*z,y*z,(x+w)*z,(y+h)*z
+    self.base:renderPoly(left,top,right,top,right,bottom,left,bottom,r,g,b,a)
+end
+
 
 local function status(code)
     if code ~= lastStatus then
@@ -168,7 +197,7 @@ local function plaque(r, centerX, top, rec, nowMs)
     local left = centerX - w / 2
     local right, bottom = left + w, top + h
     local c = rec.color
-    local ink = { r = 0.045, g = 0.038, b = 0.044 }
+    local ink = PLAQUE_INK
 
     -- Real beveled silhouettes, not a rectangle overpainted at the corners.
     fillBevel(r, left - 4, top + 3, right + 4, bottom + 4,
@@ -217,28 +246,38 @@ local function drawOne(target, rec, zoom, nowMs)
     local textTop = y - math.max(rec.height, nameHeight) - rec.height - 6
     x, textTop = math.floor(x + 0.5), math.floor(textTop + 0.5)
     local plateTop = textTop - PLATE_PAD_Y
-    local r = SpriteRenderer and SpriteRenderer.instance
+    local renderer = SpriteRenderer and SpriteRenderer.instance
+    if renderer and renderer.renderPoly then
+        worldPaint.base = renderer
+        worldPaint.zoom = zoom
+    end
 
-    if r and r.renderRect and r.renderPoly and not paintFailed then
-        local ok, err = pcall(plaque, r, x, plateTop, rec, nowMs)
+    if renderer and renderer.renderPoly and not paintFailed then
+        local ok, err = pcall(plaque, worldPaint, x, plateTop, rec, nowMs)
         if not ok then
             paintFailed = true
             print('[WinterHomeTitle] Plaque painter unavailable; text-only fallback: ' .. tostring(err))
         end
     end
 
-    -- DrawStringCentre owns horizontal alignment. Never subtract half-width
-    -- again and never mix TextDrawObject's align flag with rectangle coords.
+    -- The original DrawStringCentre overload cannot scale glyph pixels.
+    -- The engine's DrawString(UIFont,x,y,zoom,text,r,g,b,a) overload can.
+    -- Scale glyphs and their position into the zoomed world framebuffer,
+    -- leaving the original final-screen width and title spacing unchanged.
     local c = rec.color
-    tm:DrawStringCentre(FONT, x + 1, textTop + 1, rec.label, 0, 0, 0, 0.82)
-    -- Soft one-pixel color fringe, not large offset shadows or flashing text.
-    tm:DrawStringCentre(FONT, x - 1, textTop, rec.label, c.r, c.g, c.b, 0.15)
-    tm:DrawStringCentre(FONT, x + 1, textTop, rec.label, c.r, c.g, c.b, 0.15)
-    tm:DrawStringCentre(FONT, x, textTop, rec.label, c.r, c.g, c.b, 1)
+    local left = x - rec.width / 2
+    local function drawCentered(dx,dy,r,g,b,a)
+        tm:DrawString(FONT, (left+dx)*zoom, (textTop+dy)*zoom,
+                      zoom, rec.label, r,g,b,a)
+    end
+    drawCentered(1,1,0,0,0,0.82)
+    drawCentered(-1,0,c.r,c.g,c.b,0.15)
+    drawCentered(1,0,c.r,c.g,c.b,0.15)
+    drawCentered(0,0,c.r,c.g,c.b,1)
     if not firstDrawLogged then
         firstDrawLogged = true
-        status('DRAW_OK phase=OnPostRender anchor=getNameCoords plaque=' ..
-            tostring(not paintFailed and r ~= nil))
+        status('DRAW_OK phase=OnPostRender anchor=getNameCoords inverseZoom=on plaque=' ..
+            tostring(not paintFailed and renderer ~= nil))
     end
 end
 
