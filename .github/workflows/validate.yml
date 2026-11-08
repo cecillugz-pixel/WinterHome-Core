@@ -26,8 +26,21 @@ jobs:
         run: python -m unittest discover -s tests/architecture -p 'test_*.py'
       - name: Inspect legacy entrypoints and per-event ownership
         run: python tools/phase2_audit.py
+      - name: Validate native title centering and emblem layout
+        run: python tests/modules/titles/test_title_align.py
+      - name: Validate title palette alpha through actual character panel renderer
+        run: python tests/modules/titles/test_title_panel_alpha.py
+      - name: Validate character skill UI layout, alpha and level state
+        run: python tests/modules/character/test_skill_visual_layout.py
       - name: Build reproducible Workshop archive
         run: python tools/build.py
+      - name: Upload complete Steam Workshop test delivery package
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinterHome-Workshop-0.9.12-HonorPlaque-TEST
+          path: dist/WinterHome_Workshop_v0.9.12.zip
+          if-no-files-found: error
+          compression-level: 0
       - name: Inspect ZIP entries and CRC
         run: |
           python - <<'PY'
