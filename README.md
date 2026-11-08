@@ -1,52 +1,42 @@
-# WinterHome-Core
+# WinterHome-Core · 冬日之家综合模组
 
-冬日之家综合模组，当前版本 **0.9.12**，目标 Project Zomboid **Build 42.21.0**。
+目标游戏：**Project Zomboid Build 42.21.0**；冻结基线：**0.9.12**；Workshop ID **3817841960**；Mod ID **Mewren_ActivityCenter**。
 
-本次将 GitHub 当前源码完整同步到2026年11月7日交付的0.9.12工坊上传包，清理新版包中已删除的旧文件。模组名称、介绍、作者、资源、Mod ID和Workshop ID直接沿用交付包。
+> 本分支是工程源码整理分支。1,448 个原工坊文件已移动到分层工程源码目录。**只调整仓库归属、保持游戏运行文件内容不变。** main 与 workshop-latest 仍保留先前的发布快照；这里尚未经游戏内多人验收，不是正式服更新指令。
 
-## 下载与上传
+## 一级目录
 
-- [最新完整工坊目录 ZIP](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/workshop-latest.zip)
-- [完整源码与维护资料 ZIP](https://github.com/cecillugz-pixel/WinterHome-Core/archive/refs/heads/main.zip)
-
-工坊分支解压后的根目录直接包含 `Contents`、`preview.png`、`workshop.txt`；完整项目对应上传目录为 `01_Workshop_Upload_Mewren_ActivityCenter/`。请选择干净目录解压，避免旧文件残留。
-
-Workshop ID：`3817841960`。Mod ID：`Mewren_ActivityCenter`。
-
-## 本次版本
-
-个人面板总览新增简洁“加成”栏：接入公会和装备称号的实际生效结果，悬停查看来源；保留徽章区域，不包含原版职业/特质/技能倍率，支持后续自研来源登记。[接口与验证](docs/CHARACTER_BONUSES.md)。
-
-- 车辆主窗口和权限窗口进一步放大，主要文字增大约20%；列表加宽，三个状态图标放大并拉开间距，调整信息卡片留白。
-- 使用每个窗口独立设计尺寸按屏幕空间适配：1080P至2K保持100%，4K平滑放大到130%；放不下时才缩小。游戏字体设置不改变窗口尺寸。
-- 车辆记录、到期和认领时间统一显示北京时间；保留原始时间戳和到期计算。
-- 沙盒11项默认值按已确认配置设置；缺失/空白配置使用缺省值，保留已有显式设置。
-- 沿用原车位与车辆归属存档键，增加车位ModData备份恢复保护；关闭购买或降低上限不会削减已购车位。
-
-本轮说明见 [个人面板加成说明](个人面板加成说明.txt)，车辆历史说明见 [车辆UI修正说明](车辆UI修正说明.txt)。本仓库同步本次交付包全量内容，不只包含上述车辆文件。
-
-## 目录
-
-| 路径 | 内容 |
+| 路径 | 职责 |
 |---|---|
-| `01_Workshop_Upload_Mewren_ActivityCenter/` | 完整工坊上传工程 |
-| `02_Maintainer/` | 当前交付包维护说明与配置参考 |
-| `03_Functions/` | 功能组成清单 |
-| `05_CharacterBonus_Verification/` | 个人加成前后端回归脚本及结果 |
-| `04_UI_Verification/` | 离线预览、布局及数据回归脚本和结果 |
-| `03_Server_Config/` | 仓库原有独立服务器配置，原样保留，不自动覆盖实际配置 |
-| `docs/` | 当前部署、验证说明、发布文件校验表及旧版文档档案 |
-| `tools/` | 当前校验、打包工具及原有独立配置迁移工具 |
+| src/modules/ | 平级业务：公会、活动、每日任务、主线、排行、称号、个人面板、安全屋、市场、赌场、NPC、车辆等 |
+| src/core/ | 公共击杀事件、行为总线、条件判断、物品、网络、UI、调度和奖励 |
+| src/integrations/ | 外部适配与历史 Lua 加载路径兼容入口 |
+| assets/ | 按业务归属管理的贴图、模型、声音和纹理包 |
+| config/ | 工坊路径映射、玩法内容、多语言、游戏配置与服务器示例 |
+| third_party/ | 随包保留的第三方声明及二进制组件 |
+| tests/ | 角色加成、车辆 UI 与数据回归材料 |
+| tools/ | 审计、发布快照核对与 ZIP 构建 |
+| docs/ | 架构、维护审计、发布说明与历史 |
+| dist/ | 本地构建输出（被 .gitignore 排除） |
 
-## 校验与构建
+目录设计：[REPOSITORY_LAYOUT_V1](docs/architecture/REPOSITORY_LAYOUT_V1.md)；模块清单：[MODULE_MAP](docs/architecture/MODULE_MAP.md)。
 
-```sh
-python tools/validate.py
-python tools/build.py
-```
+**仓库路径和游戏加载路径不一样。** config/build/path-map.json 逐文件指定“整理后的唯一源码 → 原 B42 工坊输出路径”。例如 src/modules/tasks/server/MAT_Server.lua 仍输出到 Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Tasks/MAT_Server.lua。原有 require、资源 ID、存档字段均不因单纯的路径搬迁而改动。
 
-校验会检查工坊目录与0.9.12交付快照逐文件一致、身份和版本、JSON/XML、JAR CRC；环境有Lua5.3/5.4共享库时另做Lua语法检查。校验表刻意固定本次发布快照，后续修改源码应同时更新发布校验表。
+## 检查与构建（Python 3.9+）
 
-当前离线检查已通过；尚未完成游戏引擎内实测，不以离线预览或模拟接口代替游戏验收。服务器真实历史存档未提供，不能声称已经检查或恢复正式服数据。本次只同步GitHub，不执行Steam发布或服务器部署。
+    python tools/validate.py
+    python tools/build.py
 
-旧版本源码保留在Git提交历史；[旧版文档](docs/history/pre-v0.9.11/)只供历史查阅。当前部署请以[部署说明](docs/DEPLOYMENT.md)和[验证说明](docs/VALIDATION.md)为准。
+构建产物位于 dist/：WinterHome_Workshop_v0.9.12.zip、WinterHome_Integrated_v0.9.12.zip、对应 manifest 和 SHA256SUMS.txt。工坊 ZIP 解压后进入其中的 WinterHome_Workshop_v0.9.12 文件夹，其下直接包含 Contents、preview.png、workshop.txt。
+
+validate.py 要求输出的 **1,448 个文件的每一个 SHA-256** 与 docs/release-0.9.12-manifest.json 完全一致，另检验 JSON/XML、JAR CRC、模组身份、源映射和可用时的 Lua 语法。单纯目录迁移不允许改变任何游戏文件字节。未来真实代码更新须更新版本与审核后的发布清单，不能跳过验证。
+
+## 当前工作状态
+
+- main：既有 0.9.12 源码快照；不保证包含聊天中所有尚未提交的称号渲染实验补丁。
+- maintenance/repository-audit-20261108：本次实际源码迁移、审计、构建调整（尚待联机游戏验收）。
+- workshop-latest：原有可上传的工坊镜像，本轮不修改、不直接上线。
+- 服务端实际配置与玩家存档未写入或更改。
+
+[部署说明](docs/DEPLOYMENT.md) · [验证边界](docs/VALIDATION.md) · [清理审计](docs/maintenance/CLEANUP_AUDIT_20261108.md) · [第三方声明](third_party/)
