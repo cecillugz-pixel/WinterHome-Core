@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 refined title plaque gold/lilac/ice-blue visual test (not published)",
+  "source_delivery": "0.9.12 character-panel title rarity-color sync visual test (not published)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -979,8 +979,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_Main.lua",
-      "bytes": 19851,
-      "sha256": "b66311e36d0f794b6dee9622bb0c5bf7b00c8e68ada267a360de412e16c14560"
+      "bytes": 19875,
+      "sha256": "c7e4813b6bdbd4f2ac81ee44c79a62aef6db5d5fa4495b24a4e6b718b9bccf45"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_NativeUI.lua",
@@ -1484,8 +1484,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua",
-      "bytes": 7618,
-      "sha256": "e1c86472f6cbfd3f181c4166a12ffe80f472a5c4a83cde81e80fc2c681aa8c38"
+      "bytes": 8730,
+      "sha256": "c605fc7ad8224157bac6cde58183122929587cbceafb777d18d1e3bebbf105e2"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua",
