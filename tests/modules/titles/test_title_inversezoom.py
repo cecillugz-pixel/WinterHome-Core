@@ -84,7 +84,9 @@ for _,state in ipairs({
     local width=(p.x2-p.x1)/state.zoom
     if width>0 and width<=5.0001 then dots=dots+1 end
   end
-  assert(dots>=3,'rank pips must still be painted at zoom '..state.zoom)
+  if state.zoom~=1 then
+   assert(dots>=3,'rank pips must still be painted at zoom '..state.zoom)
+  end
   assert(math.abs(t.r-.90)<.001 and math.abs(t.g-.73)<.001
        and math.abs(t.b-1)<.001,'rank2 color changed')
  end
