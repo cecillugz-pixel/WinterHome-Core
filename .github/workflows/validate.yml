@@ -22,6 +22,10 @@ jobs:
         run: python tools/validate.py
       - name: Audit dependencies and duplicate assets
         run: python tools/audit.py
+      - name: Check stage-two auditor contracts
+        run: python -m unittest discover -s tests/architecture -p 'test_*.py'
+      - name: Inspect legacy entrypoints and per-event ownership
+        run: python tools/phase2_audit.py
       - name: Build reproducible Workshop archive
         run: python tools/build.py
       - name: Inspect ZIP entries and CRC
@@ -46,4 +50,6 @@ jobs:
             dist/validation/validation-summary.json
             dist/audit/dependency-audit.json
             dist/audit/dependency-audit.md
+            dist/phase2/entrypoints-and-events.json
+            dist/phase2/entrypoints-and-events.md
             dist/*manifest.json
