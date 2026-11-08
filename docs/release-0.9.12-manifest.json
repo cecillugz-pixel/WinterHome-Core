@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 honor plaque visual test (not published)",
+  "source_delivery": "0.9.12 refined title plaque gold/lilac/ice-blue visual test (not published)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1494,8 +1494,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua",
-      "bytes": 12247,
-      "sha256": "97db342b3590069cdd34a90ccf9691289290557383a867b6513e984eedf2bbf1"
+      "bytes": 11713,
+      "sha256": "87d933daad467a6446c4fa6eeed1c63bf7b1bc4acc919991cb7bbcd106a2c96d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua",
