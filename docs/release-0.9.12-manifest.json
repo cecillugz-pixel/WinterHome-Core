@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 title panel RGBA alpha crash fix test (not published)",
+  "source_delivery": "0.9.12 A-style refined responsive skills-page visual test (not published)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -999,8 +999,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ProfilePages.lua",
-      "bytes": 12458,
-      "sha256": "fe33f207804f8e999e27610338747c3912cb9c9ecd6c483eb11eda5df69fbb46"
+      "bytes": 18289,
+      "sha256": "8c1a86ae65903413c1485653a16a72558e03aee7c3b1e67667e68c6667062bb0"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ReferenceTheme.lua",
