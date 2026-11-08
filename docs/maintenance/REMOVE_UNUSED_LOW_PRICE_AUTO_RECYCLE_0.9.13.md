@@ -13,7 +13,9 @@
 - `src/modules/market/server/trade_service.lua`：低价阈值计算、`LowPriceListingRecycleTotal`、入队、排队计划、即时结算、整套回收订单处理与60秒重试、低价自动收购的挂单分支。
 - `src/modules/market/server/command_router.lua`：每帧低价自动回收函数调用；保留原本的交易到期检查 Tick。
 - `src/modules/market/shared/settings.lua` 和 `config/game/42/sandbox-options.txt`：两个未启用配置项及常量，`LowPriceListingRecycleRate` 和 `LowPriceListingRecycleDelaySeconds`。
-- `config/translations/42/shared/{CN,EN}/Sandbox.json`：4 个对应文本键/语言文件。
+- `config/translations/42/shared/{CN,EN}/Sandbox.json`：4 个对应沙盒配置翻译键。
+- `src/modules/market/client/ui/pages/guide.lua`：移除管理员指南中的过时自动回收介绍和配置数值。
+- `config/translations/42/shared/{CN,EN,CH}/IG_UI.json`：6 个指南文字翻译键。
 
 ## 特别保护的原有功能
 
@@ -21,7 +23,7 @@
 - `ListItem()`、`BuyTrade()`、`CancelTrade()`：玩家寄售、购买、撤单，保留。
 - `ProcessTradeExpiryIndex()` 和 `MaybeProcessTradeExpiryIndex()`：寄售和求购的正常到期／退回及待结算账户处理，保留。
 - 活动/每日任务、交易到账、物品快照、拍卖、公会、安全屋、称号、NPC、VCM 一律未改。
-- 工坊文件仍为 **1,448 个**，0.9.12 → 0.9.13 **仅7个实际游戏输出文件变化**（两个服务端Lua、共享设置、沙盒选项、CN/EN翻译、mod.info）。
+- 工坊文件仍为 **1,448 个**，0.9.12 → 0.9.13 **仅11个实际游戏输出文件变化**（两个服务端Lua、共享设置、沙盒选项、CN/EN沙盒翻译、管理员指南Lua、CN/EN/CH指南翻译及mod.info）。
 
 ## 旧存档清理：仅一次性的迁移
 
@@ -36,7 +38,7 @@
 
 ## 测试及发布
 
-- `tests/modules/market/test_low_price_retirement.py` 覆盖原 Lua 函数的真实执行（旧队列、含历史挂单、干净数据、多次调用幂等），其他核心交易接口仍存在、配置/翻译去除、全源码禁用引用、发布文件变更白名单。
+- `tests/modules/market/test_low_price_retirement.py` 覆盖原 Lua 函数的真实执行（旧队列、含历史挂单、干净数据、多次调用幂等），其他核心交易接口仍存在、配置/翻译去除、全源码与全部翻译禁用引用、发布文件变更白名单。
 - `docs/release-0.9.13-manifest.json` 是 1,448 个工坊输出的逐文件 SHA-256，构建工具会校验变化范围。
 - 自动化通过并不等于在 PZ B42.21.0 多人测试服完成验收。**此 PR 暂不自动合并主分支，也不发布 Steam。**
 
