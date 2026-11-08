@@ -20,7 +20,7 @@ CONFIG_OWNED = ("game", "workshop", "defaults", "content", "translations")
 
 def load_mapping():
     mapping = json.loads(MAP_FILE.read_text(encoding="utf-8"))
-    if mapping.get("schema") != 1 or not isinstance(mapping.get("entries"), list):
+    if mapping.get("schema") not in (1, 2) or not isinstance(mapping.get("entries"), list):
         raise ValueError("Unsupported path-map schema")
     if mapping.get("version") != (ROOT / "VERSION").read_text(encoding="utf-8").strip():
         raise ValueError("Release version does not match path-map version")
@@ -31,8 +31,8 @@ def load_mapping():
             parts = Path(path).parts
             if not parts or Path(path).is_absolute() or ".." in parts or "." in parts or "\\" in path:
                 raise ValueError("Unsafe path: " + path)
-        if source in sources or output in outputs:
-            raise ValueError("Duplicate source/output: " + source + " / " + output)
+        if output in outputs:
+            raise ValueError("Duplicate workshop output: " + output)
         if not source.startswith(("src/", "assets/", "config/", "third_party/")):
             raise ValueError("Source outside managed directories: " + source)
         if not output.startswith(MOD + "/") and output not in ("workshop.txt", "preview.png"):
