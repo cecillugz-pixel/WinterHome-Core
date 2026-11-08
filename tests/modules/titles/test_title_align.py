@@ -101,6 +101,7 @@ function player:getOffsetX()return 0 end
 function player:getOffsetY()return 0 end
 function player:getUserNameHeight()return 15 end
 function player:isDead()return false end
+function player:getCurrentSquare()return {getCanSee=function(_,index)return index==0 end}end
 local remote={}
 function remote:getOnlineID()return 43 end
 function remote:getPlayerNum()return 0 end
