@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 title centering/background test branch (not published)",
+  "source_delivery": "0.9.12 honor plaque visual test (not published)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1494,8 +1494,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua",
-      "bytes": 12508,
-      "sha256": "9aa0a761f80e336e95f351bd42f4c99b441860389da925e151c70e58229b9703"
+      "bytes": 12247,
+      "sha256": "97db342b3590069cdd34a90ccf9691289290557383a867b6513e984eedf2bbf1"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua",
