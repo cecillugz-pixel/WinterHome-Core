@@ -1,280 +1,178 @@
--- WinterHome B42 overhead honors: quiet world-space plaque.
--- Built on the 0.9.12 user-verified OnPostRender + getNameCoords camera sync.
--- Visual-only change: no data, combat, ranking, nameplate or server mutation.
+-- Native nameplate test, Build 42.21.0.
+-- No custom SpriteRenderer / UI draw phases. The game owns the transform,
+-- visibility and font scaling. This module only manages a reversible prefix.
+-- Note: a native prefix shares one line with the username/admin/faction tag.
 if isServer() and not isClient() then return end
 
 local Honor = require 'WinterHome/WH_HonorClient'
-local FONT = UIFont.Small
-local PLATE_PAD_X, PLATE_PAD_Y = 14, 5
--- The same bright MMORPG rarity palette can be reused for later titles.
--- 1 gold / 2 lilac / 3 ice blue; white, mint and warm red remain future options.
-local TITLE_RANK_COLORS = {
-    [1] = { r = 1.00, g = 0.84, b = 0.42 }, -- #FFD66B gold
-    [2] = { r = 0.90, g = 0.73, b = 1.00 }, -- #E6BAFF lilac
-    [3] = { r = 0.72, g = 0.86, b = 1.00 }, -- #B8DBFF ice blue
+local COLORS = {
+    [1] = {r=1.00,g=0.84,b=0.42}, -- gold
+    [2] = {r=0.90,g=0.73,b=1.00}, -- lilac
+    [3] = {r=0.72,g=0.86,b=1.00}, -- ice blue
 }
-local RANK_GLOW = { [1] = 0.08, [2] = 0.055, [3] = 0.045 }
-local FAMILIES = {
-    kills    = { r = 0.83, g = 0.31, b = 0.28 },
-    survival = { r = 0.33, g = 0.71, b = 0.63 },
-    guild    = { r = 0.65, g = 0.48, b = 0.88 },
-}
+local states = setmetatable({}, {__mode='k'})
+local lastScan = -10000
+local INTERVAL_MS = 800
+local MAX_PACKET_AGE_MS = 7500
 
-local records, lastPacket = {}, nil
-local lastStatus = nil
-local nativeCoord = nil
-local nativeCoordDisabled = false
-local coordProbeFailed = false
-local paintFailed = false
-local firstDrawLogged = false
-local lastFontHeight = nil
+local function nativeGet(player, method)
+    local f = player and player[method]
+    if not f then return nil end
+    local ok, value = pcall(f, player)
+    if ok then return value end
+    return nil
+end
 
-local function status(code)
-    if code ~= lastStatus then
-        lastStatus = code
-        print('[WinterHomeTitle] ' .. code)
+local function repaint(player)
+    if player.updateUsername then
+        local ok, err = pcall(player.updateUsername, player)
+        if not ok then print('[WinterHomeTitle] native updateUsername: '..tostring(err)) end
+    end
+end
+
+local function colorCopy(value)
+    if not value then return nil end
+    local r, g, b = value:getR(), value:getG(), value:getB()
+    local a = value.getA and value:getA() or 1
+    if ColorInfo and ColorInfo.new then return ColorInfo.new(r,g,b,a) end
+end
+
+local function putColor(player, r, g, b)
+    if not player.setTagColor or not ColorInfo or not ColorInfo.new then return false end
+    local ok, err = pcall(player.setTagColor, player, ColorInfo.new(r,g,b,1))
+    if not ok then print('[WinterHomeTitle] native setTagColor: '..tostring(err)) end
+    return ok
+end
+
+local function titleFor(id, packet, serverTime)
+    if not packet or not packet.entries then return nil end
+    local entry = packet.entries[tostring(id)]
+    local title = entry and entry.lines and entry.lines[1]
+    if not title or type(title.expiresAt)~='number' or title.expiresAt<=serverTime then return nil end
+    local name = title.name or (title.labelKey and getText(title.labelKey))
+    if type(name)~='string' or name=='' then return nil end
+    name = name:gsub('[%c]', ' ')
+    if #name>100 then return nil end
+    local rank = tonumber(title.rank)
+    if not rank and type(title.labelKey)=='string' then
+        rank = tonumber(title.labelKey:match('(%d+)$'))
+    end
+    if not rank or not COLORS[rank] then return nil end
+    return name, rank
+end
+
+local function restore(player, state)
+    if not state then return end
+    -- If a different mod/admin has changed the prefix, never overwrite it.
+    local current = nativeGet(player, 'getTagPrefix')
+    if current == state.applied and player.setTagPrefix then
+        pcall(player.setTagPrefix, player, state.base)
+        if state.changedColor and state.baseColor and player.setTagColor then
+            pcall(player.setTagColor, player, state.baseColor)
+        end
+        if state.changedShow and player.setShowTag and state.baseShow~=nil then
+            pcall(player.setShowTag, player, state.baseShow)
+        end
+        repaint(player)
+    end
+    states[player] = nil
+end
+
+local function apply(player, label, rank)
+    if not (player.getTagPrefix and player.setTagPrefix and player.isShowTag and player.setShowTag) then
+        return
+    end
+    local st = states[player]
+    local current = nativeGet(player, 'getTagPrefix')
+    if type(current)~='string' then current = '' end
+    if not st then
+        st = {
+            base = current,
+            baseShow = nativeGet(player,'isShowTag'),
+            baseColor = colorCopy(nativeGet(player,'getTagColor')),
+            changedShow = false,
+            changedColor = false,
+        }
+        states[player] = st
+    elseif current ~= st.applied then
+        -- Engine or another mod updated the underlying role label.
+        -- Rebase to that value; never discard an external admin/faction prefix.
+        st.base = current
+    end
+
+    local prefix = '['..label..']'
+    local desired = prefix .. (st.base~='' and ' '..st.base or '')
+    if current~=desired then
+        local ok, err = pcall(player.setTagPrefix, player, desired)
+        if not ok then
+            print('[WinterHomeTitle] native setTagPrefix: '..tostring(err))
+            states[player] = nil
+            return
+        end
+    end
+    if nativeGet(player,'isShowTag')~=true then
+        local ok=pcall(player.setShowTag, player, true)
+        if ok then st.changedShow = true end
+    end
+    -- Native TagPrefix has one color for the entire line. Do not recolor
+    -- any existing admin/faction tag (or privileged player's native label).
+    local access = nativeGet(player,'getAccessLevel')
+    local isStaff = type(access)=='string' and
+        access:lower()~='none' and access:lower()~='user' and access~=''
+    if st.base=='' and not isStaff and not st.changedColor then
+        local c=COLORS[rank]
+        st.changedColor=putColor(player,c.r,c.g,c.b)
+        st.lastColorRank=rank
+    elseif st.changedColor and st.lastColorRank~=rank then
+        local c=COLORS[rank]
+        putColor(player,c.r,c.g,c.b)
+        st.lastColorRank=rank
+    end
+    if st.applied~=desired then
+        st.applied=desired
+        repaint(player)
+    end
+end
+
+local function scan()
+    local time=getTimestampMs()
+    if time-lastScan<INTERVAL_MS and time>=lastScan then return end
+    lastScan=time
+    local packet=Honor.displays
+    local active=type(packet)=='table' and type(packet.entries)=='table'
+        and Honor.displaysAt and time-Honor.displaysAt<=MAX_PACKET_AGE_MS
+    local serverTime=active and ((packet.serverTime or 0)
+        +math.max(0,(time-Honor.displaysAt)/1000)) or 0
+    local visited={}
+    local function visit(player)
+        if not player or visited[player] or not player.getOnlineID then return end
+        visited[player]=true
+        local label, rank
+        if active and not player:isDead() then
+            label,rank=titleFor(player:getOnlineID(),packet,serverTime)
+        end
+        if label then apply(player,label,rank)
+        else restore(player,states[player]) end
+    end
+    local online=getOnlinePlayers and getOnlinePlayers()
+    if online then
+        for i=0,online:size()-1 do visit(online:get(i)) end
+    end
+    visit(getSpecificPlayer(0))
+    for player, st in pairs(states) do
+        if not visited[player] then restore(player,st) end
     end
 end
 
 local function reset()
-    records, lastPacket, lastStatus = {}, nil, nil
-    nativeCoord, nativeCoordDisabled, coordProbeFailed = nil, false, false
-    paintFailed, firstDrawLogged, lastFontHeight = false, false, nil
+    for player,st in pairs(states) do restore(player,st) end
+    states=setmetatable({}, {__mode='k'})
+    lastScan=-10000
 end
 
-local function parseBoardAndRank(t)
-    local board, rank = t.board, t.rank
-    if type(t.labelKey) == 'string' then
-        local b, n = t.labelKey:match('IGUI_WH_title_(%a+)(%d+)$')
-        board = board or b
-        rank = rank or tonumber(n)
-    end
-    if not FAMILIES[board] then board = 'survival' end
-    rank = tonumber(rank) or 3
-    rank = math.max(1, math.min(3, math.floor(rank)))
-    return board, rank
-end
-
-local function rebuild()
-    local packet = Honor.displays
-    local tm = getTextManager()
-    local fontHeight = tm:getFontHeight(FONT)
-    if packet == lastPacket and lastFontHeight == fontHeight then return end
-    lastPacket, lastFontHeight = packet, fontHeight
-    local previous = records
-    records = {}
-    if type(packet) ~= 'table' or type(packet.entries) ~= 'table' then
-        status('WAIT_DISPLAY_PACKET')
-        return
-    end
-    for id, e in pairs(packet.entries) do
-        local t = e and e.lines and e.lines[1]
-        if t and type(t.expiresAt) == 'number' then
-            local label = t.name or (t.labelKey and getText(t.labelKey))
-            if label ~= nil then
-                label = tostring(label):gsub('[%c]', ' ')
-                if label ~= '' then
-                    local board, rank = parseBoardAndRank(t)
-                    -- Visual rarity only; honor calculation and server payload stay untouched.
-                    local c = t.color or {}
-                    local color = TITLE_RANK_COLORS[rank] or {
-                        r = type(c.r) == 'number' and c.r or 0.90,
-                        g = type(c.g) == 'number' and c.g or 0.75,
-                        b = type(c.b) == 'number' and c.b or 0.47,
-                    }
-                    local key = table.concat({
-                        label, board, rank, color.r, color.g, color.b, fontHeight
-                    }, ':')
-                    local old = previous[tostring(id)]
-                    local rec = old and old.key == key and old or {
-                        key = key, label = label, board = board, rank = rank,
-                        color = color, width = math.max(1, tm:MeasureStringX(FONT, label)),
-                        height = fontHeight,
-                    }
-                    rec.expiresAt = t.expiresAt
-                    records[tostring(id)] = rec
-                end
-            end
-        end
-    end
-end
-
-local function visible(viewer, target)
-    if target:isDead() then return false end
-    if target == viewer then return true end
-    if (target.isInvisible and target:isInvisible()) or
-       (target.isDisguised and target:isDisguised()) then return false end
-    local dx, dy = target:getX() - viewer:getX(), target:getY() - viewer:getY()
-    if dx * dx + dy * dy > 400 or math.abs(target:getZ() - viewer:getZ()) > 1 then return false end
-    local square = target:getCurrentSquare()
-    if not square or not square.getCanSee or not square:getCanSee(0) then return false end
-    return true
-end
-
--- Do not replace with isoToScreenXY, OnPreUIDraw or a camera-smoothing lerp:
--- those alternatives regressed during the already-verified 0.9.12 test.
-local function getNameAnchor(player, zoom)
-    if not nativeCoord and not nativeCoordDisabled then
-        if not (Vector2 and Vector2.new and IsoGameCharacter and IsoGameCharacter.getNameCoords) then
-            if not coordProbeFailed then
-                coordProbeFailed = true
-                print('[WinterHomeTitle] Name-coordinate helper unavailable; title skipped')
-            end
-            nativeCoordDisabled = true
-        else
-            local ok, coord = pcall(function() return Vector2.new() end)
-            if ok then nativeCoord = coord else nativeCoordDisabled = true end
-        end
-    end
-    if nativeCoord and IsoGameCharacter and IsoGameCharacter.getNameCoords then
-        local ok, x, y = pcall(function()
-            IsoGameCharacter.getNameCoords(
-                player:getX(), player:getY(), player:getZ(),
-                player.getOffsetX and player:getOffsetX() or 0,
-                (player.getOffsetY and player:getOffsetY() or 0) + 128,
-                zoom, nativeCoord)
-            return nativeCoord:getX(), nativeCoord:getY()
-        end)
-        if ok and type(x) == 'number' and type(y) == 'number' then return x, y end
-        if not coordProbeFailed then
-            coordProbeFailed = true
-            print('[WinterHomeTitle] Name-coordinate invocation failed: ' .. tostring(x))
-        end
-        nativeCoord, nativeCoordDisabled = nil, true
-    end
-    return nil, nil
-end
-
-local function poly(r, x1, y1, x2, y2, x3, y3, x4, y4, c, alpha)
-    r:renderPoly(x1, y1, x2, y2, x3, y3, x4, y4, c.r, c.g, c.b, alpha)
-end
-
--- Two beveled halves share one center and do not introduce a square frame.
--- Border and insets use 2px bands, which survive real-game zoom better than
--- low-alpha 1px marks. All geometry remains fixed in the native render frame.
-local function fillBevel(r, left, top, right, bottom, cut, color, alpha)
-    local mid = math.floor((top + bottom) / 2)
-    poly(r, left + cut, top, right - cut, top, right, mid,
-         left, mid, color, alpha)
-    poly(r, left, mid, right, mid, right - cut, bottom,
-         left + cut, bottom, color, alpha)
-end
-
-local function plaque(r, centerX, top, rec, nowMs)
-    local w = math.ceil(rec.width) + PLATE_PAD_X * 2
-    local h = rec.height + PLATE_PAD_Y * 2
-    -- An even width guarantees the title and frame share the same integer x.
-    if w % 2 ~= 0 then w = w + 1 end
-    local left = centerX - w / 2
-    local right, bottom = left + w, top + h
-    local c = rec.color
-    local ink = { r = 0.045, g = 0.038, b = 0.044 }
-
-    -- Real beveled silhouettes, not a rectangle overpainted at the corners.
-    fillBevel(r, left - 4, top + 3, right + 4, bottom + 4,
-              8, ink, 0.16)
-    fillBevel(r, left - 2, top + 2, right + 2, bottom + 3,
-              8, ink, 0.28)
-    fillBevel(r, left, top, right, bottom, 7,
-              c, rec.rank == 1 and 0.58 or 0.48)
-    fillBevel(r, left + 2, top + 2, right - 2, bottom - 2,
-              5, ink, 0.96)
-
-    -- Soft inner tint: brighter on the high rank but never moves any points.
-    local aura = RANK_GLOW[rec.rank] or 0.045
-    if rec.rank == 1 then
-        aura = aura + 0.016 * (1 + math.sin(nowMs / 1200))
-    end
-    fillBevel(r, left + 5, top + 4, right - 5, bottom - 4,
-              3, c, aura)
-
-    -- Crisp and restrained upper/lower glints inside the border.
-    r:renderRect(left + 11, top + 2, w - 22, 2,
-                 c.r, c.g, c.b, 0.33)
-    r:renderRect(left + 11, bottom - 4, w - 22, 2,
-                 c.r, c.g, c.b, 0.25)
-    r:renderRect(left + 12, top + 4, w - 24, 2,
-                 1, 1, 1, 0.045)
-
-    -- Rank pips stay at the central lower edge: 3 / 2 / 1.
-    -- No crests, side icons, ticks or floating lines outside the plate.
-    local marks = 4 - rec.rank
-    for i = 1, marks do
-        local mx = centerX - (marks - 1) * 4 + (i - 1) * 8
-        r:renderRect(mx - 2, bottom - 5, 5, 4, 0, 0, 0, 0.34)
-        r:renderRect(mx - 1, bottom - 4, 3, 3, c.r, c.g, c.b, 0.86)
-        r:renderRect(mx, bottom - 4, 1, 1, 1, 1, 1, 0.42)
-    end
-end
-
-local function drawOne(target, rec, zoom, nowMs)
-    local x, y = getNameAnchor(target, zoom)
-    if not x or not y then return end
-    local tm = getTextManager()
-    local nameHeight = target.getUserNameHeight and target:getUserNameHeight() or rec.height
-
-    -- Preserve 0.9.12's known-good head-to-username distance.
-    local textTop = y - math.max(rec.height, nameHeight) - rec.height - 6
-    x, textTop = math.floor(x + 0.5), math.floor(textTop + 0.5)
-    local plateTop = textTop - PLATE_PAD_Y
-    local r = SpriteRenderer and SpriteRenderer.instance
-
-    if r and r.renderRect and r.renderPoly and not paintFailed then
-        local ok, err = pcall(plaque, r, x, plateTop, rec, nowMs)
-        if not ok then
-            paintFailed = true
-            print('[WinterHomeTitle] Plaque painter unavailable; text-only fallback: ' .. tostring(err))
-        end
-    end
-
-    -- DrawStringCentre owns horizontal alignment. Never subtract half-width
-    -- again and never mix TextDrawObject's align flag with rectangle coords.
-    local c = rec.color
-    tm:DrawStringCentre(FONT, x + 1, textTop + 1, rec.label, 0, 0, 0, 0.82)
-    -- Soft one-pixel color fringe, not large offset shadows or flashing text.
-    tm:DrawStringCentre(FONT, x - 1, textTop, rec.label, c.r, c.g, c.b, 0.15)
-    tm:DrawStringCentre(FONT, x + 1, textTop, rec.label, c.r, c.g, c.b, 0.15)
-    tm:DrawStringCentre(FONT, x, textTop, rec.label, c.r, c.g, c.b, 1)
-    if not firstDrawLogged then
-        firstDrawLogged = true
-        status('DRAW_OK phase=OnPostRender anchor=getNameCoords plaque=' ..
-            tostring(not paintFailed and r ~= nil))
-    end
-end
-
-local function draw()
-    rebuild()
-    local viewer = getSpecificPlayer(0)
-    local packet = Honor.displays
-    if not viewer or type(packet) ~= 'table' or type(packet.entries) ~= 'table' or
-       not Honor.displaysAt or getTimestampMs() - Honor.displaysAt > 7500 then return end
-    local nowMs = getTimestampMs()
-    local serverNow = (packet.serverTime or 0) +
-        math.max(0, (nowMs - Honor.displaysAt) / 1000)
-    local zoom = getCore():getZoom(0)
-    if not zoom or zoom <= 0 then zoom = 1 end
-    local drawn = {}
-
-    local function consider(p)
-        if not p or not p.getOnlineID then return end
-        local id = tostring(p:getOnlineID())
-        if drawn[id] then return end
-        drawn[id] = true
-        local rec = records[id]
-        if rec and rec.expiresAt > serverNow and visible(viewer, p) then
-            drawOne(p, rec, zoom, nowMs)
-        end
-    end
-    local online = getOnlinePlayers and getOnlinePlayers()
-    if online then
-        for i = 0, online:size() - 1 do consider(online:get(i)) end
-    end
-    consider(viewer)
-end
-
-Events.OnPostRender.Add(draw)
+Events.OnTick.Add(scan)
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
-if Events.OnCreatePlayer then
-    Events.OnCreatePlayer.Add(function(index) if index == 0 then reset() end end)
-end
 if Events.OnGameStart then Events.OnGameStart.Add(reset) end
+if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)
+    if index==0 then reset() end
+end) end
