@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the synchronized release snapshot without game-runtime claims."""
+"""Validate organized source against the frozen, byte-exact B42 Workshop release."""
 import argparse
 import ctypes
 import ctypes.util
@@ -12,40 +12,118 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKSHOP = '01_Workshop_Upload_Mewren_ActivityCenter'
-MOD = WORKSHOP + '/Contents/mods/Mewren_ActivityCenter'
+WORKSHOP = "01_Workshop_Upload_Mewren_ActivityCenter"
+MOD = "Contents/mods/Mewren_ActivityCenter"
+MAP_FILE = ROOT / "config/build/path-map.json"
+OWNED_ROOTS = ("src", "assets", "third_party")
+CONFIG_OWNED = ("game", "workshop", "defaults", "content", "translations")
+
+def load_mapping():
+    mapping = json.loads(MAP_FILE.read_text(encoding="utf-8"))
+    if mapping.get("schema") != 1 or not isinstance(mapping.get("entries"), list):
+        raise ValueError("Unsupported path-map schema")
+    if mapping.get("version") != (ROOT / "VERSION").read_text(encoding="utf-8").strip():
+        raise ValueError("Release version does not match path-map version")
+    rows, sources, outputs = [], set(), set()
+    for row in mapping["entries"]:
+        source, output = row["source"], row["output"]
+        for path in (source, output):
+            parts = Path(path).parts
+            if not parts or Path(path).is_absolute() or ".." in parts or "." in parts or "\\" in path:
+                raise ValueError("Unsafe path: " + path)
+        if source in sources or output in outputs:
+            raise ValueError("Duplicate source/output: " + source + " / " + output)
+        if not source.startswith(("src/", "assets/", "config/", "third_party/")):
+            raise ValueError("Source outside managed directories: " + source)
+        if not output.startswith(MOD + "/") and output not in ("workshop.txt", "preview.png"):
+            raise ValueError("Output outside Workshop: " + output)
+        sources.add(source)
+        outputs.add(output)
+        rows.append((source, output))
+    return rows
+
+def source_files():
+    found = set()
+    for folder in OWNED_ROOTS:
+        directory = ROOT / folder
+        if directory.is_dir():
+            found.update(p.relative_to(ROOT).as_posix() for p in directory.rglob("*") if p.is_file())
+    config = ROOT / "config"
+    for folder in CONFIG_OWNED:
+        directory = config / folder
+        if directory.is_dir():
+            found.update(p.relative_to(ROOT).as_posix() for p in directory.rglob("*") if p.is_file())
+    return found
 
 def validate(output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
-    manifest = json.loads((ROOT / ('docs/release-' + version + '-manifest.json')).read_text(encoding='utf-8'))
-    expected = {r['path']: r['sha256'] for r in manifest['files']}
-    current = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-               for p in (ROOT / WORKSHOP).rglob('*') if p.is_file()}
     failures = []
-    for p in sorted(expected.keys() | current.keys()):
-        if expected.get(p) != current.get(p): failures.append('Release snapshot mismatch: ' + p)
-    info = (ROOT / MOD / '42/mod.info').read_text(encoding='utf-8-sig')
-    workshop = (ROOT / WORKSHOP / 'workshop.txt').read_text(encoding='utf-8-sig')
-    for pattern, body, label in [
-        (r'^id=Mewren_ActivityCenter$', info, 'Mod ID'),
-        (r'^modversion=' + re.escape(version) + '$', info, 'version'),
-        (r'^id=3817841960$', workshop, 'Workshop ID')]:
-        if not re.search(pattern, body, re.M): failures.append(label + ' mismatch')
-    mod = ROOT / MOD
-    for p in mod.rglob('*.json'):
-        try: json.loads(p.read_text(encoding='utf-8-sig'))
-        except (ValueError, UnicodeError) as e: failures.append(str(p.relative_to(ROOT)) + ': ' + str(e))
-    for p in mod.rglob('*.xml'):
-        try: ET.parse(p)
-        except ET.ParseError as e: failures.append(str(p.relative_to(ROOT)) + ': ' + str(e))
-    for p in mod.rglob('*.jar'):
-        with zipfile.ZipFile(p) as z:
-            if z.testzip(): failures.append('JAR CRC: ' + str(p.relative_to(ROOT)))
-    lua_files = sorted(mod.rglob('*.lua'))
-    syntax = {'state': 'skipped', 'reason': 'Lua 5.3/5.4 shared library unavailable'}
-    library = ctypes.util.find_library('lua5.4') or ctypes.util.find_library('lua5.3')
+    syntax = {"state": "skipped", "reason": "Lua 5.3/5.4 shared library unavailable"}
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    try:
+        rows = load_mapping()
+    except (ValueError, KeyError, OSError) as exc:
+        failures.append("Invalid path-map: " + str(exc))
+        rows = []
+    manifest_file = ROOT / "docs" / ("release-" + version + "-manifest.json")
+    try:
+        release = json.loads(manifest_file.read_text(encoding="utf-8"))
+        expected = {row["path"]: row["sha256"] for row in release["files"]}
+        expected_size = {row["path"]: row["bytes"] for row in release["files"]}
+        if len(expected) != len(release["files"]):
+            failures.append("Duplicate manifest path")
+    except (OSError, ValueError, KeyError) as exc:
+        expected, expected_size = {}, {}
+        failures.append("Invalid release manifest: " + str(exc))
+
+    sources = {s for s, _ in rows}
+    leftovers = source_files() - sources
+    for p in sorted(leftovers):
+        failures.append("Unmapped managed source: " + p)
+    actual, lua_files = {}, []
+    for src, dest in rows:
+        path = ROOT / src
+        if not path.is_file() or path.is_symlink():
+            failures.append("Missing or linked source: " + src)
+            continue
+        raw = path.read_bytes()
+        target = WORKSHOP + "/" + dest
+        actual[target] = hashlib.sha256(raw).hexdigest()
+        if target in expected_size and len(raw) != expected_size[target]:
+            failures.append("Size mismatch: " + target)
+        if dest.endswith(".lua"): lua_files.append(path)
+        if dest.endswith(".json"):
+            try: json.loads(raw.decode("utf-8-sig"))
+            except (ValueError, UnicodeError) as exc: failures.append("JSON " + dest + ": " + str(exc))
+        if dest.endswith(".xml"):
+            try: ET.fromstring(raw)
+            except ET.ParseError as exc: failures.append("XML " + dest + ": " + str(exc))
+        if dest.endswith(".jar"):
+            try:
+                with zipfile.ZipFile(path) as jar:
+                    if jar.testzip() is not None: failures.append("JAR CRC: " + dest)
+            except (zipfile.BadZipFile, OSError) as exc: failures.append("JAR " + dest + ": " + str(exc))
+    for p in sorted(expected.keys() | actual.keys()):
+        if expected.get(p) != actual.get(p):
+            failures.append("Release snapshot mismatch: " + p)
+
+    by_dest = {dest: ROOT / src for src, dest in rows}
+    info = by_dest.get(MOD + "/42/mod.info")
+    workshop = by_dest.get("workshop.txt")
+    if info is None or workshop is None:
+        failures.append("mod.info or workshop.txt absent from output map")
+    else:
+        info_text = info.read_text(encoding="utf-8-sig")
+        shop_text = workshop.read_text(encoding="utf-8-sig")
+        for pattern, body, label in (
+            (r"^id=Mewren_ActivityCenter$", info_text, "Mod ID"),
+            (r"^modversion=" + re.escape(version) + r"$", info_text, "modversion"),
+            (r"^id=3817841960$", shop_text, "Workshop ID"),
+        ):
+            if not re.search(pattern, body, re.M): failures.append(label + " mismatch")
+
+    library = ctypes.util.find_library("lua5.4") or ctypes.util.find_library("lua5.3")
     if library:
         lib = ctypes.CDLL(library)
         lib.luaL_newstate.restype = ctypes.c_void_p
@@ -55,24 +133,27 @@ def validate(output):
         lib.lua_settop.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.lua_close.argtypes = [ctypes.c_void_p]
         state = lib.luaL_newstate()
-        lua_failures = 0
+        syntax_failures = 0
         try:
-            for p in lua_files:
-                if lib.luaL_loadfilex(state, str(p).encode(), None):
-                    lua_failures += 1
-                    failures.append(lib.lua_tolstring(state, -1, None).decode('utf-8', errors='replace'))
+            for path in lua_files:
+                if lib.luaL_loadfilex(state, str(path).encode(), None):
+                    syntax_failures += 1
+                    failures.append("Lua syntax: " + str(path.relative_to(ROOT)) + " " +
+                                    lib.lua_tolstring(state, -1, None).decode("utf-8", errors="replace"))
                 lib.lua_settop(state, 0)
-        finally: lib.lua_close(state)
-        syntax = {'state': 'passed' if not lua_failures else 'failed', 'files': len(lua_files)}
-    result = {'version': version, 'workshop_files': len(current), 'lua_files': len(lua_files),
-              'lua_syntax': syntax, 'snapshot_matches': current == expected, 'failures': failures,
-              'passed': not failures, 'native_game_tested': False, 'steam_published': False}
-    (output / 'validation-summary.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(json.dumps(result, ensure_ascii=False, indent=2))
-    return result['passed']
+        finally:
+            lib.lua_close(state)
+        syntax = {"state": "passed" if not syntax_failures else "failed", "files": len(lua_files)}
+    report = {"version": version, "workshop_files": len(rows), "lua_files": len(lua_files),
+              "lua_syntax": syntax, "snapshot_matches": actual == expected,
+              "unmapped_sources": len(leftovers), "failures": failures,
+              "passed": not failures, "native_game_tested": False, "steam_published": False}
+    (output / "validation-summary.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return report["passed"]
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=None)
-    args = parser.parse_args()
-    raise SystemExit(0 if validate(args.output or Path(tempfile.mkdtemp(prefix='winterhome-checks-'))) else 1)
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--output", type=Path, default=None)
+    args = ap.parse_args()
+    raise SystemExit(0 if validate(args.output or Path(tempfile.mkdtemp(prefix="winterhome-checks-"))) else 1)
