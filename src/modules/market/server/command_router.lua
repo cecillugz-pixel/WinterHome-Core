@@ -55,14 +55,6 @@ end
 
 local function onTradeExpiryTick()
     expireTradeListings()
-    if YeseMarketServer.ProcessLowPriceListingRecycles then
-        local ok, err = pcall(function()
-            YeseMarketServer.ProcessLowPriceListingRecycles()
-        end)
-        if not ok then
-            print(string.format("[YeseMarket] low-price listing recycle failed: %s", tostring(err)))
-        end
-    end
 end
 
 local function settleAuctions()
@@ -245,6 +237,28 @@ local function onClientCommand(module, command, player, args)
     end
 end
 
+-- One-time compatibility cleanup for old saves; NO buy/cancel/refund.
+-- Previously queued automation is retired; existing listings remain tradable.
+local function clearRetiredListingAutomationState()
+    local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
+    if type(trades) ~= "table" then return end
+    local changed = trades.lowPriceRecycleQueue ~= nil
+    trades.lowPriceRecycleQueue = nil
+    for _, listing in ipairs(type(trades.list) == "table" and trades.list or {}) do
+        if type(listing) == "table" then
+            if listing.lowPriceRecycleVersion ~= nil or listing.lowPriceRecycleDueAt ~= nil then
+                changed = true
+            end
+            listing.lowPriceRecycleVersion = nil
+            listing.lowPriceRecycleDueAt = nil
+        end
+    end
+    if changed then
+        YeseMarketServer.Transmit(C.TRADE_KEY)
+        print("[YeseMarket] retired listing automation metadata cleared; listings preserved")
+    end
+end
+
 local function onServerStart()
     print("[MewrenSurvivorMarket] v" .. tostring(YeseMarket.ReleaseVersion) .. ": daily markets and trait backup loaded")
     local managedCatalogRecovered = false
@@ -260,6 +274,7 @@ local function onServerStart()
         YeseMarketServer.PreloadAuthoritativeBuckets()
     end
     YeseMarketServer.NormalizeServerData()
+    clearRetiredListingAutomationState()
     if not YeseMarketServer.NormalizeAnimalCatalog() then
         print("[YeseMarket] animal catalog normalization failed")
     end
