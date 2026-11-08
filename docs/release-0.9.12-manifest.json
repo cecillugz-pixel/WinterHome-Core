@@ -1,6 +1,6 @@
 {
   "version": "0.9.12",
-  "source_delivery": "0.9.12 character-panel title rarity-color sync visual test (not published)",
+  "source_delivery": "0.9.12 title panel RGBA alpha crash fix test (not published)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1484,8 +1484,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua",
-      "bytes": 8730,
-      "sha256": "c605fc7ad8224157bac6cde58183122929587cbceafb777d18d1e3bebbf105e2"
+      "bytes": 8742,
+      "sha256": "d72d0fb613c8b990d607d0594101a9052aefcb408cf9b1f9670385ca75854351"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua",
