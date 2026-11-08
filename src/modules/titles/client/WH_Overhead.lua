@@ -1,5 +1,5 @@
--- WinterHome B42 overhead honors: quiet world-space plaque.
--- Built on the 0.9.12 user-verified OnPostRender + getNameCoords camera sync.
+-- WinterHome B42 overhead honors: screen-space nameplate in the native UI pass.
+-- Retains the 0.9.12 native getNameCoords positioning and honor plaque artwork.
 -- Visual-only change: no data, combat, ranking, nameplate or server mutation.
 if isServer() and not isClient() then return end
 
@@ -111,8 +111,9 @@ local function visible(viewer, target)
     return true
 end
 
--- Do not replace with isoToScreenXY, OnPreUIDraw or a camera-smoothing lerp:
--- those alternatives regressed during the already-verified 0.9.12 test.
+-- Use the engine's native name anchor, with the camera zoom ONLY for world-to-
+-- screen coordinate projection.  The plaque and glyphs are drawn later in the
+-- UI pass, so this zoom never scales the on-screen text or plaque size.
 local function getNameAnchor(player, zoom)
     if not nativeCoord and not nativeCoordDisabled then
         if not (Vector2 and Vector2.new and IsoGameCharacter and IsoGameCharacter.getNameCoords) then
@@ -213,7 +214,7 @@ local function drawOne(target, rec, zoom, nowMs)
     local tm = getTextManager()
     local nameHeight = target.getUserNameHeight and target:getUserNameHeight() or rec.height
 
-    -- Preserve 0.9.12's known-good head-to-username distance.
+    -- Preserve 0.9.12's head-to-username distance in fixed UI pixels.
     local textTop = y - math.max(rec.height, nameHeight) - rec.height - 6
     x, textTop = math.floor(x + 0.5), math.floor(textTop + 0.5)
     local plateTop = textTop - PLATE_PAD_Y
@@ -237,7 +238,7 @@ local function drawOne(target, rec, zoom, nowMs)
     tm:DrawStringCentre(FONT, x, textTop, rec.label, c.r, c.g, c.b, 1)
     if not firstDrawLogged then
         firstDrawLogged = true
-        status('DRAW_OK phase=OnPostRender anchor=getNameCoords plaque=' ..
+        status('DRAW_OK phase=OnPreUIDraw anchor=getNameCoords plaque=' ..
             tostring(not paintFailed and r ~= nil))
     end
 end
@@ -272,7 +273,11 @@ local function draw()
     consider(viewer)
 end
 
-Events.OnPostRender.Add(draw)
+-- OnPostRender uses the zoomed world framebuffer. Drawing UI-sized rectangles
+-- there causes the entire plaque, text and position to scale around the world
+-- buffer origin as the player zooms. OnPreUIDraw uses final UI pixels, matching
+-- vanilla nameplate font size and pinning our plaque to its native name anchor.
+Events.OnPreUIDraw.Add(draw)
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
 if Events.OnCreatePlayer then
     Events.OnCreatePlayer.Add(function(index) if index == 0 then reset() end end)
