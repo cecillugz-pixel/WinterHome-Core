@@ -1,4 +1,4 @@
-"""B42 honor plaque contract: native camera anchor, centered text and glyph-free emblems."""
+"""B42 honor plaque contract: native camera anchor, clipped frame, tier colors, no side emblems."""
 import ctypes
 import ctypes.util
 from pathlib import Path
@@ -77,7 +77,7 @@ getTextManager=function()return {
  MeasureStringX=function()return 80 end,
  DrawStringCentre=function(_,font,x,y,label,r,g,b,a)
   assert(font=='small')
-  table.insert(calls.text,{x=x,y=y,label=label})
+  table.insert(calls.text,{x=x,y=y,label=label,r=r,g=g,b=b,a=a})
  end,
 }end
 getText=function(x)return x end
@@ -93,23 +93,26 @@ def test(board, rank, expected_polygons):
     harness = HARNESS.replace("BOARD", repr(board)).replace("RANK", str(rank))
     run_lua(harness + "\n" + source + r"""
 renderFrame()
-assert(#calls.text==3, 'two-pass outline + one primary text')
+assert(#calls.text==4, 'one soft shadow plus two fine color glows and main text')
 local fg = calls.text[#calls.text]
 assert(fg.x==300 and fg.y==65, 'native coordinate must be text center')
 assert(fg.label=='生存大师', 'icon must not rely on Unicode text glyph')
-assert(#calls.poly==EXPECTED_POLYGONS, 'board emblem geometry missing')
-local upper, lower = calls.poly[1], calls.poly[2]
+assert(#calls.poly==10, 'only five paired beveled layers; no side emblems')
+local upper, lower = calls.poly[5], calls.poly[6]
 assert(upper.x1+upper.x2==600, 'upper plate must be symmetric around name')
 assert(lower.x3+lower.x4==600, 'lower plate must be symmetric around name')
-assert(upper.y1==61 and lower.y3==83, 'font box + 4px top/bottom padding')
-assert(#calls.rect >= 11, 'soft shadow + trims + rank marks required')
-""".replace("EXPECTED_POLYGONS", str(expected_polygons)))
+assert(upper.y1==60 and lower.y3==84, 'font box + 5px top/bottom padding')
+assert(#calls.rect == 3 + 3 * (4 - RANK), 'only interior trims and tier pips')
+local expected = ({[1]={1,0.84,0.42},[2]={0.90,0.73,1},[3]={0.72,0.86,1}})[RANK]
+assert(math.abs(fg.r-expected[1]) < 0.001 and math.abs(fg.g-expected[2]) < 0.001
+    and math.abs(fg.b-expected[3]) < 0.001, 'tier palette must override old config color')
+""".replace("RANK", str(rank)))
 
 
 if __name__ == "__main__":
-    test("kills", 1, 4)    # two tapered plate polygons + two spearheads
-    test("survival", 2, 12)  # two plate polygons + ten five-point star facets
-    test("guild", 3, 4)    # two plate polygons + two diamonds
+    test("kills", 1, 10)    # gold tier, 3 pips
+    test("survival", 2, 10) # lilac tier, 2 pips
+    test("guild", 3, 10)    # ice-blue tier, 1 pip
     code = CLIENT.read_text(encoding="utf-8")
     assert "Events.OnPostRender.Add(draw)" in code
     assert "Events.OnPreUIDraw.Add(draw)" not in code
@@ -117,4 +120,6 @@ if __name__ == "__main__":
     assert "ISUIElement:derive" not in code
     assert "TextDrawObject" not in code.replace("TextDrawObject's align flag", "")
     assert "board=t.board,rank=t.rank" in SERVER.read_text(encoding="utf-8")
-    print("Honor plaque: native alignment, 3 emblem families, camera phase and metadata passed")
+    assert "local function emblem(" not in code
+    assert "local lc, rc" not in code
+    print("Refined title plaque: center, clipped layers, no side emblems, tier colors passed")
