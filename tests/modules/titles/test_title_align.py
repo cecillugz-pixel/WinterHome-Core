@@ -42,8 +42,8 @@ isClient=function()return true end
 package.preload['WinterHome/WH_HonorClient']=function()return H end
 local function ev() return {Add=function()end} end
 Events={OnPostRender=ev(),OnPreUIDraw=ev(),OnDisconnect=ev(),OnCreatePlayer=ev(),OnGameStart=ev()}
-Events.OnPostRender.Add=function(fn) renderFrame=fn end
-Events.OnPreUIDraw.Add=function() error('old UI phase activated') end
+Events.OnPostRender.Add=function() error('world phase must not register') end
+Events.OnPreUIDraw.Add=function(fn) renderFrame=fn end
 UIFont={Small='small'}
 calls={rect={},poly={},text={}}
 SpriteRenderer={instance={
@@ -114,12 +114,12 @@ if __name__ == "__main__":
     test("survival", 2, 10) # lilac tier, 2 pips
     test("guild", 3, 10)    # ice-blue tier, 1 pip
     code = CLIENT.read_text(encoding="utf-8")
-    assert "Events.OnPostRender.Add(draw)" in code
-    assert "Events.OnPreUIDraw.Add(draw)" not in code
+    assert "Events.OnPreUIDraw.Add(draw)" in code
+    assert "Events.OnPostRender.Add(draw)" not in code
     assert "IsoGameCharacter.getNameCoords" in code
     assert "ISUIElement:derive" not in code
     assert "TextDrawObject" not in code.replace("TextDrawObject's align flag", "")
     assert "board=t.board,rank=t.rank" in SERVER.read_text(encoding="utf-8")
     assert "local function emblem(" not in code
     assert "local lc, rc" not in code
-    print("Refined title plaque: center, clipped layers, no side emblems, tier colors passed")
+    print("UI-pass title plaque: center, clipped layers, no side emblems, tier colors passed")
