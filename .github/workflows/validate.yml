@@ -20,6 +20,8 @@ jobs:
           python-version: '3.11'
       - name: Verify B42 Workshop bytes and metadata
         run: python tools/validate.py
+      - name: Audit dependencies and duplicate assets
+        run: python tools/audit.py
       - name: Build reproducible Workshop archive
         run: python tools/build.py
       - name: Inspect ZIP entries and CRC
@@ -42,4 +44,6 @@ jobs:
           path: |
             dist/SHA256SUMS.txt
             dist/validation/validation-summary.json
+            dist/audit/dependency-audit.json
+            dist/audit/dependency-audit.md
             dist/*manifest.json
