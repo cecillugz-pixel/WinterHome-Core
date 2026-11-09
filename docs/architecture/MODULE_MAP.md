@@ -104,3 +104,11 @@
 3. 不合并授权/语义不同的 CN/EN 资源，即便今天恰好二进制相同。
 4. 优先核实旧兼容转发、死的测试入口、重复计时器和旧 NPC 方案。
 5. 所有改动必须跑自动构建，涉及行为的改动还需要 B42.21.0 单机与多人测试。
+
+## 7. 规划预留：开放世界事件（2026-11-09，仅文档）
+
+- **业务层级**：未来 `src/modules/world-events/` 与 `src/modules/activity/`、`src/modules/tasks/`、`src/modules/guild/`、`src/modules/world/` **平级**；现有活动中心不统管任务、公会或世界事件。
+- **三个子项目**：未来 `world-events/world-boss/`（定时世界 Boss）、`world-events/siege-defense/`（尸潮防守／围剿）、`world-events/airdrop/`（动态世界空投）。三项分立，但可共享世界事件调度与运行服务。
+- **策划存放**：[`docs/planning/world-events/README.md`](../planning/world-events/README.md)，每项均有独立的 `PLAN.md`。
+- **当前不是源码模块**：尚未建立上述 `src/` 运行文件。为了保留 0.9.12 的严格路径映射和 1,448 个发布文件校验，暂时只提交 `docs/` 下的真实策划文件；开始开发时再创建实际源码目录并按发布流程维护映射与版本。
+- **职责约束**：世界事件业务拥有活动场次、实体、贡献和自身结算；复用 core 的基础能力，复用现有 Tank、经济、UI 等接口，不重建独立活动中心或复制原有战斗代码。
