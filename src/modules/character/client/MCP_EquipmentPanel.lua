@@ -339,7 +339,7 @@ function Panel:refresh(force)
             end)
         end
         self.modelReady=modelOK;self.avatar:setVisible(modelOK)
-        if not modelOK then MCP.warnOnce("avatar",err) end
+        if not modelOK and err then MCP.warnOnce("avatar",err) end
     end
 end
 function Panel:update()
