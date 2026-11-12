@@ -1,0 +1,8 @@
+{
+  "IGUI_WHWE_Started": "[Winter Home] World event started. Check the map",
+  "IGUI_WHWE_Ended": "[Winter Home] World event ended",
+  "IGUI_WHWE_Ok": "World event action successful",
+  "IGUI_WHWE_Failed": "World event action failed. Check server logs",
+  "IGUI_WHWE_TestHere": "Test: spawn public airdrop here",
+  "IGUI_WHWE_StopTest": "Test: stop active public airdrop"
+}

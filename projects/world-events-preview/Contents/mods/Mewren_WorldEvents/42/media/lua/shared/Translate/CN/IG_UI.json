@@ -1,0 +1,8 @@
+{
+  "IGUI_WHWE_Started": "【冬日之家】公共事件开始！请查看地图",
+  "IGUI_WHWE_Ended": "【冬日之家】公共事件结束",
+  "IGUI_WHWE_Ok": "公共事件操作成功",
+  "IGUI_WHWE_Failed": "公共事件操作失败，请查看服务器日志",
+  "IGUI_WHWE_TestHere": "测试：在当前位置生成公共空投",
+  "IGUI_WHWE_StopTest": "测试：结束当前公共空投"
+}
