@@ -1,4 +1,5 @@
 require "MewrenHUD/MewrenHUD_StandaloneEntry"
+require "WinterHome/WH_CoreHUD"
 require "MewrenActivity/MAC_Client"
 require "MewrenActivity/MAC_TasksUI"
 if MewrenActivityClient.entryRegistered then return end
