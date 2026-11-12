@@ -145,10 +145,11 @@ function D.preview(data)
     local traits={};for _,id in ipairs(data.traits or {}) do traits[#traits+1]=D.resolve(CharacterTrait,id) end
     local descriptor
     local ok,result=pcall(function()
-        if not data.human or not data.human.lastStand then error("appearance snapshot unavailable") end
+        if not data.human or not data.human.lastStand then return nil end
         local desc=SurvivorDesc.new(false);desc:setFemale(data.female==true)
         local human=desc:getHumanVisual()
-        if human:loadLastStandString(data.human.lastStand)==false then error("invalid appearance snapshot") end
+        if not human or not human.loadLastStandString then return nil end
+        if human:loadLastStandString(data.human.lastStand)==false then return nil end
         applyParts(human,data.human)
         for _,body in ipairs(data.bodyVisuals or {}) do
             if body.lastStand and ItemVisual then
