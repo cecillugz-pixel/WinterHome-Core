@@ -898,6 +898,10 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/vehicle_ticket_patch.lua"
     },
     {
+      "source": "src/core/ui/client/WH_CoreHUD.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_CoreHUD.lua"
+    },
+    {
       "source": "src/modules/progression/client/WH_HonorClient.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua"
     },
