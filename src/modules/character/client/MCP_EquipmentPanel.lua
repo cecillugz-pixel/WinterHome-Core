@@ -331,12 +331,13 @@ function Panel:refresh(force)
     if force or not self.snapshot or self.snapshot.signature~=snapshot.signature then
         self.snapshot=snapshot;self.presentation={}
         if self.popup and self.popup:getIsVisible() then self.popup:refreshItems() end
-        local modelOK,err=pcall(function()
-            if self.owner.readOnly then
-                if not player.previewDescriptor then error("preview appearance unavailable") end
-                self.avatar:setSurvivorDesc(player.previewDescriptor)
-            else self.avatar:setCharacter(player) end
-        end)
+        local modelOK,err=false,nil
+        if not self.owner.readOnly or player.previewDescriptor then
+            modelOK,err=pcall(function()
+                if self.owner.readOnly then self.avatar:setSurvivorDesc(player.previewDescriptor)
+                else self.avatar:setCharacter(player) end
+            end)
+        end
         self.modelReady=modelOK;self.avatar:setVisible(modelOK)
         if not modelOK then MCP.warnOnce("avatar",err) end
     end
