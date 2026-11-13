@@ -1,0 +1,103 @@
+name: Build current Core Workshop delivery
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/workshop-delivery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build and inspect complete Workshop ZIP
+        run: |
+          from pathlib import Path
+          import hashlib
+          import json
+          import zipfile
+          import re
+          
+          root = Path.cwd()
+          version = (root / 'VERSION').read_text(encoding='utf-8').strip()
+          mapping = json.loads((root / 'config/build/path-map.json').read_text(encoding='utf-8'))
+          assert mapping['version'] == version, 'Version mismatch in path map'
+          rows = mapping['entries']
+          assert len(rows) >= 1449, f'Unexpectedly few mapped files: {len(rows)}'
+          prefix = f'WinterHome_Workshop_v{version}'
+          output = root / 'dist'
+          output.mkdir(exist_ok=True)
+          zip_path = output / (prefix + '.zip')
+          required = {
+              'workshop.txt',
+              'preview.png',
+              'Contents/mods/Mewren_ActivityCenter/42/mod.info',
+              'Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_CoreHUD.lua',
+              'Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Notice_Ivory.png',
+              'Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Notice_Warm.png',
+          }
+          outputs = set()
+          file_records = []
+          with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9, allowZip64=True) as z:
+              for row in sorted(rows, key=lambda r: r['output']):
+                  source, destination = row['source'], row['output']
+                  assert not Path(source).is_absolute() and '..' not in Path(source).parts, source
+                  assert not Path(destination).is_absolute() and '..' not in Path(destination).parts, destination
+                  assert destination not in outputs, 'Duplicate Workshop target: ' + destination
+                  outputs.add(destination)
+                  src = root / source
+                  assert src.is_file() and not src.is_symlink(), f'Missing source: {source}'
+                  data = src.read_bytes()
+                  if destination == 'workshop.txt':
+                      assert b'id=3817841960' in data, 'Workshop ID mismatch'
+                  if destination.endswith('/mod.info'):
+                      assert b'id=Mewren_ActivityCenter' in data, 'Mod ID mismatch'
+                      assert ('modversion=' + version).encode('utf-8') in data, 'Mod version mismatch'
+                  if source.endswith('WH_CoreHUD.lua'):
+                      assert b'placeRow(extras, right-rowWidth(#extras), map.y-SIZE-GAP)' in data, 'Right alignment fix absent'
+                  if source.endswith(('Notice_Ivory.png', 'Notice_Warm.png')):
+                      assert data.startswith(b'\x89PNG\r\n\x1a\n'), 'Invalid PNG signature'
+                      assert int.from_bytes(data[16:20], 'big') == 192
+                      assert int.from_bytes(data[20:24], 'big') == 192
+                  entry = zipfile.ZipInfo(prefix + '/' + destination, (2026, 11, 13, 0, 0, 0))
+                  entry.create_system = 3
+                  entry.external_attr = 0o100644 << 16
+                  entry.compress_type = zipfile.ZIP_DEFLATED
+                  z.writestr(entry, data)
+                  file_records.append({'path': destination, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
+          assert required.issubset(outputs), 'Missing essential Workshop files: ' + repr(sorted(required - outputs))
+          with zipfile.ZipFile(zip_path) as z:
+              assert z.testzip() is None, 'ZIP CRC verification failed'
+              assert len(z.infolist()) == len(rows), 'ZIP entry count mismatch'
+              assert all(i.filename.startswith(prefix + '/') for i in z.infolist()), 'Unexpected root directory'
+          sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+          manifest = {
+              'version': version,
+              'archive': zip_path.name,
+              'workshop_id': '3817841960',
+              'mod_id': 'Mewren_ActivityCenter',
+              'source_commit': __import__('subprocess').check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+              'file_count': len(file_records),
+              'zip_sha256': sha,
+              'files': file_records,
+              'native_game_tested': False,
+              'steam_published': False,
+              'validation_note': 'Validated current mapped files and ZIP CRC; older frozen byte-exact manifest is intentionally not asserted for updated sources.',
+          }
+          (output / (prefix + '.manifest.json')).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
+          (output / 'SHA256SUMS.txt').write_text(sha + '  ' + zip_path.name + '\n', encoding='utf-8')
+          print(f'BUILD_OK: {zip_path.name} / {len(rows)} files / SHA256 {sha}')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinterHome_Core_Workshop_20261113
+          path: |
+            dist/WinterHome_Workshop_v0.9.12.zip
+            dist/WinterHome_Workshop_v0.9.12.manifest.json
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
