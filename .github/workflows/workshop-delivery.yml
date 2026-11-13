@@ -17,6 +17,7 @@ jobs:
           python-version: '3.11'
       - name: Build and inspect complete Workshop ZIP
         run: |
+          python3 - <<'PY'
           from pathlib import Path
           import hashlib
           import json
@@ -92,6 +93,7 @@ jobs:
           (output / (prefix + '.manifest.json')).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
           (output / 'SHA256SUMS.txt').write_text(sha + '  ' + zip_path.name + '\n', encoding='utf-8')
           print(f'BUILD_OK: {zip_path.name} / {len(rows)} files / SHA256 {sha}')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: WinterHome_Core_Workshop_20261113
