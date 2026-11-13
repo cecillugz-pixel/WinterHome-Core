@@ -136,7 +136,7 @@ function H.refresh()
     local right, bottom = sx+sw-EDGE, sy+sh-EDGE
     placeRow(main, right-rowWidth(#main), bottom-SIZE)
     local map = mapBounds({x=sx,y=sy,w=sw,h=sh})
-    placeRow(extras, map.x+(map.w-rowWidth(#extras))/2, map.y-SIZE-GAP)
+    placeRow(extras, right-rowWidth(#extras), map.y-SIZE-GAP)
 end
 function H.stop()
     for id in pairs(H.buttons) do removeButton(id) end
