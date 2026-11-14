@@ -1,10 +1,10 @@
 # WinterHome-Core · 冬日之家综合模组
 
-Project Zomboid B42 · 源码版本 **0.9.13** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
+Project Zomboid B42 · 源码版本 **0.9.14** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
 
 **唯一更新主线是 `main`。** 每次开发、检查和交付均沿最新main向前推进。`archive-20261114/*` 仅保存旧分支事故证据，不用于继续开发或构建。版本收束记录及历史功能处置见 [事故调查](docs/maintenance/INCIDENT_20261114.md) 和 [逐分支记录](docs/maintenance/BRANCH_DISPOSITION_20261114.md)。
 
-本轮保留黑金称号和现有HUD；找回技能页、公会兼容修复与已确认的市场功能删除；依据实际B42 JAR修复远程外观快照接口。**离线检查通过不等于游戏内验收。** 本轮没有自动更新Steam工坊或正式服务器。
+本轮新增日程入口和活动海报大厅，复用公告图像传输实现服务器热更新；保留黑金称号和现有HUD风格；找回技能页、公会兼容修复与已确认的市场功能删除；依据实际B42 JAR修复远程外观快照接口。**离线检查通过不等于游戏内验收。** 本轮没有自动更新Steam工坊或正式服务器。
 
 ## 开发与构建
 
@@ -21,7 +21,7 @@ python tools/check.py
 python tools/build.py
 ```
 
-正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.13_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
+正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.14_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
 
 工坊包包含自动加载的版本身份文件，客户端/服务端日志打印 `version`、完整源码 `commit` 与运行端。核对日志及随包清单可判断实际部署是否一致。
 
