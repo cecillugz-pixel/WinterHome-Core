@@ -261,7 +261,7 @@ function U:openPicker(field)
         print("[MewrenWorldEvents] item picker load failed: "..tostring(P))
         return
     end
-    P.open(self,field)
+    if not P.open(self,field) then self.status=tr("PickerUnavailable") end
 end
 function U:onPickedItem(field,fullType)
     if field=="bag" then
