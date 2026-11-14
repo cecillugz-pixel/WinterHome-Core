@@ -16,7 +16,7 @@ local primary = {
     "CharacterPanel", "VehicleManager", "MewrenSafehouse",
     "MewrenGuild", "MewrenTaskCenter", "SurvivorMarket",
 }
-local public = {"ServerLeaderboard", "MewrenActivityCenter", "MewrenNoticeCenter"}
+local public = {"ServerLeaderboard", "MewrenSchedule", "MewrenActivityCenter", "MewrenNoticeCenter"}
 H.buttons = {}
 
 local function clock()
