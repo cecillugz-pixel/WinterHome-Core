@@ -20,6 +20,7 @@ local firstRequestedAt=0
 local data=nil
 local revision=nil
 local catalog={}
+local banners={intervalMs=7000,slides={}}
 local views={}
 local readVersions={}
 local pendingReads={}
@@ -501,6 +502,7 @@ end
 C.view={
     data=function() return data end,
     catalog=function() return catalog end,
+    banners=function() return banners end,
     conflict=function() return conflict end,
     label=label,
     code=eventCode,
@@ -527,6 +529,7 @@ local function receiveServerCommand(module,command,args)
     if module~=MACE_Core.MODULE or type(args)~="table" then return end
     if command=="status" then
         data=args;receivedAt=getTimestampMs()
+        if type(args.banners)=="table" and type(args.banners.slides)=="table" then banners=args.banners end
         if type(args.catalog)=="table" then catalog=args.catalog end
         if type(args.readVersions)=="table" then readVersions=args.readVersions end
         local current={}
@@ -590,7 +593,7 @@ end
 local configTickEvent=Events.OnTickEvenPaused or Events.OnTick
 configTickEvent.Add(onTick)
 local function reset()
-    data=nil;catalog={};revision=nil;requestedAt=-10000;receivedAt=0;firstRequestedAt=0;views={};Model.reset()
+    data=nil;catalog={};banners={intervalMs=7000,slides={}};revision=nil;requestedAt=-10000;receivedAt=0;firstRequestedAt=0;views={};Model.reset()
     readVersions={};pendingReads={};catalogGroups={};lastReadSentAt=-10000;nextBoundaryCheck=0
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
