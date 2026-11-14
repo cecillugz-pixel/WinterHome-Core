@@ -13,6 +13,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Validate current release snapshot and managed files
+        run: |
+          python tools/validate.py
+          python tools/audit.py
+          python -m unittest discover -s tests/architecture -p 'test_*.py'
+          python tools/phase2_audit.py
       - name: Test title visuals, camera zoom model and UI palette
         run: |
           python tests/modules/titles/test_title_align.py

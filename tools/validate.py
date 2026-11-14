@@ -66,7 +66,9 @@ def validate(output):
     except (ValueError, KeyError, OSError) as exc:
         failures.append("Invalid path-map: " + str(exc))
         rows = []
-    manifest_file = ROOT / "docs" / ("release-" + version + "-manifest.json")
+    manifest_file = ROOT / "docs" / ("release-" + version + "-current-manifest.json")
+    if not manifest_file.exists():
+        manifest_file = ROOT / "docs" / ("release-" + version + "-manifest.json")
     try:
         release = json.loads(manifest_file.read_text(encoding="utf-8"))
         expected = {row["path"]: row["sha256"] for row in release["files"]}
