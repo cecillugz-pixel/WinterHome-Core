@@ -3749,5 +3749,14 @@
   "IGUI_MewrenActivity_AllEvents": "全部活动",
   "IGUI_MewrenActivity_BannersEmpty": "暂无活动海报",
   "IGUI_MewrenActivity_BannerLoading": "海报加载中...",
-  "IGUI_MewrenActivity_BackToLobby": "返回活动首页"
+  "IGUI_MewrenActivity_BackToLobby": "返回活动首页",
+  "IGUI_MewrenActivity_Back": "返回",
+  "IGUI_MewrenActivity_ViewEvent": "查看活动详情",
+  "IGUI_MewrenActivity_CatalogActivity": "限时活动",
+  "IGUI_MewrenActivity_CatalogCampaign": "阶段活动",
+  "IGUI_MewrenActivity_CatalogEffect": "限时加成",
+  "IGUI_MewrenActivity_CatalogNotice": "活动公告",
+  "IGUI_MewrenActivity_CatalogCount": "活动数量",
+  "IGUI_MewrenActivity_CatalogEmpty": "暂无活动",
+  "IGUI_MewrenActivity_LobbyTitle": "冬日之家活动"
 }
