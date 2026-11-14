@@ -96,6 +96,41 @@ getCore=function()return {getScreenWidth=function()return 1200 end,getScreenHeig
 commands={}
 WHWE_Client={player=function()return {getX=function()return 100 end,getY=function()return 200 end,getZ=function()return 0 end}end,
   sendAdmin=function(cmd,args)commands[#commands+1]={cmd=cmd,args=args} end}
+-- Mock the PZ built-in admin viewer only; the airdrop picker must NOT
+-- create a second registry, search widget, or item-list implementation.
+local nativeOpens=0
+ISItemsListViewer={}
+local function nativeTab(viewer)
+  local tab={viewer=viewer}
+  tab.datas={selected=0,items={}}
+  function tab.datas:setOnMouseDoubleClick(target,fn)
+    self.doubleClickTarget=target;self.doubleClick=fn
+  end
+  for _,key in ipairs({'buttonAdd1','buttonAdd2','buttonAdd5','buttonAddMultiple'}) do
+    tab[key]=widget({visible=true})
+  end
+  return tab
+end
+function ISItemsListViewer:new(x,y,w,h)
+  nativeOpens=nativeOpens+1
+  local v=widget({x=x,y=y,width=w,height=h})
+  function v:initialise()
+    self.ok=widget({x=10,y=h-45,width=130,height=32})
+    function self.ok:getRight() return self.x+self.width end
+    self.playerSelect=widget({selected=1,visible=true})
+    local a=nativeTab(self);local b=nativeTab(self)
+    a.datas.items={{item=fakeScripts[1]},{item=fakeScripts[3]}}
+    b.datas.items={{item=fakeScripts[5]},{item=fakeScripts[4]}}
+    self.panel={viewList={{view=a},{view=b}},active=a}
+    function self.panel:getActiveView()return self.active end
+    ISItemsListViewer.instance=self
+  end
+  function v:close()self:setVisible(false);self:removeFromUIManager()end
+  return v
+end
+package.loaded['ISUI/AdminPanel/ISItemsListTable']=true
+package.loaded['ISUI/AdminPanel/ISItemsListViewer']=true
+
 local U=require 'WHWE_AdminUI'
 local ui=U.open()
 assert(ui and ui.width==1120 and ui.height==792)
@@ -119,31 +154,38 @@ ui.presetList.selected=2;ui:syncSelectedPreset()
 assert(ui.presetName:getText()=='Medical' and ui.lootList.items[1].item.count==2 and ui.lootList.items[1].text=='1. 锤子 x2')
 ui.presetName:setText('NewName');ui:onRenamePreset()
 assert(commands[#commands].cmd=='RenamePreset' and commands[#commands].args.presetId=='preset_2')
--- Native registry picker must show all loaded modded items, including hyphenated IDs.
+-- Native item viewer is opened and inventory spawn controls are hidden.
 ui.count:setText('4')
 ui:onChooseLootItem()
 local picker=ui.itemPicker
-assert(picker and #picker.records==5 and #picker.list.items==5)
-assert(picker.list.items[1].text:find('Base.',1,true)==nil) -- no raw IDs in user-facing rows
-picker.search:setText('战术头盔');picker:refreshResults()
-assert(#picker.list.items==1 and picker.list.items[1].text=='黑色战术头盔')
-assert(picker.list.items[1].item.id=='Base.Military_Helmet_Defender-Black')
-picker.search:setText('Defender-Black');picker:refreshResults()
-assert(#picker.list.items==1) -- raw ID remains searchable but hidden
-picker.list.selected=1
-picker:onConfirm()
-assert(ui.itemPicker==nil and commands[#commands].cmd=='AddLoot')
-assert(commands[#commands].args.item=='Base.Military_Helmet_Defender-Black' and commands[#commands].args.count=='4')
-assert(ui.itemId:getText()=='黑色战术头盔') -- friendly name in edit box, original ID in network command
+assert(picker and nativeOpens==1 and picker.whweOwner==ui and picker.panel)
+local tab=picker.panel.viewList[1].view
+assert(tab.datas.doubleClickTarget==tab and tab.buttonAdd1.visible==false)
+assert(tab.buttonAdd2.visible==false and tab.buttonAdd5.visible==false)
+assert(tab.buttonAddMultiple.visible==false and picker.playerSelect.visible==false)
+tab.datas.selected=2
+picker.whweChooseButton.action(picker)
+assert(ui.itemPicker==nil and picker.removed and ISItemsListViewer.instance==nil)
+assert(commands[#commands].cmd=='AddLoot' and commands[#commands].args.count=='4')
+assert(commands[#commands].args.item=='Base.Military_Helmet_Defender-Black')
+assert(ui.itemId:getText()=='黑色战术头盔')
+-- Native double-click in another mod tab only sets the bag field.
 ui:onChooseBagItem()
 picker=ui.itemPicker
-picker.moduleFilter.selected=3 -- sorted modules: Base, LB, MZ
-picker:onModuleChanged()
-assert(#picker.list.items==1 and picker.list.items[1].item.id=='LB.Bag_LegendaryBackpack_Black')
-picker:onDoublePick(picker.list.items[1].item)
-assert(ui.bagId:getText()=='黑色传奇背包' and ui.itemPicker==nil)
+assert(picker and nativeOpens==2)
+tab=picker.panel.viewList[2].view
+tab.datas.doubleClick(tab,fakeScripts[4])
+assert(ui.itemPicker==nil and ui.bagId:getText()=='黑色传奇背包')
 ui:onSave()
-assert(commands[#commands].cmd=='SaveSettings' and commands[#commands].args.bagItem=='LB.Bag_LegendaryBackpack_Black')
+assert(commands[#commands].cmd=='SaveSettings')
+assert(commands[#commands].args.bagItem=='LB.Bag_LegendaryBackpack_Black')
+-- Empty selection is rejected; close must clear picker references.
+ui:onChooseLootItem()
+picker=ui.itemPicker
+picker.whweChooseButton.action(picker)
+assert(ui.itemPicker==picker and ui.status=='IGUI_WHWE_PickerSelectFirst')
+picker:close()
+assert(ui.itemPicker==nil and ISItemsListViewer.instance==nil)
 ui.itemId:setText('Base.Bandage');ui.count:setText('4');ui:onAddLoot()
 assert(ui:resolvedItemField('loot')=='Base.Bandage') -- manual entry overrides a previous named selection
 assert(commands[#commands].cmd=='AddLoot' and commands[#commands].args.count=='4' and commands[#commands].args.presetId=='preset_2')
@@ -172,7 +214,7 @@ ui:onForceHere();assert(commands[#commands].args.kind=='boss' and commands[#comm
 ui:onSelectAirdrop();assert(ui.selectedKind=='airdrop')
 ui:onRefresh();assert(commands[#commands].cmd=='AdminRequest')
 ui:onSitesTab();assert(ui.page=='sites')
-print('PASS: localized in-game names, hidden stable fullType, Chinese and ID search, presets, bags, vanilla UI controls')
+print('PASS: vanilla admin viewer reuse; no inventory spawning; item IDs and bags work')
 '''.replace('__CLIENT__',str(MOD/'client')).replace('__SHARED__',str(MOD/'shared'))
     rc=lib.luaL_loadstring(L,script.encode())
     if rc==0:rc=lib.lua_pcallk(L,0,0,0,0,None)
