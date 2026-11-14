@@ -493,6 +493,7 @@ function MAC_ActivityWindow:selectSection(section,id)
     self.section=section
     if section=="events" then
         if self.eventsView then
+            self.pendingEventId=id
             self.eventsView.selected=id
             self.eventsView.document.offset=0
             self.eventsView:rebuild()
