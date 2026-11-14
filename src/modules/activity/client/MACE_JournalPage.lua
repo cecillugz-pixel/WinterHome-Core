@@ -7,6 +7,8 @@ local Kit=MAC_JournalKit
 local Journal,Style,colors=Kit.Journal,Kit.Style,Kit.colors
 local RichDocument=require "MewrenNotice/MNC_RichDocument"
 local ImageAdapter=require "MewrenNotice/MNC_ImageAdapter"
+local Images=require "MewrenNotice/MNC_Client"
+local Theme=require "MewrenActivity/MAC_UITheme"
 local Parser=require "MewrenNotice/Legacy/MNC_LegacyParser"
 local MACE=MACE_Client
 local V=MACE.view
@@ -43,9 +45,12 @@ function Page:new(owner)
     return o
 end
 function Page:configureLayout(m)
-    m.rail=math.floor(self.width*.29)
-    m.rightX=m.rail+m.panelGap;m.rightWidth=self.width-m.rightX
-    m.pad=self:px(24)
+    -- Preserve the claim and reward controls; move the old event-list rail
+    -- to the dedicated middle-level catalog.
+    m.rail=self:px(1);m.listPad=0;m.panelGap=0
+    m.rightX=0;m.rightWidth=self.width
+    m.pad=self:px(28);m.topPad=self:px(153)
+    m.footerHeight=self:px(123);m.footerY=self.height-m.footerHeight
 end
 function Page:clear()
     for _,pane in ipairs({self.list,self.heading,self.document,self.reward,self.controls})do
@@ -274,6 +279,7 @@ function Page:compile(pane,row,y)
 end
 function Page:rebuild()
     if not self.list then return end
+    self.list:setVisible(false)
     self:clear();self.footerVisible=false;self.footerRow=nil
     self.imageVersion=ImageAdapter.version()
     local data,catalog=V.data(),V.catalog()
@@ -287,16 +293,8 @@ function Page:rebuild()
     if requested and chosen then self.owner.pendingEventId=nil end
     chosen=chosen or first;self.selected=chosen and chosen.id or nil
     self.displayedEvent=nil;self.liveCode=chosen and V.code(chosen)or nil
-    local y=0
-    for _,row in ipairs(catalog)do
-        if row.visible~=false then
-            local code=V.code(row)
-            y=self:navRow(self.list,{y=y,title=V.label(row.title),status=V.status(code,V.effect(row.id)or row),
-                code=code,selected=row.id==self.selected,notice=V.unread(row),url="event://select/"..row.id})
-        end
-    end
-    if y==0 then y=Journal.lines(self.list,data and tx("Empty")or tx("Loading"),self:px(6),0,16,colors.TextWeak,self.list.contentWidth-self:px(12))end
-    self.list.contentHeight=y+self:px(8)
+    self.selectedRow=chosen
+    self.list.contentHeight=0
     if chosen and not V.conflict()then self:prepare(chosen)end
     self:drawHeader(chosen and V.label(chosen.title)or tx("Events"),chosen and V.status(self.liveCode,V.effect(chosen.id)or chosen)or "")
     local dy=0
@@ -315,14 +313,34 @@ function Page:rebuild()
         self:drawPrimary(buttonLabel(self.footerRow),self.footerRow.url,not self.footerRow.url)
     end
     self.reward:setVisible(self.footerVisible);self.controls:setVisible(self.footerVisible)
-    for _,pane in ipairs({self.list,self.document,self.reward,self.controls})do
+    for _,pane in ipairs({self.document,self.reward,self.controls})do
         pane.offset=math.max(0,math.min(pane.offset,pane:limit()));pane:positionRichText()
     end
 end
 function Page:prerender()
     Journal.Base.prerender(self)
+    local u=self.unit
+    local px=function(v)return self:px(v) end
+    local x,y,w,h=20,12,1168,126
+    local pic=nil
+    local row=self.selectedRow
+    if row then
+        local banners=V.banners() or {}
+        for _,slide in ipairs(banners.slides or {}) do
+            if slide.eventId==row.id then pic=Images.imageTexture(slide.image);break end
+        end
+    end
+    self:drawRect(px(x),px(y),px(w),px(h),1,.085,.079,.07)
+    if pic then
+        self:drawTextureScaled(pic,px(x),px(y),px(w),px(h),1,1,1,1)
+    else
+        Theme.DrawTexture(self,"Mainline_Scene",px(x),px(y),px(w),px(h),.93)
+    end
+    Style.fade(self,px(x),px(y),px(410),px(h),{r=.035,g=.033,b=.034},.87,.04,true)
+    Style.frame(self,px(x),px(y),px(w),px(h),u)
     if self.imageVersion~=ImageAdapter.version()then self:rebuild()end
     local owner=self.owner
-    if self.displayedEvent and owner and owner:getIsVisible()and self:getIsVisible()and owner.section=="events"then MACE.markDisplayed(self.displayedEvent)end
+    if self.displayedEvent and owner and owner:getIsVisible()and self:getIsVisible()
+        and owner.section=="detail" then MACE.markDisplayed(self.displayedEvent) end
 end
 return Page
