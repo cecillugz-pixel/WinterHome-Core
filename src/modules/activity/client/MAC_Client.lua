@@ -421,11 +421,19 @@ function MAC_ActivityWindow:createChildren()
         self.retryButton=self:hotspot(1035,657,150,40,"retry")
     else
         if MACE_Client then MACE_Client.attach(self) end
-        self.bannerClick=self:hotspot(28,181,1185,546,"banner_open")
-        self.bannerLeft=self:hotspot(33,420,55,65,"banner_prev")
-        self.bannerRight=self:hotspot(1154,420,55,65,"banner_next")
-        self.allButton=self:hotspot(1030,668,167,45,"all_events")
-        self.backButton=self:hotspot(985,93,190,44,"back_lobby")
+        self.bannerClick=self:hotspot(28,181,1185,493,"banner_open")
+        self.bannerLeft=self:hotspot(34,369,56,68,"banner_prev")
+        self.bannerRight=self:hotspot(1154,369,56,68,"banner_next")
+        self.allButton=self:hotspot(1023,679,181,44,"all_events")
+        self.backButton=self:hotspot(28,192,148,43,"back")
+        self.backButton.prerender=function(b)
+            local hovered=b.mouseOver and b:isMouseOver()
+            Style.quietButton(b,0,0,b.width,b.height,hovered,false)
+            local label=tx("Back","Back")
+            Style.text(b,"<  "..label,self:sz(15),self:sz(10),UIFont.Medium,
+                Style.colors.Action,18*self.scale,true)
+        end
+        self.backButton.render=function() end
     end
     self:refreshHotspots()
 end
@@ -433,10 +441,16 @@ function MAC_ActivityWindow:refreshHotspots()
     if not self.macChildrenCreated then return end
     if self.kind=="events" then
         local lobby=self.section=="lobby"
+        local catalog=self.section=="catalog"
+        local detail=self.section=="detail"
         local slides=self:bannerSlides()
         if self.eventsView then
-            if lobby then self.eventsView:stopDrag() end
-            self.eventsView:setVisible(not lobby)
+            if not detail then self.eventsView:stopDrag() end
+            self.eventsView:setVisible(detail)
+        end
+        if self.catalogView then
+            if not catalog and self.catalogView.stopDrag then self.catalogView:stopDrag() end
+            self.catalogView:setVisible(catalog)
         end
         self.bannerClick:setVisible(lobby and #slides>0)
         self.bannerLeft:setVisible(lobby and #slides>1)
@@ -489,33 +503,41 @@ function MAC_ActivityWindow:bannerStep(offset)
     self.bannerAt=clockMs()
 end
 function MAC_ActivityWindow:selectSection(section,id)
-    if self.kind~="events" or (section~="lobby" and section~="events") then return end
-    self.section=section
-    if section=="events" then
+    if self.kind~="events" or (section~="lobby" and section~="catalog" and section~="detail") then return end
+    if section=="detail" then
+        self.detailReturn=self.section=="catalog" and "catalog" or "lobby"
+        self.pendingEventId=id
         if self.eventsView then
-            self.pendingEventId=id
             self.eventsView.selected=id
             self.eventsView.document.offset=0
             self.eventsView:rebuild()
         end
-        if MACE_Client then MACE_Client.request(true) end
-    else
+    elseif section=="catalog" then
+        if self.catalogView and self.catalogView.rebuild then self.catalogView:rebuild() end
+    elseif section=="lobby" then
         self.bannerAt=clockMs()
     end
+    self.section=section
     self:refreshHotspots()
+    if section~="lobby" and MACE_Client then MACE_Client.request(true) end
+end
+function MAC_ActivityWindow:goBack()
+    if self.section=="detail" then
+        self:selectSection(self.detailReturn=="catalog" and "catalog" or "lobby")
+    elseif self.section=="catalog" then self:selectSection("lobby") end
 end
 function MAC_ActivityWindow:onHotspot(button)
     local kind,key=button.macKind,button.macKey
     if kind=="close" then self:close();return end
     if self.kind=="events" then
-        if kind=="back_lobby" then self:selectSection("lobby");return end
-        if kind=="all_events" then self:selectSection("events");return end
+        if kind=="back" then self:goBack();return end
+        if kind=="all_events" then self:selectSection("catalog");return end
         if kind=="banner_prev" then self:bannerStep(-1);return end
         if kind=="banner_next" then self:bannerStep(1);return end
         if kind=="banner_open" then
             local slides=self:bannerSlides()
             local selected=slides[self.bannerIndex]
-            if selected then self:selectSection("events",selected.eventId) end
+            if selected then self:selectSection("detail",selected.eventId) end
             return
         end
         return
@@ -546,6 +568,7 @@ function MAC_ActivityWindow:onHotspot(button)
 end
 function MAC_ActivityWindow:close()
     if self.eventsView then self.eventsView:stopDrag() end
+    if self.catalogView and self.catalogView.stopDrag then self.catalogView:stopDrag() end
     if self.taskList then self.taskList:stopDrag() end
     self:setVisible(false);self:removeFromUIManager()
     if self.kind=="daily" then C.dailyWindow=nil else C.window=nil end
@@ -578,29 +601,62 @@ end
 function MAC_ActivityWindow:drawLobby()
     local slides=self:bannerSlides()
     if self.bannerIndex>#slides then self.bannerIndex=1 end
-    local row=slides[self.bannerIndex]
-    local x,y,w,h=28,181,1185,546
-    self:drawBox(x,y,w,h,color(.08,.085,.092,1),C0.line)
-    local img=row and NoticeImages and NoticeImages.imageTexture and NoticeImages.imageTexture(row.image)
-    if img then
-        self:tex(img,x,y,w,h)
-    else
-        local message=row and tx("BannerLoading","海报加载中") or tx("BannersEmpty","暂无活动海报")
-        self:center(message,x+w/2,y+h/2-10,UIFont.Medium,C0.soft,800,28)
-    end
-    if #slides>1 then
-        self:drawBox(35,424,49,56,color(.05,.05,.055,.66))
-        self:drawBox(1158,424,49,56,color(.05,.05,.055,.66))
-        self:center("<",59,438,UIFont.Large,C0.white,32,28)
-        self:center(">",1182,438,UIFont.Large,C0.white,32,28)
-        for i=1,#slides do
-            local bw=i==self.bannerIndex and 25 or 8
-            local x0=588+(i-1)*32
-            self:drawBox(x0,696,bw,5,i==self.bannerIndex and C0.gold or C0.soft)
+    local slide=slides[self.bannerIndex]
+    local source=MACE_Client and MACE_Client.view
+    local row=nil
+    if slide and source then
+        for _,entry in ipairs(source.catalog() or {}) do
+            if entry.id==slide.eventId then row=entry;break end
         end
     end
-    self:drawBox(1030,668,167,45,color(.06,.065,.07,.86),C0.line)
-    self:center(tx("AllEvents","全部活动"),1113,681,UIFont.Medium,C0.white,154,21)
+    local x,y,w,h=28,181,1185,493
+    self:drawBox(20,175,1200,563,color(.055,.052,.05,.98),C0.line)
+    self:drawBox(x,y,w,h,color(.07,.072,.078,1),C0.line)
+    local img=slide and NoticeImages.imageTexture(slide.image)
+    if img then
+        self:drawTextureScaled(img,self:px(x),self:py(y),self:sz(w),self:sz(h),1,1,1,1)
+    else
+        Theme.DrawTexture(self,"Mainline_Scene",self:px(x),self:py(y),self:sz(w),self:sz(h),.85)
+    end
+    -- Keep the poster prominent: only subtle gradients and a readable
+    -- title/action block on the left; the artwork owns the right side.
+    Style.fade(self,self:px(x),self:py(y),self:sz(650),self:sz(h),
+        {r=.035,g=.035,b=.04},.90,.06,true)
+    Style.fade(self,self:px(x),self:py(y+h-110),self:sz(w),self:sz(110),
+        {r=.027,g=.025,b=.027},.02,.67,false)
+    if slide then
+        local title=row and source.label(row.title) or tx("LobbyTitle","Activity")
+        local time=row and source.time(row) or ""
+        if type(time)~="string" then time="" end
+        local status=row and source.status(source.code(row),source.effect(row.id) or row)
+        local kind=row and row.kind or "activity"
+        local category=({activity="CatalogActivity",campaign="CatalogCampaign",
+            effect="CatalogEffect",note="CatalogNotice"})[kind] or "CatalogActivity"
+        self:drawBox(x+40,y+57,124,28,color(.49,.22,.16,.92))
+        self:center(tx(category,"Activity"),x+102,y+62,UIFont.Small,C0.white,115,17)
+        self:write(title,x+45,y+112,UIFont.Large,C0.white,510,49)
+        self:write(time:gsub("\n.*",""),x+47,y+191,UIFont.Small,C0.white,484,21)
+        if type(status)=="string" then
+            self:write(status,x+47,y+226,UIFont.Medium,C0.gold,250,21)
+        end
+        Style.button(self,self:px(x+48),self:py(y+289),self:sz(245),self:sz(52),false,false,false,false)
+        self:center(tx("ViewEvent","View Activity"),x+170,y+300,UIFont.Medium,Style.colors.Black,230,24)
+    else
+        self:center(tx("BannersEmpty","No activity banners"),x+w/2,y+h/2-16,UIFont.Medium,C0.soft,620,27)
+    end
+    if #slides>1 then
+        self:drawBox(x+12,y+213,52,66,color(.08,.07,.07,.63))
+        self:drawBox(x+w-64,y+213,52,66,color(.08,.07,.07,.63))
+        self:center("<",x+38,y+229,UIFont.Large,C0.white,45,31)
+        self:center(">",x+w-38,y+229,UIFont.Large,C0.white,45,31)
+        local startX=x+w/2-(#slides*24)/2
+        for i=1,#slides do
+            self:drawBox(startX+(i-1)*24,y+h-28,i==self.bannerIndex and 20 or 10,6,
+                i==self.bannerIndex and C0.gold or color(.65,.63,.61,.65))
+        end
+    end
+    Style.button(self,self:px(1023),self:py(679),self:sz(181),self:sz(44),false,false,false,false)
+    self:center(tx("AllEvents","All Activities"),1114,689,UIFont.Medium,Style.colors.Black,166,20)
 end
 function MAC_ActivityWindow:drawCalendar(d)
     self:tex(texture.UI_Calendar,44,203,29,29,Style.colors.Action)
@@ -734,9 +790,8 @@ function MAC_ActivityWindow:prerender()
     elseif self.section=="lobby" then
         self:drawLobby()
     else
+        -- Catalog and detail are native child pages; back is a child control.
         self:drawEvents()
-        self:drawBox(985,93,190,44,color(.08,.08,.09,.82),C0.line)
-        self:center(tx("BackToLobby","返回活动首页"),1080,104,UIFont.Medium,C0.white,180,20)
     end
     self.macBodyDrawing=false
 end
