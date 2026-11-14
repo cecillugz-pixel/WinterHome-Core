@@ -1,4 +1,5 @@
 local Transport=require "MewrenActivity/MAC_Transport"
+local NoticeImages=require "MewrenNotice/MNC_Client"
 -- Mewren's Activity Center: real, data-driven Lua UI.
 -- Surfaces contain only decoration. Rewards and states always come from the server.
 require "ISUI/ISPanel"
@@ -178,7 +179,7 @@ local function milestoneX(d,index)
 end
 
 MAC_ActivityWindow=ISPanel:derive("MAC_ActivityWindow")
-function MAC_ActivityWindow:new()
+function MAC_ActivityWindow:new(mode)
     local core=getCore()
     local sw,sh=core:getScreenWidth(),core:getScreenHeight()
     -- Only the functional canvas fits the available space. The shell retains
@@ -193,7 +194,10 @@ function MAC_ActivityWindow:new()
     o.bodyOffset=Style.shellMetrics(scale).BodyTop-BODY_BASE_Y*scale
     o.shellMetrics=Style.shellMetrics(scale);o.chromeKind="activity"
     o.data=C.data
-    o.section="home"
+    o.kind=mode or "daily"
+    o.section=o.kind=="daily" and "home" or "lobby"
+    o.bannerIndex=1
+    o.bannerAt=clockMs()
     o.currentDay=signPreviewDay(C.data)
     o.feedback="";o.fontHeights={}
     o.openAt=clockMs();o.lastRequestAt=o.openAt
@@ -403,31 +407,44 @@ function MAC_ActivityWindow:createChildren()
         if button.updateTooltip then button:updateTooltip() end
     end
     self.closeButton.render=function() end
-    Theme.CreateNavigation(self,{{id="home",label=tx("Home",getText("IGUI_MewrenActivity_DailyBenefits"))},
-        {id="events",label=tx("OtherEvents",getText("IGUI_MewrenActivity_OtherEvents"))}})
-    self.homeButton=self.navButtons.home
-    self.navButtons.events.macHasNotification=function()
-        return MACE_Client and MACE_Client.hasUnreadEvents()
+    if self.kind=="daily" then
+        self.dayButtons={};self.milestoneButtons={}
+        for i=1,28 do
+            local row=math.floor((i-1)/7);local col=(i-1)%7
+            self.dayButtons[i]=self:hotspot(CAL.x+col*(CAL.w+CAL.dx),CAL.y+row*(CAL.h+CAL.dy),CAL.w,CAL.h,"day",i)
+        end
+        self.signButton=self:hotspot(417,636,158,53,"sign")
+        for i=1,5 do self.milestoneButtons[i]=self:hotspot(milestoneX(self.data,i)-26,267,52,109,"milestone",i) end
+        self.taskList=MAC_ActivityTaskList:new(self)
+        self.taskList:initialise();self.taskList:instantiate();self.taskList:setWantMouseEvents(true)
+        self:addChild(self.taskList)
+        self.retryButton=self:hotspot(1035,657,150,40,"retry")
+    else
+        if MACE_Client then MACE_Client.attach(self) end
+        self.bannerClick=self:hotspot(28,181,1185,546,"banner_open")
+        self.bannerLeft=self:hotspot(33,420,55,65,"banner_prev")
+        self.bannerRight=self:hotspot(1154,420,55,65,"banner_next")
+        self.allButton=self:hotspot(1030,668,167,45,"all_events")
+        self.backButton=self:hotspot(985,93,190,44,"back_lobby")
     end
-    self.navButtons.home.macHasNotification=function() return C.hasClaimableRewards() end
-    -- Exact nine-slice tabs, state colors and typography of the approved task journal.
-    Style.styleNav(self,{"home","events"})
-    self.dayButtons={};self.milestoneButtons={}
-    for i=1,28 do
-        local row=math.floor((i-1)/7);local col=(i-1)%7
-        self.dayButtons[i]=self:hotspot(CAL.x+col*(CAL.w+CAL.dx),CAL.y+row*(CAL.h+CAL.dy),CAL.w,CAL.h,"day",i)
-    end
-    self.signButton=self:hotspot(417,636,158,53,"sign")
-    for i=1,5 do self.milestoneButtons[i]=self:hotspot(milestoneX(self.data,i)-26,267,52,109,"milestone",i) end
-    self.taskList=MAC_ActivityTaskList:new(self)
-    self.taskList:initialise();self.taskList:instantiate();self.taskList:setWantMouseEvents(true)
-    self:addChild(self.taskList)
-    self.retryButton=self:hotspot(1035,657,150,40,"retry")
-    if MACE_Client then MACE_Client.attach(self) end
     self:refreshHotspots()
 end
 function MAC_ActivityWindow:refreshHotspots()
     if not self.macChildrenCreated then return end
+    if self.kind=="events" then
+        local lobby=self.section=="lobby"
+        local slides=self:bannerSlides()
+        if self.eventsView then
+            if lobby then self.eventsView:stopDrag() end
+            self.eventsView:setVisible(not lobby)
+        end
+        self.bannerClick:setVisible(lobby and #slides>0)
+        self.bannerLeft:setVisible(lobby and #slides>1)
+        self.bannerRight:setVisible(lobby and #slides>1)
+        self.allButton:setVisible(lobby)
+        self.backButton:setVisible(not lobby)
+        return
+    end
     local d=self.data
     local home=self.section=="home"
     if self.eventsView then
@@ -457,17 +474,51 @@ function MAC_ActivityWindow:refreshHotspots()
         entry.text=rewardParts(entry);entry.icon=previewTexture(entry)
     end
 end
-function MAC_ActivityWindow:selectSection(section)
-    if section~="home" and section~="events" then return end
+function MAC_ActivityWindow:bannerSlides()
+    local source=MACE_Client and MACE_Client.view and MACE_Client.view.banners()
+    return source and source.slides or {}
+end
+function MAC_ActivityWindow:bannerInterval()
+    local source=MACE_Client and MACE_Client.view and MACE_Client.view.banners()
+    return source and source.intervalMs or 7000
+end
+function MAC_ActivityWindow:bannerStep(offset)
+    local slides=self:bannerSlides()
+    if #slides==0 then self.bannerIndex=1;return end
+    self.bannerIndex=(self.bannerIndex-1+offset)%#slides+1
+    self.bannerAt=clockMs()
+end
+function MAC_ActivityWindow:selectSection(section,id)
+    if self.kind~="events" or (section~="lobby" and section~="events") then return end
     self.section=section
-    Theme.SelectNavigation(self,section)
-    if section~="home" then self.taskList:stopDrag() end
+    if section=="events" then
+        if self.eventsView then
+            self.eventsView.selected=id
+            self.eventsView.document.offset=0
+            self.eventsView:rebuild()
+        end
+        if MACE_Client then MACE_Client.request(true) end
+    else
+        self.bannerAt=clockMs()
+    end
     self:refreshHotspots()
-    if section=="events" and MACE_Client then MACE_Client.request(true) end
 end
 function MAC_ActivityWindow:onHotspot(button)
     local kind,key=button.macKind,button.macKey
     if kind=="close" then self:close();return end
+    if self.kind=="events" then
+        if kind=="back_lobby" then self:selectSection("lobby");return end
+        if kind=="all_events" then self:selectSection("events");return end
+        if kind=="banner_prev" then self:bannerStep(-1);return end
+        if kind=="banner_next" then self:bannerStep(1);return end
+        if kind=="banner_open" then
+            local slides=self:bannerSlides()
+            local selected=slides[self.bannerIndex]
+            if selected then self:selectSection("events",selected.eventId) end
+            return
+        end
+        return
+    end
     if kind=="day" then return end -- Hover previews only; never select a calendar day.
     if kind=="retry" then
         if not self.data or self.data.error then
@@ -495,7 +546,8 @@ end
 function MAC_ActivityWindow:close()
     if self.eventsView then self.eventsView:stopDrag() end
     if self.taskList then self.taskList:stopDrag() end
-    self:setVisible(false);self:removeFromUIManager();C.window=nil
+    self:setVisible(false);self:removeFromUIManager()
+    if self.kind=="daily" then C.dailyWindow=nil else C.window=nil end
 end
 -- The classic columns remain intact, but now share task-style landscape, textured
 -- frame corners, title hierarchy, dividers and warm-gold control surfaces.
@@ -512,14 +564,42 @@ function MAC_ActivityWindow:journalHeading(text,x,y,width)
     Theme.DrawTexture(self,"Mainline_TitleBrush",px,py+self:sz(30),self:sz(math.min(245,width)),self:sz(14),.84)
 end
 function MAC_ActivityWindow:drawHeader()
-    Style.shell(self,tx("FullTitle","Activity Center"),getText("IGUI_MewrenJournal_Byline"))
+    Style.shell(self,self.kind=="daily" and tx("ScheduleTitle","Winter Home Schedule")
+        or tx("FullTitle","Activity Center"),getText("IGUI_MewrenJournal_Byline"))
     if self.section=="home" then
         self:journalFrame(LEFT.x,LEFT.y,LEFT.w,LEFT.h)
         self:journalFrame(RIGHT.x,RIGHT.y,RIGHT.w,RIGHT.h)
     end
 end
 function MAC_ActivityWindow:drawEvents()
-    -- The event view is a native child of this window and owns its scrolling.
+    -- The existing journal owns its scrolling and mechanics.
+end
+function MAC_ActivityWindow:drawLobby()
+    local slides=self:bannerSlides()
+    if self.bannerIndex>#slides then self.bannerIndex=1 end
+    local row=slides[self.bannerIndex]
+    local x,y,w,h=28,181,1185,546
+    self:drawBox(x,y,w,h,color(.08,.085,.092,1),C0.line)
+    local img=row and NoticeImages and NoticeImages.imageTexture and NoticeImages.imageTexture(row.image)
+    if img then
+        self:tex(img,x,y,w,h)
+    else
+        local message=row and tx("BannerLoading","海报加载中") or tx("BannersEmpty","暂无活动海报")
+        self:center(message,x+w/2,y+h/2-10,UIFont.Medium,C0.soft,800,28)
+    end
+    if #slides>1 then
+        self:drawBox(35,424,49,56,color(.05,.05,.055,.66))
+        self:drawBox(1158,424,49,56,color(.05,.05,.055,.66))
+        self:center("<",59,438,UIFont.Large,C0.white,32,28)
+        self:center(">",1182,438,UIFont.Large,C0.white,32,28)
+        for i=1,#slides do
+            local bw=i==self.bannerIndex and 25 or 8
+            local x0=588+(i-1)*32
+            self:drawBox(x0,696,bw,5,i==self.bannerIndex and C0.gold or C0.soft)
+        end
+    end
+    self:drawBox(1030,668,167,45,color(.06,.065,.07,.86),C0.line)
+    self:center(tx("AllEvents","全部活动"),1113,681,UIFont.Medium,C0.white,154,21)
 end
 function MAC_ActivityWindow:drawCalendar(d)
     self:tex(texture.UI_Calendar,44,203,29,29,Style.colors.Action)
@@ -650,7 +730,13 @@ function MAC_ActivityWindow:prerender()
         self:drawCalendar(self.data);self:drawActivity(self.data);self:drawTasks(self.data)
         self:write(tx("Footer","Activity resets daily; sign-in resets monthly / Beijing time"),28,730,UIFont.Small,C0.dim,853,14)
         if self.feedback~="" then self:right(self.feedback,1210,730,UIFont.Small,C0.gold,315,14) end
-    else self:drawEvents() end
+    elseif self.section=="lobby" then
+        self:drawLobby()
+    else
+        self:drawEvents()
+        self:drawBox(985,93,190,44,color(.08,.08,.09,.82),C0.line)
+        self:center(tx("BackToLobby","返回活动首页"),1080,104,UIFont.Medium,C0.white,180,20)
+    end
     self.macBodyDrawing=false
 end
 
@@ -681,7 +767,7 @@ function C.milestoneReady(d,row)
     return (tonumber(d.activity) or 0)>=points and not C.milestoneClaimed(points)
 end
 function C.setFeedback(message)
-    if C.window then C.window:setFeedback(message) end
+    if C.dailyWindow then C.dailyWindow:setFeedback(message) end
 end
 function C.claimSign()
     local d=C.data
@@ -718,21 +804,30 @@ function C.loadingText()
     return tx("Loading","Syncing with server...")
 end
 
--- Classic v0.7.3 layout; v0.7.17 client protocol and lifecycle remain current.
+-- Schedule and Event Lobby share the approved chrome but keep distinct entry state.
 function C.open()
     if C.window and C.window:getIsVisible() then C.window:close();return end
     resetDisplayCache()
-    C.openedAt=clockMs()
-    local win=MAC_ActivityWindow:new()
+    local win=MAC_ActivityWindow:new("events")
     win:initialise();win:instantiate();win:createChildren();win:addToUIManager()
-    C.window=win;lastRefresh=clockMs();C.request()
+    C.window=win
     if MACE_Client then MACE_Client.request(true) end
 end
-
 function C.isOpen() return C.window~=nil and C.window.getIsVisible and C.window:getIsVisible() end
+function C.openDaily()
+    if C.dailyWindow and C.dailyWindow:getIsVisible() then C.dailyWindow:close();return end
+    resetDisplayCache()
+    C.openedAt=clockMs()
+    local win=MAC_ActivityWindow:new("daily")
+    win:initialise();win:instantiate();win:createChildren();win:addToUIManager()
+    C.dailyWindow=win;lastRefresh=clockMs();C.request()
+end
+function C.isDailyOpen()
+    return C.dailyWindow~=nil and C.dailyWindow.getIsVisible and C.dailyWindow:getIsVisible()
+end
 function C.hasClaimableRewards() return C.pendingRewards==true end
 function C.hasNotifications()
-    return C.hasClaimableRewards() or (MACE_Client and MACE_Client.hasUnreadEvents()) or false
+    return (MACE_Client and MACE_Client.hasUnreadEvents()) or false
 end
 local function updateAttention(args)
     -- Keep the last known notification during a failed sync or claim request.
@@ -752,7 +847,7 @@ local function receiveServerCommand(module,command,args)
             C.selectedDay=nil;C.selectedMilestone=nil
         end
         updateAttention(args)
-        local win=C.window
+        local win=C.dailyWindow
         if win then
             win.data=args
             win:refreshHotspots()
@@ -784,21 +879,32 @@ Events.OnTick.Add(function()
     if now<=0 then return end
     local player=getSpecificPlayer and getSpecificPlayer(0)
     if not player or (player.isDead and player:isDead()) then return end
-    if not C.isOpen() then
+    if not C.isDailyOpen() then
         if not lastAttentionRefresh or now-lastAttentionRefresh>=ATTENTION_INTERVAL or now<lastAttentionRefresh then
             lastAttentionRefresh=now
             send("getAttention",{})
         end
-        return
+    else
+        local daily=C.dailyWindow
+        local interval=daily.data and not daily.data.error and 15000 or SYNC_INTERVAL
+        if now-lastRefresh>=interval or now<lastRefresh then
+            lastRefresh=now;C.request()
+        end
     end
     local win=C.window
-    local interval=win.data and not win.data.error and 15000 or SYNC_INTERVAL
-    if now-lastRefresh>=interval or now<lastRefresh then
-        lastRefresh=now;C.request()
+    if win and win:getIsVisible() and win.section=="lobby" then
+        local count=#win:bannerSlides()
+        win:refreshHotspots()
+        if count>1 and (now<win.bannerAt or now-win.bannerAt>=win:bannerInterval()) then
+            win:bannerStep(1)
+        elseif count<=1 then
+            win.bannerAt=now
+        end
     end
 end)
 local function resetSession()
     if C.window then C.window:close() end
+    if C.dailyWindow then C.dailyWindow:close() end
     if C.tasksWindow then C.tasksWindow:close() end
     C.data=nil;C.pendingRewards=false;lastAttentionRefresh=nil;lastRefresh=0;lastRequestAt=0
     C.selectedDay=nil;C.selectedMilestone=nil
