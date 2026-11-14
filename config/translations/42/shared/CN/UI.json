@@ -190,7 +190,7 @@
   "UI_MCP_BonusTitle": "称号",
   "UI_MCP_BonusUnrecorded": "此角色暂无加成记录",
   "UI_MCP_BonusLoading": "正在同步加成…",
-  "UI_MCP_BonusEmpty": "暂无自研系统加成",
+  "UI_MCP_BonusEmpty": "暂无加成",
   "UI_MCP_BonusHint": "悬停查看加成来源",
   "UI_MCP_BonusOffline": "离线资料：上次记录的加成",
   "UI_MCP_BonusPartial": "部分来源暂不可用，稍后刷新",

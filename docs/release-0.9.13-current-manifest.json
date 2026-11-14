@@ -1,6 +1,6 @@
 {
   "version": "0.9.13",
-  "source_delivery": "Single mainline recovery of confirmed skill ledger, guild compatibility and listing retirement; B42 appearance capture/preview API repair, with explicit missing-visual diagnostics.",
+  "source_delivery": "Personal panel empty bonus label: change 暂无自研系统加成 to 暂无加成 in CN and CH; no gameplay changes.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2894,8 +2894,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/UI.json",
-      "bytes": 747,
-      "sha256": "10448bde6d8446a133d7efdcb440ac64cda3c8aae2b2dae27b526d85a3e36167"
+      "bytes": 735,
+      "sha256": "fd100f8cb29208065582b0977890ee0f28a0c6fbfe69d8090eae9f1b5b094f90"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ContextMenu.json",
@@ -2929,8 +2929,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/UI.json",
-      "bytes": 12364,
-      "sha256": "fe0a8e0a9c9dac447ee1bfb24c303b7fb5a5cbfaf8f979d0ed44e9b1f749f7ac"
+      "bytes": 12352,
+      "sha256": "40d8f0e97b1e8088a4b77e7c47068894d4678290c594c020e42bfffcdff6a4da"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ContextMenu.json",
