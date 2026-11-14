@@ -278,9 +278,13 @@ function Page:rebuild()
     self.imageVersion=ImageAdapter.version()
     local data,catalog=V.data(),V.catalog()
     local chosen,first
+    local requested=self.owner and self.owner.pendingEventId
     for _,row in ipairs(catalog)do
-        if row.visible~=false then first=first or row;if row.id==self.selected then chosen=row end end
+        if row.visible~=false then first=first or row
+            if row.id==(requested or self.selected) then chosen=row end
+        end
     end
+    if requested and chosen then self.owner.pendingEventId=nil end
     chosen=chosen or first;self.selected=chosen and chosen.id or nil
     self.displayedEvent=nil;self.liveCode=chosen and V.code(chosen)or nil
     local y=0
