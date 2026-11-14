@@ -18,6 +18,15 @@ try:
 package.path='__CLIENT__/?.lua;__SHARED__/?.lua;'..package.path
 for _,n in ipairs({'ISUI/ISCollapsableWindow','ISUI/ISScrollingListBox','ISUI/ISButton','ISUI/ISTextEntryBox','ISUI/ISComboBox'}) do package.loaded[n]=true end
 getText=function(k)return k end
+local translatedNames={
+ ['Base.Bandage']='绷带',
+ ['Base.Hammer']='锤子',
+ ['Base.Bag_DuffelBag']='旅行背包',
+ ['Base.Military_Helmet_Defender-Black']='黑色战术头盔',
+ ['LB.Bag_LegendaryBackpack_Black']='黑色传奇背包',
+ ['MZ.ArmetHelm']='骑士头盔',
+}
+getItemNameFromFullType=function(fullType)return translatedNames[fullType] or fullType end
 UIFont={Small=1}
 local function widget(o)
   function o:initialise() if self.createChildren then self:createChildren() end end
@@ -98,7 +107,7 @@ ui:updateFromServer({enabled=false,intervalMinutes=120,lifetimeMinutes=30,
  points={{name='a',x=10,y=20,z=0}},presets=presets,
  bagItem='Base.Bag_DuffelBag',nextAt=200000,serverNow=100000})
 assert(#ui.pointsList.items==1 and #ui.presetList.items==2 and #ui.testPresetList.items==2)
-assert(#ui.lootList.items==1)
+assert(#ui.lootList.items==1 and ui.lootList.items[1].text=='1. 绷带 x3')
 ui:onToggle();ui.interval:setText('5');ui.lifetime:setText('2');ui:onSave()
 assert(commands[#commands].cmd=='SaveSettings' and commands[#commands].args.intervalMinutes=='5')
 ui.entryX:setText('12');ui.entryY:setText('13');ui.entryZ:setText('0');ui:onAddPoint()
@@ -107,7 +116,7 @@ ui:onAddCurrent();assert(commands[#commands].args.x==100)
 ui.pointsList.selected=1;ui:onRemovePoint();assert(commands[#commands].cmd=='RemovePoint')
 ui:render();ui:onLootTab();assert(ui.page=='loot');ui:render()
 ui.presetList.selected=2;ui:syncSelectedPreset()
-assert(ui.presetName:getText()=='Medical' and ui.lootList.items[1].item.count==2)
+assert(ui.presetName:getText()=='Medical' and ui.lootList.items[1].item.count==2 and ui.lootList.items[1].text=='1. 锤子 x2')
 ui.presetName:setText('NewName');ui:onRenamePreset()
 assert(commands[#commands].cmd=='RenamePreset' and commands[#commands].args.presetId=='preset_2')
 -- Native registry picker must show all loaded modded items, including hyphenated IDs.
@@ -115,22 +124,28 @@ ui.count:setText('4')
 ui:onChooseLootItem()
 local picker=ui.itemPicker
 assert(picker and #picker.records==5 and #picker.list.items==5)
+assert(picker.list.items[1].text:find('Base.',1,true)==nil) -- no raw IDs in user-facing rows
+picker.search:setText('战术头盔');picker:refreshResults()
+assert(#picker.list.items==1 and picker.list.items[1].text=='黑色战术头盔')
+assert(picker.list.items[1].item.id=='Base.Military_Helmet_Defender-Black')
 picker.search:setText('Defender-Black');picker:refreshResults()
-assert(#picker.list.items==1 and picker.list.items[1].item.id=='Base.Military_Helmet_Defender-Black')
+assert(#picker.list.items==1) -- raw ID remains searchable but hidden
 picker.list.selected=1
 picker:onConfirm()
 assert(ui.itemPicker==nil and commands[#commands].cmd=='AddLoot')
 assert(commands[#commands].args.item=='Base.Military_Helmet_Defender-Black' and commands[#commands].args.count=='4')
+assert(ui.itemId:getText()=='黑色战术头盔') -- friendly name in edit box, original ID in network command
 ui:onChooseBagItem()
 picker=ui.itemPicker
 picker.moduleFilter.selected=3 -- sorted modules: Base, LB, MZ
 picker:onModuleChanged()
 assert(#picker.list.items==1 and picker.list.items[1].item.id=='LB.Bag_LegendaryBackpack_Black')
 picker:onDoublePick(picker.list.items[1].item)
-assert(ui.bagId:getText()=='LB.Bag_LegendaryBackpack_Black' and ui.itemPicker==nil)
+assert(ui.bagId:getText()=='黑色传奇背包' and ui.itemPicker==nil)
 ui:onSave()
 assert(commands[#commands].cmd=='SaveSettings' and commands[#commands].args.bagItem=='LB.Bag_LegendaryBackpack_Black')
 ui.itemId:setText('Base.Bandage');ui.count:setText('4');ui:onAddLoot()
+assert(ui:resolvedItemField('loot')=='Base.Bandage') -- manual entry overrides a previous named selection
 assert(commands[#commands].cmd=='AddLoot' and commands[#commands].args.count=='4' and commands[#commands].args.presetId=='preset_2')
 ui.lootList.selected=1;ui:onRemoveLoot()
 assert(commands[#commands].cmd=='RemoveLoot' and commands[#commands].args.presetId=='preset_2')
@@ -139,6 +154,7 @@ assert(commands[#commands].cmd=='RemovePreset' and commands[#commands].args.pres
 ui.presetName:setText('Third');ui:onCreatePreset()
 assert(commands[#commands].cmd=='CreatePreset' and commands[#commands].args.name=='Third')
 ui.bagId:setText('Base.Bag_DuffelBag');ui:onSave()
+assert(ui:resolvedItemField('bag')=='Base.Bag_DuffelBag') -- manual backup path
 assert(commands[#commands].cmd=='SaveSettings' and commands[#commands].args.bagItem=='Base.Bag_DuffelBag')
 ui:onTestTab();assert(ui.page=='test');ui:render()
 ui:onForceHere()
@@ -156,7 +172,7 @@ ui:onForceHere();assert(commands[#commands].args.kind=='boss' and commands[#comm
 ui:onSelectAirdrop();assert(ui.selectedKind=='airdrop')
 ui:onRefresh();assert(commands[#commands].cmd=='AdminRequest')
 ui:onSitesTab();assert(ui.page=='sites')
-print('PASS: native tabbed UI, all-item registry picker, modded hyphenated IDs, 2-click selection, presets, sites, Boss controls')
+print('PASS: localized in-game names, hidden stable fullType, Chinese and ID search, presets, bags, vanilla UI controls')
 '''.replace('__CLIENT__',str(MOD/'client')).replace('__SHARED__',str(MOD/'shared'))
     rc=lib.luaL_loadstring(L,script.encode())
     if rc==0:rc=lib.lua_pcallk(L,0,0,0,0,None)

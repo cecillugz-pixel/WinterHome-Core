@@ -12,6 +12,27 @@ local function tr(key)
     local name="IGUI_WHWE_"..key
     return getText and getText(name) or name
 end
+-- Names are for UI only; all saved settings and network commands keep fullType.
+local function itemDisplayName(fullType)
+    fullType=tostring(fullType or "")
+    if getItemNameFromFullType then
+        local ok,name=pcall(getItemNameFromFullType,fullType)
+        if ok and name and tostring(name)~="" and tostring(name)~=fullType then
+            return tostring(name)
+        end
+    end
+    if getScriptManager then
+        local manager=getScriptManager()
+        if manager and manager.FindItem then
+            local ok,item=pcall(function() return manager:FindItem(fullType) end)
+            if ok and item and item.getDisplayName then
+                local okName,name=pcall(function() return item:getDisplayName() end)
+                if okName and name and tostring(name)~="" then return tostring(name) end
+            end
+        end
+    end
+    return fullType
+end
 local function send(command,args)
     if WHWE_Client and WHWE_Client.sendAdmin then WHWE_Client.sendAdmin(command,args or {}) end
 end
@@ -82,7 +103,7 @@ function U:createChildren()
     self.renamePreset=b("loot",141,678,104,40,"RenamePreset",U.onRenamePreset)
     self.removePreset=b("loot",258,678,103,40,"RemovePreset",U.onRemovePreset)
 
-    self.itemId=e("loot",377,611,475,39,"Base.Bandage")
+    self.itemId=e("loot",377,611,475,39,"")
     self.pickItem=b("loot",870,611,226,39,"ChooseLootItem",U.onChooseLootItem)
     self.count=e("loot",377,694,106,39,"1")
     self.addLoot=b("loot",499,694,200,39,"AddLoot",U.onAddLoot)
@@ -196,13 +217,38 @@ function U:syncSelectedPreset()
     self.presetName:setText(tostring(p.name or ""))
     self.lootList:clear()
     for j,item in ipairs(p.loot or {}) do
-        self.lootList:addItem(tostring(j)..". "..tostring(item.item).." x"..tostring(item.count),item)
+        self.lootList:addItem(tostring(j)..". "..itemDisplayName(item.item).." x"..tostring(item.count),item)
     end
 end
 function U:onPresetRowSelected() self:syncSelectedPreset() end
+-- Keep the selected fullType separately; the input displays the translated name.
+-- If an admin edits the input manually, it is treated as a raw ID instead.
+function U:setNamedItemField(field,fullType)
+    fullType=tostring(fullType or "")
+    local name=itemDisplayName(fullType)
+    if field=="bag" then
+        self.bagFullType=fullType
+        self.bagShownName=name
+        self.bagId:setText(name)
+    else
+        self.lootFullType=fullType
+        self.lootShownName=name
+        self.itemId:setText(name)
+    end
+end
+function U:resolvedItemField(field)
+    if field=="bag" then
+        local typed=self.bagId:getText()
+        if typed==self.bagShownName then return self.bagFullType end
+        return typed
+    end
+    local typed=self.itemId:getText()
+    if typed==self.lootShownName then return self.lootFullType end
+    return typed
+end
 function U:onLootRowSelected(item)
     if item then
-        self.itemId:setText(tostring(item.item or ""))
+        self:setNamedItemField("loot",item.item)
         self.count:setText(tostring(item.count or 1))
     end
 end
@@ -219,10 +265,10 @@ function U:openPicker(field)
 end
 function U:onPickedItem(field,fullType)
     if field=="bag" then
-        self.bagId:setText(fullType)
+        self:setNamedItemField("bag",fullType)
         self.status=tr("PickerBagChosen")
     elseif field=="loot" then
-        self.itemId:setText(fullType)
+        self:setNamedItemField("loot",fullType)
         self:onAddLoot() -- item selection adds directly to the selected loot preset
     end
 end
@@ -232,7 +278,7 @@ function U:updateFromServer(data)
     self.enabled=data.enabled==true;self:updateToggle()
     self.interval:setText(tostring(data.intervalMinutes or 120))
     self.lifetime:setText(tostring(data.lifetimeMinutes or 30))
-    self.bagId:setText(tostring(data.bagItem or "Base.Bag_DuffelBag"))
+    self:setNamedItemField("bag",data.bagItem or "Base.Bag_DuffelBag")
     local oldId=self.displayedPresetId
     local currentIndex=selectedIndex(self.presetList)
     if currentIndex and self.dataBefore and self.dataBefore.presets then
@@ -269,7 +315,7 @@ end
 function U:onToggle() self.enabled=not self.enabled;self:updateToggle() end
 function U:onSave()
     send("SaveSettings",{enabled=self.enabled,intervalMinutes=self.interval:getText(),
-        lifetimeMinutes=self.lifetime:getText(),bagItem=self.bagId:getText()})
+        lifetimeMinutes=self.lifetime:getText(),bagItem=self:resolvedItemField("bag")})
 end
 function U:onAddPoint()
     send("AddPoint",{x=self.entryX:getText(),y=self.entryY:getText(),z=self.entryZ:getText(),name=self.pointName:getText()})
@@ -298,7 +344,7 @@ function U:onRemovePreset()
 end
 function U:onAddLoot()
     local p=self:selectedPreset()
-    if p then send("AddLoot",{presetId=p.id,item=self.itemId:getText(),count=self.count:getText()})
+    if p then send("AddLoot",{presetId=p.id,item=self:resolvedItemField("loot"),count=self.count:getText()})
     else self.status=tr("Reason_invalid_selection") end
 end
 function U:onRemoveLoot()

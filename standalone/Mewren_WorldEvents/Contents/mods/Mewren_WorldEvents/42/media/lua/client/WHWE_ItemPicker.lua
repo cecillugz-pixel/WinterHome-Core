@@ -19,6 +19,22 @@ local function newButton(self, x, y, w, h, key, callback)
 end
 local function lower(v) return string.lower(tostring(v or "")) end
 
+-- Display-only naming: use the active game's localized item name. The full
+-- script type stays in rec.id for server commands and survives language changes.
+local function localizedName(fullType, script)
+    if getItemNameFromFullType then
+        local ok, name=pcall(getItemNameFromFullType,fullType)
+        if ok and name and tostring(name)~="" and tostring(name)~=fullType then
+            return tostring(name)
+        end
+    end
+    if script and script.getDisplayName then
+        local ok, name=pcall(function() return script:getDisplayName() end)
+        if ok and name and tostring(name)~="" then return tostring(name) end
+    end
+    return fullType
+end
+
 function P:createChildren()
     ISCollapsableWindow.createChildren(self)
     self.search=ISTextEntryBox:new("",24,95,self.width-365,36)
@@ -60,11 +76,12 @@ function P:loadItems()
         local ok,rec=pcall(function()
             if script:getObsolete() or script:isHidden() then return nil end
             local full=tostring(script:getFullName())
-            local name=tostring(script:getDisplayName() or full)
+            local name=localizedName(full,script)
+            local sourceName=tostring(script:getDisplayName() or "")
             local module=tostring(script:getModuleName() or "")
             if not full:find(".",1,true) then return nil end
             return {id=full,name=name,module=module,
-                search=lower(name.." "..full),label=name.."    ["..full.."]"}
+                search=lower(name.." "..sourceName.." "..full),label=name}
         end)
         if ok and rec then
             self.records[#self.records+1]=rec
