@@ -1,0 +1,567 @@
+-- Lightweight server-authoritative world-event coordinator.
+-- Boss entities belong to an external zombie/infection mod; only an adapter lives here.
+if isClient and isClient() then return end
+local C = require "WHWE_Config"
+local Airdrop = require "WHWE_Airdrop"
+WHWE_Server = WHWE_Server or {}
+local S = WHWE_Server
+if S.loaded then return S end
+S.loaded = true
+local state, bossSpawner, bossCleanup
+local retryLog = {}
+local KINDS = {"airdrop", "boss"}
+local function log(msg) print("[MewrenWorldEvents] " .. tostring(msg)) end
+local function nowMs() return getTimestampMs() end
+local function integer(value)
+    local n = tonumber(value)
+    if n and n == n and n ~= math.huge and n ~= -math.huge then return math.floor(n) end
+end
+local function copyRows(rows, fields)
+    local result = {}
+    for _, row in ipairs(rows or {}) do
+        local rec = {}
+        for _, field in ipairs(fields) do rec[field] = row[field] end
+        result[#result + 1] = rec
+    end
+    return result
+end
+local function copyPoints(rows) return copyRows(rows, {"x", "y", "z", "name"}) end
+local function copyLoot(rows) return copyRows(rows, {"item", "count"}) end
+local function copyPresets(presets)
+    local result = {}
+    for _, preset in ipairs(presets or {}) do
+        result[#result+1] = {id=preset.id, name=preset.name, loot=copyLoot(preset.loot)}
+    end
+    return result
+end
+local function presetById(id)
+    for _,preset in ipairs(state.settings.airdrop.presets) do
+        if preset.id == id then return preset end
+    end
+    return nil
+end
+local function pickPreset(id)
+    if id ~= nil then return presetById(id) end
+    local pool=state.settings.airdrop.presets
+    if #pool==0 then return nil end
+    local index=ZombRand and (ZombRand(#pool)+1) or math.random(#pool)
+    return pool[index]
+end
+local function minuteMs(n) return math.max(1, integer(n) or 1) * 60000 end
+local function specs(kind) return kind == "airdrop" and state.settings.airdrop or (kind == "boss" and C.boss or nil) end
+local function serialize(e)
+    if not e then return nil end
+    return {id=e.id, kind=e.kind, name=e.name, x=e.x, y=e.y, z=e.z,
+        phase=e.phase, spawnError=e.spawnError, starts=e.starts, expires=e.expires,
+        presetId=e.presetId, presetName=e.presetName}
+end
+local function deliver(player, command, args)
+    if isServer and isServer() then
+        if player and sendServerCommand then sendServerCommand(player, C.module, command, args) end
+    elseif WHWE_Client and WHWE_Client.onServerCommand then
+        WHWE_Client.onServerCommand(C.module, command, args)
+    end
+end
+local function broadcast(command, args)
+    if isServer and isServer() then
+        local players = getOnlinePlayers and getOnlinePlayers() or nil
+        if players then for i = 0, players:size() - 1 do
+            local p = players:get(i)
+            if p then deliver(p, command, args) end
+        end end
+    else deliver(nil, command, args) end
+end
+-- The event system owns event state, while Megaphone owns ALL public notices.
+-- Deliberately no direct MMORPGChat dependency or second announcement packet.
+local missingMegaphoneLogged=false
+local function publicNotice(event, action, reason)
+    local speaker=MewrenMegaphoneServer
+    if not speaker then
+        local ok=pcall(require,"MewrenMegaphone_Server")
+        if ok then speaker=MewrenMegaphoneServer end
+    end
+    if not speaker or type(speaker.BroadcastLocalizedSystem)~="function" then
+        if not missingMegaphoneLogged then
+            missingMegaphoneLogged=true
+            log("megaphone integration unavailable; public announcements disabled")
+        end
+        return false
+    end
+    local prefix=event.kind=="airdrop" and "IGUI_WHWE_BroadcastAirdrop" or "IGUI_WHWE_BroadcastBoss"
+    local suffix
+    if action=="start" then suffix="Started"
+    elseif reason=="claimed" or reason=="defeated" then suffix="Claimed"
+    elseif reason=="expired" then suffix="Expired"
+    else suffix="Stopped" end
+    local params = {}
+    if event.kind ~= "airdrop" then
+        -- Only Boss events retain the prior area/coordinate parameters.
+        -- Airdrop notices deliberately contain no internal map coordinates.
+        local x,y,z=tonumber(event.x) or 0,tonumber(event.y) or 0,tonumber(event.z) or 0
+        local place=type(event.name)=="string" and event.name or ""
+        if place=="" or place=="Admin" or place=="Site" or place==event.kind then
+            place={key="IGUI_WHWE_BroadcastUnspecifiedArea",params={}}
+        end
+        params={place,string.format("%d, %d, %d",x,y,z)}
+    end
+    local ok,result=pcall(speaker.BroadcastLocalizedSystem,prefix..suffix,params,false)
+    if not ok or result~=true then
+        log("megaphone notice failed: "..tostring(ok and result or result))
+        return false
+    end
+    return true
+end
+local function prepare()
+    if state then return state end
+    if not ModData or not ModData.getOrCreate then return nil end
+    state = ModData.getOrCreate(C.saveKey)
+    state.active = type(state.active) == "table" and state.active or {}
+    state.nextAt = type(state.nextAt) == "table" and state.nextAt or {}
+    state.settings = type(state.settings) == "table" and state.settings or {}
+    if type(state.settings.airdrop) ~= "table" then
+        state.settings.airdrop = {enabled=C.airdrop.enabled == true,
+            intervalMinutes=C.airdrop.intervalMinutes, lifetimeMinutes=C.airdrop.lifetimeMinutes,
+            bagItem=C.airdrop.bagItem,
+            presets=copyPresets(C.airdrop.presets)}
+    end
+    local a = state.settings.airdrop
+    -- One-time migration from v0.2.4's single fixed loot list.
+    if type(a.presets) ~= "table" then
+        local legacy = type(a.loot)=="table" and a.loot or
+            (C.airdrop.presets[1] and C.airdrop.presets[1].loot or {})
+        a.presets={{id="preset_1",name="Default",loot=copyLoot(legacy)}}
+    end
+    for _,preset in ipairs(a.presets) do
+        if type(preset.loot) ~= "table" then preset.loot={} end
+    end
+    a.presetSeq=integer(a.presetSeq) or 1
+    if type(a.bagItem) ~= "string" then a.bagItem=C.airdrop.bagItem end
+    a.enabled = a.enabled == true
+    a.intervalMinutes = math.max(1, integer(a.intervalMinutes) or 120)
+    a.lifetimeMinutes = math.max(1, integer(a.lifetimeMinutes) or 30)
+    state.points = type(state.points) == "table" and state.points or copyPoints(C.points)
+    state.seq = integer(state.seq) or 0
+    state.revision = integer(state.revision) or 0
+    for _, kind in ipairs(KINDS) do
+        if not integer(state.nextAt[kind]) then
+            state.nextAt[kind] = nowMs() + minuteMs(specs(kind).intervalMinutes)
+        end
+    end
+    return state
+end
+local function sendState(player)
+    local rows = {}
+    for _, kind in ipairs(KINDS) do
+        if state.active[kind] then rows[#rows + 1] = serialize(state.active[kind]) end
+    end
+    deliver(player, "State", {active=rows})
+end
+local function adminPayload()
+    return {enabled=state.settings.airdrop.enabled,
+        intervalMinutes=state.settings.airdrop.intervalMinutes,
+        lifetimeMinutes=state.settings.airdrop.lifetimeMinutes,
+        points=copyPoints(state.points), presets=copyPresets(state.settings.airdrop.presets),
+        bagItem=state.settings.airdrop.bagItem,
+        nextAt=state.nextAt.airdrop, serverNow=nowMs(),
+        airdrop=serialize(state.active.airdrop), boss=serialize(state.active.boss),
+        revision=state.revision, bossAdapterReady=bossSpawner ~= nil, eventKinds=copyRows({{kind="airdrop",ready=true},{kind="boss",ready=bossSpawner~=nil}}, {"kind","ready"})}
+end
+local function sendAdminState(player)
+    deliver(player, "AdminState", adminPayload())
+end
+local function pointKey(p)
+    return tostring(p.x) .. ":" .. tostring(p.y) .. ":" .. tostring(p.z)
+end
+local function pickPoint()
+    local pool=state.points
+    if #pool==0 then return nil end
+    local index=ZombRand and (ZombRand(#pool)+1) or math.random(#pool)
+    return pool[index]
+end
+-- For an admin test at the player's feet, prefer the player's actual loaded
+-- square; the generic cell lookup remains authoritative for distant events.
+local function squareAt(e, preferredSquare)
+    if preferredSquare and preferredSquare.getX and preferredSquare.getY and preferredSquare.getZ
+        and preferredSquare:getX() == e.x and preferredSquare:getY() == e.y
+        and preferredSquare:getZ() == e.z then
+        return preferredSquare
+    end
+    local cell = getCell and getCell() or nil
+    return cell and cell:getGridSquare(e.x, e.y, e.z) or nil
+end
+-- Returns true if a real entity was placed, nil if the square is unloaded,
+-- false with a precise failure reason otherwise. A position arrow is not proof
+-- that an item was successfully materialized.
+local function materialize(e, preferredSquare, suppressUpdate)
+    if not e or e.phase ~= "pending" then return false, "not_pending" end
+    local square = squareAt(e, preferredSquare)
+    if not square then return nil, "square_unloaded" end
+    if e.kind == "boss" and not bossSpawner then return false, "no_boss_adapter" end
+    local ok, result, reason
+    if e.kind == "airdrop" then
+        ok, result, reason = pcall(Airdrop.spawn, e, square)
+    else
+        ok, result, reason = pcall(bossSpawner, serialize(e), square)
+    end
+    if not ok or not result then
+        local detail = tostring(ok and (reason or "unknown") or result)
+        e.spawnError = detail:sub(1, 240)
+        local now = nowMs()
+        if not retryLog[e.id] or now - retryLog[e.id] >= 60000 then
+            retryLog[e.id] = now
+            log("spawn failed " .. e.kind .. " " .. e.id .. " at " .. e.x .. "," .. e.y .. "," .. e.z .. ": " .. detail)
+        end
+        return false, ok and (reason or "unknown") or "spawn_exception"
+    end
+    e.spawnError = nil
+    if e.kind == "airdrop" then
+        -- Snapshot the initial contents when this particular reward is placed.
+        -- nil only for a pre-upgrade world bag: legacy verification below.
+        if type(reason)=="string" then e.lootSignature=reason end
+        e.x, e.y, e.z = square:getX(), square:getY(), square:getZ()
+    elseif type(reason) == "string" then e.externalId = reason end
+    e.phase = "spawned"
+    if not suppressUpdate then broadcast("Updated", {event=serialize(e)}) end
+    log("spawned " .. e.kind .. " " .. e.id)
+    return true, "spawned"
+end
+-- The backpack itself is the reward. Once its world object is removed
+-- (usually because a player picked it up), end the public marker session.
+-- We never delete, confiscate or modify the item in the player's inventory.
+function S.onObjectAboutToBeRemoved(object)
+    if not state or not object or not object.getItem then return end
+    local e = state.active.airdrop
+    if not e or e.phase ~= "spawned" then return end
+    local item = object:getItem()
+    if not item or not item.getModData then return end
+    local data = item:getModData()
+    if data and data.WHWE_airdropEventId == e.id then
+        S.endEvent("airdrop", "claimed")
+    end
+end
+-- Check whether loot has been added/removed or the entire bag picked up.
+-- Only one active event tile, on the existing low-frequency scheduler; never
+-- scan other containers. An unloaded tile is NOT evidence of a claim.
+function S.checkAirdropClaimed()
+    if not state then return false end
+    local e = state.active.airdrop
+    if not e or e.phase ~= "spawned" then return false end
+    local square = squareAt(e)
+    if not square or not square.getWorldObjects then return false end
+    local object=Airdrop.find(square,e.id)
+    if not object then return S.endEvent("airdrop", "claimed") end
+    local bag=object:getItem()
+    local ok,signature=pcall(Airdrop.contentsSignature,bag)
+    if not ok or signature==nil then return false end
+    if type(e.lootSignature)~="string" then
+        -- A running session from an older version has no recorded snapshot.
+        -- Verify the original fixed loot quantities before adopting the
+        -- currently observed item identities as the baseline.
+        local valid,untouched=pcall(Airdrop.matchesLoot,bag,e.loot)
+        if valid and untouched==false then
+            return S.endEvent("airdrop", "claimed")
+        end
+        if valid and untouched==true then
+            e.lootSignature=signature
+        end
+        return false
+    end
+    if signature~=e.lootSignature then
+        return S.endEvent("airdrop", "claimed")
+    end
+    return false
+end
+function S.endEvent(kind, reason)
+    if not prepare() then return false, "storage_unavailable" end
+    local e = state.active[kind]
+    if not e then return false, "no_active" end
+    -- Airdrop bags are permanent player-owned rewards once placed.
+    -- Ending a session ONLY removes the marker/event state; it never reclaims loot.
+    if kind == "boss" and bossCleanup then
+        local ok, err = pcall(bossCleanup, serialize(e), e.externalId)
+        if not ok then log("boss cleanup error: " .. tostring(err)) end
+    end
+    state.active[kind] = nil
+    -- If an event ran longer than its interval, do not immediately chain another one.
+    local spec = specs(kind)
+    if spec and (integer(state.nextAt[kind]) or 0) <= nowMs() then
+        state.nextAt[kind] = nowMs() + minuteMs(spec.intervalMinutes)
+    end
+    broadcast("Ended", {event=serialize(e),reason=reason or "ended"})
+    publicNotice(e,"end",reason)
+    log("ended " .. e.id .. " " .. tostring(reason))
+    return true, "ended"
+end
+function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare)
+    if not prepare() or not C.enabled then return false, "disabled" end
+    local spec = specs(kind)
+    if not spec then return false, "unknown_kind" end
+    if state.active[kind] then return false, "already_active" end
+    if kind == "boss" and not bossSpawner then return false, "no_boss_adapter" end
+    -- Freeze this event's chosen loot at start; later admin edits affect only new events.
+    local chosenPreset = nil
+    if kind == "airdrop" then
+        chosenPreset=pickPreset(forcedPresetId)
+        if not chosenPreset then return false, forcedPresetId and "invalid_preset" or "no_presets_configured" end
+    end
+    local point = override or pickPoint()
+    if not point then return false, "no_points_configured" end
+    local x, y, z = integer(point.x), integer(point.y), integer(point.z or 0)
+    if not x or not y or not z then return false, "invalid_point" end
+    state.seq = state.seq + 1
+    local now = nowMs()
+    local e = {id=tostring(now) .. "_" .. tostring(state.seq), kind=kind,
+        x=x, y=y, z=z, name=type(point.name) == "string" and point.name or kind,
+        starts=now, expires=now+minuteMs(spec.lifetimeMinutes), phase="pending"}
+    if kind == "airdrop" then
+        e.presetId = chosenPreset.id
+        e.presetName = chosenPreset.name
+        e.loot = copyLoot(chosenPreset.loot)
+        e.bagItem = spec.bagItem or C.airdrop.bagItem or "Base.Bag_DuffelBag"
+    end
+    state.active[kind] = e
+    -- An admin test should not postpone the next automatic event.
+    -- If the scheduled time passes while a manual session is still active,
+    -- endEvent() skips the missed occurrence instead of running it twice.
+    -- Try before announcing: at an administrator's loaded square a failed
+    -- entity must NOT produce a successful-looking location arrow.
+    local placed, placeReason = materialize(e, preferredSquare, true)
+    if manual and preferredSquare and not placed then
+        state.active[kind] = nil
+        log("admin immediate event rejected " .. e.id .. ": " .. tostring(placeReason))
+        return false, placeReason or "spawn_exception"
+    end
+    if not manual then state.nextAt[kind] = now + minuteMs(spec.intervalMinutes) end
+    broadcast("Started", {event=serialize(e)})
+    publicNotice(e,"start")
+    log("started " .. kind .. " " .. e.id .. " at " .. x .. "," .. y .. "," .. z .. " (" .. e.phase .. ")")
+    return true, e.phase
+end
+function S.registerBossAdapter(spawn, cleanup)
+    if type(spawn) ~= "function" then return false end
+    bossSpawner = spawn
+    bossCleanup = type(cleanup) == "function" and cleanup or nil
+    return true
+end
+function S.bossDefeated(id)
+    if not prepare() then return false end
+    local e = state.active.boss
+    return e and e.id == id and S.endEvent("boss", "defeated") or false
+end
+local function validatePoint(args)
+    if type(args) ~= "table" then return nil end
+    local x,y,z=integer(args.x),integer(args.y),integer(args.z or 0)
+    if not x or not y or not z or math.abs(x)>100000 or math.abs(y)>100000 or z < -10 or z > 30 then return nil end
+    local name = type(args.name) == "string" and args.name:sub(1, 80) or ""
+    return {x=x, y=y, z=z, name=name ~= "" and name or "Site"}
+end
+local function validPresetName(name)
+    if type(name)~="string" then return nil end
+    name=name:match("^%s*(.-)%s*$")
+    if name=="" or #name>120 then return nil end
+    return name
+end
+local function validItem(item)
+    if type(item) ~= "string" or #item > 180 or not item:match("^[^%.%s]+%.[^%.%s]+$") then return false end
+    if getScriptManager then
+        local mgr = getScriptManager()
+        if mgr and mgr.FindItem then
+            local ok, script = pcall(mgr.FindItem, mgr, item)
+            return ok and script ~= nil
+        end
+    end
+    return true -- missing script manager in mock/local environment, native spawn still verifies
+end
+local function validBag(item)
+    if not validItem(item) then return false end
+    if not instanceItem then return false end
+    local ok,bag=pcall(instanceItem,item)
+    if not ok or not bag or not bag.getItemContainer then return false end
+    local valid,contents=pcall(bag.getItemContainer,bag)
+    return valid and contents~=nil
+end
+local function isAdmin(player, singlePlayerDirect)
+    if singlePlayerDirect and not (isClient and isClient()) and not (isServer and isServer()) then return true end
+    if not player or not player.getAccessLevel then return false end
+    local ok, level = pcall(player.getAccessLevel, player)
+    return ok and tostring(level or ""):lower() == "admin"
+end
+local function change(command, args, player)
+    args = type(args) == "table" and args or {}
+    if command == "SaveSettings" then
+        local interval=integer(args.intervalMinutes)
+        local lifetime=integer(args.lifetimeMinutes)
+        if not interval or not lifetime or interval < 1 or lifetime < 1 or interval > 525600 or lifetime > 525600 then
+            return false, "invalid_minutes"
+        end
+        local s=state.settings.airdrop
+        local bagItem=args.bagItem or s.bagItem
+        if not validBag(bagItem) then return false, "invalid_bag" end
+        local wasEnabled=s.enabled
+        local changedInterval=s.intervalMinutes ~= interval
+        s.enabled=args.enabled == true
+        s.intervalMinutes=interval; s.lifetimeMinutes=lifetime; s.bagItem=bagItem
+        if changedInterval or (s.enabled and not wasEnabled) then state.nextAt.airdrop=nowMs()+minuteMs(interval) end
+        return true, "saved"
+    elseif command == "AddPoint" then
+        local p=validatePoint(args)
+        if not p then return false, "invalid_point" end
+        for _, existing in ipairs(state.points) do
+            if pointKey(existing) == pointKey(p) then return false, "duplicate_point" end
+        end
+        state.points[#state.points+1]=p
+        return true, "point_added"
+    elseif command == "RemovePoint" then
+        local i=integer(args.index)
+        if not i or i < 1 or i > #state.points then return false, "invalid_selection" end
+        table.remove(state.points,i)
+        return true, "point_removed"
+    elseif command == "CreatePreset" then
+        local name=validPresetName(args.name)
+        if not name then return false,"invalid_preset_name" end
+        local id
+        repeat
+            state.settings.airdrop.presetSeq=state.settings.airdrop.presetSeq+1
+            id="preset_"..tostring(state.settings.airdrop.presetSeq)
+        until not presetById(id)
+        state.settings.airdrop.presets[#state.settings.airdrop.presets+1]={id=id,name=name,loot={}}
+        return true,id
+    elseif command == "RenamePreset" then
+        local preset=presetById(args.presetId)
+        local name=validPresetName(args.name)
+        if not preset then return false,"invalid_preset" end
+        if not name then return false,"invalid_preset_name" end
+        preset.name=name
+        return true,"preset_renamed"
+    elseif command == "RemovePreset" then
+        local pool=state.settings.airdrop.presets
+        for i,preset in ipairs(pool) do
+            if preset.id==args.presetId then
+                table.remove(pool,i)
+                return true,"preset_removed"
+            end
+        end
+        return false,"invalid_preset"
+    elseif command == "AddLoot" then
+        local preset=presetById(args.presetId)
+        if not preset then return false,"invalid_preset" end
+        local fullType=args.item
+        local count=integer(args.count)
+        if not validItem(fullType) or not count or count < 1 or count > 1000 then
+            return false, "invalid_item"
+        end
+        for _, row in ipairs(preset.loot) do
+            if row.item == fullType then row.count = count; return true, "loot_saved" end
+        end
+        preset.loot[#preset.loot+1]={item=fullType,count=count}
+        return true, "loot_saved"
+    elseif command == "RemoveLoot" then
+        local preset=presetById(args.presetId)
+        if not preset then return false,"invalid_preset" end
+        local i=integer(args.index)
+        if not i or i < 1 or i > #preset.loot then return false, "invalid_selection" end
+        table.remove(preset.loot,i)
+        return true, "loot_removed"
+    elseif command == "ForceEvent" then
+        -- One administrator entry point for every known event kind. The Boss
+        -- remains an external adapter and never instantiates a placeholder zombie.
+        local kind, mode = args.kind, args.mode
+        local forcedPresetId = kind=="airdrop" and args.presetId or nil
+        if kind ~= "airdrop" and kind ~= "boss" then return false, "unknown_kind" end
+        if mode == "here" then
+            if not player or not player.getX then return false, "player_unavailable" end
+            local square = player.getCurrentSquare and player:getCurrentSquare() or nil
+            if square and square.getX and square.getY and square.getZ then
+                return S.startEvent(kind, {x=square:getX(),y=square:getY(),z=square:getZ(),name="Admin"},forcedPresetId,true,square)
+            end
+            -- This is a manual LOCAL test. Do not silently mark a pending
+            -- event successful if the actual player tile cannot be read.
+            return false, "square_unloaded"
+        elseif mode == "random" then
+            return S.startEvent(kind,nil,forcedPresetId,true)
+        elseif mode == "selected" then
+            local index=integer(args.index)
+            if not index or index < 1 or index > #state.points then return false, "invalid_selection" end
+            return S.startEvent(kind,state.points[index],forcedPresetId,true)
+        end
+        return false, "invalid_mode"
+    elseif command == "StopEvent" then
+        if args.kind ~= "airdrop" and args.kind ~= "boss" then return false, "unknown_kind" end
+        return S.endEvent(args.kind, "admin")
+    -- Transitional compatibility for v0.2 test scripts/old UI instances.
+    elseif command == "ForceHere" then
+        return change("ForceEvent", {kind="airdrop",mode="here"},player)
+    elseif command == "ForceRandom" then
+        return change("ForceEvent", {kind="airdrop",mode="random"},player)
+    elseif command == "ForceSelected" then
+        return change("ForceEvent", {kind="airdrop",mode="selected",index=args.index},player)
+    elseif command == "StopAirdrop" then
+        return change("StopEvent", {kind="airdrop"},player)
+    elseif command == "ForceBoss" then
+        return change("ForceEvent", {kind="boss",mode="random"},player)
+    end
+    return false, "unknown_command"
+end
+function S.adminAction(player, command, args, localDirect)
+    if not prepare() then return false, "storage_unavailable" end
+    if command == "Request" then sendState(player); return true end
+    if not isAdmin(player, localDirect) then return false, "permission_denied" end
+    if command == "AdminRequest" then sendAdminState(player); return true end
+    local ok, result = change(command, args, player)
+    if ok then
+        state.revision = state.revision + 1
+        sendAdminState(player)
+        -- New persistent coordinates/loot become authoritative for the next event.
+    end
+    local feedbackReason = ok and "ok" or result
+    if ok and command == "ForceEvent" then feedbackReason = result end
+    deliver(player, "Feedback", {ok=ok, reason=feedbackReason, command=command})
+    return ok, result
+end
+local function onClientCommand(module, command, player, args)
+    if module ~= C.module then return end
+    S.adminAction(player, command, args, false)
+end
+function S.tick()
+    if not prepare() or not C.enabled then return end
+    local now = nowMs()
+    for _, kind in ipairs(KINDS) do
+        local active=state.active[kind]
+        if active then
+            if kind == "airdrop" and active.phase == "spawned" and S.checkAirdropClaimed() then
+                -- Claim already broadcast an Ended packet to everyone.
+            elseif now >= (integer(active.expires) or now) then S.endEvent(kind, "expired")
+            else materialize(active) end
+        else
+            local spec=specs(kind)
+            if spec.enabled and now >= (integer(state.nextAt[kind]) or now) then
+                local ok, reason=S.startEvent(kind)
+                if not ok then
+                    state.nextAt[kind]=now+minuteMs(spec.intervalMinutes)
+                    log("scheduled event skipped " .. kind .. ": " .. tostring(reason))
+                end
+            end
+        end
+    end
+end
+-- Event-only chunk callback. Never scans or deletes previous event rewards.
+function S.onChunkLoaded(chunk)
+    if not state or not chunk then return end
+    local active=state.active.airdrop
+    if not active or active.phase ~= "pending" then return end
+    local wx,wy=tonumber(chunk.wx),tonumber(chunk.wy)
+    if not wx or not wy then return end
+    if math.floor(active.x/10) ~= wx or math.floor(active.y/10) ~= wy then return end
+    if nowMs() >= (integer(active.expires) or 0) then
+        S.endEvent("airdrop", "expired")
+    else
+        materialize(active)
+    end
+end
+if Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(prepare) end
+if Events.OnServerStarted then Events.OnServerStarted.Add(function() prepare();S.tick() end) end
+if Events.EveryOneMinute then Events.EveryOneMinute.Add(S.tick) end
+if Events.LoadChunk then Events.LoadChunk.Add(S.onChunkLoaded) end
+if Events.OnObjectAboutToBeRemoved then Events.OnObjectAboutToBeRemoved.Add(S.onObjectAboutToBeRemoved) end
+if Events.OnClientCommand then Events.OnClientCommand.Add(onClientCommand) end
+return S

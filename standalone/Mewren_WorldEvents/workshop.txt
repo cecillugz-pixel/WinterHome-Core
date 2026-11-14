@@ -1,0 +1,13 @@
+version=1
+id=3838722894
+title=冬日之家·公共事件系统 [B42]
+description=冬日之家公共事件系统 v0.2.14（测试版）。
+description=支持固定地点随机空投、现实时间周期、地图标记、全服事件状态及管理员管理面板。
+description=可在游戏内配置多套固定物资方案，每次空投随机抽取一套；支持管理员手动触发。
+description=空投使用原版可拿走的放置式背包；背包内物品被取走或放入、或整个背包被拿走后，全服地图标记与方向箭头自动消失。
+description=Boss生成接口已预留，伤害排行未开发；目标Build 42.22.x，联机仍需实测。
+tags=Build 42;Multiplayer
+visibility=private
+
+description=全服活动消息现由小喇叭公告模块发送，横幅与系统公屏共用一条广播；需要同时安装 Mewren_Megaphone v1.4.4。
+description=v0.2.12：空投全服公告改为简短文本，只提示地图标记，不再展示数字坐标。

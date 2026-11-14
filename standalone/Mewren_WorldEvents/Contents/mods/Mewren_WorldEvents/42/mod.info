@@ -1,0 +1,8 @@
+name=Winter Home - World Events Preview
+id=Mewren_WorldEvents
+modversion=0.2.14
+versionMin=42.21
+translation=1
+
+description=Public world events: configurable scheduled airdrops, vanilla placed pickable backpacks, admin panel and map markers. Boss adapter reserved.
+poster=poster.png

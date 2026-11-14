@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""Lua compile + server native-API mock integration. Not a running-game test."""
+import ctypes as C
+import ctypes.util
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+MOD=ROOT/'Contents/mods/Mewren_WorldEvents/42'
+paths=sorted((MOD/'media/lua').rglob('*.lua'))
+so=ctypes.util.find_library('lua5.4') or ctypes.util.find_library('lua5.3')
+if not so: raise SystemExit('Lua 5.3+ shared library needed')
+lib=C.CDLL(so)
+lib.luaL_newstate.restype=C.c_void_p
+lib.luaL_openlibs.argtypes=[C.c_void_p]
+lib.luaL_loadfilex.argtypes=[C.c_void_p,C.c_char_p,C.c_char_p]
+lib.luaL_loadstring.argtypes=[C.c_void_p,C.c_char_p]
+lib.lua_pcallk.argtypes=[C.c_void_p,C.c_int,C.c_int,C.c_int,C.c_longlong,C.c_void_p]
+lib.lua_tolstring.argtypes=[C.c_void_p,C.c_int,C.c_void_p];lib.lua_tolstring.restype=C.c_char_p
+lib.lua_settop.argtypes=[C.c_void_p,C.c_int]
+lib.lua_close.argtypes=[C.c_void_p]
+state=lib.luaL_newstate();lib.luaL_openlibs(state)
+def run(src):
+    rc=lib.luaL_loadstring(state,src.encode())
+    if rc==0: rc=lib.lua_pcallk(state,0,0,0,0,None)
+    if rc:
+        msg=lib.lua_tolstring(state,-1,None)
+        raise AssertionError((msg or b'unknown Lua error').decode('utf-8','replace'))
+    lib.lua_settop(state,0)
+try:
+    for path in paths:
+        if lib.luaL_loadfilex(state,str(path).encode(),None):
+            raise AssertionError('Lua syntax invalid '+str(path)+': '+lib.lua_tolstring(state,-1,None).decode())
+        lib.lua_settop(state,0)
+    print('PASS: Lua 5.3/5.4 syntax',len(paths),'files')
+    run(r'''
+
+package.path = '__SHARED__/?.lua;__SERVER__/?.lua;__CLIENT__/?.lua;' .. package.path
+now=6000000000
+getTimestampMs=function() return now end
+isServer=function() return true end
+isClient=function() return false end
+local function event()
+  local handlers={}
+  return {Add=function(fn) handlers[#handlers+1]=fn end,Fire=function(...) for _,h in ipairs(handlers) do h(...) end end}
+end
+Events={OnInitGlobalModData=event(),OnServerStarted=event(),EveryOneMinute=event(),LoadChunk=event(),OnObjectAboutToBeRemoved=event(),OnClientCommand=event()}
+ModData={store={}}
+ModData.getOrCreate=function(key) ModData.store[key]=ModData.store[key] or {};return ModData.store[key] end
+packets={}
+local players={{name='admin'},{name='member'}}
+getOnlinePlayers=function() return {size=function() return #players end,get=function(_,n)return players[n+1] end} end
+sendServerCommand=function(p,m,c,a) packets[#packets+1]={who=p,module=m,command=c,args=a} end
+ZombRand=function(max) return 0 end
+local squares={}
+local function arr(items) return {size=function()return #items end,get=function(_,n)return items[n+1]end} end
+local cell={}
+function cell:getGridSquare(x,y,z) return squares[x..','..y..','..z] end
+getCell=function()return cell end
+function addSquare(x,y,z)
+  local sq={x=x,y=y,z=z,world={}}
+  function sq:getX()return self.x end
+  function sq:getY()return self.y end
+  function sq:getZ()return self.z end
+  function sq:getWorldObjects()return arr(self.world)end
+  function sq:AddWorldInventoryItem(item,xoff,yoff,zoff,forced)
+    assert(item.getItemContainer and item:getItemContainer(),'must use a real backpack')
+    assert(xoff==0.5 and yoff==0.5 and zoff==0 and forced==false)
+    local obj={item=item}
+    function obj:getItem()return self.item end
+    function obj:setIgnoreRemoveSandbox(v) self.ignoreSandbox=v end
+    function obj:setExtendedPlacement(v)self.extendedPlacement=v end
+    function obj:transmitCompleteItemToClients()self.synced=true end
+    self.world[#self.world+1]=obj
+    function item:getWorldItem()return obj end
+    return item
+  end
+  squares[x..','..y..','..z]=sq
+  return sq
+end
+InventoryItemFactory=nil -- Regression: this Java class is absent from the B42 Lua globals.
+nextItemId=1000
+instanceItem=function(id)
+  if id~='Base.Bag_DuffelBag' and id~='LB.Bag_LegendaryBackpack_Black' then return nil end
+  local c={items={}}
+  function c:getItems()return arr(self.items)end
+  function c:AddItem(full)
+    if not string.match(full,'^Base%.') then return nil end
+    nextItemId=nextItemId+1
+    local child={kind=full,uid=nextItemId}
+    function child:getFullType()return self.kind end
+    function child:getID()return self.uid end
+    self.items[#self.items+1]=child
+    return child
+  end
+  local item={id=id,data={}}
+  function item:getItemContainer() return c end
+  function item:getModData() return self.data end
+  item.inventory=c
+  return item
+end
+getScriptManager=function()return {FindItem=function(_,t) if string.match(t,'^Base%.') or string.match(t,'^LB%.')then return {} end end} end
+local C=require 'WHWE_Config'
+-- Simulate a saved v0.2.4 configuration; legacy fixed loot migrates to one preset.
+ModData.store[C.saveKey]={settings={airdrop={enabled=false,intervalMinutes=120,lifetimeMinutes=30,
+    bagItem='Base.Bag_DuffelBag',loot={{item='Base.Bandage',count=6}}}}}
+local Server=require 'WHWE_Server'
+Server.tick()
+local store=ModData.store[C.saveKey]
+assert(store and #store.settings.airdrop.presets==1)
+local firstId=store.settings.airdrop.presets[1].id
+assert(store.settings.airdrop.presets[1].loot[1].count==6,'migration lost old loot')
+local admin={getAccessLevel=function()return 'admin'end,getX=function()return 200.5 end,getY=function()return 300.5 end,getZ=function()return 0 end,getCurrentSquare=function()return cell:getGridSquare(200,300,0) end}
+local user={getAccessLevel=function()return 'none'end,getX=function()return 200 end,getY=function()return 300 end,getZ=function()return 0 end}
+assert(Server.adminAction(user,'CreatePreset',{name='CHEAT'},false)==false)
+for i=1,10 do assert(Server.adminAction(admin,'AddPoint',{x=200+i*10,y=300,z=0,name='Location'..i},false)==true) end
+assert(#store.points==10)
+assert(Server.adminAction(admin,'CreatePreset',{name='Medical'},false)==true)
+local medId=store.settings.airdrop.presets[2].id
+assert(Server.adminAction(admin,'CreatePreset',{name='Tools'},false)==true)
+local toolsId=store.settings.airdrop.presets[3].id
+assert(medId~=toolsId and medId~=firstId)
+assert(Server.adminAction(admin,'AddLoot',{presetId=medId,item='Base.Bandage',count=4},false)==true)
+assert(Server.adminAction(admin,'AddLoot',{presetId=medId,item='Base.Military_Helmet_Defender-Black',count=1},false)==true, 'modded hyphenated ItemID must work')
+assert(Server.adminAction(admin,'RemoveLoot',{presetId=medId,index=2},false)==true, 'cleanup test-only loot before full scenario')
+assert(Server.adminAction(admin,'SaveSettings',{enabled=false,intervalMinutes=120,lifetimeMinutes=30,bagItem='LB.Bag_LegendaryBackpack_Black'},false)==true, 'modded backpack must be accepted')
+assert(Server.adminAction(admin,'SaveSettings',{enabled=false,intervalMinutes=120,lifetimeMinutes=30,bagItem='Base.Bag_DuffelBag'},false)==true)
+assert(Server.adminAction(admin,'AddLoot',{presetId=medId,item='Base.Hammer',count=2},false)==true)
+assert(Server.adminAction(admin,'AddLoot',{presetId=toolsId,item='Base.Hammer',count=1},false)==true)
+assert(Server.adminAction(admin,'RenamePreset',{presetId=medId,name='Medical Supplies'},false)==true)
+assert(store.settings.airdrop.presets[2].name=='Medical Supplies')
+assert(Server.adminAction(admin,'AddLoot',{presetId='invalid',item='Base.Hammer',count=100},false)==false)
+assert(Server.adminAction(admin,'AddLoot',{presetId=toolsId,item='Base.Hammer',count=7},false)==true)
+assert(store.settings.airdrop.presets[2].loot[2].count==2)
+assert(store.settings.airdrop.presets[3].loot[1].count==7)
+assert(Server.adminAction(admin,'SaveSettings',{enabled=true,intervalMinutes=3,lifetimeMinutes=2,bagItem='Base.Bag_DuffelBag'},false)==true)
+assert(InventoryItemFactory==nil, 'regression test must run WITHOUT the unavailable Java class')
+assert(Server.adminAction(admin,'SaveSettings',{enabled=true,intervalMinutes=3,lifetimeMinutes=2,bagItem='Base.Hammer'},false)==false)
+-- A manual test must not postpone the configured automatic due time.
+local originalDue=store.nextAt.airdrop
+local earlySquare=addSquare(200,300,0)
+now=now+20000
+assert(Server.adminAction(admin,'ForceEvent',{kind='airdrop',mode='here',presetId=medId},false)==true)
+assert(store.nextAt.airdrop==originalDue,'manual test changed automatic schedule')
+assert(Server.endEvent('airdrop','admin')==true)
+assert(store.nextAt.airdrop==originalDue,'manual end changed future automatic schedule')
+-- A failed manual test at a loaded tile must not announce an event or leave an arrow.
+local startedCount = 0
+for _,pkt in ipairs(packets) do if pkt.command=='Started' then startedCount=startedCount+1 end end
+local originalFactory=instanceItem
+instanceItem=function(id) return nil end
+assert(Server.adminAction(admin,'ForceEvent',{kind='airdrop',mode='here',presetId=medId},false)==false)
+assert(store.active.airdrop==nil, 'failed spawn cannot stay active')
+local afterFail=0
+for _,pkt in ipairs(packets) do if pkt.command=='Started' then afterFail=afterFail+1 end end
+assert(afterFail==startedCount, 'failed spawn must not broadcast Started')
+instanceItem=nil
+local success, code=Server.adminAction(admin,'ForceEvent',{kind='airdrop',mode='here',presetId=medId},false)
+assert(success==false and code=='native_instance_item_unavailable', 'missing vanilla constructor must report its name')
+assert(store.active.airdrop==nil, 'failed vanilla constructor must not leave active event')
+instanceItem=originalFactory
+assert(#earlySquare.world==1,'manual reward should remain in world')
+now=now-20000
+-- Automatic event: uniformly chosen preset, same 10-point coordinate pool.
+ZombRand=function(max) return max-1 end
+now=now+180100
+Server.tick()
+local first=store.active.airdrop
+assert(first and first.phase=='pending' and first.x and first.y)
+assert(first.presetId==toolsId and first.presetName=='Tools','automatic preset selection incorrect')
+assert(#first.loot==1 and first.loot[1].count==7)
+-- Edits to the preset after launch must not retroactively alter the pending event.
+assert(Server.adminAction(admin,'AddLoot',{presetId=toolsId,item='Base.Hammer',count=12},false)==true)
+assert(first.loot[1].count==7,'active event loot must be snapshotted')
+local sq=addSquare(first.x,first.y,0)
+Server.tick()
+assert(store.active.airdrop.phase=='spawned')
+assert(#sq.world==1 and #sq.world[1].item.inventory.items==7)
+assert(sq.world[1].item.data.WHWE_airdropEventId==first.id)
+assert(sq.world[1].ignoreSandbox==true and sq.world[1].extendedPlacement==false and sq.world[1].synced)
+Server.tick();assert(#sq.world==1,'same event retry must not duplicate')
+WHWE_Server.loaded=nil;package.loaded['WHWE_Server']=nil;WHWE_Server=nil
+local Again=require 'WHWE_Server'
+Again.tick();assert(#sq.world==1,'restart must not duplicate an active bag')
+assert(Again.endEvent('airdrop','admin')==true and #sq.world==1)
+-- Manual event: explicitly choose Medical with fixed quantities, no random ranges.
+local here=addSquare(200,300,0)
+assert(Again.adminAction(admin,'ForceEvent',{kind='airdrop',mode='here',presetId=medId},false)==true)
+local manual=store.active.airdrop
+assert(manual.presetId==medId and #manual.loot==2 and #here.world==1)
+assert(#here.world[1].item.inventory.items==6)
+assert(Again.endEvent('airdrop')==true and #here.world==1)
+-- Random manual trigger uses the same uniform selection; forced preset must exist.
+assert(Again.adminAction(admin,'ForceEvent',{kind='airdrop',mode='here',presetId='missing'},false)==false)
+assert(Again.adminAction(admin,'ForceEvent',{kind='airdrop',mode='here'},false)==true)
+assert(store.active.airdrop.presetId==toolsId)
+assert(Again.endEvent('airdrop')==true)
+-- Same fixed coordinate can host another reward without removing the previous one.
+assert(Again.startEvent('airdrop',{x=sq.x,y=sq.y,z=sq.z},firstId)==true)
+assert(#sq.world==2 and sq.world[2].item~=sq.world[1].item)
+assert(#sq.world[2].item.inventory.items==6)
+assert(Again.endEvent('airdrop')==true and #sq.world==2)
+-- Picking up the active bag immediately ends THIS event and broadcasts to all.
+assert(Again.startEvent('airdrop',{x=sq.x,y=sq.y,z=sq.z},firstId)==true)
+local claimed=store.active.airdrop
+assert(claimed and claimed.phase=='spawned' and #sq.world==3)
+local countEnded=0
+for _,pkt in ipairs(packets) do if pkt.command=='Ended' then countEnded=countEnded+1 end end
+Events.OnObjectAboutToBeRemoved.Fire(sq.world[1]) -- old reward is NOT the active event
+assert(store.active.airdrop==claimed, 'old bag cannot claim a new event')
+local originalLookup=cell.getGridSquare
+cell.getGridSquare=function(self,x,y,z)
+  if x==sq.x and y==sq.y and z==sq.z then return nil end
+  return originalLookup(self,x,y,z)
+end
+assert(Again.checkAirdropClaimed()==false and store.active.airdrop==claimed,'unloaded spawned square is not evidence of pickup')
+cell.getGridSquare=originalLookup
+Events.OnObjectAboutToBeRemoved.Fire({getItem=function() return nil end})
+assert(store.active.airdrop==claimed, 'unrelated world object cannot claim')
+Events.OnObjectAboutToBeRemoved.Fire(sq.world[3])
+assert(store.active.airdrop==nil, 'picking active reward must end public event')
+assert(#sq.world==3, 'event ending must not delete or move the bag itself')
+local claimedEnd=0
+for _,pkt in ipairs(packets) do
+    if pkt.command=='Ended' and pkt.args.reason=='claimed' and pkt.args.event.id==claimed.id then claimedEnd=claimedEnd+1 end
+end
+assert(claimedEnd==#players,'claim must be broadcast to all connected players')
+Events.OnObjectAboutToBeRemoved.Fire(sq.world[3])
+local afterDuplicate=0
+for _,pkt in ipairs(packets) do if pkt.command=='Ended' then afterDuplicate=afterDuplicate+1 end end
+assert(afterDuplicate==countEnded+#players,'duplicate remove event must not end twice')
+sq.world={sq.world[1],sq.world[2]} -- game removes reward after about-to-remove hook
+-- Claim when the contents of the active bag change, without taking the bag.
+local function makeHereEvent(preset)
+  assert(Again.startEvent('airdrop',{x=sq.x,y=sq.y,z=sq.z},preset)==true)
+  local event=store.active.airdrop
+  assert(event.phase=='spawned' and type(event.lootSignature)=='string')
+  local worldBag=sq.world[#sq.world].item
+  assert(worldBag.data.WHWE_airdropOriginalContents==event.lootSignature)
+  return event,worldBag
+end
+local untouched,untouchedBag=makeHereEvent(firstId)
+assert(Again.checkAirdropClaimed()==false and store.active.airdrop==untouched,
+  'opening bag without item transfer does not claim it')
+table.remove(untouchedBag.inventory.items,1)
+assert(Again.checkAirdropClaimed()==true and store.active.airdrop==nil,
+  'taking only one item from bag must end marker')
+assert(untouchedBag:getWorldItem(), 'partial loot never deletes or reclaims bag')
+local added,addedBag=makeHereEvent(firstId)
+addedBag.inventory:AddItem('Base.Hammer')
+Again.tick()
+assert(store.active.airdrop==nil,'putting an item into the bag must end marker')
+local swapped,swappedBag=makeHereEvent(firstId)
+local removed=table.remove(swappedBag.inventory.items,1)
+swappedBag.inventory:AddItem(removed:getFullType())
+assert(#swappedBag.inventory.items==6,'same-count swap scenario')
+Again.tick()
+assert(store.active.airdrop==nil,'same-kind replacement with different item ID must count as touched')
+-- Loaded, unchanged bag stays active across ticks and a simulated restart.
+local saved,savedBag=makeHereEvent(firstId)
+Again.tick();assert(store.active.airdrop==saved)
+WHWE_Server.loaded=nil;package.loaded['WHWE_Server']=nil;WHWE_Server=nil
+Again=require 'WHWE_Server'
+Again.tick();assert(store.active.airdrop==saved,'restart cannot falsely claim untouched bag')
+-- Upgrade from v0.2.9: a bag with no snapshot gets baseline only when
+-- its contents still match the original event's fixed loot list.
+local legacy,legacyBag=saved,savedBag
+legacy.lootSignature=nil;legacyBag.data.WHWE_airdropOriginalContents=nil
+assert(Again.checkAirdropClaimed()==false and type(legacy.lootSignature)=='string')
+table.remove(legacyBag.inventory.items,1)
+assert(Again.checkAirdropClaimed()==true and store.active.airdrop==nil,
+  'legacy bag: next partial loot must finish marker')
+local legacyUsed,legacyUsedBag=makeHereEvent(firstId)
+legacyUsed.lootSignature=nil;legacyUsedBag.data.WHWE_airdropOriginalContents=nil
+table.remove(legacyUsedBag.inventory.items,1)
+assert(Again.checkAirdropClaimed()==true and store.active.airdrop==nil,
+  'legacy bag already looted at upgrade must finish marker')
+-- Never infer looting merely from temporarily unloaded square.
+local unloaded,unloadedBag=makeHereEvent(firstId)
+local oldGet=cell.getGridSquare
+cell.getGridSquare=function(self,x,y,z)
+  if x==sq.x and y==sq.y and z==sq.z then return nil end
+  return oldGet(self,x,y,z)
+end
+table.remove(unloadedBag.inventory.items,1)
+assert(Again.checkAirdropClaimed()==false and store.active.airdrop==unloaded)
+cell.getGridSquare=oldGet
+assert(Again.checkAirdropClaimed()==true and store.active.airdrop==nil)
+-- Old backpacks do not end a new session, even when old contents are changed.
+local current,currentBag=makeHereEvent(firstId)
+table.remove(untouchedBag.inventory.items,1)
+Again.tick();assert(store.active.airdrop==current)
+assert(Again.endEvent('airdrop','admin')==true)
+-- Deleting a plan affects future events only. New events use remaining presets.
+assert(Again.adminAction(admin,'RemovePreset',{presetId=toolsId},false)==true)
+assert(#store.settings.airdrop.presets==2)
+assert(Again.adminAction(admin,'ForceEvent',{kind='airdrop',mode='here',presetId=toolsId},false)==false)
+assert(Again.adminAction(admin,'RemoveLoot',{presetId=medId,index=2},false)==true)
+assert(#store.settings.airdrop.presets[2].loot==1)
+-- Never regenerate a collected bag in the same event.
+assert(Again.adminAction(admin,'ForceEvent',{kind='airdrop',mode='here',presetId=medId},false)==true)
+here.world={}
+Again.tick();assert(#here.world==0)
+assert(store.active.airdrop==nil, 'missing backpack must end the marker even without removal callback')
+assert(Again.endEvent('airdrop')==false)
+-- A temporarily unloaded square is not proof of a claim.
+assert(Again.startEvent('airdrop',{x=7777,y=7777,z=0},firstId)==true)
+assert(store.active.airdrop.phase=='pending')
+local never=store.active.airdrop
+assert(Again.checkAirdropClaimed()==false and store.active.airdrop==never)
+assert(Again.endEvent('airdrop')==true)
+-- Unloaded/expired chunk: no reward; chunk-loaded callback creates exactly one.
+assert(Again.startEvent('airdrop',{x=4444,y=5555,z=0,name='Remote'},firstId)==true)
+assert(store.active.airdrop.phase=='pending')
+now=now+500000;Again.tick();assert(store.active.airdrop==nil)
+local far=addSquare(4444,5555,0);Again.tick();assert(#far.world==0)
+assert(Again.startEvent('airdrop',{x=9100,y=9100,z=0},medId)==true)
+local loaded=addSquare(9100,9100,0)
+Events.LoadChunk.Fire({wx=910,wy=910})
+assert(store.active.airdrop.phase=='spawned' and #loaded.world==1)
+assert(Again.endEvent('airdrop')==true and #loaded.world==1)
+-- Boss remains an external adapter, unaffected by loot-preset changes.
+assert(Again.adminAction(admin,'ForceEvent',{kind='boss',mode='here'},false)==false)
+local bossCount=0
+Again.registerBossAdapter(function(e,square)bossCount=bossCount+1;return true,'external-1' end)
+assert(Again.adminAction(admin,'ForceEvent',{kind='boss',mode='here'},false)==true and bossCount==1)
+local bossId=store.active.boss.id
+assert(Again.bossDefeated(bossId)==true)
+print('PASS: any bag-content transfer or pickup ends only matching marker, item-ID swap, no-touch, legacy upgrade, unloaded tile, restart, all previous scenarios')
+'''.replace('__SHARED__',str(MOD/'media/lua/shared')).replace('__SERVER__',str(MOD/'media/lua/server')).replace('__CLIENT__',str(MOD/'media/lua/client')))
+finally:
+    lib.lua_close(state)
