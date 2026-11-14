@@ -153,14 +153,16 @@ class RetirementTests(unittest.TestCase):
 
     def test_historical_outputs_retained_in_integrated_release(self):
         old = json.loads((ROOT / "docs/release-0.9.12-manifest.json").read_text(encoding="utf-8"))
-        current = json.loads((ROOT / "docs/release-0.9.13-current-manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual((old["version"],current["version"]),("0.9.12","0.9.13"))
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        current = json.loads((ROOT / f"docs/release-{version}-current-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(old["version"],"0.9.12")
+        self.assertEqual(current["version"],version)
         before = {x["path"]: (x["bytes"],x["sha256"]) for x in old["files"]}
         after = {x["path"]: (x["bytes"],x["sha256"]) for x in current["files"]}
         self.assertEqual(len(before),1448)
         self.assertTrue(set(before).issubset(after))
         mapping = json.loads((ROOT / "config/build/path-map.json").read_text(encoding="utf-8"))
-        self.assertEqual(mapping["version"],"0.9.13")
+        self.assertEqual(mapping["version"],version)
         self.assertEqual({PREFIX+x["output"] for x in mapping["entries"]},set(after))
 
 
