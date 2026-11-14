@@ -491,10 +491,18 @@ function View:stopDrag()
     for _,pane in ipairs({self.list,self.document}) do if pane then pane:onMouseUpOutside() end end
 end
 function C.attach(window)
+    -- The catalog and single-event detail are two independent screens. Only
+    -- the detail owns claim/exchange controls; catalog entries are read-only.
+    local Catalog=require "MewrenActivity/Events/MACE_CatalogPage"
+    local catalogView=Catalog:new(window)
+    catalogView:initialise();catalogView:instantiate();catalogView:createChildren()
+    catalogView:setWantMouseEvents(true)
+    window:addChild(catalogView);window.catalogView=catalogView;catalogView:setVisible(false)
+    C.registerPage(catalogView)
     local Page=require "MewrenActivity/Events/MACE_JournalPage"
-    local view=Page:new(window);view:initialise();view:instantiate();view:createChildren()
-    view:setWantMouseEvents(true);window:addChild(view);window.eventsView=view;view:setVisible(false)
-    C.registerPage(view)
+    local detail=Page:new(window);detail:initialise();detail:instantiate();detail:createChildren()
+    detail:setWantMouseEvents(true);window:addChild(detail);window.eventsView=detail;detail:setVisible(false)
+    C.registerPage(detail)
 end
 
 -- Second-generation presentation lives in MACE_JournalPage; this module only
@@ -515,7 +523,10 @@ C.view={
     send=sendAction,
 }
 function C.registerPage(page)
-    views=setmetatable({page},{__mode="v"})
+    -- Keep both screens in the same live-update cohort; previous code replaced
+    -- the entire registration on each attach.
+    if not getmetatable(views) then setmetatable(views,{__mode="v"}) end
+    views[#views+1]=page
 end
 -- A story is acknowledged only while its description is actually on screen.
 function C.markDisplayed(row)
