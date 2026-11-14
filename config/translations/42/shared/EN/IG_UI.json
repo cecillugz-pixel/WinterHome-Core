@@ -3839,5 +3839,14 @@
   "IGUI_MewrenActivity_AllEvents": "All Activities",
   "IGUI_MewrenActivity_BannersEmpty": "No banners available",
   "IGUI_MewrenActivity_BannerLoading": "Loading poster...",
-  "IGUI_MewrenActivity_BackToLobby": "Back to Lobby"
+  "IGUI_MewrenActivity_BackToLobby": "Back to Lobby",
+  "IGUI_MewrenActivity_Back": "Back",
+  "IGUI_MewrenActivity_ViewEvent": "View Activity Details",
+  "IGUI_MewrenActivity_CatalogActivity": "Activity",
+  "IGUI_MewrenActivity_CatalogCampaign": "Campaign",
+  "IGUI_MewrenActivity_CatalogEffect": "Timed Bonus",
+  "IGUI_MewrenActivity_CatalogNotice": "Announcement",
+  "IGUI_MewrenActivity_CatalogCount": "Activities",
+  "IGUI_MewrenActivity_CatalogEmpty": "No activities available",
+  "IGUI_MewrenActivity_LobbyTitle": "Winter Home Activities"
 }
