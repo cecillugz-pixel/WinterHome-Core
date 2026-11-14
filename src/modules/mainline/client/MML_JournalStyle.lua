@@ -92,6 +92,21 @@ function S.skin(ui,prefix,x,y,w,h,inset,alpha,tint)
         if box[4]>0 and box[5]>0 and (box[1]~="C" or prefix~="JournalFrame") then Theme.DrawTexture(ui,prefix.."_"..box[1],box[2],box[3],box[4],box[5],alpha or 1,tint) end
     end
 end
+-- Preserve the original aspect ratio when showing posters in differently
+-- shaped panels. Disabling ownClip allows an outer viewport to do clipping.
+function S.cover(ui,texture,x,y,w,h,alpha,ownClip)
+    if not texture or w<=0 or h<=0 then return false end
+    local tw,th=texture:getWidth(),texture:getHeight()
+    if not tw or not th or tw<=0 or th<=0 then return false end
+    local factor=math.max(w/tw,h/th)
+    local dw,dh=math.ceil(tw*factor),math.ceil(th*factor)
+    if ownClip~=false then ui:setStencilRect(x,y,w,h) end
+    ui:drawTextureScaled(texture,math.floor(x+(w-dw)/2),math.floor(y+(h-dh)/2),
+        dw,dh,alpha or 1,1,1,1)
+    if ownClip~=false then ui:clearStencilRect() end
+    return true
+end
+
 function S.frame(ui,x,y,w,h,scale)
     S.skin(ui,"JournalFrame",x,y,w,h,S.px(11,scale),1)
 end

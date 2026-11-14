@@ -3848,5 +3848,9 @@
   "IGUI_MewrenActivity_CatalogNotice": "活动公告",
   "IGUI_MewrenActivity_CatalogCount": "活动数量",
   "IGUI_MewrenActivity_CatalogEmpty": "暂无活动",
-  "IGUI_MewrenActivity_LobbyTitle": "冬日之家活动"
+  "IGUI_MewrenActivity_LobbyTitle": "冬日之家活动",
+  "IGUI_MewrenActivity_Intro": "活动介绍",
+  "IGUI_MewrenActivity_Objectives": "活动任务",
+  "IGUI_MewrenActivity_Rewards": "活动奖励",
+  "IGUI_MewrenActivity_Progress": "任务进度"
 }

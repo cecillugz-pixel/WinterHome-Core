@@ -3848,5 +3848,9 @@
   "IGUI_MewrenActivity_CatalogNotice": "Announcement",
   "IGUI_MewrenActivity_CatalogCount": "Activities",
   "IGUI_MewrenActivity_CatalogEmpty": "No activities available",
-  "IGUI_MewrenActivity_LobbyTitle": "Winter Home Activities"
+  "IGUI_MewrenActivity_LobbyTitle": "Winter Home Activities",
+  "IGUI_MewrenActivity_Intro": "About the activity",
+  "IGUI_MewrenActivity_Objectives": "Activity tasks",
+  "IGUI_MewrenActivity_Rewards": "Rewards",
+  "IGUI_MewrenActivity_Progress": "Progress"
 }

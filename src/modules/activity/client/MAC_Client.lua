@@ -421,9 +421,9 @@ function MAC_ActivityWindow:createChildren()
         self.retryButton=self:hotspot(1035,657,150,40,"retry")
     else
         if MACE_Client then MACE_Client.attach(self) end
-        self.bannerClick=self:hotspot(28,181,1185,493,"banner_open")
-        self.bannerLeft=self:hotspot(34,369,56,68,"banner_prev")
-        self.bannerRight=self:hotspot(1154,369,56,68,"banner_next")
+        self.bannerClick=self:hotspot(28,186,1185,478,"banner_open")
+        self.bannerLeft=self:hotspot(35,381,55,68,"banner_prev")
+        self.bannerRight=self:hotspot(1152,381,55,68,"banner_next")
         self.allButton=self:hotspot(1023,679,181,44,"all_events")
         self.backButton=self:hotspot(28,192,148,43,"back")
         self.backButton.prerender=function(b)
@@ -609,54 +609,57 @@ function MAC_ActivityWindow:drawLobby()
             if entry.id==slide.eventId then row=entry;break end
         end
     end
-    local x,y,w,h=28,181,1185,493
-    self:drawBox(20,175,1200,563,color(.055,.052,.05,.98),C0.line)
-    self:drawBox(x,y,w,h,color(.07,.072,.078,1),C0.line)
+    -- The same fixed window surrounds every level of the activity center.
+    local x,y,w,h=28,186,1185,478
+    self:drawBox(20,176,1200,554,color(.055,.052,.049,.99),C0.line)
+    self:drawBox(x,y,w,h,color(.070,.067,.066,1),C0.line)
     local img=slide and NoticeImages.imageTexture(slide.image)
     if img then
-        self:drawTextureScaled(img,self:px(x),self:py(y),self:sz(w),self:sz(h),1,1,1,1)
+        Style.cover(self,img,self:px(x),self:py(y),self:sz(w),self:sz(h),1)
     else
-        Theme.DrawTexture(self,"Mainline_Scene",self:px(x),self:py(y),self:sz(w),self:sz(h),.85)
+        Theme.DrawTexture(self,"Mainline_Scene",self:px(x),self:py(y),self:sz(w),self:sz(h),.86)
     end
-    -- Keep the poster prominent: only subtle gradients and a readable
-    -- title/action block on the left; the artwork owns the right side.
-    Style.fade(self,self:px(x),self:py(y),self:sz(650),self:sz(h),
-        {r=.035,g=.035,b=.04},.90,.06,true)
-    Style.fade(self,self:px(x),self:py(y+h-110),self:sz(w),self:sz(110),
-        {r=.027,g=.025,b=.027},.02,.67,false)
     if slide then
-        local title=row and source.label(row.title) or tx("LobbyTitle","Activity")
-        local time=row and source.time(row) or ""
-        if type(time)~="string" then time="" end
-        local status=row and source.status(source.code(row),source.effect(row.id) or row)
+        Style.fade(self,self:px(x),self:py(y),self:sz(665),self:sz(h),
+            {r=.026,g=.026,b=.031},.94,.025,true)
+        Style.fade(self,self:px(x),self:py(y+h-98),self:sz(w),self:sz(98),
+            {r=.025,g=.024,b=.024},.04,.58,false)
+        local title=row and source.label(row.title) or tx("LobbyTitle","Winter Home Activities")
+        local when=row and source.time(row) or ""
+        if type(when)~="string" then when="" end
         local kind=row and row.kind or "activity"
         local category=({activity="CatalogActivity",campaign="CatalogCampaign",
             effect="CatalogEffect",note="CatalogNotice"})[kind] or "CatalogActivity"
-        self:drawBox(x+40,y+57,124,28,color(.49,.22,.16,.92))
-        self:center(tx(category,"Activity"),x+102,y+62,UIFont.Small,C0.white,115,17)
-        self:write(title,x+45,y+112,UIFont.Large,C0.white,510,49)
-        self:write(time:gsub("\n.*",""),x+47,y+191,UIFont.Small,C0.white,484,21)
-        if type(status)=="string" then
-            self:write(status,x+47,y+226,UIFont.Medium,C0.gold,250,21)
-        end
-        Style.button(self,self:px(x+48),self:py(y+289),self:sz(245),self:sz(52),false,false,false,false)
-        self:center(tx("ViewEvent","View Activity"),x+170,y+300,UIFont.Medium,Style.colors.Black,230,24)
+        self:drawBox(x+68,y+49,122,30,color(.47,.20,.15,.94))
+        self:center(tx(category,"Activity"),x+129,y+56,UIFont.Small,C0.white,118,18)
+        self:write(title,x+72,y+104,UIFont.Large,C0.white,515,46)
+        self:write(when:gsub("\n.*",""),x+74,y+185,UIFont.Small,C0.white,520,19)
+        Style.button(self,self:px(x+72),self:py(y+275),
+            self:sz(252),self:sz(55),self.bannerClick and self.bannerClick.mouseOver,false,false,false)
+        self:center(tx("ViewEvent","View Activity"),x+198,y+291,
+            UIFont.Medium,Style.colors.Black,240,23)
     else
-        self:center(tx("BannersEmpty","No activity banners"),x+w/2,y+h/2-16,UIFont.Medium,C0.soft,620,27)
+        self:center(tx("BannersEmpty","No activity banners"),x+w/2,y+h/2-20,
+            UIFont.Medium,C0.soft,620,26)
     end
     if #slides>1 then
-        self:drawBox(x+12,y+213,52,66,color(.08,.07,.07,.63))
-        self:drawBox(x+w-64,y+213,52,66,color(.08,.07,.07,.63))
-        self:center("<",x+38,y+229,UIFont.Large,C0.white,45,31)
-        self:center(">",x+w-38,y+229,UIFont.Large,C0.white,45,31)
-        local startX=x+w/2-(#slides*24)/2
+        local cy=y+200
+        self:drawBox(x+11,cy,53,68,color(.06,.055,.055,.65))
+        self:drawBox(x+w-64,cy,53,68,color(.06,.055,.055,.65))
+        self:center("<",x+37,cy+15,UIFont.Large,C0.gold,42,36)
+        self:center(">",x+w-38,cy+15,UIFont.Large,C0.gold,42,36)
+        local step=30
+        local startX=x+w/2-(#slides*step-8)/2
         for i=1,#slides do
-            self:drawBox(startX+(i-1)*24,y+h-28,i==self.bannerIndex and 20 or 10,6,
-                i==self.bannerIndex and C0.gold or color(.65,.63,.61,.65))
+            self:drawBox(startX+(i-1)*step,y+h-28,
+                i==self.bannerIndex and 20 or 10,7,
+                i==self.bannerIndex and C0.gold or color(.63,.62,.60,.76))
         end
     end
-    Style.button(self,self:px(1023),self:py(679),self:sz(181),self:sz(44),false,false,false,false)
-    self:center(tx("AllEvents","All Activities"),1114,689,UIFont.Medium,Style.colors.Black,166,20)
+    Style.button(self,self:px(1023),self:py(678),self:sz(181),self:sz(45),
+        self.allButton and self.allButton.mouseOver,false,false,false)
+    self:center(tx("AllEvents","All Activities"),1114,690,
+        UIFont.Medium,Style.colors.Black,170,20)
 end
 function MAC_ActivityWindow:drawCalendar(d)
     self:tex(texture.UI_Calendar,44,203,29,29,Style.colors.Action)

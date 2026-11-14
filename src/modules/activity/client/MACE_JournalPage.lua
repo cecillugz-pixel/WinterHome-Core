@@ -1,5 +1,5 @@
--- Activity presentation uses the task journal's actual layout, textures and controls.
--- Definitions need only TXT + JSON; no activity icon field or per-event art is used.
+-- The server-owned activity models and journal widgets are preserved, but
+-- the presentation has a dedicated hero, article, objectives and reward grid.
 require "MewrenActivity/Journal/MAC_JournalKit"
 require "MewrenActivity/Events/MACE_Client"
 if MACE_EventsPage~=nil then return MACE_EventsPage end
@@ -45,12 +45,28 @@ function Page:new(owner)
     return o
 end
 function Page:configureLayout(m)
-    -- Preserve the claim and reward controls; move the old event-list rail
-    -- to the dedicated middle-level catalog.
-    m.rail=self:px(1);m.listPad=0;m.panelGap=0
-    m.rightX=0;m.rightWidth=self.width
-    m.pad=self:px(28);m.topPad=self:px(153)
-    m.footerHeight=self:px(123);m.footerY=self.height-m.footerHeight
+    m.rail=self:px(680);m.listPad=0;m.panelGap=0
+    m.rightX=0;m.rightWidth=self.width;m.pad=self:px(30)
+    m.topPad=self:px(165);m.footerHeight=self:px(130)
+    m.footerY=self.height-m.footerHeight
+end
+function Page:createChildren()
+    -- Reuse the established rich-text, scrolling, reward and action controls.
+    -- Only geometry changes: no new server claim protocol or fabricated data.
+    Journal.Base.createChildren(self)
+    local function place(p,x,y,w,h,gutter)
+        p:setX(self:px(x));p:setY(self:px(y))
+        p:setWidth(self:px(w));p:setHeight(self:px(h))
+        p.contentWidth=p.width-self:px(gutter or 0)
+        p.offset=0
+    end
+    place(self.heading,189,19,810,120,0)
+    place(self.document,43,227,647,86,14)
+    place(self.list,35,381,671,145,14)
+    place(self.reward,759,381,414,97,14)
+    place(self.controls,942,486,231,48,0)
+    self.controls.isPrimary=true
+    self:rebuild()
 end
 function Page:clear()
     for _,pane in ipairs({self.list,self.heading,self.document,self.reward,self.controls})do
@@ -94,25 +110,14 @@ end
 -- Header typography and brush are the task journal's, with no activity icon.
 function Page:drawHeader(title,status)
     local pane,u=self.heading,self.unit
-    Journal.caption(pane,status,0,0,15,activeColor(self.liveCode),pane.contentWidth)
-    local y=self:px(28)
-    for _,line in ipairs(Style.wrap(title,UIFont.Large,30*u,pane.contentWidth))do
-        Journal.caption(pane,line,0,y,30,colors.Action,nil,UIFont.Large);y=y+self:px(38)
+    Journal.caption(pane,status,0,0,16,activeColor(self.liveCode),pane.contentWidth)
+    local y=self:px(20)
+    for _,line in ipairs(Style.wrap(title,UIFont.Large,30*u,pane.contentWidth)) do
+        Journal.caption(pane,line,0,y,30,colors.Action,nil,UIFont.Large)
+        y=y+self:px(38)
+        if y>=self:px(99) then break end
     end
-    Journal.art(pane,"Mainline_TitleBrush",0,y-self:px(7),math.min(self:px(286),pane.contentWidth),self:px(22),.95)
-    local selected=self.selectedRow
-    if selected then
-        local when=V.time(selected)
-        if type(when)=="string" and when~="" then
-            Journal.caption(pane,when:gsub("\n.*",""),0,y+self:px(13),16,colors.TextMuted,pane.contentWidth)
-            y=y+self:px(25)
-        end
-    end
-    local height=y+self:px(12)
-    pane:setHeight(height);pane.contentHeight=height;pane.offset=0
-    self.document:setY(pane.y+height+self:px(8))
-    local bottom=self.footerVisible and self.layout.footerY-self.layout.sectionGap or self.height-self.layout.topPad
-    self.document:setHeight(math.max(self:px(48),bottom-self.document.y))
+    pane.contentHeight=y+self:px(4);pane.offset=0
 end
 function Page:section(pane,y,label)
     self.lastSection=label
@@ -280,75 +285,185 @@ function Page:compile(pane,row,y)
                 y=Journal.lines(pane,tx("KillMultiplier")..tostring(e.multiplier),0,y,19,colors.Action,width)+self:px(6)
             end
         elseif segment.kind=="activity" or segment.kind=="campaign" then
-            y=self:liveRows(pane,segment.rows or {},y,width)+self:px(4)
+            if self.hasTasks then
+                local tasks=self.list
+                self.taskHeight=self:liveRows(tasks,segment.rows or {},
+                    self.taskHeight or 0,tasks.contentWidth-self:px(6))+self:px(4)
+            else
+                y=self:liveRows(pane,segment.rows or {},y,width)+self:px(4)
+            end
         end
     end
     return y
 end
 function Page:rebuild()
     if not self.list then return end
-    self.list:setVisible(false)
     self:clear();self.footerVisible=false;self.footerRow=nil
+    self.segments=nil
     self.imageVersion=ImageAdapter.version()
     local data,catalog=V.data(),V.catalog()
     local chosen,first
     local requested=self.owner and self.owner.pendingEventId
-    for _,row in ipairs(catalog)do
-        if row.visible~=false then first=first or row
+    for _,row in ipairs(catalog) do
+        if row.visible~=false then
+            first=first or row
             if row.id==(requested or self.selected) then chosen=row end
         end
     end
     if requested and chosen then self.owner.pendingEventId=nil end
-    chosen=chosen or first;self.selected=chosen and chosen.id or nil
-    self.displayedEvent=nil;self.liveCode=chosen and V.code(chosen)or nil
+    chosen=chosen or first
+    self.selected=chosen and chosen.id or nil
+    self.displayedEvent=nil
+    self.liveCode=chosen and V.code(chosen) or nil
     self.selectedRow=chosen
-    self.list.contentHeight=0
-    if chosen and not V.conflict()then self:prepare(chosen)end
-    self:drawHeader(chosen and V.label(chosen.title)or tx("Events"),chosen and V.status(self.liveCode,V.effect(chosen.id)or chosen)or "")
+    if chosen and not V.conflict() then self:prepare(chosen) end
+    self.hasTasks=false;self.summaryProgress=nil;self.taskHeight=0
+    local previews={}
+    for _,segment in ipairs(self.segments or {}) do
+        if segment.kind=="activity" or segment.kind=="campaign" then
+            for _,r in ipairs(segment.rows or {}) do
+                if r.kind=="progress" or r.kind=="goal" or r.kind=="submit"
+                    or (r.kind=="reward" and r.collectible) then
+                    self.hasTasks=true
+                end
+                if not self.summaryProgress and r.kind=="progress"
+                    and tonumber(r.target) and tonumber(r.target)>0 then
+                    self.summaryProgress=r
+                end
+                if r.kind=="reward" and r.collectible then
+                    for _,reward in ipairs(self:rewardCards(r)) do
+                        previews[#previews+1]=reward
+                    end
+                end
+            end
+        end
+    end
+    self.document:setX(self:px(43))
+    self.document:setY(self:px(self.hasTasks and 227 or 229))
+    self.document:setWidth(self:px(self.hasTasks and 647 or 1119))
+    self.document:setHeight(self:px(self.hasTasks and 86 or 284))
+    self.document.contentWidth=self.document.width-self:px(14)
+    self:drawHeader(chosen and V.label(chosen.title) or tx("Events"),
+        chosen and V.status(self.liveCode,V.effect(chosen.id) or chosen) or "")
     local dy=0
-    if V.conflict()then
-        self.footerVisible=false;dy=Journal.lines(self.document,tx("Conflict"),0,0,17,colors.Danger,self.document.contentWidth)
+    if V.conflict() then
+        self.hasTasks=false;self.footerRow=nil
+        dy=Journal.lines(self.document,tx("Conflict"),0,0,17,
+            colors.Danger,self.document.contentWidth)
     elseif chosen then
         dy=self:compile(self.document,chosen,0)
-        if data and data.health=="ok"then self.displayedEvent=chosen end
+        if data and data.health=="ok" then self.displayedEvent=chosen end
     else
-        dy=Journal.lines(self.document,data and ((data.health=="config_error"or data.health=="stale")and tx("ConfigError")or tx("Empty"))or tx("Loading"),0,0,17,colors.TextMuted,self.document.contentWidth)
+        dy=Journal.lines(self.document,data and
+            ((data.health=="config_error" or data.health=="stale")
+                and tx("ConfigError") or tx("Empty")) or tx("Loading"),
+            0,0,17,colors.TextMuted,self.document.contentWidth)
     end
-    if self.message and self.message~=""then dy=Journal.lines(self.document,self.message,0,dy+self:px(8),16,colors.Action,self.document.contentWidth)end
+    if self.message and self.message~="" then
+        dy=Journal.lines(self.document,self.message,0,dy+self:px(8),
+            16,colors.Action,self.document.contentWidth)
+    end
     self.document.contentHeight=dy+self:px(14)
-    if self.footerRow then
-        self:drawRewards(self:rewardCards(self.footerRow))
-        self:drawPrimary(buttonLabel(self.footerRow),self.footerRow.url,not self.footerRow.url)
+    self.list.contentHeight=(self.taskHeight or 0)+self:px(12)
+    if #previews>0 then self:drawRewards(previews) end
+    if self.footerRow and self.hasTasks then
+        self:drawPrimary(buttonLabel(self.footerRow),self.footerRow.url,
+            not self.footerRow.url)
     end
-    self.reward:setVisible(self.footerVisible);self.controls:setVisible(self.footerVisible)
-    for _,pane in ipairs({self.document,self.reward,self.controls})do
-        pane.offset=math.max(0,math.min(pane.offset,pane:limit()));pane:positionRichText()
+    self.list:setVisible(self.hasTasks)
+    self.reward:setVisible(self.hasTasks and #previews>0)
+    self.controls:setVisible(self.hasTasks and self.footerRow~=nil)
+    for _,pane in ipairs({self.document,self.list,self.reward,self.controls}) do
+        pane.offset=math.max(0,math.min(pane.offset,pane:limit()))
+        pane:positionRichText()
     end
 end
 function Page:prerender()
-    Journal.Base.prerender(self)
+    ISPanel.prerender(self)
     local u=self.unit
     local px=function(v)return self:px(v) end
-    local x,y,w,h=20,12,1168,126
+    local function panel(x,y,w,h)
+        self:drawRect(px(x),px(y),px(w),px(h),.91,.099,.095,.087)
+        Style.frame(self,px(x),px(y),px(w),px(h),u)
+    end
+    local function heading(key,fallback,x,y,icon)
+        if icon then Style.icon(self,icon,px(x),px(y),px(20),1) end
+        local langKey="IGUI_MewrenActivity_"..key
+        local name=getText(langKey)
+        if name==langKey then name=fallback end
+        Style.text(self,name,px(x+29),px(y-2),UIFont.Medium,
+            colors.Action,21*u,true)
+    end
+    self:drawRect(0,0,self.width,self.height,1,.070,.067,.064)
+    local x,y,w,h=20,12,1168,145
     local pic=nil
     local row=self.selectedRow
     if row then
-        local banners=V.banners() or {}
-        for _,slide in ipairs(banners.slides or {}) do
-            if slide.eventId==row.id then pic=Images.imageTexture(slide.image);break end
+        for _,slide in ipairs((V.banners() or {}).slides or {}) do
+            if slide.eventId==row.id then
+                pic=Images.imageTexture(slide.image);break
+            end
         end
     end
-    self:drawRect(px(x),px(y),px(w),px(h),1,.085,.079,.07)
     if pic then
-        self:drawTextureScaled(pic,px(x),px(y),px(w),px(h),1,1,1,1)
+        Style.cover(self,pic,px(x),px(y),px(w),px(h),1)
     else
-        Theme.DrawTexture(self,"Mainline_Scene",px(x),px(y),px(w),px(h),.93)
+        local scene=Theme.Texture("Journal_Scene_Activity")
+            or Theme.Texture("Mainline_Scene")
+        if scene then Style.cover(self,scene,px(x),px(y),px(w),px(h),.94) end
     end
-    Style.fade(self,px(x),px(y),px(410),px(h),{r=.035,g=.033,b=.034},.87,.04,true)
+    Style.fade(self,px(x),px(y),px(730),px(h),
+        {r=.042,g=.039,b=.037},.94,.18,true)
     Style.frame(self,px(x),px(y),px(w),px(h),u)
-    if self.imageVersion~=ImageAdapter.version()then self:rebuild()end
-    local owner=self.owner
-    if self.displayedEvent and owner and owner:getIsVisible()and self:getIsVisible()
-        and owner.section=="detail" then MACE.markDisplayed(self.displayedEvent) end
+    if self.hasTasks then
+        panel(20,169,685,152)
+        heading("Intro","About the activity",38,180,"Journal_Target")
+        Style.rule(self,px(40),px(215),px(641),.45)
+        panel(717,169,471,152)
+        heading("Progress","Progress",735,180,"Journal_Current")
+        if row then
+            local status=V.status(self.liveCode,V.effect(row.id) or row)
+            Style.text(self,status,px(748),px(218),UIFont.Medium,
+                activeColor(self.liveCode),19*u,true)
+            local when=V.time(row)
+            if type(when)=="string" then
+                when=when:gsub("\n.*","")
+                Style.text(self,Style.fit(when,UIFont.Small,15*u,px(411)),
+                    px(748),px(247),UIFont.Small,colors.TextMuted,15*u,true)
+            end
+            local p=self.summaryProgress
+            if p then
+                local current=math.max(0,tonumber(p.current) or 0)
+                local target=tonumber(p.target) or 0
+                if target>0 then
+                    Style.text(self,Style.fit(p.label or "",UIFont.Small,15*u,px(260)),
+                        px(748),px(279),UIFont.Small,colors.Text,15*u,true)
+                    local value=tostring(current).." / "..tostring(target)
+                    Style.text(self,value,px(1061),px(279),
+                        UIFont.Small,colors.Action,15*u,true)
+                    local ratio=math.max(0,math.min(1,current/target))
+                    self:drawRect(px(748),px(303),px(414),px(6),.95,.23,.23,.23)
+                    self:drawRect(px(748),px(303),math.floor(px(414)*ratio),
+                        px(6),1,.89,.68,.34)
+                end
+            end
+        end
+        panel(20,329,700,212)
+        heading("Objectives","Activity tasks",39,340,"Journal_Target")
+        Style.rule(self,px(37),px(372),px(663),.47)
+        panel(732,329,456,212)
+        heading("Rewards","Rewards",750,340,"Journal_Gift")
+        Style.rule(self,px(747),px(372),px(424),.47)
+    else
+        panel(20,169,1168,371)
+        heading("Intro","About the activity",42,180,"Journal_Target")
+        Style.rule(self,px(42),px(215),px(1110),.47)
+    end
+    Style.frame(self,0,0,self.width,self.height,u)
+    if self.imageVersion~=ImageAdapter.version() then self:rebuild() end
+    if self.displayedEvent and self.owner and self.owner:getIsVisible()
+        and self:getIsVisible() and self.owner.section=="detail" then
+        MACE.markDisplayed(self.displayedEvent)
+    end
 end
 return Page
