@@ -186,9 +186,6 @@ local function appendImageName(scan,name)
     else log("Notice image count exceeded; image skipped: "..name) end
 end
 local function appendEventImages(scan)
-    if MACE_Server and MACE_Server.bannerImageNames then
-        for _,name in ipairs(MACE_Server.bannerImageNames()) do appendImageName(scan,name) end
-    end
     for _,row in ipairs(MACE_Content and MACE_Content.get and MACE_Content.get() or {}) do
         if row.visible~=false then
             local body=type(row.body)=="table" and row.body.CN or row.body
@@ -199,6 +196,11 @@ local function appendEventImages(scan)
         for _,body in ipairs(MAT_Server.imageBodies()) do
             for _,name in ipairs(K.imageNames(body)) do appendImageName(scan,name) end
         end
+    end
+    -- Preserve the priority of pre-existing articles and tasks when close to
+    -- the 20-image shared cap; posters are additional image consumers.
+    if MACE_Server and MACE_Server.bannerImageNames then
+        for _,name in ipairs(MACE_Server.bannerImageNames()) do appendImageName(scan,name) end
     end
 end
 function S.eventImagesChanged()
