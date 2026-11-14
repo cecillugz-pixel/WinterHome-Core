@@ -113,5 +113,6 @@
   "IGUI_WHWE_PickerSelectFirst": "Select an item from the list first",
   "IGUI_WHWE_PickerBagChosen": "Bag selected; click Save Backpack to apply",
   "IGUI_WHWE_PickerLootHint": "Pick an item to add to the selected preset at the fixed quantity; no items are spawned into your inventory",
-  "IGUI_WHWE_PickerBagHint": "Pick a real container bag, then save the bag setting in the main panel"
+  "IGUI_WHWE_PickerBagHint": "Pick a real container bag, then save the bag setting in the main panel",
+  "IGUI_WHWE_PickerChooseBag": "Select as airdrop bag"
 }
