@@ -154,8 +154,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Events/MACE_CatalogPage.lua",
-      "bytes": 5992,
-      "sha256": "93211ca953c836fbcc325e0921ed36e81387034d18fc1248017557691240f670"
+      "bytes": 5993,
+      "sha256": "ad6658470e24591b68751a7cd84441f0b5798ff877060a2afe90f3216069e827"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Events/MACE_Client.lua",
