@@ -100,6 +100,14 @@ function Page:drawHeader(title,status)
         Journal.caption(pane,line,0,y,30,colors.Action,nil,UIFont.Large);y=y+self:px(38)
     end
     Journal.art(pane,"Mainline_TitleBrush",0,y-self:px(7),math.min(self:px(286),pane.contentWidth),self:px(22),.95)
+    local selected=self.selectedRow
+    if selected then
+        local when=V.time(selected)
+        if type(when)=="string" and when~="" then
+            Journal.caption(pane,when:gsub("\n.*",""),0,y+self:px(13),16,colors.TextMuted,pane.contentWidth)
+            y=y+self:px(25)
+        end
+    end
     local height=y+self:px(12)
     pane:setHeight(height);pane.contentHeight=height;pane.offset=0
     self.document:setY(pane.y+height+self:px(8))
