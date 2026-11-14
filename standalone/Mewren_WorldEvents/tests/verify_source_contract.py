@@ -30,6 +30,13 @@ assert 'checkAirdropClaimed()' in s
 assert 'instanceItem(bagId)' in next(p.read_text(encoding='utf-8') for p in lua if p.name=='WHWE_Airdrop.lua')
 assert 'not item:match("^[^%.%s]+%.[^%.%s]+$")' in s, 'hyphenated modded IDs must pass format check'
 assert (base/'media/lua/client/WHWE_ItemPicker.lua').exists(), 'item selector missing'
-assert 'getAllItems()' in (base/'media/lua/client/WHWE_ItemPicker.lua').read_text(encoding='utf-8')
+picker=(base/'media/lua/client/WHWE_ItemPicker.lua').read_text(encoding='utf-8')
+assert 'ISUI/AdminPanel/ISItemsListViewer' in picker, 'must use vanilla viewer'
+assert 'ISUI/AdminPanel/ISItemsListTable' in picker, 'native list required'
+assert 'getAllItems()' not in picker, 'duplicate registry forbidden'
+assert 'refreshResults' not in picker, 'duplicate search forbidden'
+assert 'tab.datas:setOnMouseDoubleClick(tab,P.onDoublePick)' in picker
+assert 'tab.addItem=function' in picker
+assert 'tab[key]:setVisible(false)' in picker
 assert 'pcall(instanceItem,item)' in s, 'bag validation must use the same native constructor'
 print(f'PASS: {len(lua)} Lua files with no Chinese source-code text; {len(zh)} matching translation keys; native placement; manual schedule contract')
