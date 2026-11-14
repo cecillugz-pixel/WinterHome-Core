@@ -1,60 +1,54 @@
-name: Validate organized WinterHome source
+name: Mainline checks and Workshop build
 on:
   push:
-    branches:
-      - main
-      - maintenance/repository-audit-20261108
-  pull_request:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: winterhome-mainline
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Require the triggering mainline commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Verify B42 Workshop bytes and metadata
-        run: python tools/validate.py
-      - name: Verify title visual and zoom regression tests
-        run: |
-          python tests/modules/titles/test_title_align.py
-          python tests/modules/titles/test_title_inversezoom.py
-          python tests/modules/titles/test_title_panel_alpha.py
-      - name: Audit dependencies and duplicate assets
-        run: python tools/audit.py
-      - name: Check stage-two auditor contracts
-        run: python -m unittest discover -s tests/architecture -p 'test_*.py'
-      - name: Inspect legacy entrypoints and per-event ownership
-        run: python tools/phase2_audit.py
-      - name: Build reproducible Workshop archive
+      - name: Install required Lua parser and contract runtime
+        run: sudo apt-get update && sudo apt-get install -y liblua5.4-0
+      - name: Run all gates and build exact source
         run: python tools/build.py
-      - name: Inspect ZIP entries and CRC
-        run: |
-          python - <<'PY'
-          import glob, zipfile
-          files = glob.glob('dist/WinterHome_Workshop_*.zip')
-          assert len(files) == 1, files
-          with zipfile.ZipFile(files[0]) as z:
-              assert z.testzip() is None
-              names = z.namelist()
-              assert len(names) == 1449, len(names)
-              root = names[0].split('/')[0] + '/'
-              for needed in ['workshop.txt', 'preview.png', 'Contents/mods/Mewren_ActivityCenter/42/mod.info']:
-                  assert root + needed in names, needed
-          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: winterhome-source-validation
+          name: WinterHome-0.9.13-${{ github.sha }}
           path: |
+            dist/*.zip
+            dist/*.manifest.json
             dist/SHA256SUMS.txt
             dist/validation/validation-summary.json
-            dist/audit/dependency-audit.json
-            dist/audit/dependency-audit.md
-            dist/phase2/entrypoints-and-events.json
-            dist/phase2/entrypoints-and-events.md
-            dist/*manifest.json
+            dist/audit/
+          if-no-files-found: error
+  converge:
+    if: github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Archive the audited heads and retain main as the only branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/converge_branches.py --apply

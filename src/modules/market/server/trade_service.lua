@@ -70,14 +70,6 @@ local function recycleLogItemDetails(items)
     return table.concat(parts, ", ")
 end
 
-local function lowPriceReferenceThreshold(referencePrice, rate)
-    local base = math.floor(tonumber(referencePrice) or 0)
-    if base <= 0 then
-        return nil
-    end
-    return base * (1 - rate)
-end
-
 local function safeTradePrice(value)
     return YeseMarketServer.SafeInt(value, 0, nil, C.MAX_TRADE_PRICE or 9999)
 end
@@ -89,36 +81,6 @@ local function safeTotal(unitPrice, amount)
         return 0
     end
     return YeseMarketServer.SafeInt(unitPrice * amount, 0, 0, MAX_COMMAND_NUMBER)
-end
-
-function YeseMarketServer.LowPriceListingRecycleTotal(fullType, unitPrice, amount)
-    local rate = tonumber(C.LOW_PRICE_LISTING_RECYCLE_RATE) or 0
-    rate = math.max(0, math.min(1, rate))
-    if rate <= 0 then
-        return 0
-    end
-
-    unitPrice = safeTradePrice(unitPrice)
-    amount = YeseMarketServer.SafeInt(amount, 0, 0, maxTradeAmount())
-    if unitPrice <= 0 or amount <= 0 then
-        return 0
-    end
-
-    local record = YeseMarketServer.ManagedCatalogRecord and YeseMarketServer.ManagedCatalogRecord(fullType) or nil
-    local saleThreshold = lowPriceReferenceThreshold(record and record.basePrice, rate)
-    if saleThreshold ~= nil and unitPrice <= saleThreshold then
-        return safeTotal(unitPrice, amount)
-    end
-
-    local recyclePrice = nil
-    if record ~= nil and record.recycleEnabled == true then
-        recyclePrice = record.recyclePrice
-    end
-    local recycleThreshold = lowPriceReferenceThreshold(recyclePrice, rate)
-    if recycleThreshold ~= nil and unitPrice <= recycleThreshold then
-        return safeTotal(unitPrice, amount)
-    end
-    return 0
 end
 
 local function realTimeSeconds()
@@ -207,10 +169,6 @@ function YeseMarketServer.RecycleQuotaPlayerState(player)
     }
 end
 
-local function lowPriceRecycleDelaySeconds()
-    return YeseMarketServer.SafeInt(C.LOW_PRICE_LISTING_RECYCLE_DELAY_SECONDS or 0, 0, 0, 600)
-end
-
 local function tradeItemDelayMax()
     return YeseMarketServer.SafeInt(C.TRADE_ITEM_DELAY_SECONDS_MAX or 86400, 86400, 0, 86400)
 end
@@ -241,28 +199,6 @@ function YeseMarketServer.PendingItemAvailableAt(delaySeconds, now)
         return 0
     end
     return now + delaySeconds
-end
-
-function YeseMarketServer.ScheduleLowPriceListingRecycle(trades, listing, retryDelay)
-    if type(trades) ~= "table" or type(listing) ~= "table" then return nil end
-    local now = realTimeSeconds()
-    if now <= 0 then return nil end
-    local delay = lowPriceRecycleDelaySeconds()
-    if retryDelay ~= nil then delay = math.max(1, tonumber(retryDelay) or 60) end
-    listing.lowPriceRecycleVersion = math.max(1, math.floor(tonumber(listing.lowPriceRecycleVersion) or 0) + 1)
-    listing.lowPriceRecycleDueAt = now + delay
-    trades.lowPriceRecycleQueue = type(trades.lowPriceRecycleQueue) == "table" and trades.lowPriceRecycleQueue or {}
-    local node = { id = listing.id, version = listing.lowPriceRecycleVersion, dueAt = listing.lowPriceRecycleDueAt }
-    local inserted = false
-    for index, current in ipairs(trades.lowPriceRecycleQueue) do
-        if node.dueAt < math.floor(tonumber(current and current.dueAt) or 0) then
-            table.insert(trades.lowPriceRecycleQueue, index, node)
-            inserted = true
-            break
-        end
-    end
-    if not inserted then table.insert(trades.lowPriceRecycleQueue, node) end
-    return node.dueAt
 end
 
 local function storedListingAmount(value)
@@ -2030,7 +1966,6 @@ function YeseMarketServer.ListItem(player, args)
         tradeReply(player, action, "TradePriceChangeRequiresRelist")
         return
     end
-    local recycleTotal = YeseMarketServer.LowPriceListingRecycleTotal(fullType, price, amount)
     local confirmRestock = args.confirmRestock == true
     if existingListing and confirmRestock ~= true then
         tradeReply(player, action, "TradeRestockNeedsConfirm")
@@ -2124,13 +2059,6 @@ function YeseMarketServer.ListItem(player, args)
         resetListingExpiry(listing)
         table.insert(trades.list, listing)
         if YeseMarketServer.ActivityBridge then YeseMarketServer.ActivityBridge.order(player, listing, true) end
-    end
-    if recycleTotal > 0 then
-        local dueAt = YeseMarketServer.ScheduleLowPriceListingRecycle(trades, listing)
-        if dueAt ~= nil and dueAt <= realTimeSeconds() then
-            YeseMarketServer.ProcessLowPriceListingRecycles(realTimeSeconds(), 20)
-            return
-        end
     end
     YeseMarketServer.Transmit(C.TRADE_KEY)
     tradeReply(player, action, restocked and "TradeRestockedWithFee" or "ListedWithFee", { fee }, { player = true, trades = true })
@@ -2385,58 +2313,6 @@ function YeseMarketServer.AdminDelistTrade(player, args)
         tostring(listing.item or ""),
         amount
     ))
-end
-
-function YeseMarketServer.ProcessLowPriceListingRecycles(now, maxSettlements)
-    now = math.floor(tonumber(now) or realTimeSeconds())
-    if now <= 0 then return false end
-    maxSettlements = YeseMarketServer.SafeInt(maxSettlements, 20, 1, 100)
-    local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
-    trades.list = trades.list or {}
-    trades.lowPriceRecycleQueue = type(trades.lowPriceRecycleQueue) == "table" and trades.lowPriceRecycleQueue or {}
-    local changed = false
-    local settled = 0
-    while settled < maxSettlements do
-        local node = trades.lowPriceRecycleQueue[1]
-        if type(node) ~= "table" or math.floor(tonumber(node.dueAt) or 0) > now then break end
-        table.remove(trades.lowPriceRecycleQueue, 1)
-        settled = settled + 1 -- Stale/cancelled nodes consume the same frame budget.
-        local listing = nil
-        local listingIndex = nil
-        for index, row in ipairs(trades.list) do
-            if row and math.floor(tonumber(row.id) or 0) == math.floor(tonumber(node.id) or 0) then
-                listing = row
-                listingIndex = index
-                break
-            end
-        end
-        if listing and activeTradeListing(listing)
-                and math.floor(tonumber(listing.lowPriceRecycleVersion) or 0) == math.floor(tonumber(node.version) or 0) then
-            local amount = storedListingAmount(listing.amount)
-            local total = safeTotal(safeTradePrice(listing.price), amount)
-            if total > 0 and YeseMarketServer.CoinRoomByKey(listing.sellerKey) >= total then
-                local sellerData = YeseMarketServer.PlayerDataByKey(listing.sellerKey)
-                sellerData.coins = YeseMarketServer.ClampCoins((sellerData.coins or 0) + total)
-                listing.cancelled = true
-                table.remove(trades.list, listingIndex)
-                YeseMarketServer.Transmit(listing.sellerKey)
-                YeseMarketServer.RecordMarketEvent("recycle", nil, listing.item, amount, total, listing.seller)
-                if YeseMarketServer.RecordPlayerFlowByKey then
-                    YeseMarketServer.RecordPlayerFlowByKey(listing.sellerKey, "in", "player_trade", listing.item, amount, total)
-                end
-                YeseMarketServer.SendPlayerStateByPlayerKey(listing.sellerKey)
-            else
-                YeseMarketServer.ScheduleLowPriceListingRecycle(trades, listing, 60)
-            end
-            changed = true
-        end
-    end
-    if changed then
-        YeseMarketServer.Transmit(C.TRADE_KEY)
-        YeseMarketServer.BroadcastTradeState()
-        YeseMarketServer.BroadcastStatsState()
-    end
-    return changed
 end
 
 function YeseMarketServer.ProcessTradeExpiryIndex(now, maxSettlements)

@@ -172,13 +172,26 @@ W.refreshGuilds=function(rows)
   else row.members={};row.unresolved={} end
  end
 end
+-- Pre-token-schema guild ledgers can contain reputation but no tokens field.
+-- Missing means no receipts, NOT a broken ledger. Never replace a populated,
+-- unexpected value: that could silently destroy pending credits.
+local function reputationTokens(ledger,guildId)
+ if ledger.tokens==nil then ledger.tokens={} end
+ if type(ledger.tokens)~='table' then
+  error('[MewrenGuild] unsupported reputation receipt ledger for '..tostring(guildId)..
+   ' (tokens='..type(ledger.tokens)..'); original data preserved')
+ end
+ return ledger.tokens
+end
 function S.addGuildReputation(guildId,amount,token,info)
  if type(amount)~='number' or amount~=math.floor(amount) or amount<=0 or type(token)~='string' then return false,'invalid_reputation' end
  local ledger=Store.load(guildId,{reputation=0,tokens={}})
- local receipt=ledger.tokens[token]
+ local tokens=reputationTokens(ledger,guildId)
+ local receipt=tokens[token]
+ if receipt~=nil and type(receipt)~='table' then return false,'unsupported_reputation_receipt' end
  if not receipt then
-  receipt={amount=amount,week=W.week(),info=info};ledger.tokens[token]=receipt
-  ledger.reputation=ledger.reputation+amount;Store.save(guildId,ledger)
+  receipt={amount=amount,week=W.week(),info=info};tokens[token]=receipt
+  ledger.reputation=(tonumber(ledger.reputation) or 0)+amount;Store.save(guildId,ledger)
  end
  if receipt.week==W.week() then W.reputation(guildId,receipt.amount,receipt.info,token) end
  if not receipt.weekCommitted then receipt.weekCommitted=true;Store.save(guildId,ledger) end
@@ -192,11 +205,27 @@ function S.addReputation(player,amount,token)
 end
 function S.recoverReputation()
  local ids=Store.load('guild_ids',{next=0,names={}})
- for _,id in pairs(ids.names or {}) do
+ if type(ids.names)~='table' then
+  error('[MewrenGuild] guild name registry is not a table; original data preserved')
+ end
+ local closingWeek=Store.load('weeks',{week=W.week(),players={},guilds={}}).week
+ for _,id in pairs(ids.names) do
   local ledger=Store.load(id,{reputation=0,tokens={}})
-  for token,receipt in pairs(ledger.tokens) do
-   if not receipt.weekCommitted and receipt.week==Store.load('weeks',{week=W.week(),players={},guilds={}}).week then
-    W.reputation(id,receipt.amount,receipt.info,token);receipt.weekCommitted=true;Store.save(id,ledger)
+  local tokens=reputationTokens(ledger,id)
+  for token,receipt in pairs(tokens) do
+   if type(receipt)=='table' then
+    if not receipt.weekCommitted and receipt.week==closingWeek then
+     -- W.reputation persists weekly deduplication before the guild receipt
+     -- is marked committed; retries never credit the same token twice.
+     W.reputation(id,receipt.amount,receipt.info,token)
+     receipt.weekCommitted=true
+     Store.save(id,ledger)
+    end
+   elseif receipt~=true then
+    -- A legacy 'true' dedupe marker has no amount/week to replay.
+    -- Any unknown receipt blocks settlement, preserving original data.
+    error('[MewrenGuild] unsupported reputation receipt for '..tostring(id)..
+     '; original data preserved')
    end
   end
  end

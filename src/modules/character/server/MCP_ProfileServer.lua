@@ -3,6 +3,7 @@ require "MewrenCharacterPanel/MCP_BonusServer"
 local D=require "MewrenCharacterPanel/MCP_ProfileData"
 MewrenCharacterProfiles=MewrenCharacterProfiles or {}
 local S=MewrenCharacterProfiles
+S.appearanceWarnings=S.appearanceWarnings or {}
 local function profiles()
     local data=ModData.getOrCreate(D.DATA_KEY)
     data.profiles=data.profiles or {}
@@ -14,7 +15,13 @@ function S.Capture(player)
         print("[MewrenCharacterPanel] character snapshot failed: "..tostring(data))
         return nil
     end
-    if data then profiles()[data.username]=data end
+    if data then
+        profiles()[data.username]=data
+        if not data.human and not S.appearanceWarnings[data.username] then
+            S.appearanceWarnings[data.username]=true
+            print("[MewrenCharacterPanel] appearance capture unavailable for "..data.username)
+        elseif data.human then S.appearanceWarnings[data.username]=nil end
+    end
     return data
 end
 local function online(name)

@@ -1,12 +1,13 @@
-# Core 当前测试部署与验证说明（0.9.12 源码增量）
+# 工坊构建与部署核对
 
-**main 包含称号外观及防抖恢复候选（离线测试通过），但未在 B42.22 正式服实机验收；不是已完成 Steam 上传或正式部署的声明。原 workshop-latest 分支未被改动。**
+从最新main构建：`python tools/build.py`。检查通过后，`dist/` 生成带源码提交号的完整工坊ZIP、源码ZIP、各自清单与SHA256。不要从归档标签、旧工坊镜像或历史ZIP继续开发。
 
-1. 运行 python tools/validate.py，要求当前 1,449 个工坊输出文件与 `docs/release-0.9.12-current-manifest.json` 的 SHA-256 全部一致（历史冻结清单保留，不覆盖）。
-2. 运行 python tools/build.py，检查 dist/SHA256SUMS.txt。
-3. 解压 dist/WinterHome_Workshop_v0.9.12.zip，选择其中的 WinterHome_Workshop_v0.9.12 文件夹：它应直接包含 Contents、preview.png 和 workshop.txt。
-4. 在**干净的新目录**部署测试包，不要把它叠加在留有旧 Lua 的测试目录上。单机、多人测试应覆盖公会、每日任务、活动、主线、称号、经济、VCM、NPC 与登录。
-5. 游戏使用原有 Workshop ID 3817841960、Mod ID Mewren_ActivityCenter。构建工具不会修改服务器现有配置与玩家存档。
-6. config/server-examples/ 仅为示例，不能自动替换服务器实配；车辆原存档键 VCMClaimQuota、VCMByVehicleID 需要继续保持。
+工坊ZIP解压后，顶层目录内直接包含 `Contents`、`preview.png`、`workshop.txt`。以该目录完整更新本地工坊上传目录，避免与旧包逐文件混拷。Workshop ID为3817841960，ModID为Mewren_ActivityCenter。
 
-称号恢复候选还须在 B42.22 下进行黑金牌外观、镜头水平/垂直移动、缩放、多人互见和关闭清理检查；不可用 CI 模拟等同游戏实测。详见 [VALIDATION](VALIDATION.md)。
+服务端与客户端均需取得同一工坊更新并重启游戏/服务器，使共享快照代码与客户端重建代码一致。核对启动日志 `[WinterHome-Core] version=0.9.13 commit=<完整SHA> side=...` 与随包manifest的source_commit；旧客户端未更新不能认定新代码仍失败。
+
+本轮需要在游戏中核验：自己的角色预览、查看在线他人、查看新快照离线角色、换装后刷新、男女角色及身体附加视觉；黑金称号的拖动视角/缩放/多人互见；技能页、公会跨周与市场正常交易。未记录实机结果前，构建清单保持native_game_tested=false。
+
+旧离线快照原本没有保存有效外观，无法凭空恢复。角色上线后自动重新采集，在线查看也会即时采集；此前的装备和资料继续可看。如果新的快照仍无法取得HumanVisual，服务端会记录角色名及采集不可用，客户端记录明确预览失败原因。
+
+服务器实际玩法配置、玩家存档和资金账本不随本包替换。未知损坏账本仍会阻止结算并保留原数据。此次操作只更新GitHub源码及构建记录，不自动上传Steam或部署正式服。

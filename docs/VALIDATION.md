@@ -1,20 +1,11 @@
-# 版本验证与发布边界（初始整理 2026-11-08；更新 2026-11-14）
+# 验证范围与证据
 
-## 静态等价性
+唯一入口 `python tools/build.py` 先运行 `tools/check.py`，失败即不生成正式包。`python tools/check.py` 可在修改阶段单独运行。
 
-- 以原 main 0.9.12 快照为冻结基线。迁移后 1,448 个工坊**输出路径各有唯一映射源**（共享素材允许一份源码输出多个原路径），按 Git blob SHA 对比全部一致，工坊源码旧目录不再保留第二份副本。
-- config/build/path-map.json 使整理后的 src、assets、config 和 third_party 逐项还原到 B42 原发布路径。名字相同但原路径不同的文件不互相覆盖。
-- python tools/validate.py 校验映射覆盖、原 0.9.12 SHA-256 发布清单、Mod/Workshop ID、JSON/XML、JAR CRC，Lua 语法在具备 5.3/5.4 解析器时检验。
-- python tools/build.py 只有验证通过后才生成发布包，并输出 ZIP CRC 和 SHA-256 清单。
-- 结构迁移不得更改现有 Lua require、事件挂接、存档键、纹理 ID、音效 ID 或原版游戏加载目录。
+检查包括：当前版本清单全部映射文件的哈希、JSON/XML、JAR、484份Lua语法；称号居中/颜色/缩放模拟；技能页；人物外观原始字段快照及绑定重试；公会旧账本/跨周/幂等；市场删除与旧档保留；架构和分支收束保护；原始个人加成与车辆数据、交互、布局检查。原始检查从本次源码映射临时生成游戏目录，不能读取旧ZIP代替当前源码。
 
-## 限制
+实际JAR核对另运行 `python tools/check_game_api.py --jar <文件>`。`docs/maintenance/appearance-engine-api-20261114.json` 保存本次输入JAR及类哈希/方法签名；游戏文件不进入仓库。HumanVisual与ItemVisual的旧Last Stand字符串方法在该JAR中不存在。
 
-已有 UI 和个人加成离线脚本移动进 tests/，部分脚本依赖原工作目录与模拟数据，不能声明已重新执行。单机与多人游戏内测试仍未进行，不能用 Git SHA 一致推断 B42 加载和多人行为全部已经过实测。未经测试不直接变更 Steam 工坊或正式服务器。
+`docs/release-0.9.13-current-manifest.json` 是本轮完整源码的映射快照；旧0.9.12的两个清单保留作取证。源码变更须明确更新并审查当前清单，CI不会自动改写它。哈希检查证明发布来源一致，不能证明所有玩法正确；行为模拟证明已覆盖场景，不能证明原生引擎表现。
 
-## 2026-11-14 当前增量基线
-
-- 历史 `docs/release-0.9.12-manifest.json` 保持冻结；新的 1,449 文件输出使用 `docs/release-0.9.12-current-manifest.json`，每一项 SHA-256 必须一致。
-- 主分支 HUD / 称号恢复采用仅相关文件的原位修复，不把独立实验分支整体合入。新增 `tests/modules/titles/` 的居中、等级配色、六档镜头缩放模拟测试。
-- `tools/validate.py` 选择当前清单；GitHub 构建和工坊交付流程都须先通过验证。任何与当前清单不一致的源码都会阻断正式包构建。
-- 称号的真实 B42.22 多人联机、视角拖动、缩放与不同玩家互见未实机验收；不声明已修复全部游戏运行问题。
+本环境没有运行游戏客户端或正式服务器。尚未完成本轮B42.22.2原生预览绘制、多人互见、镜头移动及缩放的游戏内验收；没有更改正式服存档或发布Steam。详见 [事故调查](maintenance/INCIDENT_20261114.md)。

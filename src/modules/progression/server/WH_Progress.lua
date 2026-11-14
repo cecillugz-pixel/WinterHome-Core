@@ -203,8 +203,15 @@ end
 function W.reputation(guildId,amount,info,token)
  if not W.recovering then W.rotate() end;local d=db()
  local row=d.guilds[guildId] or {reputation=0,tokens={}}
+ -- Existing week snapshots from before receipt deduplication may have no
+ -- tokens field. Repair only a missing field; never overwrite unknown data.
+ if row.tokens==nil then row.tokens={} end
+ if type(row.tokens)~='table' then
+  error('[WinterHome] invalid weekly guild receipt ledger '..tostring(guildId)..
+    '; existing weekly data preserved')
+ end
  if token and row.tokens[token] then return row.reputation end
- row.reputation=row.reputation+amount
+ row.reputation=(tonumber(row.reputation) or 0)+amount
  for k,v in pairs(info or {}) do row[k]=v end
  if token then row.tokens[token]=true end
  d.guilds[guildId]=row;Store.save('weeks',d);return row.reputation

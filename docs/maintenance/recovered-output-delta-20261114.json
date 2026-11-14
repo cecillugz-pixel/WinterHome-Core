@@ -1,0 +1,120 @@
+{
+  "base_commit": "d77772e957acbb52ecf8f737c6cb37057e7c3407",
+  "version": "0.9.13",
+  "changed_mapped_outputs": [
+    {
+      "source": "src/modules/character/client/MCP_Core.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_Core.lua",
+      "before_sha256": "769908baa113c8477408ba34699df6e26b1593492969ca0fe61a1a9f8ffce448",
+      "after_sha256": "9a298ede04c3e102eadb6a5f70181ad513dabbaea444524e3292f6aa3bf6f53a"
+    },
+    {
+      "source": "src/modules/character/client/MCP_EquipmentPanel.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_EquipmentPanel.lua",
+      "before_sha256": "343d35a6fae975d3179676090fec838c0d95b1d3772a409484ebb5adfd6cc016",
+      "after_sha256": "3b8a6dd113e773531c15585e021f30b97ebf88cc5846625a9128e3cd579ba8fc"
+    },
+    {
+      "source": "src/modules/character/client/MCP_Main.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_Main.lua",
+      "before_sha256": "c7e4813b6bdbd4f2ac81ee44c79a62aef6db5d5fa4495b24a4e6b718b9bccf45",
+      "after_sha256": "357286e8a51b7ef60c0ad946e3740d047443df6df1c9c432121b0fdb8a39790b"
+    },
+    {
+      "source": "src/modules/character/client/MCP_ProfilePages.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ProfilePages.lua",
+      "before_sha256": "fe33f207804f8e999e27610338747c3912cb9c9ecd6c483eb11eda5df69fbb46",
+      "after_sha256": "ea59c5b83a2f71b7f5dac4d43607d75708b5debea31c0f4039c114747b97b0d4"
+    },
+    {
+      "source": "src/modules/market/client/ui/pages/guide.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/guide.lua",
+      "before_sha256": "8d76ff76481d1fcd814df4dc0a0585868e508ab2f96fa821231c257c471bba82",
+      "after_sha256": "b2c4afa90d56f868ac0ed36a5980dac89622186688f374e10e9d4111bccc050f"
+    },
+    {
+      "source": "src/modules/character/server/MCP_ProfileServer.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_ProfileServer.lua",
+      "before_sha256": "c1669bfd1fb846d444e6ca492914fe7147be48d1e29bb18864d89f219ef4c8f6",
+      "after_sha256": "2fccf7e81707d906396ea4f00196a8d075b072ff11aa4f65d25174ba8cc1f4b7"
+    },
+    {
+      "source": "src/modules/guild/server/MewrenGuild_Backend.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
+      "before_sha256": "48a975d9921527b82b13a8068e70b75229acd46c47cd787aab309a9ce833cce6",
+      "after_sha256": "968262e9afa4eb6a466d658ff79218f2bce1bc09b50073f24b8efcd75e822d18"
+    },
+    {
+      "source": "src/modules/market/server/command_router.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/command_router.lua",
+      "before_sha256": "2b02e2ba690b96e77f0faef02eaf13aee59b8516af12ebc7059bec215f50eb7a",
+      "after_sha256": "1a1ead3f45e7636c17f9ca6f8954842bdc9f0b7021d437e64d269e23b7ac40a9"
+    },
+    {
+      "source": "src/modules/market/server/trade_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/trade_service.lua",
+      "before_sha256": "eecdab382341702a6ebb7480145de3aa3211a75902381c4de3182b1dbd2c4d25",
+      "after_sha256": "a31c4d672c1c12ce22ab5265f59ec1c256f8e7863188709b4ea7e0ffab57faca"
+    },
+    {
+      "source": "src/modules/progression/server/WH_Progress.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
+      "before_sha256": "9d945073150a509b6b8ea77e36e128d5d6238d6986248131aaf9b9acb227bad5",
+      "after_sha256": "77f25f58106a6a7e72944c3dc66b9dcdf383ba6f2e61c79d92d20dc4510e87f9"
+    },
+    {
+      "source": "src/modules/character/shared/MCP_ProfileData.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCharacterPanel/MCP_ProfileData.lua",
+      "before_sha256": "3bcdc2fbd2cdd521348e906a807f4086c8fb1e8d0c8f67a45a25fa6219ebcce2",
+      "after_sha256": "0b8ff9cc081bfac2f2d6c2b15e0bc3aad32e3f8951874d590de9cd446b6f9912"
+    },
+    {
+      "source": "src/modules/market/shared/settings.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/settings.lua",
+      "before_sha256": "9758ec3a52f2d50e2287724a13d51d96bf8ded968732e05f70d37905c0d7d8ec",
+      "after_sha256": "5adc2d83051d4570086a5b825ffee83bc3b67b88d1e1327dfd101ae175a53091"
+    },
+    {
+      "source": "config/translations/42/shared/CH/IG_UI.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
+      "before_sha256": "1c6093e1bd3a96a242b318cf98820ea29a95e48840a69e1d7685ad693e217e19",
+      "after_sha256": "84ee68c05a6a05cd096fb14de399d01a2900c679030eff4d46ce50569f36440a"
+    },
+    {
+      "source": "config/translations/42/shared/CN/IG_UI.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
+      "before_sha256": "95dfe7b202c3c600408e7e062d83e94df1082a9bd0f0a3eceda6b6fa2c320103",
+      "after_sha256": "216574422ddf9f3f95259cdc4e449083b008ec549f57a68e63897ba458305709"
+    },
+    {
+      "source": "config/translations/42/shared/CN/Sandbox.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/Sandbox.json",
+      "before_sha256": "15e9aedb90eaee5579fb9efd24c3d285c2b47dab772224a519251fb8667806e7",
+      "after_sha256": "dcf4ce573f67f7139ee84a6a4e1e3399eed21af9e23f0b0e0ce7bba876328e3e"
+    },
+    {
+      "source": "config/translations/42/shared/EN/IG_UI.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
+      "before_sha256": "f2d285f0770391b80a56992979dced6439e807b82f2f3c68025f9d31c1ce66e9",
+      "after_sha256": "dedd3dd77701b57942fca34cbdc7f96208e5d2a88c573d72db6ddc9fae75aee5"
+    },
+    {
+      "source": "config/translations/42/shared/EN/Sandbox.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/Sandbox.json",
+      "before_sha256": "4def57ea949fd83142de019ec973e9d96d8184db8f0a45725e50143d94322d4c",
+      "after_sha256": "2838a3e85ab6e9c9ba4cfcba49a1fc1d33aa5c87264eab40a74f8e5e892f4ad2"
+    },
+    {
+      "source": "config/game/42/sandbox-options.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/sandbox-options.txt",
+      "before_sha256": "3ec04bb151bf3208fa22282e2515faebd8e45bdb96689d9907c0ac442b868e81",
+      "after_sha256": "969d28d5ce4c1e82c0044b8acf42eb5e240d4f1d23be1dd2fa925bb3082f29a0"
+    },
+    {
+      "source": "config/game/42/mod.info",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/mod.info",
+      "before_sha256": "d55a13481e25f822e74c7cf3b4809ef5dd09e345184c93884f92673f4793e609",
+      "after_sha256": "8a30e093b15454875682f903043cea4642fa13c26fae18a6b2cc2183eff0e27e"
+    }
+  ]
+}

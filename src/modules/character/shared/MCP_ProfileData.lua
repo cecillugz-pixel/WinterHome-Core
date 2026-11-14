@@ -1,8 +1,13 @@
 -- Primitive-only character snapshots. No inventory transfer or gameplay commands.
 local D={MODULE="MewrenCharacterPanel",DATA_KEY="Mewren_CharacterProfiles_v1"}
+local unpackArgs=unpack or table.unpack
 function D.call(object,method,...)
-    if not object or not object[method] then return nil end
-    local ok,value=pcall(object[method],object,...)
+    if not object then return nil end
+    local args={...}
+    local ok,value=pcall(function()
+        local fn=object[method]
+        if fn then return fn(object,unpackArgs(args)) end
+    end)
     if ok then return value end
 end
 function D.validName(name)
@@ -11,27 +16,32 @@ end
 function D.list(rows)
     return {size=function() return #rows end,get=function(_,i) return rows[i+1] end}
 end
-local function lastStand(visual)
-    -- HumanVisual can serialize directly. ItemVisual body overlays may have no
-    -- inventory item; getLastStandString dereferences that binding in B42.
-    if visual.getInventoryItem and not D.call(visual,"getInventoryItem") then
-        local fullType=D.call(visual,"getItemType")
-        if not fullType or not instanceItem or not D.call(visual,"getScriptItem") then return nil end
-        local ok,item=pcall(instanceItem,fullType)
-        if not ok or not item then return nil end
-        local copy=D.call(item,"getVisual")
-        if not copy or copy==visual or not copy.copyFrom or not copy.setInventoryItem then return nil end
-        if not pcall(copy.copyFrom,copy,visual) then return nil end
-        -- Bind only the detached copy, never the player's original body visual.
-        D.call(copy,"setInventoryItem",item)
-        if not D.call(copy,"getInventoryItem") then return nil end
-        return D.call(copy,"getLastStandString")
-    end
-    return D.call(visual,"getLastStandString")
+-- B42.22 removed the Last Stand string methods from HumanVisual/ItemVisual.
+-- Persist primitives using the public getters/setters present in the game JAR.
+local humanFields={"BodyHairIndex","SkinTextureIndex","HairModel","BeardModel","NonAttachedHair"}
+local humanColors={"SkinColor","HairColor","BeardColor","NaturalHairColor","NaturalBeardColor"}
+local itemFields={"ItemType","ClothingItemName","AlternateModelName","Hue","BaseTexture","TextureChoice"}
+local function colorData(color)
+    if not color then return nil end
+    local r,g,b=D.call(color,"getRedFloat"),D.call(color,"getGreenFloat"),D.call(color,"getBlueFloat")
+    if type(r)=="number" and type(g)=="number" and type(b)=="number" then return {r=r,g=g,b=b} end
 end
-local function visualData(visual)
+local function visualData(visual,isHuman)
     if not visual then return nil end
-    local result={lastStand=lastStand(visual),parts={}}
+    local result={schema=2,parts={},values={},colors={}}
+    for _,field in ipairs(isHuman and humanFields or itemFields) do
+        local value=D.call(visual,"get"..field)
+        if type(value)=="number" or type(value)=="string" then result.values[field]=value end
+    end
+    if isHuman then
+        result.values.SkinTextureName=D.call(visual,"getSkinTexture")
+        for _,field in ipairs(humanColors) do result.colors[field]=colorData(D.call(visual,"get"..field)) end
+        if type(result.values.SkinTextureIndex)~="number" or not result.colors.SkinColor then return nil end
+    else
+        result.colors.Tint=colorData(D.call(visual,"getTint"))
+        local clothing=D.call(visual,"getClothingItem")
+        if clothing then result.values.Decal=D.call(visual,"getDecal",clothing) end
+    end
     if BloodBodyPartType and BloodBodyPartType.FromIndex and BloodBodyPartType.MAX then
         local count=BloodBodyPartType.ToIndex(BloodBodyPartType.MAX)
         for i=0,count-1 do
@@ -58,7 +68,7 @@ function D.capture(player)
     local descriptor=D.call(player,"getDescriptor")
     local stats=D.call(player,"getStats")
     local endurance=stats and CharacterStat and D.call(stats,"get",CharacterStat.ENDURANCE)
-    local data={username=name,capturedAt=getTimestamp and getTimestamp() or 0,
+    local data={username=name,appearanceSchema=2,capturedAt=getTimestamp and getTimestamp() or 0,
         profession=tostring(D.call(descriptor,"getCharacterProfession") or ""),
         characterName=tostring(D.call(descriptor,'getForename') or '')..' '..tostring(D.call(descriptor,'getSurname') or ''),
         honor=WinterHomeProgress and WinterHomeProgress.publicHonor(player) or nil,
@@ -93,7 +103,7 @@ function D.capture(player)
         end
     end
     local human=D.call(player,"getHumanVisual")
-    data.human=visualData(human)
+    data.human=visualData(human,true)
     local bodies=D.call(human,"getBodyVisuals")
     if bodies then for i=0,bodies:size()-1 do data.bodyVisuals[#data.bodyVisuals+1]=visualData(bodies:get(i)) end end
     local ok,faction=pcall(function() return Faction and Faction.getPlayerFaction(player) end)
@@ -122,13 +132,27 @@ local function applyParts(visual,data)
         end
     end
 end
+local function applyVisual(visual,data,isHuman)
+    if not visual or not data or data.schema~=2 then return false end
+    local values=data.values or {}
+    if isHuman and (type(values.SkinTextureIndex)~="number" or not (data.colors and data.colors.SkinColor)) then
+        return false
+    end
+    for _,field in ipairs(isHuman and humanFields or itemFields) do
+        if values[field]~=nil then visual["set"..field](visual,values[field]) end
+    end
+    if isHuman and values.SkinTextureName then visual:setSkinTextureName(values.SkinTextureName) end
+    if not isHuman and values.Decal then visual:setDecal(values.Decal) end
+    for _,field in ipairs(isHuman and humanColors or {"Tint"}) do
+        local color=data.colors and data.colors[field]
+        if color then visual["set"..field](visual,ImmutableColor.new(color.r,color.g,color.b)) end
+    end
+    applyParts(visual,data)
+    return true
+end
 local function itemCopy(row)
     local item
-    if row.visual and row.visual.lastStand and ItemVisual and ItemVisual.createLastStandItem then
-        local ok,result=pcall(ItemVisual.createLastStandItem,row.visual.lastStand)
-        if ok then item=result end
-    end
-    if not item and row.fullType then
+    if row.fullType then
         local ok,result=pcall(instanceItem,row.fullType)
         if ok then item=result end
     end
@@ -137,39 +161,45 @@ local function itemCopy(row)
         if row.name then D.call(item,"setName",row.name) end
         if row.condition then D.call(item,"setCondition",row.condition) end
         if row.wetness then D.call(item,"setWetness",row.wetness) end
-        applyParts(D.call(item,"getVisual"),row.visual)
+        local ok=pcall(applyVisual,D.call(item,"getVisual"),row.visual,false)
+        if not ok then return nil end
     end
     return item
 end
 function D.preview(data)
     local traits={};for _,id in ipairs(data.traits or {}) do traits[#traits+1]=D.resolve(CharacterTrait,id) end
-    local descriptor
+    local descriptor,previewError
     local ok,result=pcall(function()
-        if not data.human or not data.human.lastStand then return nil end
+        if not data.human or data.human.schema~=2 then
+            previewError=data.appearanceSchema==2 and "server_human_visual_unavailable" or "historical_snapshot_without_b42_appearance"
+            return nil
+        end
         local desc=SurvivorDesc.new(false);desc:setFemale(data.female==true)
         local human=desc:getHumanVisual()
-        if not human or not human.loadLastStandString then return nil end
-        if human:loadLastStandString(data.human.lastStand)==false then return nil end
-        applyParts(human,data.human)
+        assert(applyVisual(human,data.human,true),"appearance data could not be applied")
         for _,body in ipairs(data.bodyVisuals or {}) do
-            if body.lastStand and ItemVisual then
-                local item=ItemVisual.createLastStandItem(body.lastStand)
-                if item and item:getVisual() then human:getBodyVisuals():add(item:getVisual()) end
+            if body.schema==2 then
+                local visual=ItemVisual.new()
+                applyVisual(visual,body,false)
+                human:getBodyVisuals():add(visual)
             end
         end
         return desc
     end)
-    if ok then descriptor=result end
+    if ok then descriptor=result else previewError=tostring(result) end
     local worn={}
     for _,row in ipairs(data.equipment or {}) do
         local item=itemCopy(row)
         if item then
             local location=D.resolve(ItemBodyLocation,row.location)
             worn[#worn+1]={getItem=function() return item end,getLocation=function() return location end}
-            if descriptor then D.call(descriptor,"setWornItem",location,item) end
+            if descriptor then
+                local wornOK,wornError=pcall(descriptor.setWornItem,descriptor,location,item)
+                if not wornOK then descriptor=nil;previewError=tostring(wornError) end
+            end
         end
     end
-    local subject={_mcpProfile=data,previewDescriptor=descriptor}
+    local subject={_mcpProfile=data,previewDescriptor=descriptor,previewError=previewError}
     function subject:getUsername() return data.username end
     function subject:getPerkLevel(perk) local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.level or 0 end
     function subject:getXp() return {

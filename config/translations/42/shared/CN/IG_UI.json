@@ -1013,8 +1013,6 @@
     "IGUI_YeseMarket_Guide_Scratch_Values": "当前每张可兑付中奖票兑换 %s 冬日币；每 %s 张未中奖彩票可回收 %s 冬日币。已经兑付的票不能重复领取。",
     "IGUI_YeseMarket_Guide_Admin_Title": "管理员功能",
     "IGUI_YeseMarket_Guide_Admin_Catalog": "商品管理共用服务器物品库，可筛选全部、未上架、商品市场、喵喵币市场。商品市场使用冬日币基础价及每日波动；喵喵币市场使用固定喵喵币售价。支持单项保存、批量配置、按市场导出及导入预览；服务类可以设置上架与售价。",
-    "IGUI_YeseMarket_Guide_Admin_LowPriceRecycle": "低价寄售自动回收（沙盒选项配置）：先按商品管理售价、再按回收价，把寄售单价与按设定比例下浮后的金额比较。单价不高于任一有效阈值时，挂单仍会正常创建并照常收取手续费；自动回收延迟到期后仍未售出的部分，由服务器按挂单价收购并把货款入账给卖家。仅对商品管理中配置了售价或回收价的商品生效。",
-    "IGUI_YeseMarket_Guide_Admin_LowPriceRecycleValues": "当前低价寄售自动回收为 %s，判定时优先对比售价再对比回收价，下浮比例为 %s，自动回收延迟为 %s 秒。",
     "IGUI_YeseMarket_Guide_Admin_Animals": "动物管理固定展示服务器支持的动物身份，只允许修改价格和是否售卖；支持批量设置及 AnimalCatalog.txt 导入导出，不能添加、删除或伪造动物身份。",
     "IGUI_YeseMarket_Guide_Admin_Vehicles": "车辆管理用于配置车辆与售后商品的价格和是否售卖，并支持服务器车辆池文件的导出、合并导入和替换导入。身份、权限和最终目录由服务器校验。",
     "IGUI_YeseMarket_Guide_Admin_Furniture": "家具管理用于配置家具价格和是否售卖，支持批量设置及服务器家具目录的导入导出。玩家页面只展示当前启用的目录记录。",

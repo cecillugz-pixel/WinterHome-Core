@@ -328,17 +328,17 @@ function Panel:refresh(force)
     self.player=player
     local ok,snapshot=pcall(E.scan,player)
     if not ok then MCP.warnOnce("scan",snapshot);return end
-    if force or not self.snapshot or self.snapshot.signature~=snapshot.signature then
+    if force or not self.snapshot or self.snapshot.signature~=snapshot.signature or not self.modelReady then
         self.snapshot=snapshot;self.presentation={}
         if self.popup and self.popup:getIsVisible() then self.popup:refreshItems() end
-        local modelOK,err=false,nil
+        local modelOK,err=false,player.previewError
         if not self.owner.readOnly or player.previewDescriptor then
             modelOK,err=pcall(function()
                 if self.owner.readOnly then self.avatar:setSurvivorDesc(player.previewDescriptor)
                 else self.avatar:setCharacter(player) end
             end)
         end
-        self.modelReady=modelOK;self.avatar:setVisible(modelOK)
+        self.modelReady=modelOK;self.modelError=err;self.avatar:setVisible(modelOK)
         if not modelOK and err then MCP.warnOnce("avatar",err) end
     end
 end
@@ -356,7 +356,7 @@ function Panel:prerender()
     T.panel(self,0,0,self.width,self.height)
     T.rect(self,self.avatarX,self.avatarY,self.avatarW,self.avatarH,C.shell,.48)
     T.rect(self,16,68,self.width-32,1,C.border,.65)
-    if self.owner.readOnly and not self.modelReady then
+    if not self.modelReady then
         T.write(self,MCP.text("AppearanceUnavailable",""),self.avatarX+self.avatarW/2,self.avatarY+self.avatarH/2,18,C.muted,"center")
     end
     local cached=self.owner.overviewCache or {}

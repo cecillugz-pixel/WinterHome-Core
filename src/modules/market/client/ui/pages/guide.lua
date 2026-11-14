@@ -236,7 +236,6 @@ local function buildManual(owner)
     }
     local adminParagraphs = {
         paragraph(owner, "Guide_Admin_Catalog"),
-        paragraph(owner, "Guide_Admin_LowPriceRecycle"),
         paragraph(owner, "Guide_Admin_Animals"),
         paragraph(owner, "Guide_Admin_Vehicles"),
         paragraph(owner, "Guide_Admin_Furniture"),
@@ -301,10 +300,6 @@ local function buildManual(owner)
             numberText(constants.SCRATCH_WINNER_REDEEM_VALUE),
             numberText(constants.SCRATCH_LOSER_RECYCLE_COUNT),
             numberText(constants.SCRATCH_LOSER_RECYCLE_VALUE)))
-        local lowPriceRate = tonumber(constants.LOW_PRICE_LISTING_RECYCLE_RATE) or 0
-        table.insert(blockByKey.Admin.paragraphs, 3, paragraph(owner, "Guide_Admin_LowPriceRecycleValues",
-            featureState(lowPriceRate > 0), percentageFromRate(lowPriceRate),
-            numberText(constants.LOW_PRICE_LISTING_RECYCLE_DELAY_SECONDS)))
     else
         table.insert(blockByKey.Intro.paragraphs, paragraph(owner, "Guide_ConfigSyncing"))
     end

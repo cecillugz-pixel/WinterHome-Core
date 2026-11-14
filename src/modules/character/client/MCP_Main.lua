@@ -17,7 +17,7 @@ local Colors = Theme.colors
 MewrenCharacterPanel = MewrenCharacterPanel or {}
 local MCP = MewrenCharacterPanel
 MCP.MOD_ID = "Mewren_CharacterPanel"
-MCP.VERSION = "0.9.12"
+MCP.VERSION = "0.9.13"
 MCP.window = MCP.window or nil
 
 local function try(fn, fallback)
