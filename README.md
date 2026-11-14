@@ -1,8 +1,8 @@
 # WinterHome-Core · 冬日之家综合模组
 
-目标游戏：**Project Zomboid Build 42.21.0**；冻结基线：**0.9.12**；Workshop ID **3817841960**；Mod ID **Mewren_ActivityCenter**。
+历史源基线：**Project Zomboid Build 42.21.0 / 0.9.12**；当前运行环境需另行核验 B42.22 兼容性；Workshop ID **3817841960**；Mod ID **Mewren_ActivityCenter**。
 
-> 本仓库已将原工坊文件移动到分层工程源码目录。**只调整仓库归属、保持游戏运行文件内容不变。** workshop-latest 仍保留已发布的工坊镜像；新源码结构尚未经 B42 多人游戏内验收，不是正式服更新指令。
+> 仓库保留原发布镜像 `workshop-latest` 及不可变的 `docs/release-0.9.12-manifest.json` 历史清单。`main` 已包含后续 HUD 调整和称号外观恢复候选；这些改动通过离线校验，但**尚未完成 B42.22 多人游戏内验收，不能据此视为已在正式服部署**。
 
 ## 一级目录
 
@@ -30,11 +30,11 @@
 
 构建产物位于 dist/：WinterHome_Workshop_v0.9.12.zip、WinterHome_Integrated_v0.9.12.zip、对应 manifest 和 SHA256SUMS.txt。工坊 ZIP 解压后进入其中的 WinterHome_Workshop_v0.9.12 文件夹，其下直接包含 Contents、preview.png、workshop.txt。
 
-validate.py 要求输出的 **1,448 个文件的每一个 SHA-256** 与 docs/release-0.9.12-manifest.json 完全一致，另检验 JSON/XML、JAR CRC、模组身份、源映射和可用时的 Lua 语法。单纯目录迁移不允许改变任何游戏文件字节。未来真实代码更新须更新版本与审核后的发布清单，不能跳过验证。
+validate.py 当前对照 `docs/release-0.9.12-current-manifest.json` 校验 **1,449 个映射输出文件的每一项 SHA-256**，并验证 JSON/XML、JAR CRC、模组身份及可用时的 Lua 语法；旧 `docs/release-0.9.12-manifest.json` 保留不变作历史取证。任何新改动都必须更新并审阅当前发布清单，不允许用 ZIP CRC 成功代替完整校验。CI 还运行称号外观、缩放与颜色回归测试。
 
 ## 当前工作状态
 
-- main：合并此次重组后作为按模块管理的 0.9.12 源码基线；不保证包含尚未提交的称号渲染实验补丁。
+- main：包含 HUD 右对齐、公告素材、安全屋按钮切换，以及通过离线回归测试的称号黑金铭牌/镜头同步恢复候选。称号代码已在仓库，**实机稳定性仍须测试**。
 - maintenance/repository-audit-20261108：实施此次目录重排、审计与构建调整的历史工作分支。
 - workshop-latest：原有可上传的工坊镜像，本轮不修改、不直接上线。
 - 服务端实际配置与玩家存档未写入或更改。

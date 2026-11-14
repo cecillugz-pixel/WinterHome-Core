@@ -4,7 +4,12 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/workshop-delivery.yml'
-      - 'src/modules/safehouse/client/HUD.lua'
+      - 'src/**'
+      - 'assets/**'
+      - 'config/**'
+      - 'third_party/**'
+      - 'docs/release-0.9.12-current-manifest.json'
+      - 'tools/validate.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +21,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Confirm current release snapshot and title regressions
+        run: |
+          python tools/validate.py
+          python tests/modules/titles/test_title_align.py
+          python tests/modules/titles/test_title_inversezoom.py
+          python tests/modules/titles/test_title_panel_alpha.py
       - name: Build and inspect complete Workshop ZIP
         run: |
           python3 - <<'PY'

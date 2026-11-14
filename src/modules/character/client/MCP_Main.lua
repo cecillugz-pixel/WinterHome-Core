@@ -324,10 +324,10 @@ function Window:renderOverview(pane)
     local label=title and Honor.titleName(title) or getText('IGUI_WH_notEquipped')
     local button=self.titleSelect
     button:setX(sx+102);button:setY(hy+37);button:setWidth(sw-102);button:setHeight(34)
-    button.mcpTextColor=title and title.color or nil
+    button.mcpTextColor=title and Honor.titleColor(title) or nil
     button.mcpLabel=label..(self.readOnly and '' or '  ▾');button:setEnable(not self.readOnly)
     button:setVisible(not self.readOnly and hy+37>=0 and hy+71<=pane.height)
-    if self.readOnly then Theme.write(pane,Theme.fit(label,sw-102,UIFont.Medium,19),sx+sw,hy+44,19,title and title.color or Colors.text,'right',UIFont.Medium) end
+    if self.readOnly then Theme.write(pane,Theme.fit(label,sw-102,UIFont.Medium,19),sx+sw,hy+44,19,title and Honor.titleColor(title) or Colors.text,'right',UIFont.Medium) end
     local badges=honor and honor.badges or {}
     local my=hy+82
     local hoverBadge

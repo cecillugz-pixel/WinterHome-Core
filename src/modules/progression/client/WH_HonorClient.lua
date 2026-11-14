@@ -21,17 +21,51 @@ function H.equipped(h)
  if H.available(title) then return title,key end
 end
 function H.titleName(t)return t.name or getText('IGUI_WH_title_'..t.board..t.rank)end
+-- Same RGB triplets as the overhead plaque; display only.
+local rankTextColors={
+ [1]={r=1.00,g=0.84,b=0.42,a=1},
+ [2]={r=0.90,g=0.73,b=1.00,a=1},
+ [3]={r=0.72,g=0.86,b=1.00,a=1},
+}
+function H.titleColor(t)
+ if not t then return nil end
+ local rank=tonumber(t.rank)
+ if not rank and type(t.labelKey)=='string' then
+  rank=tonumber(t.labelKey:match('(%d+)$'))
+ end
+ return rankTextColors[rank] or t.color
+end
+-- Context-menu option.color controls the icon, not its label. Scope the
+-- tint to this menu and restore inherited drawing on its next clear().
+local function tintTitleMenu(menu,colors)
+ local originalDraw=menu.drawText
+ local originalClear=menu.clear
+ menu.drawText=function(self,value,x,y,r,g,b,a,font)
+  local tint=colors[value]
+  if tint then return originalDraw(self,value,x,y,tint.r,tint.g,tint.b,a,font) end
+  return originalDraw(self,value,x,y,r,g,b,a,font)
+ end
+ menu.clear=function(self,...)
+  self.drawText=originalDraw
+  self.clear=originalClear
+  return originalClear(self,...)
+ end
+end
 function H.titleMenu(button)
  local menu=ISContextMenu.get(0,button:getAbsoluteX(),button:getAbsoluteY()+button:getHeight())
  local keys={}
+ local colors={}
  for key,t in pairs(H.honor and H.honor.titles or {}) do if H.available(t) then keys[#keys+1]=key end end
  table.sort(keys)
  for _,key in ipairs(keys) do
   local t=H.honor.titles[key]
-  local option=menu:addOption(H.titleName(t),nil,function()H.send('equip',{key=key})end)
+  local name=H.titleName(t)
+  local option=menu:addOption(name,nil,function()H.send('equip',{key=key})end)
   option.notAvailable=H.honor.equipped.title==key
+  colors[name]=H.titleColor(t)
  end
  if #keys==0 then local o=menu:addOption(getText('IGUI_WH_noOwnedTitles'),nil,nil);o.notAvailable=true end
+ if #keys>0 then tintTitleMenu(menu,colors) end
 end
 function H.isTitleAdmin()
  local p=getSpecificPlayer(0)

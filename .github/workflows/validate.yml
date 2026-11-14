@@ -20,6 +20,11 @@ jobs:
           python-version: '3.11'
       - name: Verify B42 Workshop bytes and metadata
         run: python tools/validate.py
+      - name: Verify title visual and zoom regression tests
+        run: |
+          python tests/modules/titles/test_title_align.py
+          python tests/modules/titles/test_title_inversezoom.py
+          python tests/modules/titles/test_title_panel_alpha.py
       - name: Audit dependencies and duplicate assets
         run: python tools/audit.py
       - name: Check stage-two auditor contracts
@@ -37,7 +42,7 @@ jobs:
           with zipfile.ZipFile(files[0]) as z:
               assert z.testzip() is None
               names = z.namelist()
-              assert len(names) == 1448, len(names)
+              assert len(names) == 1449, len(names)
               root = names[0].split('/')[0] + '/'
               for needed in ['workshop.txt', 'preview.png', 'Contents/mods/Mewren_ActivityCenter/42/mod.info']:
                   assert root + needed in names, needed
