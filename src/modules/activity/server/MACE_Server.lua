@@ -24,6 +24,12 @@ local B = MACE_Behavior
 MACE_Server = MACE_Server or {}
 local S = MACE_Server
 S.loaded=true
+S.banners={intervalMs=7000,slides={}}
+function S.bannerImageNames()
+    local result={}
+    for _,row in ipairs(S.banners.slides or {}) do result[#result+1]=row.image end
+    return result
+end
 local Content=require "MewrenActivity/Events/MACE_Content"
 local Effects=require "MewrenActivity/Events/MACE_Effects"
 local nextBridgeCheck=0
@@ -457,6 +463,31 @@ local function decodeDefinitions(parsed)
     return byId, ordered, parsed.uiText or {}, campaigns
 end
 
+local function parseBanners(source,catalog)
+    if source==nil then return {intervalMs=7000,slides={}} end
+    assert(type(source)=="table" and type(source.slides)=="table","banners.slides array required")
+    local count=#source.slides
+    assert(count<=5,"banners.slides: at most five slides")
+    local interval=source.intervalSeconds or 7
+    assert(type(interval)=="number" and interval==math.floor(interval)
+        and interval>=5 and interval<=30,"banners.intervalSeconds: 5..30 integer required")
+    local visible={}
+    for _,row in ipairs(catalog) do if row.visible~=false then visible[row.id]=true end end
+    local slides,seen={},{}
+    for i,row in ipairs(source.slides) do
+        local prefix="banners.slides["..i.."]"
+        assert(type(row)=="table",prefix..": object required")
+        assert(type(row.image)=="string" and #row.image<=100
+            and row.image:match("^[%w_%-%.]+%.png$") and not row.image:find("..",1,true),
+            prefix..".image: safe PNG filename required")
+        assert(type(row.eventId)=="string" and visible[row.eventId],prefix..".eventId: unknown or hidden event")
+        assert(not seen[row.image],prefix..".image: duplicate image")
+        seen[row.image]=true
+        slides[#slides+1]={image=row.image,eventId=row.eventId}
+    end
+    return {intervalMs=interval*1000,slides=slides}
+end
+
 local function rejectConfig(reason, readingCatalog)
     if lastRejectedText ~= reason then log("Config error: " .. reason) end
     lastRejectedText = reason
@@ -483,6 +514,9 @@ local function refreshConfig(bootstrap, force)
     end
     local parsed, byId, ordered, texts, campaigns = pcall(decodeDefinitions, definitions)
     if not parsed then return rejectConfig(tostring(byId), catalog) end
+    local bannerOK,posters=pcall(parseBanners,definitions.banners,catalog)
+    if bannerOK then S.banners=posters
+    else log("Banner config rejected; retaining last valid slides: "..tostring(posters)) end
     eventsById, order, uiText = byId, ordered, texts
     behaviorTargets = {}
     behaviorIdentifiers = {}
@@ -876,7 +910,7 @@ local function snapshot(player,knownRevision)
     send(player, "status", { list = list, campaigns = MACE_Campaign.snapshot(player,now),
         catalog=knownRevision~=Content.revision() and Content.get() or nil,revision=Content.revision(),
         readVersions=reads, configError=not configValid and lastRejectedText or nil,
-        effects=Effects.snapshot(now),now=now,
+        effects=Effects.snapshot(now),banners=S.banners,now=now,
         health = configValid and "ok" or (loadedText and "stale" or "config_error") })
 end
 
