@@ -113,5 +113,6 @@
   "IGUI_WHWE_PickerSelectFirst": "请先从列表中选择一个物品",
   "IGUI_WHWE_PickerBagChosen": "已选择背包，请点击“保存背包设置”",
   "IGUI_WHWE_PickerLootHint": "选择物品后，将按管理界面的固定数量加入当前空投方案；不会刷入角色背包",
-  "IGUI_WHWE_PickerBagHint": "请选择可储物的背包，选中后回主界面保存背包设置"
+  "IGUI_WHWE_PickerBagHint": "请选择可储物的背包，选中后回主界面保存背包设置",
+  "IGUI_WHWE_PickerChooseBag": "选中作为空投背包"
 }
