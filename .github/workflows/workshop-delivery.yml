@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/workshop-delivery.yml'
+      - 'src/modules/safehouse/client/HUD.lua'
   workflow_dispatch:
 permissions:
   contents: read
@@ -96,7 +97,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: WinterHome_Core_Workshop_20261113
+          name: WinterHome_Core_Workshop_20261114
           path: |
             dist/WinterHome_Workshop_v0.9.12.zip
             dist/WinterHome_Workshop_v0.9.12.manifest.json
