@@ -9,4 +9,17 @@ MewrenStandaloneEntries.register('MewrenSafehouse',{order=135,defaultSlot=6,
     icon='media/textures/MewrenHUD/Safehouse_Ivory.png',iconActive='media/textures/MewrenHUD/Safehouse_Warm.png',
     appearance={normal='media/textures/MewrenHUD/Safehouse_Ivory.png',warm='media/textures/MewrenHUD/Safehouse_Warm.png'},
     isActive=function()return C.window and C.window:getIsVisible() or false end,
-    onClick=C.open,onRightClick=C.open})
+    onClick=function()
+        if C.window and C.window:getIsVisible() then
+            C.window:close()
+        else
+            C.open()
+        end
+    end,
+    onRightClick=function()
+        if C.window and C.window:getIsVisible() then
+            C.window:close()
+        else
+            C.open()
+        end
+    end})
