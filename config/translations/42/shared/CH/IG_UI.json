@@ -3743,5 +3743,11 @@
   "IGUI_WH_title_survival3": "生存专家",
   "IGUI_WH_title_guild1": "至高之盟",
   "IGUI_WH_title_guild2": "卓越之盟",
-  "IGUI_WH_title_guild3": "荣耀之盟"
+  "IGUI_WH_title_guild3": "荣耀之盟",
+  "IGUI_MewrenHUD_Schedule": "日程",
+  "IGUI_MewrenActivity_ScheduleTitle": "冬日之家日程",
+  "IGUI_MewrenActivity_AllEvents": "全部活动",
+  "IGUI_MewrenActivity_BannersEmpty": "暂无活动海报",
+  "IGUI_MewrenActivity_BannerLoading": "海报加载中...",
+  "IGUI_MewrenActivity_BackToLobby": "返回活动首页"
 }
