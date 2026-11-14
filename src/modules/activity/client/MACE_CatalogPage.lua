@@ -95,7 +95,7 @@ function Page:prerender()
     end
     rect(0,0,1208,559,.97,.077,.073,.071)
     Style.frame(self,0,0,px(1208),px(559),u)
-    word(tx("AllEvents","All Activities"),28,17,UIFont.Large,C.Action,31,580)
+    word(tx("AllEvents","All Activities"),210,17,UIFont.Large,C.Action,31,520)
     local rows=self:rows()
     word(tx("CatalogCount","Total").." "..tostring(#rows),1020,30,UIFont.Small,C.TextMuted,16,165)
     Style.rule(self,px(26),px(65),px(1150),.70)
