@@ -24,9 +24,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y liblua5.4-0
       - name: Run all gates and build exact source
         run: python tools/build.py
+      - name: Read current release version
+        id: release_version
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: WinterHome-0.9.13-${{ github.sha }}
+          name: WinterHome-${{ steps.release_version.outputs.version }}-${{ github.sha }}
           path: |
             dist/*.zip
             dist/*.manifest.json
