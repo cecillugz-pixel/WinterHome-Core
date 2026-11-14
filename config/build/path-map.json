@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "version": "0.9.14",
+  "version": "0.9.15",
   "baseline_commit": "ff1713b03ea9b47b318cad69918cf07fadd3cd97",
   "workshop_id": "3817841960",
   "mod_id": "Mewren_ActivityCenter",
@@ -124,6 +124,10 @@
     {
       "source": "src/integrations/legacy/42/client/managed_catalog_client.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/managed_catalog_client.lua"
+    },
+    {
+      "source": "src/modules/activity/client/MACE_CatalogPage.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Events/MACE_CatalogPage.lua"
     },
     {
       "source": "src/modules/activity/client/MACE_Client.lua",
