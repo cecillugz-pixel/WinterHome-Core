@@ -16,6 +16,18 @@ MewrenStandaloneEntries.register("MewrenActivityCenter",{
     isActive=function() return MewrenActivityClient.isOpen() end,
     onClick=function() MewrenActivityClient.open() end,
 })
+MewrenStandaloneEntries.register("MewrenSchedule",{
+    order=115,defaultSlot=3,
+    title=function() return getText("IGUI_MewrenHUD_Schedule") end,
+    icon="media/textures/MewrenActivity/UI_Calendar.png",
+    iconActive="media/textures/MewrenActivity/UI_Calendar.png",
+    appearance={
+        normal="media/textures/MewrenActivity/UI_Calendar.png",
+        warm="media/textures/MewrenActivity/UI_Calendar.png",
+    },
+    isActive=function() return MewrenActivityClient.isDailyOpen() end,
+    onClick=function() MewrenActivityClient.openDaily() end,
+})
 MewrenStandaloneEntries.register("MewrenTaskCenter",{
     order=125,defaultSlot=5,
     title=function() return getText("IGUI_MewrenHUD_Tasks") end,
