@@ -148,6 +148,19 @@ local function localTime(timestamp,offset)
     return os.date("!%Y-%m-%d %H:%M",timestamp+(offset or 480)*60)
 end
 local function timeText(row)
+    -- Runtime kill-money effects use their DAILY window even when the effect
+    -- engine also requires a long overall validity range. Show the actual
+    -- repeat time to players, not the technical lifetime of the effect.
+    if row.kind=="effect" then
+        local h=(effect(row.id) or row).dailyHours
+        if h and type(h.startMinute)=="number" and type(h.endMinute)=="number" then
+            local function clock(minutes)
+                return string.format("%02d:%02d",math.floor(minutes/60),minutes%60)
+            end
+            local first,last=clock(h.startMinute),clock(h.endMinute)
+            return tx("Daily").." "..first.."—"..last,{first,last}
+        end
+    end
     -- Display-only recurring notices intentionally have no artificial end date.
     if row.kind=="note" and row.schedule then
         local period=row.schedule

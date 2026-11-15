@@ -1,6 +1,6 @@
 # WinterHome-Core · 冬日之家综合模组
 
-Project Zomboid B42 · 源码版本 **0.9.35** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
+Project Zomboid B42 · 源码版本 **0.9.36** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
 
 **唯一更新主线是 `main`。** 每次开发、检查和交付均沿最新main向前推进。`archive-20261114/*` 仅保存旧分支事故证据，不用于继续开发或构建。版本收束记录及历史功能处置见 [事故调查](docs/maintenance/INCIDENT_20261114.md) 和 [逐分支记录](docs/maintenance/BRANCH_DISPOSITION_20261114.md)。
 
@@ -21,7 +21,7 @@ python tools/check.py
 python tools/build.py
 ```
 
-正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.35_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
+正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.36_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
 
 工坊包包含自动加载的版本身份文件，客户端/服务端日志打印 `version`、完整源码 `commit` 与运行端。核对日志及随包清单可判断实际部署是否一致。
 
@@ -65,3 +65,7 @@ python tools/build.py
 - 无领奖的 `.note.json` 可用 `schedule: {"type":"HOURLY","minute":0}` 显示**每小时整点**，或 `schedule: {"type":"DAILY","hour":8,"minute":30}` 显示**每日 08:30**；无需虚构起止日期，状态持续**进行中**。执行仍由外部世界事件/空投模组负责。
 - 单场活动 JSON 的 `images` 包含 `image/listImage/detailImage/artOnly`，自动关联三处图片并参与首页轮播，无需额外创建 `banners.json`；已有 `banners.json` 继续生效且优先，首页最多五张轮播。
 - 示例配置见 `docs/examples/hourly_airdrop/`（图像与 TXT 配置可直接作为服务器独立资源使用）。
+
+## v0.9.36 每日限时效果展示
+
+现有 `ZOMBIE_KILL_MONEY_MULTIPLIER` 活动可用 `dailyHours` 每日固定时段执行；本版仅修改客户端列表与详情的 `timeText`：优先显示“每日 20:00—20:30”等实际每日活动时间，而非后端验证要求的长期有效期。后端现有乘倍率及市场结算逻辑完全不改。对应示例和三图由服务器侧独立活动交付包提供。
