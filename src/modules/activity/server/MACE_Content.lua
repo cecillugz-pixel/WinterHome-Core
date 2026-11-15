@@ -1,6 +1,7 @@
 -- Event descriptions and execution definitions share a validated revision.
 MACE_Content=MACE_Content or {}
 local C=MACE_Content
+local Intro=require "MewrenActivity/Events/MACE_Intro"
 if C.loaded then return C end
 C.loaded=true
 local catalog={}
@@ -66,6 +67,18 @@ function C.prepare(parsed)
             check(e.sort==nil or (type(e.sort)=="number" and e.sort==math.floor(e.sort)
                 and e.sort>=-10000 and e.sort<=10000),e.id,"sort must be -10000..10000")
             check(e.visible==nil or type(e.visible)=="boolean",e.id,"visible must be boolean")
+            -- Config-authored activity type, independent of technical kind/schedule.
+            -- Missing values on legacy definitions do not disable rewards.
+            -- New definitions should always provide categoryLabel.CN.
+            local displayCategory=e.categoryLabel
+            if displayCategory~=nil then
+                check(type(displayCategory)=="table" and type(displayCategory.CN)=="string"
+                    and #displayCategory.CN>0 and #displayCategory.CN<=60
+                    and displayCategory.CN:match("%S")~=nil,
+                    e.id..".categoryLabel","CN must be nonempty text (max 60 bytes)")
+            else
+                print("[MewrenActivityEvents] Missing categoryLabel.CN for "..e.id)
+            end
             if kind=="effect" then
                 check(type(e.enabled)=="boolean",e.id,"enabled must be boolean")
                 check(e.type=="ZOMBIE_KILL_MONEY_MULTIPLIER",e.id,"unsupported effect")
@@ -104,7 +117,8 @@ function C.prepare(parsed)
                 -- A note is a dated article only: never attach progress, rewards,
                 -- effects, or executable behavior to this definition.
                 local allowed={id=true,title=true,sort=true,visible=true,content=true,
-                    startTime=true,endTime=true,startAt=true,endAt=true,utcOffsetMinutes=true}
+                    startTime=true,endTime=true,startAt=true,endAt=true,utcOffsetMinutes=true,
+                    categoryLabel=true}
                 for key in pairs(e) do
                     check(allowed[key],e.id,"unsupported note field: "..tostring(key))
                 end
@@ -153,8 +167,12 @@ function C.prepare(parsed)
                 -- Preserve the original TXT heading if no title is supplied.
                 displayTitle={CN=MNC_Core.title(text.CN,e.id)}
             end
+            local intro,rules
+            if kind~="note" then intro,rules=Intro.split(text.CN) end
             result[#result+1]={id=e.id,kind=kind,title=label(displayTitle,e.id),sort=e.sort or 100,
                 visible=e.visible~=false,enabled=kind=="note" or e.enabled,body=text,
+                categoryLabel=displayCategory and {CN=displayCategory.CN} or nil,
+                intro=intro and {CN=intro} or nil,rules=rules and {CN=rules} or nil,
                 _noticeSource=canonical({kind=kind,definition=e,body=text}),
                 startAt=e.startAt,endAt=e.endAt,schedule=e.schedule,utcOffsetMinutes=e.utcOffsetMinutes or 480}
         end
@@ -198,6 +216,8 @@ function C.readOnly(parsed)
                     if sort~=math.floor(sort) or sort < -10000 or sort > 10000 then sort=100 end
                     result[#result+1]={id=e.id,kind=group[2],title=ok and title or {CN=e.id},
                         sort=sort,visible=e.visible~=false,enabled=false,body={CN=text},
+                        categoryLabel=(type(e.categoryLabel)=="table" and
+                            type(e.categoryLabel.CN)=="string") and {CN=e.categoryLabel.CN} or nil,
                         _noticeSource=canonical({readOnly=true,id=e.id,body=text})}
                     total=total+#text;seen[e.id]=true
                 end

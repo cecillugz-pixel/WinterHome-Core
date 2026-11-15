@@ -7,11 +7,11 @@ MewrenActivityClient.entryRegistered=true
 MewrenStandaloneEntries.register("MewrenActivityCenter",{
     order=120,defaultSlot=4,
     title=function() return getText("IGUI_MewrenHUD_Activity") end,
-    icon="media/textures/MewrenActivity/Activity_Ivory.png",
-    iconActive="media/textures/MewrenActivity/Activity_Warm.png",
+    icon="media/textures/MewrenActivity/ActivityGift_Ivory.png",
+    iconActive="media/textures/MewrenActivity/ActivityGift_Warm.png",
     appearance={
-        normal="media/textures/MewrenActivity/Activity_Ivory.png",
-        warm="media/textures/MewrenActivity/Activity_Warm.png",
+        normal="media/textures/MewrenActivity/ActivityGift_Ivory.png",
+        warm="media/textures/MewrenActivity/ActivityGift_Warm.png",
     },
     isActive=function() return MewrenActivityClient.isOpen() end,
     onClick=function() MewrenActivityClient.open() end,
@@ -19,11 +19,11 @@ MewrenStandaloneEntries.register("MewrenActivityCenter",{
 MewrenStandaloneEntries.register("MewrenSchedule",{
     order=115,defaultSlot=3,
     title=function() return getText("IGUI_MewrenHUD_Schedule") end,
-    icon="media/textures/MewrenActivity/UI_Calendar.png",
-    iconActive="media/textures/MewrenActivity/UI_Calendar.png",
+    icon="media/textures/MewrenActivity/Activity_Ivory.png",
+    iconActive="media/textures/MewrenActivity/Activity_Warm.png",
     appearance={
-        normal="media/textures/MewrenActivity/UI_Calendar.png",
-        warm="media/textures/MewrenActivity/UI_Calendar.png",
+        normal="media/textures/MewrenActivity/Activity_Ivory.png",
+        warm="media/textures/MewrenActivity/Activity_Warm.png",
     },
     isActive=function() return MewrenActivityClient.isDailyOpen() end,
     onClick=function() MewrenActivityClient.openDaily() end,

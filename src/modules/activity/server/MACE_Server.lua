@@ -26,8 +26,15 @@ local S = MACE_Server
 S.loaded=true
 S.banners={intervalMs=7000,slides={}}
 function S.bannerImageNames()
-    local result={}
-    for _,row in ipairs(S.banners.slides or {}) do result[#result+1]=row.image end
+    local result,seen={},{}
+    for _,row in ipairs(S.banners.slides or {}) do
+        for _,name in ipairs({row.image,row.listImage,row.detailImage}) do
+            if type(name)=="string" and not seen[name] then
+                result[#result+1]=name
+                seen[name]=true
+            end
+        end
+    end
     return result
 end
 local Content=require "MewrenActivity/Events/MACE_Content"
@@ -483,7 +490,19 @@ local function parseBanners(source,catalog)
         assert(type(row.eventId)=="string" and visible[row.eventId],prefix..".eventId: unknown or hidden event")
         assert(not seen[row.image],prefix..".image: duplicate image")
         seen[row.image]=true
-        slides[#slides+1]={image=row.image,eventId=row.eventId}
+        for _,key in ipairs({"listImage","detailImage"}) do
+            local extra=row[key]
+            if extra~=nil then
+                assert(type(extra)=="string" and #extra<=100
+                    and extra:match("^[%w_%-%.]+%.png$")
+                    and not extra:find("..",1,true),
+                    prefix.."."..key..": safe PNG filename required")
+                assert(not seen[extra],prefix.."."..key..": duplicate image")
+                seen[extra]=true
+            end
+        end
+        slides[#slides+1]={image=row.image,eventId=row.eventId,
+            listImage=row.listImage,detailImage=row.detailImage,artOnly=row.artOnly==true}
     end
     return {intervalMs=interval*1000,slides=slides}
 end

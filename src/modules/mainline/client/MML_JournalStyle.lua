@@ -2,6 +2,10 @@
 local Theme=require "MewrenActivity/MAC_UITheme"
 local S={}
 local function rgb(r,g,b,a)return {r=r/255,g=g/255,b=b/255,a=a or 1}end
+-- The three Activity Center pages share one compact header (80 logical px).
+-- Its panorama is cropped, never vertically stretched or re-positioned per page.
+S.ACTIVITY_HEADER_HEIGHT=80
+S.CATALOG_OVERLAY_TOP=S.ACTIVITY_HEADER_HEIGHT
 S.colors={
     Text=rgb(225,222,213),TextMuted=rgb(172,169,159),TextWeak=rgb(129,126,119),
     Action=rgb(217,187,132),Success=rgb(154,202,157),Black=rgb(39,32,23),
@@ -16,6 +20,13 @@ function S.shellMetrics(scale)
         HeaderBottom=px(122),BodyTop=px(135),TitleX=px(112),TitleY=px(11),TitleWidth=px(245),TitleHeight=px(33),
         BylineX=px(112),BylineY=px(49),BylineWidth=px(145),BylineHeight=px(21),
         CloseSize=px(35),CloseMargin=px(10),CloseGlyphSize=px(20)}
+end
+function S.activityShellMetrics(scale)
+    -- Do not change the journal, notice or daily-sign-in shell metrics.
+    local m=S.shellMetrics(scale)
+    m.HeaderBottom=S.px(S.ACTIVITY_HEADER_HEIGHT,scale)
+    m.BodyTop=m.HeaderBottom
+    return m
 end
 function S.layout(width,height,scale)
     local function px(v)return S.px(v,scale)end
@@ -197,19 +208,49 @@ function S.header(ui,u,m,kind)
     local banner=domain=="notice" and "Journal_Header_Notice_Crop" or "Journal_Header"
     local forest=Theme.Texture(banner)
     if forest then
-        ui:drawTextureScaled(forest,S.px(4,u),S.px(4,u),ui.width-S.px(8,u),m.HeaderBottom-S.px(4,u),.94,1,1,1)
-        S.fade(ui,S.px(4,u),S.px(4,u),ui.width-S.px(8,u),m.HeaderBottom-S.px(4,u),{r=.060,g=.058,b=.054},0,.24,true)
+        -- Draw the original 122px panorama at its original size. The common
+        -- 80px header stencil below hides its lower part; no aspect distortion.
+        local sourceBottom=(domain=="activity" and ui.kind=="events")
+            and S.px(122,u) or m.HeaderBottom
+        ui:drawTextureScaled(forest,S.px(4,u),S.px(4,u),ui.width-S.px(8,u),sourceBottom-S.px(4,u),.94,1,1,1)
+        S.fade(ui,S.px(4,u),S.px(4,u),ui.width-S.px(8,u),sourceBottom-S.px(4,u),{r=.060,g=.058,b=.054},0,.24,true)
+    end
+    -- The lobby alone blends the *bottom* of the same shared panorama into
+    -- its black canvas. Do not resize/reposition the header artwork, and do
+    -- not apply this blend to catalog/detail: catalog retains its gold rule.
+    if domain=="activity" and ui.kind=="events" and ui.section=="lobby" then
+        local top=S.px(43,u)
+        local bottom=m.HeaderBottom
+        if bottom>top then
+            local canvas={r=.012,g=.012,b=.012}
+            S.fade(ui,0,top,ui.width,bottom-top,canvas,0,1,false)
+            -- Terminate at the exact canvas color, so no one-pixel seam or
+            -- strip of the panorama survives below the header stencil.
+            local seal=S.px(2,u)
+            ui:drawRect(0,bottom-seal,ui.width,seal,1,canvas.r,canvas.g,canvas.b)
+        end
     end
 end
 -- title/byline are optional so every journal window shares one shell painter.
 function S.shell(ui,title,byline)
     local u=ui.scale or 1;local m=ui.shellMetrics or S.shellMetrics(u)
+    local eventChrome=ui.chromeKind=="activity" and ui.kind=="events"
     ui:drawRect(0,0,ui.width,ui.height,1,.123,.120,.112)
+    -- One 80px header and one identical panoramic crop for lobby, catalog and
+    -- detail. No page-dependent resizing, positioning or partial overlays.
+    if eventChrome then ui:setStencilRect(0,0,ui.width,m.HeaderBottom) end
     S.header(ui,u,m)
-    -- Native Chinese glyphs; preserve sizes and vertical positions, align left.
+    if eventChrome then
+        -- End the shared header sharply at its 80px boundary. Do not fade the
+        -- panorama into the body; the catalog draws its own textured gold rule.
+        ui:clearStencilRect()
+    end
+    -- These title/byline coordinates and font sizes never vary by page.
     S.text(ui,title or getText("IGUI_MewrenJournal_WindowTitle"),m.TitleX,m.TitleY,UIFont.Large,S.colors.Action,30*u,true)
     S.text(ui,byline or getText("IGUI_MewrenJournal_Byline"),m.BylineX,m.BylineY,UIFont.Small,S.colors.Text,18*u,true)
-    ui:drawRect(S.px(3,u),m.HeaderBottom,ui.width-S.px(6,u),1,.65,.43,.40,.33)
+    if not eventChrome then
+        ui:drawRect(S.px(3,u),m.HeaderBottom,ui.width-S.px(6,u),1,.65,.43,.40,.33)
+    end
     local close=ui.closeButton;local hover=close.mouseOver==true and close:isMouseOver()
     S.quietButton(ui,close.x,close.y,close.width,close.height,hover,close.pressed)
     local g=m.CloseGlyphSize

@@ -11,3 +11,5 @@
 - 有真实游戏 JAR 时运行 `tools/check_game_api.py --jar <路径>` 核实接口，不能仅凭过时 JavaDocs 或自行设计的模拟 API 判断接口存在。
 - 新增或修改功能须保留既定技能页、黑金称号、个人加成、HUD 布局、车辆及公会数据行为；已有原始回归材料由 `tools/check.py` 使用当前映射输出重新执行。不得以新的较窄检查替代失败的旧检查。
 - `src` 是唯一实现源，`config/build/path-map.json` 指定游戏加载路径。ZIP、临时构建目录和归档标签不能成为第二套源码。
+
+- 新增活动海报必须遵循 `docs/planning/ACTIVITY_IMAGE_STANDARD.md`：首页 1200×525、列表 324×96、详情 1168×165，三图分别导出，禁止一图三用及非等比拉伸。使用 `tools/check_activity_posters.py` 检查 PNG 和配置。

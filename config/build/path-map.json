@@ -1,21 +1,513 @@
 {
   "schema": 2,
-  "version": "0.9.16",
+  "version": "0.9.31",
   "baseline_commit": "ff1713b03ea9b47b318cad69918cf07fadd3cd97",
   "workshop_id": "3817841960",
   "mod_id": "Mewren_ActivityCenter",
   "entries": [
+    {
+      "source": "assets/meta/42/MewrenCasino_poster.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png"
+    },
     {
       "source": "assets/meta/42/icon.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/icon.png"
     },
     {
       "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/actiongroups/MewrenCasino_keep_directory.txt"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/MewrenCasino_keep_directory.txt"
+    },
+    {
+      "source": "config/content/activity/42/activity.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/activity.json"
+    },
+    {
+      "source": "config/content/activity/42/config.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/config.json"
+    },
+    {
+      "source": "config/content/activity/42/events/config.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/events/config.json"
+    },
+    {
+      "source": "config/content/activity/42/sign_in.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/sign_in.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/branches/wh4_casino.branch.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/branches/wh4_casino.branch.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_01.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_02.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_03.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_04.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_05.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_05.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_06.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_06.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_07.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_07.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_08.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_08.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_09.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_09.main.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/guide.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/guide.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/index.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/index.json"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_01.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_01.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_02.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_02.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_03.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_03.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_04.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_04.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_05.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_05.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_06.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_06.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_07.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_07.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_08.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_08.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/stories/wh4_casino_09.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_09.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_01.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_01.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_02.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_02.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_03.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_03.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_04.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_04.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_05.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_05.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_06.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_06.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_07.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_07.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_08.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_08.CN.txt"
+    },
+    {
+      "source": "config/content/mainline/42/Casino/texts/wh4_casino_09.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_09.CN.txt"
+    },
+    {
+      "source": "config/content/npc/42/Stories/index.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNPC/Stories/index.json"
+    },
+    {
+      "source": "config/content/npc/42/Stories/wh4_gustav.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNPC/Stories/wh4_gustav.json"
+    },
+    {
+      "source": "config/content/npc/42/Stories/wh4_mia.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNPC/Stories/wh4_mia.json"
+    },
+    {
+      "source": "config/content/notices/42/defaults/index.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNotice/defaults/index.json"
+    },
+    {
+      "source": "config/content/notices/42/ui_zh.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNotice/ui_zh.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/config.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/config.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_bandage.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_bandage.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_lantern.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_lantern.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_metal.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_metal.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_sewing.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_sewing.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_whistle.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_whistle.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_wood.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_wood.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_050.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_050.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_brandenburg.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_brandenburg.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_echo_creek.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_echo_creek.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_ekron.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_ekron.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_fallas_lake.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_fallas_lake.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_irvington.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_irvington.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_louisville.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_louisville.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_marchridge.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_marchridge.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_muldraugh.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_muldraugh.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_riverside.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_riverside.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_rosewood.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_rosewood.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_westpoint.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_westpoint.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_repair_body.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_repair_body.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_repair_engine.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_repair_engine.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_repair_general.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_repair_general.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_alcohol_wipes.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_alcohol_wipes.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_bandage.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_bandage.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_beans.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_beans.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_carrots.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_carrots.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_corn.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_corn.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_electronics.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_electronics.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_metal_pipe.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_metal_pipe.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_nails.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_nails.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_peas.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_peas.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_plank.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_plank.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_ripped_sheets.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_ripped_sheets.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_sardines.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_sardines.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_scrap_metal.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_scrap_metal.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_screws.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_screws.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_sheet_metal.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_sheet_metal.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_small_sheet.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_small_sheet.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_tree_branch.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_tree_branch.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_tuna.task.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_tuna.task.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_bandage.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_bandage.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_lantern.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_lantern.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_metal.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_metal.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_sewing.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_sewing.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_whistle.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_whistle.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_wood.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_wood.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_050.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_050.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_brandenburg.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_brandenburg.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_echo_creek.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_echo_creek.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_ekron.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_ekron.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_fallas_lake.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_fallas_lake.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_irvington.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_irvington.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_louisville.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_louisville.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_marchridge.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_marchridge.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_muldraugh.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_muldraugh.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_riverside.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_riverside.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_rosewood.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_rosewood.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_westpoint.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_westpoint.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_repair_body.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_repair_body.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_repair_engine.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_repair_engine.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_repair_general.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_repair_general.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_alcohol_wipes.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_alcohol_wipes.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_bandage.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_bandage.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_beans.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_beans.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_carrots.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_carrots.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_corn.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_corn.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_electronics.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_electronics.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_metal_pipe.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_metal_pipe.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_nails.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_nails.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_peas.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_peas.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_plank.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_plank.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_ripped_sheets.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_ripped_sheets.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_sardines.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_sardines.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_scrap_metal.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_scrap_metal.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_screws.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_screws.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_sheet_metal.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_sheet_metal.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_small_sheet.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_small_sheet.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_tree_branch.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_tree_branch.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_tuna.CN.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_tuna.CN.txt"
+    },
+    {
+      "source": "config/defaults/42/Titles/titles.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/Titles/titles.json"
+    },
+    {
+      "source": "config/defaults/42/WinterHome/config.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/WinterHome/config.json"
+    },
+    {
+      "source": "config/defaults/42/manifest.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/manifest.json"
     },
     {
       "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/MewrenCasino_keep_directory.txt"
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/actiongroups/MewrenCasino_keep_directory.txt"
     },
     {
       "source": "assets/world/42/dsl_machines.tiles",
@@ -40,38 +532,6 @@
     {
       "source": "src/modules/npc/client/00_MewrenBanditClient.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/00_MewrenBanditClient.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/animal_catalog_client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/animal_catalog_client.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/client_api.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/client_api.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/economy.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/economy.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/event_handlers.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/event_handlers.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/extra_life.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/extra_life.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/furniture_context.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/furniture_context.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/gas_pump_patch.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/gas_pump_patch.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/hud_entry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/hud_entry.lua"
     },
     {
       "source": "src/modules/casino/client/KnoxGamble_Board.lua",
@@ -120,10 +580,6 @@
     {
       "source": "src/modules/casino/client/KnoxGamble_Wheel.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/KnoxGamble_Wheel.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/managed_catalog_client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/managed_catalog_client.lua"
     },
     {
       "source": "src/modules/activity/client/MACE_CatalogPage.lua",
@@ -262,10 +718,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/UI.lua"
     },
     {
-      "source": "src/modules/casino/client/MewrenCasino_Client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCasino_Client.lua"
-    },
-    {
       "source": "src/modules/casino/client/GameUIAdapter.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCasino/GameUIAdapter.lua"
     },
@@ -292,6 +744,10 @@
     {
       "source": "src/modules/casino/client/ServiceUI.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCasino/ServiceUI.lua"
+    },
+    {
+      "source": "src/modules/casino/client/MewrenCasino_Client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCasino_Client.lua"
     },
     {
       "source": "src/modules/character/client/MCP_Actions.lua",
@@ -362,30 +818,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_Theme.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenGuild_Client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Client.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/MewrenGuild_HUDEntry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_HUDEntry.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/MewrenGuild_NativeUI.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_NativeUI.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/MewrenGuild_UILayout.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_UILayout.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/MewrenGuild_UITheme.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_UITheme.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/MewrenGuild_Window.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Window.lua"
-    },
-    {
       "source": "src/modules/guild/client/MewrenGuild_Client.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Client.lua"
     },
@@ -408,6 +840,30 @@
     {
       "source": "src/modules/guild/client/MewrenGuild_Window.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Window.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenGuild_Client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Client.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenGuild_HUDEntry.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_HUDEntry.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenGuild_NativeUI.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_NativeUI.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenGuild_UILayout.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_UILayout.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenGuild_UITheme.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_UITheme.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenGuild_Window.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Window.lua"
     },
     {
       "source": "src/core/ui/client/MewrenHUD_EntryBridge.lua",
@@ -442,18 +898,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenInteraction/QuickAccess.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_Client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Client.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_HUDEntry.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_HUDEntry.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_Window.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Window.lua"
-    },
-    {
       "source": "src/modules/leaderboard/client/MewrenLeaderboard_Client.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Client.lua"
     },
@@ -468,6 +912,18 @@
     {
       "source": "src/modules/leaderboard/client/MewrenLeaderboard_Window.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Window.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_Client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Client.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_HUDEntry.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_HUDEntry.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/MewrenLeaderboard_Window.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Window.lua"
     },
     {
       "source": "src/modules/notices/client/MNC_Client.lua",
@@ -654,12 +1110,12 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/auction.lua"
     },
     {
-      "source": "src/modules/market/client/ui/pages/furniture_management.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/furniture_management.lua"
-    },
-    {
       "source": "src/modules/market/client/ui/pages/furniture.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/furniture.lua"
+    },
+    {
+      "source": "src/modules/market/client/ui/pages/furniture_management.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/furniture_management.lua"
     },
     {
       "source": "src/modules/market/client/ui/pages/goods.lua",
@@ -736,6 +1192,62 @@
     {
       "source": "src/core/ui/client/ResolutionScale.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenUI/ResolutionScale.lua"
+    },
+    {
+      "source": "src/core/ui/client/WH_CoreHUD.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_CoreHUD.lua"
+    },
+    {
+      "source": "src/modules/progression/client/WH_HonorClient.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua"
+    },
+    {
+      "source": "src/modules/progression/client/WH_NativeHUDCleanup.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua"
+    },
+    {
+      "source": "src/modules/titles/client/WH_Overhead.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua"
+    },
+    {
+      "source": "src/modules/casino/client/Z_MewrenCasino_Integration.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/animal_catalog_client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/animal_catalog_client.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/client_api.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/client_api.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/economy.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/economy.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/event_handlers.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/event_handlers.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/extra_life.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/extra_life.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/furniture_context.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/furniture_context.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/gas_pump_patch.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/gas_pump_patch.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/hud_entry.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/hud_entry.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/managed_catalog_client.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/managed_catalog_client.lua"
     },
     {
       "source": "src/integrations/legacy/42/client/recycle_context.lua",
@@ -826,12 +1338,12 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/ui/pages/auction.lua"
     },
     {
-      "source": "src/integrations/legacy/42/client/ui/pages/furniture_management.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/ui/pages/furniture_management.lua"
-    },
-    {
       "source": "src/integrations/legacy/42/client/ui/pages/furniture.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/ui/pages/furniture.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/ui/pages/furniture_management.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/ui/pages/furniture_management.lua"
     },
     {
       "source": "src/integrations/legacy/42/client/ui/pages/goods.lua",
@@ -902,24 +1414,12 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/vehicle_ticket_patch.lua"
     },
     {
-      "source": "src/core/ui/client/WH_CoreHUD.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_CoreHUD.lua"
+      "source": "src/modules/activity/server/000_MACE_VROBridge.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/000_MACE_VROBridge.lua"
     },
     {
-      "source": "src/modules/progression/client/WH_HonorClient.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua"
-    },
-    {
-      "source": "src/modules/progression/client/WH_NativeHUDCleanup.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua"
-    },
-    {
-      "source": "src/modules/titles/client/WH_Overhead.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua"
-    },
-    {
-      "source": "src/modules/casino/client/Z_MewrenCasino_Integration.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua"
+      "source": "src/core/storage/server/000_MAC_DataFolders.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/000_MAC_DataFolders.lua"
     },
     {
       "source": "src/modules/npc/server/00_MewrenBanditServer.lua",
@@ -928,58 +1428,6 @@
     {
       "source": "src/modules/progression/server/00_WinterHome_ConfigDefaults.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/00_WinterHome_ConfigDefaults.lua"
-    },
-    {
-      "source": "src/core/storage/server/000_MAC_DataFolders.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/000_MAC_DataFolders.lua"
-    },
-    {
-      "source": "src/modules/activity/server/000_MACE_VROBridge.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/000_MACE_VROBridge.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/admin_commands.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/admin_commands.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/animal_catalog_transfer.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/animal_catalog_transfer.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/animal_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/animal_service.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/auction_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/auction_service.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/catalog_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/catalog_service.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/catalog_transfer.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/catalog_transfer.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/command_router.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/command_router.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/economy_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/economy_service.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/extra_life_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/extra_life_service.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/fuel_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/fuel_service.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/furniture_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/furniture_service.lua"
     },
     {
       "source": "src/modules/casino/server/KnoxGamble_BoardServer.lua",
@@ -1028,22 +1476,6 @@
     {
       "source": "src/modules/casino/server/KnoxGamble_WheelServer.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_WheelServer.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/market_rotation.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/market_rotation.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/mew_currency_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mew_currency_service.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/mew_market_service.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mew_market_service.lua"
-    },
-    {
-      "source": "src/integrations/casino/server/MewrenActivity_CasinoLink.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity_CasinoLink.lua"
     },
     {
       "source": "src/modules/activity/server/MACE_Boss.lua",
@@ -1166,6 +1598,10 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Tasks/MAT_Store.lua"
     },
     {
+      "source": "src/integrations/casino/server/MewrenActivity_CasinoLink.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity_CasinoLink.lua"
+    },
+    {
       "source": "src/modules/npc/server/AdminServer.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/AdminServer.lua"
     },
@@ -1192,10 +1628,6 @@
     {
       "source": "src/modules/npc/server/StoryServer.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/StoryServer.lua"
-    },
-    {
-      "source": "src/modules/casino/server/MewrenCasino_Runtime.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino_Runtime.lua"
     },
     {
       "source": "src/modules/casino/server/Accounts.lua",
@@ -1226,16 +1658,16 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Services.lua"
     },
     {
+      "source": "src/modules/casino/server/MewrenCasino_Runtime.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino_Runtime.lua"
+    },
+    {
       "source": "src/modules/character/server/MCP_BonusServer.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_BonusServer.lua"
     },
     {
       "source": "src/modules/character/server/MCP_ProfileServer.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_ProfileServer.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/MewrenGuild_Server.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild_Server.lua"
     },
     {
       "source": "src/modules/guild/server/MewrenGuild_Backend.lua",
@@ -1254,16 +1686,8 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Server.lua"
     },
     {
-      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_Guild.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Guild.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_KillTracker.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_KillTracker.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_Server.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Server.lua"
+      "source": "src/integrations/legacy/42/server/MewrenGuild_Server.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild_Server.lua"
     },
     {
       "source": "src/modules/leaderboard/server/MewrenLeaderboard_Guild.lua",
@@ -1276,6 +1700,18 @@
     {
       "source": "src/modules/leaderboard/server/MewrenLeaderboard_Server.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_Guild.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Guild.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_KillTracker.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_KillTracker.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/MewrenLeaderboard_Server.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Server.lua"
     },
     {
       "source": "src/modules/notices/server/MNC_Server.lua",
@@ -1406,6 +1842,90 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenUI/BannerServer.lua"
     },
     {
+      "source": "src/modules/progression/server/WH_Config.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua"
+    },
+    {
+      "source": "src/modules/titles/server/WH_Display.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Display.lua"
+    },
+    {
+      "source": "src/modules/progression/server/WH_Effects.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Effects.lua"
+    },
+    {
+      "source": "src/modules/progression/server/WH_Progress.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua"
+    },
+    {
+      "source": "src/modules/progression/server/WH_Recovery.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua"
+    },
+    {
+      "source": "src/modules/progression/server/WH_Rewards.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Rewards.lua"
+    },
+    {
+      "source": "src/modules/progression/server/WH_Store.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Store.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/admin_commands.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/admin_commands.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/animal_catalog_transfer.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/animal_catalog_transfer.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/animal_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/animal_service.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/auction_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/auction_service.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/catalog_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/catalog_service.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/catalog_transfer.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/catalog_transfer.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/command_router.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/command_router.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/economy_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/economy_service.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/extra_life_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/extra_life_service.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/fuel_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/fuel_service.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/furniture_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/furniture_service.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/market_rotation.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/market_rotation.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/mew_currency_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mew_currency_service.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/server/mew_market_service.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mew_market_service.lua"
+    },
+    {
       "source": "src/integrations/legacy/42/server/mystery_box_service.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/mystery_box_service.lua"
     },
@@ -1454,60 +1974,16 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/vehicle_service.lua"
     },
     {
-      "source": "src/modules/progression/server/WH_Config.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua"
-    },
-    {
-      "source": "src/modules/titles/server/WH_Display.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Display.lua"
-    },
-    {
-      "source": "src/modules/progression/server/WH_Effects.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Effects.lua"
-    },
-    {
-      "source": "src/modules/progression/server/WH_Progress.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua"
-    },
-    {
-      "source": "src/modules/progression/server/WH_Recovery.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua"
-    },
-    {
-      "source": "src/modules/progression/server/WH_Rewards.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Rewards.lua"
-    },
-    {
-      "source": "src/modules/progression/server/WH_Store.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Store.lua"
+      "source": "src/modules/activity/shared/000_MACE_BehaviorBootstrap.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/000_MACE_BehaviorBootstrap.lua"
     },
     {
       "source": "src/modules/npc/shared/00_MewrenBandit.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/00_MewrenBandit.lua"
     },
     {
-      "source": "src/modules/activity/shared/000_MACE_BehaviorBootstrap.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/000_MACE_BehaviorBootstrap.lua"
-    },
-    {
       "source": "src/modules/npc/shared/01_MewrenCasinoNPC.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/01_MewrenCasinoNPC.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/shared/bus_stop_bridge.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/bus_stop_bridge.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/shared/catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/catalog.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/shared/furniture_catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/furniture_catalog.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/shared/health_restore.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/health_restore.lua"
     },
     {
       "source": "src/modules/casino/shared/KG_Checkers.lua",
@@ -1570,10 +2046,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/KnoxGamble/KG_Tickets.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/managed_catalog.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/managed_catalog.lua"
-    },
-    {
       "source": "src/modules/activity/shared/MACE_Behavior.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/Events/MACE_Behavior.lua"
     },
@@ -1584,6 +2056,10 @@
     {
       "source": "src/modules/activity/shared/MACE_Core.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/Events/MACE_Core.lua"
+    },
+    {
+      "source": "src/modules/activity/shared/MACE_Intro.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/Events/MACE_Intro.lua"
     },
     {
       "source": "src/modules/activity/shared/MACE_JSON.lua",
@@ -1674,10 +2150,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/Story.lua"
     },
     {
-      "source": "src/integrations/casino/shared/MewrenCasino_PackageFingerprint.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCasino_PackageFingerprint.lua"
-    },
-    {
       "source": "src/modules/casino/shared/Config.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCasino/Config.lua"
     },
@@ -1690,12 +2162,20 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCasino/NPCDefinitions.lua"
     },
     {
+      "source": "src/integrations/casino/shared/MewrenCasino_PackageFingerprint.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCasino_PackageFingerprint.lua"
+    },
+    {
       "source": "src/modules/character/shared/MCP_Bonuses.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCharacterPanel/MCP_Bonuses.lua"
     },
     {
       "source": "src/modules/character/shared/MCP_ProfileData.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCharacterPanel/MCP_ProfileData.lua"
+    },
+    {
+      "source": "src/modules/guild/shared/MewrenGuild_Shared.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua"
     },
     {
       "source": "src/modules/guild/shared/MewrenGuild_Backend.lua",
@@ -1706,16 +2186,12 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild_Shared.lua"
     },
     {
-      "source": "src/modules/guild/shared/MewrenGuild_Shared.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua"
+      "source": "src/modules/leaderboard/shared/MewrenLeaderboard_Shared.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard/MewrenLeaderboard_Shared.lua"
     },
     {
       "source": "src/integrations/legacy/42/shared/MewrenLeaderboard_Shared.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard_Shared.lua"
-    },
-    {
-      "source": "src/modules/leaderboard/shared/MewrenLeaderboard_Shared.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard/MewrenLeaderboard_Shared.lua"
     },
     {
       "source": "src/modules/notices/shared/Legacy/MNC_LegacyCore.lua",
@@ -1826,26 +2302,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenUI/BannerCore.lua"
     },
     {
-      "source": "src/integrations/legacy/42/shared/protocol.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/protocol.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/shared/redeem_rules.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/redeem_rules.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/shared/scratch_recipe.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/scratch_recipe.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/shared/settings.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/settings.lua"
-    },
-    {
-      "source": "src/integrations/legacy/42/shared/trait_rules.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/trait_rules.lua"
-    },
-    {
       "source": "config/translations/42/shared/CH/ContextMenu.json",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ContextMenu.json"
     },
@@ -1934,168 +2390,48 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHome/WH_TitleDefinitions.lua"
     },
     {
+      "source": "src/integrations/legacy/42/shared/bus_stop_bridge.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/bus_stop_bridge.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/catalog.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/catalog.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/furniture_catalog.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/furniture_catalog.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/health_restore.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/health_restore.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/managed_catalog.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/managed_catalog.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/protocol.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/protocol.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/redeem_rules.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/redeem_rules.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/scratch_recipe.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/scratch_recipe.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/settings.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/settings.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/trait_rules.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/trait_rules.lua"
+    },
+    {
       "source": "src/integrations/legacy/42/shared/world_map_buildings.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/world_map_buildings.lua"
-    },
-    {
-      "source": "config/content/activity/42/activity.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/activity.json"
-    },
-    {
-      "source": "config/content/activity/42/config.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/config.json"
-    },
-    {
-      "source": "config/content/activity/42/events/config.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/events/config.json"
-    },
-    {
-      "source": "config/content/activity/42/sign_in.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/sign_in.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/branches/wh4_casino.branch.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/branches/wh4_casino.branch.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_01.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_01.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_02.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_02.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_03.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_03.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_04.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_04.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_05.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_05.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_06.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_06.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_07.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_07.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_08.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_08.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_09.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_09.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/guide.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/guide.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/index.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/index.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_01.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_01.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_02.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_02.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_03.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_03.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_04.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_04.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_05.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_05.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_06.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_06.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_07.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_07.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_08.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_08.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/stories/wh4_casino_09.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_09.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_01.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_01.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_02.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_02.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_03.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_03.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_04.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_04.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_05.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_05.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_06.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_06.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_07.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_07.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_08.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_08.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino_09.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino_09.CN.txt"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/texts/wh4_casino.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/texts/wh4_casino.CN.txt"
-    },
-    {
-      "source": "config/content/notices/42/defaults/index.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNotice/defaults/index.json"
-    },
-    {
-      "source": "config/content/notices/42/ui_zh.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNotice/ui_zh.json"
-    },
-    {
-      "source": "config/content/npc/42/Stories/index.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNPC/Stories/index.json"
-    },
-    {
-      "source": "config/content/npc/42/Stories/wh4_gustav.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNPC/Stories/wh4_gustav.json"
-    },
-    {
-      "source": "config/content/npc/42/Stories/wh4_mia.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenNPC/Stories/wh4_mia.json"
     },
     {
       "source": "assets/casino/42/models_X/KnoxGamble/CrapsTable_E_0_0.glb",
@@ -2710,12 +3046,12 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/sound/MinidoracatPackThrow/PackThrowPopReal.ogg"
     },
     {
-      "source": "assets/world/42/texturepacks/dsl_machines.pack",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/texturepacks/dsl_machines.pack"
-    },
-    {
       "source": "assets/casino/42/texturepacks/KnoxGamble_tiles.pack",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/texturepacks/KnoxGamble_tiles.pack"
+    },
+    {
+      "source": "assets/world/42/texturepacks/dsl_machines.pack",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/texturepacks/dsl_machines.pack"
     },
     {
       "source": "assets/casino/42/textures/Item_KnoxGambleJackpotTrophy.png",
@@ -3042,6 +3378,10 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Checkers/RedKing.png"
     },
     {
+      "source": "assets/casino/42/textures/KnoxGamble/Chess/Board.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Chess/Board.png"
+    },
+    {
       "source": "assets/casino/42/textures/KnoxGamble/Chess/bB.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Chess/bB.png"
     },
@@ -3052,10 +3392,6 @@
     {
       "source": "assets/casino/42/textures/KnoxGamble/Chess/bN.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Chess/bN.png"
-    },
-    {
-      "source": "assets/casino/42/textures/KnoxGamble/Chess/Board.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Chess/Board.png"
     },
     {
       "source": "assets/casino/42/textures/KnoxGamble/Chess/bP.png",
@@ -3482,6 +3818,10 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/RewardsCard.png"
     },
     {
+      "source": "assets/casino/42/textures/KnoxGamble/RouletteTable.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/RouletteTable.png"
+    },
+    {
       "source": "assets/casino/42/textures/KnoxGamble/Roulette_Ball.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Roulette_Ball.png"
     },
@@ -3492,10 +3832,6 @@
     {
       "source": "assets/casino/42/textures/KnoxGamble/Roulette_Wheel.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Roulette_Wheel.png"
-    },
-    {
-      "source": "assets/casino/42/textures/KnoxGamble/RouletteTable.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/RouletteTable.png"
     },
     {
       "source": "assets/casino/42/textures/KnoxGamble/SlotMachine.png",
@@ -3542,228 +3878,44 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_seven.png"
     },
     {
-      "source": "assets/casino/42/textures/KnoxGamble/Tickets/gold_emblem.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/gold_emblem.png"
-    },
-    {
       "source": "assets/casino/42/textures/KnoxGamble/Tickets/gold.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/gold.png"
     },
     {
-      "source": "assets/casino/42/textures/KnoxGamble/Tickets/jackpot_emblem.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/jackpot_emblem.png"
+      "source": "assets/casino/42/textures/KnoxGamble/Tickets/gold_emblem.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/gold_emblem.png"
     },
     {
       "source": "assets/casino/42/textures/KnoxGamble/Tickets/jackpot.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/jackpot.png"
     },
     {
-      "source": "assets/casino/42/textures/KnoxGamble/Tickets/lucky_emblem.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/lucky_emblem.png"
+      "source": "assets/casino/42/textures/KnoxGamble/Tickets/jackpot_emblem.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/jackpot_emblem.png"
     },
     {
       "source": "assets/casino/42/textures/KnoxGamble/Tickets/lucky.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/lucky.png"
     },
     {
-      "source": "assets/casino/42/textures/KnoxGamble/Tickets/sevens_emblem.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/sevens_emblem.png"
+      "source": "assets/casino/42/textures/KnoxGamble/Tickets/lucky_emblem.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/lucky_emblem.png"
     },
     {
       "source": "assets/casino/42/textures/KnoxGamble/Tickets/sevens.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/sevens.png"
     },
     {
-      "source": "assets/casino/42/textures/lottery/back_01_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_01_normal.png"
+      "source": "assets/casino/42/textures/KnoxGamble/Tickets/sevens_emblem.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Tickets/sevens_emblem.png"
     },
     {
-      "source": "assets/casino/42/textures/lottery/back_02_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_02_normal.png"
+      "source": "assets/activity/42/textures/MewrenActivity/ActivityGift_Ivory.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/ActivityGift_Ivory.png"
     },
     {
-      "source": "assets/casino/42/textures/lottery/back_03_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_03_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_04_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_04_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_05_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_05_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_06_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_06_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_07_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_07_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_08_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_08_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_09_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_09_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_10_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_10_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_11_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_11_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/back_12_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_12_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_01_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_01_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_02_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_02_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_03_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_03_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_04_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_04_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_05_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_05_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_06_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_06_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_07_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_07_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_08_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_08_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_09_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_09_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_10_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_10_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_11_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_11_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_12_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_12_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_13_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_13_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_14_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_14_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_15_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_15_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_16_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_16_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_17_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_17_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_18_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_18_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_19_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_19_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_20_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_20_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_21_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_21_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_22_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_22_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_23_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_23_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_24_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_24_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_25_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_25_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_26_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_26_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_27_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_27_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_28_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_28_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_29_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_29_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_30_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_30_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_31_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_31_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_32_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_32_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_33_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_33_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_34_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_34_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/front_35_normal.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_35_normal.png"
-    },
-    {
-      "source": "assets/casino/42/textures/lottery/hero_lottery.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/hero_lottery.png"
+      "source": "assets/activity/42/textures/MewrenActivity/ActivityGift_Warm.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/ActivityGift_Warm.png"
     },
     {
       "source": "assets/activity/42/textures/MewrenActivity/Activity_Ivory.png",
@@ -3788,6 +3940,26 @@
     {
       "source": "assets/shared/ui/Byline_EN.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Byline_EN.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/CatalogRound_BL.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/CatalogRound_BL.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/CatalogRound_BR.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/CatalogRound_BR.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/CatalogRound_TL.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/CatalogRound_TL.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/CatalogRound_TR.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/CatalogRound_TR.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Catalog_Header_TaskScene.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Catalog_Header_TaskScene.png"
     },
     {
       "source": "assets/activity/42/textures/MewrenActivity/Check.png",
@@ -3848,94 +4020,6 @@
     {
       "source": "assets/activity/42/textures/MewrenActivity/Header_Notice_CN.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Header_Notice_CN.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Coin.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Coin.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Current.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Current.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Done.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Done.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_EventMark.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_EventMark.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_EventSoon.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_EventSoon.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Gift.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Gift.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Header_Activity.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Header_Activity.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Header_Notice_Crop.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Header_Notice_Crop.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Header_Notice.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Header_Notice.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Header.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Header.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Idle.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Idle.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Knife.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Knife.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Lock.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Lock.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_NoticeMark.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_NoticeMark.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_NoticeRead.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_NoticeRead.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_NoticeUnread.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_NoticeUnread.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Scene_Activity.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Scene_Activity.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Scene_Notice.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Scene_Notice.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Scroll.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Scroll.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Sigil.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Sigil.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_Target.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Target.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/Journal_TargetDark.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_TargetDark.png"
     },
     {
       "source": "assets/activity/42/textures/MewrenActivity/JournalAction_B.png",
@@ -4078,6 +4162,94 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/JournalSelect_TR.png"
     },
     {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Coin.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Coin.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Current.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Current.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Done.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Done.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_EventMark.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_EventMark.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_EventSoon.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_EventSoon.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Gift.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Gift.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Header.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Header.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Header_Activity.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Header_Activity.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Header_Notice.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Header_Notice.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Header_Notice_Crop.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Header_Notice_Crop.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Idle.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Idle.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Knife.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Knife.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Lock.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Lock.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_NoticeMark.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_NoticeMark.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_NoticeRead.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_NoticeRead.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_NoticeUnread.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_NoticeUnread.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Scene_Activity.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Scene_Activity.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Scene_Notice.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Scene_Notice.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Scroll.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Scroll.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Sigil.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Sigil.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_Target.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_Target.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/Journal_TargetDark.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Journal_TargetDark.png"
+    },
+    {
       "source": "assets/activity/42/textures/MewrenActivity/Label_Activity_CN.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Label_Activity_CN.png"
     },
@@ -4176,6 +4348,42 @@
     {
       "source": "assets/activity/42/textures/MewrenActivity/Notice_Warm.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Notice_Warm.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_B.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_B.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_BL.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_BL.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_BR.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_BR.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_C.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_C.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_L.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_L.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_R.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_R.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_T.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_T.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_TL.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_TL.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/PosterFrame_TR.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/PosterFrame_TR.png"
     },
     {
       "source": "assets/activity/42/textures/MewrenActivity/Surface_Button.png",
@@ -4622,16 +4830,316 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenMarket/UI_Coin.png"
     },
     {
+      "source": "assets/character/42/textures/WinterHome/Honors/bronze_castle.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHome/Honors/bronze_castle.png"
+    },
+    {
+      "source": "assets/character/42/textures/WinterHome/Honors/gold_eagle.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHome/Honors/gold_eagle.png"
+    },
+    {
+      "source": "assets/character/42/textures/WinterHome/Honors/silver_wolf.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHome/Honors/silver_wolf.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_JackpotTrophy.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_JackpotTrophy.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_MahjongSet.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_MahjongSet.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_Plaque1000.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_Plaque1000.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_Plaque10000.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_Plaque10000.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_PrizeClaim.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_PrizeClaim.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_RewardsCard.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_RewardsCard.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketGold.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketGold.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketGoldScratched.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketGoldScratched.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketJackpot.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketJackpot.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketJackpotScratched.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketJackpotScratched.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketLucky.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketLucky.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketLuckyScratched.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketLuckyScratched.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketSevens.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketSevens.png"
+    },
+    {
+      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketSevensScratched.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketSevensScratched.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_128.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_128.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_48.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_48.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_64.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_64.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_80.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_80.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_96.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_96.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPaw_128.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_128.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPaw_48.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_48.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPaw_64.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_64.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPaw_80.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_80.png"
+    },
+    {
+      "source": "assets/market/42/textures/YeseMarket_HUDPaw_96.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_96.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_01_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_01_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_02_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_02_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_03_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_03_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_04_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_04_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_05_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_05_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_06_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_06_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_07_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_07_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_08_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_08_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_09_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_09_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_10_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_10_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_11_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_11_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/back_12_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/back_12_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_01_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_01_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_02_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_02_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_03_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_03_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_04_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_04_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_05_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_05_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_06_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_06_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_07_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_07_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_08_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_08_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_09_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_09_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_10_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_10_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_11_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_11_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_12_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_12_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_13_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_13_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_14_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_14_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_15_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_15_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_16_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_16_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_17_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_17_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_18_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_18_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_19_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_19_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_20_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_20_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_21_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_21_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_22_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_22_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_23_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_23_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_24_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_24_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_25_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_25_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_26_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_26_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_27_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_27_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_28_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_28_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_29_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_29_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_30_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_30_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_31_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_31_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_32_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_32_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_33_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_33_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_34_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_34_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/front_35_normal.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/front_35_normal.png"
+    },
+    {
+      "source": "assets/casino/42/textures/lottery/hero_lottery.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/lottery/hero_lottery.png"
+    },
+    {
       "source": "assets/shared/42/textures/ui/brand_mark.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/ui/brand_mark.png"
     },
     {
-      "source": "assets/shared/42/textures/ui/currency_coin_small.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/ui/currency_coin_small.png"
-    },
-    {
       "source": "assets/shared/42/textures/ui/currency_coin.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/ui/currency_coin.png"
+    },
+    {
+      "source": "assets/shared/42/textures/ui/currency_coin_small.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/ui/currency_coin_small.png"
     },
     {
       "source": "assets/shared/42/textures/ui/hero_home.png",
@@ -4738,446 +5246,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/ui/window_close.png"
     },
     {
-      "source": "assets/character/42/textures/WinterHome/Honors/bronze_castle.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHome/Honors/bronze_castle.png"
-    },
-    {
-      "source": "assets/character/42/textures/WinterHome/Honors/gold_eagle.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHome/Honors/gold_eagle.png"
-    },
-    {
-      "source": "assets/character/42/textures/WinterHome/Honors/silver_wolf.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHome/Honors/silver_wolf.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_JackpotTrophy.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_JackpotTrophy.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_MahjongSet.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_MahjongSet.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_Plaque1000.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_Plaque1000.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_Plaque10000.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_Plaque10000.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_PrizeClaim.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_PrizeClaim.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_RewardsCard.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_RewardsCard.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketGold.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketGold.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketGoldScratched.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketGoldScratched.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketJackpot.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketJackpot.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketJackpotScratched.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketJackpotScratched.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketLucky.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketLucky.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketLuckyScratched.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketLuckyScratched.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketSevens.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketSevens.png"
-    },
-    {
-      "source": "assets/casino/42/textures/WorldItems/KnoxGamble_TicketSevensScratched.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WorldItems/KnoxGamble_TicketSevensScratched.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPaw_128.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_128.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPaw_48.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_48.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPaw_64.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_64.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPaw_80.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_80.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPaw_96.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPaw_96.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_128.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_128.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_48.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_48.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_64.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_64.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_80.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_80.png"
-    },
-    {
-      "source": "assets/market/42/textures/YeseMarket_HUDPawGrey_96.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/YeseMarket_HUDPawGrey_96.png"
-    },
-    {
-      "source": "config/defaults/42/manifest.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/manifest.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/config.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/config.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_bandage.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_bandage.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_lantern.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_lantern.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_metal.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_metal.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_sewing.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_sewing.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_whistle.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_whistle.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_craft_wood.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_craft_wood.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_050.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_050.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_brandenburg.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_brandenburg.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_echo_creek.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_echo_creek.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_ekron.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_ekron.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_fallas_lake.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_fallas_lake.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_irvington.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_irvington.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_louisville.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_louisville.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_marchridge.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_marchridge.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_muldraugh.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_muldraugh.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_riverside.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_riverside.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_rosewood.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_rosewood.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_kill_westpoint.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_kill_westpoint.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_repair_body.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_repair_body.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_repair_engine.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_repair_engine.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_repair_general.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_repair_general.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_alcohol_wipes.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_alcohol_wipes.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_bandage.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_bandage.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_beans.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_beans.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_carrots.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_carrots.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_corn.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_corn.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_electronics.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_electronics.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_metal_pipe.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_metal_pipe.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_nails.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_nails.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_peas.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_peas.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_plank.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_plank.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_ripped_sheets.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_ripped_sheets.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_sardines.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_sardines.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_scrap_metal.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_scrap_metal.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_screws.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_screws.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_sheet_metal.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_sheet_metal.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_small_sheet.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_small_sheet.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_tree_branch.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_tree_branch.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_tuna.task.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/definitions/daily_turnin_tuna.task.json"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_bandage.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_bandage.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_lantern.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_lantern.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_metal.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_metal.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_sewing.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_sewing.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_whistle.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_whistle.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_craft_wood.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_craft_wood.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_050.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_050.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_brandenburg.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_brandenburg.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_echo_creek.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_echo_creek.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_ekron.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_ekron.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_fallas_lake.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_fallas_lake.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_irvington.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_irvington.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_louisville.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_louisville.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_marchridge.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_marchridge.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_muldraugh.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_muldraugh.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_riverside.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_riverside.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_rosewood.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_rosewood.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_kill_westpoint.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_kill_westpoint.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_repair_body.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_repair_body.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_repair_engine.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_repair_engine.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_repair_general.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_repair_general.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_alcohol_wipes.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_alcohol_wipes.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_bandage.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_bandage.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_beans.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_beans.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_carrots.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_carrots.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_corn.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_corn.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_electronics.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_electronics.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_metal_pipe.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_metal_pipe.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_nails.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_nails.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_peas.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_peas.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_plank.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_plank.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_ripped_sheets.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_ripped_sheets.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_sardines.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_sardines.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_scrap_metal.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_scrap_metal.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_screws.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_screws.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_sheet_metal.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_sheet_metal.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_small_sheet.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_small_sheet.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_tree_branch.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_tree_branch.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/MewrenActivityCenter/tasks/daily/texts/daily_turnin_tuna.CN.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/daily/texts/daily_turnin_tuna.CN.txt"
-    },
-    {
-      "source": "config/defaults/42/Titles/titles.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/Titles/titles.json"
-    },
-    {
-      "source": "config/defaults/42/WinterHome/config.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/WinterHome/config.json"
-    },
-    {
-      "source": "assets/meta/42/MewrenCasino_poster.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png"
-    },
-    {
       "source": "config/game/42/mod.info",
       "output": "Contents/mods/Mewren_ActivityCenter/42/mod.info"
     },
@@ -5190,16 +5258,24 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/shop.png"
     },
     {
+      "source": "third_party/notices/common/NPC_THIRD_PARTY_BANDITS.md",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/NPC_THIRD_PARTY_BANDITS.md"
+    },
+    {
+      "source": "third_party/notices/common/THIRD_PARTY_NOTICES.txt",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/THIRD_PARTY_NOTICES.txt"
+    },
+    {
       "source": "third_party/binaries/common/Mewren_ActivityCenter_SteamBridge.jar",
       "output": "Contents/mods/Mewren_ActivityCenter/common/java/Mewren_ActivityCenter_SteamBridge.jar"
     },
     {
       "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/actiongroups/MewrenCasino_keep_directory.txt"
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/AnimSets/MewrenCasino_keep_directory.txt"
     },
     {
       "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/AnimSets/MewrenCasino_keep_directory.txt"
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/actiongroups/MewrenCasino_keep_directory.txt"
     },
     {
       "source": "assets/shared/common/clothing/clothing.xml",
@@ -5788,14 +5864,6 @@
     {
       "source": "assets/vehicles/common/ui/vcm_safehouse.png",
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/ui/vcm_safehouse.png"
-    },
-    {
-      "source": "third_party/notices/common/NPC_THIRD_PARTY_BANDITS.md",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/NPC_THIRD_PARTY_BANDITS.md"
-    },
-    {
-      "source": "third_party/notices/common/THIRD_PARTY_NOTICES.txt",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/THIRD_PARTY_NOTICES.txt"
     },
     {
       "source": "assets/workshop/preview.png",

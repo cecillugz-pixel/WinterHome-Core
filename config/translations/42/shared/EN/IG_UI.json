@@ -3852,5 +3852,9 @@
   "IGUI_MewrenActivity_Intro": "About the activity",
   "IGUI_MewrenActivity_Objectives": "Activity tasks",
   "IGUI_MewrenActivity_Rewards": "Rewards",
-  "IGUI_MewrenActivity_Progress": "Progress"
+  "IGUI_MewrenActivity_Progress": "Progress",
+  "IGUI_MewrenActivity_Rules": "Activity Rules",
+  "IGUI_MewrenActivity_ViewRules": "View Rules",
+  "IGUI_MewrenActivity_BackToIntro": "Back to Introduction",
+  "IGUI_MewrenActivity_IntroEmpty": "No introduction available"
 }

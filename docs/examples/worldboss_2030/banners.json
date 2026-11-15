@@ -1,0 +1,12 @@
+{
+  "intervalSeconds": 7,
+  "slides": [
+    {
+      "image": "wh_daily_worldboss_2030_home.png",
+      "listImage": "wh_daily_worldboss_2030_list.png",
+      "detailImage": "wh_daily_worldboss_2030_detail.png",
+      "artOnly": true,
+      "eventId": "wh_daily_worldboss_2030_test"
+    }
+  ]
+}

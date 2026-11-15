@@ -3852,5 +3852,9 @@
   "IGUI_MewrenActivity_Intro": "活动介绍",
   "IGUI_MewrenActivity_Objectives": "活动任务",
   "IGUI_MewrenActivity_Rewards": "活动奖励",
-  "IGUI_MewrenActivity_Progress": "任务进度"
+  "IGUI_MewrenActivity_Progress": "任务进度",
+  "IGUI_MewrenActivity_Rules": "活动规则",
+  "IGUI_MewrenActivity_ViewRules": "查看活动规则",
+  "IGUI_MewrenActivity_BackToIntro": "返回活动介绍",
+  "IGUI_MewrenActivity_IntroEmpty": "暂无活动简介"
 }

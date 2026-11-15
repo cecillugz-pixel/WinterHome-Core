@@ -97,6 +97,15 @@ local actionTexture={ONLINE_MINUTES=texture.UI_Online,ZOMBIE_KILLS=texture.UI_Ki
     SIGN_IN=texture.UI_Calendar,MARKET_TRANSACTION=texture.UI_Coin}
 
 local W=1240
+-- Lobby art starts directly beneath the cinematic header; the separate footer
+-- belongs to the window, never to the poster. Logical coordinates are shared
+-- by painting and hit targets so scale changes cannot desynchronise clicks.
+-- Preserve the approved poster/footer's screen coordinates when the common
+-- shell BodyTop moves from 135 to 80; all hotspots use these same values.
+local LOBBY={x=20,y=194,w=1200,h=525,footerX=1023,footerY=733,footerW=181,footerH=45}
+local function bannerDotX(count,index)
+    return LOBBY.x+LOBBY.w/2+(index-(count+1)/2)*34
+end
 local BODY_BASE_Y,BODY_HEIGHT=181,567
 local LEFT={x=22,y=181,w=593,h=546}
 local RIGHT={x=628,y=181,w=593,h=546}
@@ -191,10 +200,14 @@ function MAC_ActivityWindow:new(mode)
     o.moveWithMouse=true
     o.background=false;o.border=false
     o.scale=scale;o.dx=0;o.dy=0
-    o.bodyOffset=Style.shellMetrics(scale).BodyTop-BODY_BASE_Y*scale
-    o.shellMetrics=Style.shellMetrics(scale);o.chromeKind="activity"
-    o.data=C.data
     o.kind=mode or "daily"
+    -- Only the Activity Center's three event pages use the compact shell.
+    -- Daily sign-in and other journal windows keep their existing geometry.
+    o.shellMetrics=o.kind=="events" and Style.activityShellMetrics(scale)
+        or Style.shellMetrics(scale)
+    o.bodyOffset=o.shellMetrics.BodyTop-BODY_BASE_Y*scale
+    o.chromeKind="activity"
+    o.data=C.data
     o.section=o.kind=="daily" and "home" or "lobby"
     o.bannerIndex=1
     o.bannerAt=clockMs()
@@ -421,17 +434,24 @@ function MAC_ActivityWindow:createChildren()
         self.retryButton=self:hotspot(1035,657,150,40,"retry")
     else
         if MACE_Client then MACE_Client.attach(self) end
-        self.bannerClick=self:hotspot(28,186,1185,478,"banner_open")
-        self.bannerLeft=self:hotspot(35,381,55,68,"banner_prev")
-        self.bannerRight=self:hotspot(1152,381,55,68,"banner_next")
-        self.allButton=self:hotspot(1023,679,181,44,"all_events")
-        self.backButton=self:hotspot(28,192,148,43,"back")
+        self.bannerClick=self:hotspot(LOBBY.x,LOBBY.y,LOBBY.w,LOBBY.h,"banner_open")
+        self.bannerLeft=self:hotspot(LOBBY.x+12,LOBBY.y+LOBBY.h/2-34,56,68,"banner_prev")
+        self.bannerRight=self:hotspot(LOBBY.x+LOBBY.w-68,LOBBY.y+LOBBY.h/2-34,56,68,"banner_next")
+        self.allButton=self:hotspot(LOBBY.footerX,LOBBY.footerY,LOBBY.footerW,LOBBY.footerH,"all_events")
+        self.bannerDots={}
+        self.backButton=self:hotspot(28,192,160,43,"back")
         self.backButton.prerender=function(b)
             local hovered=b.mouseOver and b:isMouseOver()
-            Style.quietButton(b,0,0,b.width,b.height,hovered,false)
-            local label=tx("Back","Back")
-            Style.text(b,"<  "..label,self:sz(15),self:sz(10),UIFont.Medium,
-                Style.colors.Action,18*self.scale,true)
+            local catalog=self.section=="catalog"
+            -- Exactly the lobby's lower-right quiet button texture and gold
+            -- font; only the label/direction differ, not the click contract.
+            Style.quietButton(b,0,0,b.width,b.height,hovered,b.pressed)
+            local label=catalog and tx("BackToLobby","Back to Lobby") or tx("Back","Back")
+            local text="<  "..label
+            local size=(catalog and 20 or 18)*self.scale
+            local fitted=Style.fit(text,UIFont.Medium,size,b.width-self:sz(20))
+            Style.text(b,fitted,(b.width-Style.width(fitted,UIFont.Medium,size))/2,
+                (b.height-size)/2,UIFont.Medium,Style.colors.Action,size,true)
         end
         self.backButton.render=function() end
     end
@@ -444,6 +464,20 @@ function MAC_ActivityWindow:refreshHotspots()
         local catalog=self.section=="catalog"
         local detail=self.section=="detail"
         local slides=self:bannerSlides()
+        -- The live banner list can change after the window opens; create a
+        -- clickable indicator for each actual slide, never a decorative dummy.
+        while #self.bannerDots<#slides do
+            local index=#self.bannerDots+1
+            self.bannerDots[index]=self:hotspot(0,0,26,28,"banner_dot",index)
+        end
+        for index,button in ipairs(self.bannerDots) do
+            local visible=lobby and #slides>1 and index<=#slides
+            button:setVisible(visible)
+            if visible then
+                button:setX(self:px(bannerDotX(#slides,index)-13))
+                button:setY(self:contentY(LOBBY.y+LOBBY.h-35))
+            end
+        end
         if self.eventsView then
             if not detail then self.eventsView:stopDrag() end
             self.eventsView:setVisible(detail)
@@ -457,6 +491,19 @@ function MAC_ActivityWindow:refreshHotspots()
         self.bannerRight:setVisible(lobby and #slides>1)
         self.allButton:setVisible(lobby)
         self.backButton:setVisible(not lobby)
+        -- Catalog's compact title band centers the larger return button
+        -- beside "All Activities". Other screens retain old geometry.
+        if catalog then
+            self.backButton:setX(self:px(28))
+            self.backButton:setY(self:sz(Style.CATALOG_OVERLAY_TOP+9))
+            self.backButton:setWidth(self:sz(188))
+            self.backButton:setHeight(self:sz(43))
+        else
+            self.backButton:setX(self:px(28))
+            self.backButton:setY(self:contentY(192))
+            self.backButton:setWidth(self:sz(160))
+            self.backButton:setHeight(self:sz(43))
+        end
         return
     end
     local d=self.data
@@ -534,6 +581,13 @@ function MAC_ActivityWindow:onHotspot(button)
         if kind=="all_events" then self:selectSection("catalog");return end
         if kind=="banner_prev" then self:bannerStep(-1);return end
         if kind=="banner_next" then self:bannerStep(1);return end
+        if kind=="banner_dot" then
+            local slides=self:bannerSlides()
+            if key and key>=1 and key<=#slides then
+                self.bannerIndex=key;self.bannerAt=clockMs()
+            end
+            return
+        end
         if kind=="banner_open" then
             local slides=self:bannerSlides()
             local selected=slides[self.bannerIndex]
@@ -609,57 +663,79 @@ function MAC_ActivityWindow:drawLobby()
             if entry.id==slide.eventId then row=entry;break end
         end
     end
-    -- The same fixed window surrounds every level of the activity center.
-    local x,y,w,h=28,186,1185,478
-    self:drawBox(20,176,1200,554,color(.055,.052,.049,.99),C0.line)
-    self:drawBox(x,y,w,h,color(.070,.067,.066,1),C0.line)
-    local img=slide and NoticeImages.imageTexture(slide.image)
-    if img then
-        Style.cover(self,img,self:px(x),self:py(y),self:sz(w),self:sz(h),1)
-    else
-        Theme.DrawTexture(self,"Mainline_Scene",self:px(x),self:py(y),self:sz(w),self:sz(h),.86)
-    end
-    if slide then
-        Style.fade(self,self:px(x),self:py(y),self:sz(665),self:sz(h),
-            {r=.026,g=.026,b=.031},.94,.025,true)
-        Style.fade(self,self:px(x),self:py(y+h-98),self:sz(w),self:sz(98),
-            {r=.025,g=.024,b=.024},.04,.58,false)
+    -- This page alone has a black underlying canvas, matching the lower edge
+    -- of its header blend. Paint within the outer metal frame, preserving that
+    -- shared window rim and without changing catalog/detail backgrounds.
+    local inset=self:sz(5)
+    local top=self.shellMetrics.HeaderBottom
+    self:drawRect(inset,top,self.width-inset*2,self.height-top-inset,1,.012,.012,.012)
+    local x,y,w,h=LOBBY.x,LOBBY.y,LOBBY.w,LOBBY.h
+    local sx,sy,sw,sh=self:px(x),self:py(y),self:sz(w),self:sz(h)
+    -- No second body panel or arbitrary default scene. A missing/download-pending
+    -- poster stays solid black, and every real poster is aspect-cover cropped.
+    self:drawRect(sx,sy,sw,sh,1,.012,.012,.012)
+    local img=slide and slide.image and NoticeImages.imageTexture(slide.image)
+    if img then Style.cover(self,img,sx,sy,sw,sh,1) end
+    if img and slide and not slide.artOnly then
+        -- Legacy slides keep their text overlays. artOnly slides include
+        -- authored text in the image and use the entire poster as a button.
+        Style.fade(self,sx,sy,self:sz(665),sh,
+            {r=.016,g=.016,b=.021},.89,.0,true)
+        Style.fade(self,sx,sy+self:sz(h-98),sw,self:sz(98),
+            {r=.014,g=.013,b=.014},.0,.42,false)
         local title=row and source.label(row.title) or tx("LobbyTitle","Winter Home Activities")
         local when=row and source.time(row) or ""
         if type(when)~="string" then when="" end
         local kind=row and row.kind or "activity"
         local category=({activity="CatalogActivity",campaign="CatalogCampaign",
             effect="CatalogEffect",note="CatalogNotice"})[kind] or "CatalogActivity"
-        self:drawBox(x+68,y+49,122,30,color(.47,.20,.15,.94))
-        self:center(tx(category,"Activity"),x+129,y+56,UIFont.Small,C0.white,118,18)
-        self:write(title,x+72,y+104,UIFont.Large,C0.white,515,46)
-        self:write(when:gsub("\n.*",""),x+74,y+185,UIFont.Small,C0.white,520,19)
-        Style.button(self,self:px(x+72),self:py(y+275),
-            self:sz(252),self:sz(55),self.bannerClick and self.bannerClick.mouseOver,false,false,false)
-        self:center(tx("ViewEvent","View Activity"),x+198,y+291,
-            UIFont.Medium,Style.colors.Black,240,23)
-    else
-        self:center(tx("BannersEmpty","No activity banners"),x+w/2,y+h/2-20,
+        self:drawBox(x+92,y+52,122,30,color(.47,.20,.15,.94))
+        self:center(tx(category,"Activity"),x+153,y+59,UIFont.Small,C0.white,118,18)
+        self:write(title,x+94,y+112,UIFont.Large,C0.white,540,46)
+        self:write(when:gsub("\n.*",""),x+94,y+197,UIFont.Small,C0.white,530,19)
+        local detailX,detailY,detailW,detailH=x+94,y+290,252,55
+        local px,py=self:px(detailX),self:py(detailY)
+        Style.quietButton(self,px,py,self:sz(detailW),self:sz(detailH),
+            self.bannerClick and self.bannerClick.mouseOver,false)
+        self:drawRectBorder(px,py,self:sz(detailW),self:sz(detailH),.84,.85,.67,.36)
+        self:center(tx("ViewEvent","View Activity").."  >>",detailX+detailW/2,detailY+15,
+            UIFont.Medium,C0.gold,238,22)
+    elseif not img then
+        self:center(tx("BannersEmpty","No activity banners"),x+w/2,y+h/2-13,
             UIFont.Medium,C0.soft,620,26)
     end
     if #slides>1 then
-        local cy=y+200
-        self:drawBox(x+11,cy,53,68,color(.06,.055,.055,.65))
-        self:drawBox(x+w-64,cy,53,68,color(.06,.055,.055,.65))
-        self:center("<",x+37,cy+15,UIFont.Large,C0.gold,42,36)
-        self:center(">",x+w-38,cy+15,UIFont.Large,C0.gold,42,36)
-        local step=30
-        local startX=x+w/2-(#slides*step-8)/2
+        -- Navigation is outside the contents of the event artwork, but still
+        -- inside the poster frame. Buttons use the identical hotspots below.
+        local cy=y+h/2-34
+        self:drawBox(x+12,cy,56,68,color(.012,.012,.012,.31))
+        self:drawBox(x+w-68,cy,56,68,color(.012,.012,.012,.31))
+        self:center("<",x+40,cy+15,UIFont.Large,C0.gold,45,36)
+        self:center(">",x+w-40,cy+15,UIFont.Large,C0.gold,45,36)
         for i=1,#slides do
-            self:drawBox(startX+(i-1)*step,y+h-28,
-                i==self.bannerIndex and 20 or 10,7,
+            local centerX=bannerDotX(#slides,i)
+            local length=i==self.bannerIndex and 20 or 10
+            self:drawBox(centerX-length/2,y+h-24,length,7,
                 i==self.bannerIndex and C0.gold or color(.63,.62,.60,.76))
         end
     end
-    Style.button(self,self:px(1023),self:py(678),self:sz(181),self:sz(45),
-        self.allButton and self.allButton.mouseOver,false,false,false)
-    self:center(tx("AllEvents","All Activities"),1114,690,
-        UIFont.Medium,Style.colors.Black,170,20)
+    -- Dedicated slim nine-slice poster rim: subtle patina and fine rounded corners.
+    -- Unlike the heavy journal frame, this uses a 1-2 pixel metallic stroke
+    -- and a transparent center. The real poster still fills the whole viewport.
+    -- Paint over the poster last. Corner tiles contain antialiased opaque
+    -- cutouts, hiding artwork beyond their round outline. The center stays
+    -- fully transparent and no fallback/default image is introduced.
+    Style.skin(self,"PosterFrame",sx,sy,sw,sh,self:sz(25),1)
+    -- Bottom action strip is intentionally NOT part of the poster viewport.
+    local fx,fy,fw,fh=LOBBY.footerX,LOBBY.footerY,LOBBY.footerW,LOBBY.footerH
+    local hovered=self.allButton and self.allButton.mouseOver and self.allButton:isMouseOver()
+    local bx,by,bw,bh=self:px(fx),self:py(fy),self:sz(fw),self:sz(fh)
+    -- The native textured button already has its own border. No second box.
+    Style.quietButton(self,bx,by,bw,bh,hovered,false)
+    if hovered then self:drawRect(bx+2,by+2,bw-4,bh-4,.09,1,.82,.47) end
+    for i=0,2 do self:drawBox(fx+25,fy+13+i*7,20,2,C0.gold) end
+    self:center(tx("AllEvents","All Activities"),fx+112,fy+11,
+        UIFont.Medium,C0.gold,125,20)
 end
 function MAC_ActivityWindow:drawCalendar(d)
     self:tex(texture.UI_Calendar,44,203,29,29,Style.colors.Action)

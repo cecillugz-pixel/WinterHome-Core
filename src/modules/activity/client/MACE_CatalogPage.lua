@@ -1,5 +1,5 @@
--- Activity catalog: full-width second level. No category tabs or
--- duplicate activity definitions. All cards come from the server catalog.
+-- Activity catalog: one full-width screen, no nested frame or false artwork.
+-- Server catalog data, phase decisions, navigation and notices remain authoritative.
 require "ISUI/ISPanel"
 require "MewrenActivity/Events/MACE_Client"
 local Style=require "MewrenActivity/Mainline/MML_JournalStyle"
@@ -9,6 +9,13 @@ local V=MACE_Client.view
 MACE_CatalogPage=ISPanel:derive("MACE_CatalogPage")
 local Page=MACE_CatalogPage
 local C=Style.colors
+
+-- All positions use the same 1240-wide design coordinates as the lobby.
+-- The header and cards are native children of the common outer shell.
+local CARD_X,CARD_W,CARD_H,CARD_STEP=24,1152,96,109
+local FIRST_Y,VIEW_TOP,VIEW_BOTTOM=78,72,591
+local VIEW_H=VIEW_BOTTOM-VIEW_TOP
+local PHOTO_W=324
 local function tx(key,fallback)
     local name="IGUI_MewrenActivity_"..key
     local value=getText(name)
@@ -27,18 +34,27 @@ local function phase(row)
     return "active"
 end
 local function category(row)
-    local keys={campaign="CatalogCampaign",effect="CatalogEffect",note="CatalogNotice",activity="CatalogActivity"}
-    return tx(keys[row.kind] or "CatalogActivity","Activity")
+    -- Activity type is explicitly authored in each JSON definition.
+    -- Never infer it from schedule, kind, time or server state.
+    local configured=row and row.categoryLabel
+    if type(configured)~="table" then return "" end
+    local value=V.label(configured)
+    return type(value)=="string" and value or ""
 end
 local function thumb(row)
+    -- Do not invent art for events with no real poster. The server's configured
+    -- banner is the only thumbnail source; an unconfigured item is plain dark.
     local banners=V.banners() or {}
     for _,item in ipairs(banners.slides or {}) do
-        if item.eventId==row.id then return item.image end
+        if item.eventId==row.id then return item.listImage or item.image end
     end
     return nil
 end
 function Page:new(owner)
-    local o=ISPanel.new(self,owner:px(16),owner:contentY(181),owner:sz(1208),owner:sz(559))
+    -- The catalog begins exactly below the SAME 80px header as lobby/detail.
+    -- It owns no alternate header art and no separate painted backing.
+    local top=Style.CATALOG_OVERLAY_TOP
+    local o=ISPanel.new(self,owner:px(16),owner:sz(top),owner:sz(1208),owner:sz(694-top))
     o.owner=owner;o.unit=owner.scale;o.background=false;o.border=false
     o.scroll=0;o.maxScroll=0;o.hits={}
     return o
@@ -53,12 +69,13 @@ function Page:rows()
 end
 function Page:rebuild()
     local count=#self:rows()
-    self.maxScroll=math.max(0,count*106-426)
+    local length=count>0 and (count-1)*CARD_STEP+CARD_H or 0
+    self.maxScroll=math.max(0,length-VIEW_H)
     self.scroll=math.max(0,math.min(self.scroll or 0,self.maxScroll))
 end
 function Page:onMouseWheel(delta)
     self:rebuild()
-    self.scroll=math.max(0,math.min(self.maxScroll,self.scroll+delta*58))
+    self.scroll=math.max(0,math.min(self.maxScroll,self.scroll+delta*56))
     return true
 end
 function Page:onMouseDown(x,y)
@@ -70,10 +87,10 @@ function Page:onMouseUp(x,y)
     local dx=math.abs(x-self.pressedX);local dy=math.abs(y-self.pressedY)
     self.pressedX=nil;self.pressedY=nil
     if dx>self:px(12) or dy>self:px(12) then return true end
-    local logicalX,logicalY=x/self.unit,y/self.unit
-    if logicalX<22 or logicalX>1188 or logicalY<106 or logicalY>538 then return true end
+    local lx,ly=x/self.unit,y/self.unit
+    if lx<CARD_X or lx>CARD_X+CARD_W or ly<VIEW_TOP or ly>=VIEW_BOTTOM then return true end
     for _,hit in ipairs(self.hits or {}) do
-        if logicalY>=hit.y and logicalY<hit.y+hit.h then
+        if ly>=hit.y and ly<hit.y+hit.h then
             self.owner:selectSection("detail",hit.id)
             return true
         end
@@ -86,90 +103,131 @@ function Page:prerender()
     local u=self.unit
     local px=function(v)return self:px(v) end
     local function rect(x,y,w,h,a,r,g,b)
-        self:drawRect(px(x),px(y),px(w),px(h),a,r,g,b)
+        if w>0 and h>0 then self:drawRect(px(x),px(y),px(w),px(h),a,r,g,b) end
     end
     local function word(s,x,y,font,col,size,width)
         s=tostring(s or "")
         if width then s=Style.fit(s,font,size*u,px(width)) end
         Style.text(self,s,px(x),px(y),font,col,size*u,true)
     end
-    local rows=self:rows()
-    rect(0,0,1208,559,.99,.070,.068,.066)
-    local head=Theme.Texture("Journal_Header_Activity") or Theme.Texture("Journal_Header")
-    if head then Style.cover(self,head,0,0,px(1208),px(100),.88) end
-    Style.fade(self,0,0,px(690),px(100),{r=.048,g=.045,b=.045},.90,.08,true)
-    word(tx("AllEvents","All Activities"),214,22,UIFont.Large,C.Action,31,660)
-    word(tx("CatalogCount","Activities").." "..tostring(#rows),
-        1020,34,UIFont.Small,C.TextMuted,15,160)
-    Style.rule(self,px(26),px(100),px(1150),.75)
-    self.maxScroll=math.max(0,#rows*106-426)
-    self.scroll=math.max(0,math.min(self.scroll or 0,self.maxScroll))
-    self.hits={}
-    if #rows==0 then
-        word(tx("CatalogEmpty","No activities available"),390,260,
-            UIFont.Medium,C.TextMuted,22,530)
+    local function softPill(x,y,w,h,fill)
+        -- Antialiased round quarters are authored as transparent PNGs, not
+        -- stepped drawRect approximations. Only the shape has rounded corners;
+        -- three interior strips retain the requested tint for each status.
+        local r=10
+        rect(x+r,y,w-2*r,h,fill.a,fill.r,fill.g,fill.b)
+        rect(x,y+r,r,h-2*r,fill.a,fill.r,fill.g,fill.b)
+        rect(x+w-r,y+r,r,h-2*r,fill.a,fill.r,fill.g,fill.b)
+        local tint={r=fill.r,g=fill.g,b=fill.b}
+        Theme.DrawTexture(self,"CatalogRound_TL",px(x),px(y),px(r),px(r),fill.a,tint)
+        Theme.DrawTexture(self,"CatalogRound_TR",px(x+w-r),px(y),px(r),px(r),fill.a,tint)
+        Theme.DrawTexture(self,"CatalogRound_BL",px(x),px(y+h-r),px(r),px(r),fill.a,tint)
+        Theme.DrawTexture(self,"CatalogRound_BR",px(x+w-r),px(y+h-r),px(r),px(r),fill.a,tint)
     end
-    -- Every row is clipped to the viewport. Image clipping is additionally
-    -- limited to its thumbnail, so a center-cropped photo cannot bleed into
-    -- the title or neighboring cards.
-    local function clipped(x,y,w,h,action)
-        local left=math.max(x,20);local top=math.max(y,107)
-        local right=math.min(x+w,1187);local bottom=math.min(y+h,538)
+    local function clip(x,y,w,h,draw)
+        local left=math.max(x,CARD_X);local top=math.max(y,VIEW_TOP)
+        local right=math.min(x+w,CARD_X+CARD_W);local bottom=math.min(y+h,VIEW_BOTTOM)
         if right<=left or bottom<=top then return end
         self:setStencilRect(px(left),px(top),px(right-left),px(bottom-top))
-        action()
+        draw()
         self:clearStencilRect()
     end
+    local rows=self:rows()
+    -- Do not draw a second page background or a title-strip background:
+    -- both show the shared shell's one continuous surface unchanged.
+    -- The task-center photo is a transparent decorative overlay only.
+    -- Only the right-hand decorative picture; transparent at BOTH edges.
+    -- Shift the image and its left fade together. Never repaint the strip.
+    Theme.DrawTexture(self,"Catalog_Header_TaskScene",px(700),px(0),px(468),px(62),.86)
+    -- Actual shared header boundary: the existing textured gold divider,
+    -- drawn after the decorative image so no background fade obscures it.
+    Style.rule(self,px(0),px(0),px(1208),.88)
+    rect(221,14,1,34,.65,.70,.54,.34)
+    word(tx("AllEvents","All Activities"),246,12,UIFont.Large,C.Action,32,790)
+    -- One subtle textured divider, not an extra header frame or solid rule.
+    Style.rule(self,px(24),px(60),px(1152),.74)
+
+    self:rebuild()
+    self.hits={}
+    if #rows==0 then
+        word(tx("CatalogEmpty","No activities available"),405,265,UIFont.Medium,C.TextMuted,22,470)
+    end
     for i,row in ipairs(rows) do
-        local y=111+(i-1)*106-self.scroll
-        if y+97>=107 and y<=538 then
-            self.hits[#self.hits+1]={id=row.id,y=y,h=97}
-            clipped(26,y,1150,97,function()
-                Style.quietButton(self,px(26),px(y),px(1150),px(97),false,false)
-                rect(38,y+7,236,83,1,.13,.12,.12)
-            end)
-            local imageName=thumb(row)
-            local img=imageName and Images.imageTexture(imageName)
-            if not img then
-                img=Theme.Texture("Journal_Scene_Activity") or Theme.Texture("Mainline_Scene")
-            end
-            if img then
-                clipped(38,y+7,236,83,function()
-                    Style.cover(self,img,px(38),px(y+7),px(236),px(83),.96,false)
-                end)
-            end
-            clipped(26,y,1150,97,function()
-                rect(38,y+66,236,24,.80,.045,.042,.040)
-                word(category(row),48,y+69,UIFont.Small,C.Action,14,214)
-                word(V.label(row.title),301,y+13,UIFont.Medium,C.Text,24,628)
-                local timeText=V.time(row)
-                if type(timeText)~="string" then timeText="" end
-                word(timeText:gsub("\n.*",""),302,y+58,UIFont.Small,C.TextMuted,16,650)
+        local y=FIRST_Y+(i-1)*CARD_STEP-self.scroll
+        if y+CARD_H>=VIEW_TOP and y<=VIEW_BOTTOM then
+            self.hits[#self.hits+1]={id=row.id,y=y,h=CARD_H}
+            local hovering=self:isMouseOver() and self:getMouseX()>=px(CARD_X)
+                and self:getMouseX()<=px(CARD_X+CARD_W)
+                and self:getMouseY()>=px(math.max(y,VIEW_TOP))
+                and self:getMouseY()<px(math.min(y+CARD_H,VIEW_BOTTOM))
+            clip(CARD_X,y,CARD_W,CARD_H,function()
+                rect(CARD_X,y,CARD_W,CARD_H,1,.094,.091,.084)
+                rect(CARD_X+PHOTO_W,y+2,CARD_W-PHOTO_W-3,CARD_H-4,1,.105,.102,.097)
+                if hovering then rect(CARD_X+1,y+1,CARD_W-2,CARD_H-2,.06,.92,.78,.50) end
+                -- A reserved photo slot, not a second framed picture panel.
+                rect(CARD_X+1,y+1,PHOTO_W-1,CARD_H-2,1,.065,.065,.064)
+                local name=thumb(row)
+                local img=name and Images.imageTexture(name)
+                if img then
+                    -- The photo is cropped flush to the card's own edges.
+                    Style.cover(self,img,px(CARD_X+1),px(y+1),px(PHOTO_W-1),px(CARD_H-2),1,false)
+                end
+                -- The last part of a real thumbnail dissolves into the card.
+                Style.fade(self,px(CARD_X+PHOTO_W-62),px(y+1),px(63),px(CARD_H-2),
+                    {r=.105,g=.102,b=.097},.02,.97,true)
+                local titleX=CARD_X+PHOTO_W+19
+                local cat=category(row)
+                local hasTag=cat~=""
+                local tagW=hasTag and math.min(178,math.max(92,Style.width(cat,UIFont.Small,15*u)/u+28)) or 0
+                local titleMax=math.max(155,876-titleX-tagW-(hasTag and 17 or 0))
+                local title=Style.fit(V.label(row.title),UIFont.Medium,25*u,px(titleMax))
+                word(title,titleX,y+14,UIFont.Medium,C.Text,25)
+                if hasTag then
+                    local tagX=titleX+Style.width(title,UIFont.Medium,25*u)/u+17
+                    local tagFill={a=.94,r=.37,g=.19,b=.14}
+                    softPill(tagX,y+15,tagW,28,tagFill)
+                    -- The label is already explicitly bounded on the server;
+                    -- do not pass Chinese text through the old UTF-8 truncator.
+                    word(cat,tagX+11,y+19,UIFont.Small,{r=.96,g=.82,b=.70,a=1},15)
+                end
+                Theme.DrawTexture(self,"UI_Calendar",px(titleX),px(y+61),px(20),px(20),.75,C.TextMuted)
+                local when=V.time(row)
+                if type(when)~="string" then when="" end
+                word(when:gsub("\n.*",""),titleX+30,y+62,UIFont.Small,C.TextMuted,16,570)
                 local state=phase(row)
-                local tone=state=="active" and C.Success
-                    or (state=="upcoming" and {r=.66,g=.80,b=.95,a=1} or C.TextWeak)
+                local label=V.status(V.code(row),V.effect(row.id) or row)
+                local bg,textTone
                 if state=="active" then
-                    rect(1003,y+31,125,38,.82,.105,.24,.15)
+                    bg={a=.95,r=.13,g=.29,b=.19}
+                    textTone={r=.89,g=.96,b=.86,a=1}
                 elseif state=="upcoming" then
-                    rect(1003,y+31,125,38,.85,.12,.20,.26)
+                    bg={a=.95,r=.15,g=.23,b=.33}
+                    textTone={r=.84,g=.91,b=.99,a=1}
                 else
-                    rect(1003,y+31,125,38,.86,.13,.13,.13)
+                    bg={a=.92,r=.14,g=.14,b=.14}
+                    textTone=C.TextMuted
                 end
-                word(V.status(V.code(row),V.effect(row.id) or row),1013,y+39,
-                    UIFont.Small,tone,17,108)
-                word(">",1145,y+31,UIFont.Large,C.Action,30,20)
-                if V.unread(row) then
-                    Theme.DrawNotificationDot(self,px(1130),px(y+11),px(10))
+                softPill(1008,y+30,118,36,bg)
+                local labelText=Style.fit(label,UIFont.Small,17*u,px(101))
+                local labelW=Style.width(labelText,UIFont.Small,17*u)/u
+                word(labelText,1008+(118-labelW)/2,y+39,UIFont.Small,textTone,17)
+                -- Crisp 2px chevron, not a font-dependent '>' character.
+                local a=C.Action
+                for n=0,10 do
+                    rect(1144+math.floor(n/2),y+34+n,2,2,.95,a.r,a.g,a.b)
+                    rect(1144+math.floor(n/2),y+54-n,2,2,.95,a.r,a.g,a.b)
                 end
+                if V.unread(row) then Theme.DrawNotificationDot(self,px(1135),px(y+10),px(10)) end
+                -- The only card border. No JournalQuiet or nested image frame.
+                Style.skin(self,"PosterFrame",px(CARD_X),px(y),px(CARD_W),px(CARD_H),px(11),hovering and .92 or .63)
             end)
         end
     end
     if self.maxScroll>0 then
-        local height=math.max(32,425*425/(425+self.maxScroll))
-        local y=108+self.scroll/self.maxScroll*(425-height)
-        rect(1183,108,4,425,.71,.12,.11,.10)
-        rect(1183,y,4,height,.95,.78,.66,.43)
+        local height=math.max(36,VIEW_H*VIEW_H/(VIEW_H+self.maxScroll))
+        local y=VIEW_TOP+self.scroll/self.maxScroll*(VIEW_H-height)
+        rect(1185,VIEW_TOP,3,VIEW_H,.56,.14,.13,.12)
+        rect(1185,y,3,height,.91,.75,.60,.39)
     end
-    Style.frame(self,0,0,px(1208),px(559),u)
 end
 return Page
