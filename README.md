@@ -1,6 +1,6 @@
 # WinterHome-Core · 冬日之家综合模组
 
-Project Zomboid B42 · 源码版本 **0.9.32** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
+Project Zomboid B42 · 源码版本 **0.9.33** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
 
 **唯一更新主线是 `main`。** 每次开发、检查和交付均沿最新main向前推进。`archive-20261114/*` 仅保存旧分支事故证据，不用于继续开发或构建。版本收束记录及历史功能处置见 [事故调查](docs/maintenance/INCIDENT_20261114.md) 和 [逐分支记录](docs/maintenance/BRANCH_DISPOSITION_20261114.md)。
 
@@ -21,7 +21,7 @@ python tools/check.py
 python tools/build.py
 ```
 
-正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.32_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
+正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.33_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
 
 工坊包包含自动加载的版本身份文件，客户端/服务端日志打印 `version`、完整源码 `commit` 与运行端。核对日志及随包清单可判断实际部署是否一致。
 
@@ -47,6 +47,10 @@ python tools/build.py
 
 列表缩略图渐变改为单屏幕像素平滑过渡，消除原24段色带；鼠标悬停高亮在图片绘制后覆盖整张卡片。活动类型标签、活动时间格式、调度及奖励机制不变。
 
+## v0.9.33 首页布局调整
+
+活动首页海报由 **1200×525** 扩展为 **1200×597**，使左右及下边距均为 20 设计像素；「全部活动」按钮仍在原位、覆盖在海报右下角。列表及详情图片尺寸不变。旧的 1200×525 海报仍能等比居中裁切显示，但为了完整保留画面文字，建议重新导出 1200×597。
+
 ## 活动海报三图标准
 
-首页 **1200×525**、列表 **324×96**、详情 **1168×165**，三张独立 PNG 不可强行拉伸。制作、配置和校验见 [活动图片三位置统一规范](docs/planning/ACTIVITY_IMAGE_STANDARD.md)。
+首页 **1200×597**、列表 **324×96**、详情 **1168×165**，三张独立 PNG 不可强行拉伸。制作、配置和校验见 [活动图片三位置统一规范](docs/planning/ACTIVITY_IMAGE_STANDARD.md)。

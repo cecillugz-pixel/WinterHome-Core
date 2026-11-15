@@ -13,16 +13,22 @@ def segment(text, begin, end):
 
 
 class ActivityLobbyTests(unittest.TestCase):
-    def test_poster_and_footer_do_not_overlap_at_design_scale(self):
+    def test_poster_has_equal_side_and_bottom_insets_and_button_overlays(self):
         found = re.search(r'local LOBBY=\{([^}]+)\}', SOURCE)
         self.assertIsNotNone(found)
         dims = dict((key, int(value)) for key, value in re.findall(r'(\w+)=(\d+)', found.group(1)))
-        self.assertEqual((dims['w'], dims['h']), (1200, 525))
+        self.assertEqual((dims['w'], dims['h']), (1200, 597))
         self.assertEqual(dims['y'], 194)
-        self.assertLess(dims['y'] + dims['h'], dims['footerY'])
-        self.assertGreaterEqual(dims['x'], 0)
-        self.assertLessEqual(dims['x'] + dims['w'], 1240)
-        self.assertLessEqual(dims['footerX'] + dims['footerW'], 1240)
+        self.assertEqual(dims['x'], 1240-(dims['x']+dims['w']))
+        # Event shell body offset is 80-181=-101 design px, height 710.
+        self.assertEqual(dims['x'], 710-(dims['y']+dims['h']+80-181))
+        # Original action button must be fully INSIDE the extended poster.
+        self.assertEqual((dims['footerX'],dims['footerY'],dims['footerW'],dims['footerH']),
+                         (1023,733,181,45))
+        self.assertGreaterEqual(dims['footerX'],dims['x'])
+        self.assertLessEqual(dims['footerX']+dims['footerW'],dims['x']+dims['w'])
+        self.assertGreaterEqual(dims['footerY'],dims['y'])
+        self.assertLessEqual(dims['footerY']+dims['footerH'],dims['y']+dims['h'])
 
     def test_banner_uses_real_poster_or_black_without_scene_fallback(self):
         lobby = segment(SOURCE, 'function MAC_ActivityWindow:drawLobby()',

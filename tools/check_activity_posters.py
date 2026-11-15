@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import struct
 
-SLOTS={"image":(1200,525),"listImage":(324,96),"detailImage":(1168,165)}
+SLOTS={"image":(1200,597),"listImage":(324,96),"detailImage":(1168,165)}
 MAX_PNG=512*1024
 MAX_SLIDES=5
 NAME=re.compile(r"^[A-Za-z0-9_.-]+[.]png$")

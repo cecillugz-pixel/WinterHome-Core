@@ -97,12 +97,11 @@ local actionTexture={ONLINE_MINUTES=texture.UI_Online,ZOMBIE_KILLS=texture.UI_Ki
     SIGN_IN=texture.UI_Calendar,MARKET_TRANSACTION=texture.UI_Coin}
 
 local W=1240
--- Lobby art starts directly beneath the cinematic header; the separate footer
--- belongs to the window, never to the poster. Logical coordinates are shared
--- by painting and hit targets so scale changes cannot desynchronise clicks.
--- Preserve the approved poster/footer's screen coordinates when the common
--- shell BodyTop moves from 135 to 80; all hotspots use these same values.
-local LOBBY={x=20,y=194,w=1200,h=525,footerX=1023,footerY=733,footerW=181,footerH=45}
+-- The lobby poster fills the body to a uniform 20px inset on the left,
+-- right and bottom at 1240x710 design resolution. The "All Activities"
+-- action retains its original coordinates and floats OVER the artwork.
+-- Drawing, frame, navigation and hit targets share these coordinates.
+local LOBBY={x=20,y=194,w=1200,h=597,footerX=1023,footerY=733,footerW=181,footerH=45}
 local function bannerDotX(count,index)
     return LOBBY.x+LOBBY.w/2+(index-(count+1)/2)*34
 end
@@ -726,7 +725,8 @@ function MAC_ActivityWindow:drawLobby()
     -- cutouts, hiding artwork beyond their round outline. The center stays
     -- fully transparent and no fallback/default image is introduced.
     Style.skin(self,"PosterFrame",sx,sy,sw,sh,self:sz(25),1)
-    -- Bottom action strip is intentionally NOT part of the poster viewport.
+    -- The existing action button stays at its original coordinates and is
+    -- painted over the extended poster, not in a separate black footer strip.
     local fx,fy,fw,fh=LOBBY.footerX,LOBBY.footerY,LOBBY.footerW,LOBBY.footerH
     local hovered=self.allButton and self.allButton.mouseOver and self.allButton:isMouseOver()
     local bx,by,bw,bh=self:px(fx),self:py(fy),self:sz(fw),self:sz(fh)
