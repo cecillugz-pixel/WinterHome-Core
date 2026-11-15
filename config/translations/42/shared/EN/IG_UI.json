@@ -72,6 +72,8 @@
   "IGUI_MewrenEvents_MarketMissing": "交易站接口暂不可用",
   "IGUI_MewrenEvents_Unknown": "状态待更新",
   "IGUI_MewrenEvents_BeijingTime": "北京时间",
+  "IGUI_MewrenEvents_HourlyOnHour": "Every hour on the hour",
+  "IGUI_MewrenEvents_HourlyAtMinute": "Every hour at minute %02d",
   "IGUI_MewrenEvents_Daily": "每日",
   "IGUI_MewrenEvents_Duration": "持续",
   "IGUI_MewrenEvents_Minutes": "分钟",

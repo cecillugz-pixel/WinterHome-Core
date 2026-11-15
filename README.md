@@ -1,6 +1,6 @@
 # WinterHome-Core · 冬日之家综合模组
 
-Project Zomboid B42 · 源码版本 **0.9.34** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
+Project Zomboid B42 · 源码版本 **0.9.35** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
 
 **唯一更新主线是 `main`。** 每次开发、检查和交付均沿最新main向前推进。`archive-20261114/*` 仅保存旧分支事故证据，不用于继续开发或构建。版本收束记录及历史功能处置见 [事故调查](docs/maintenance/INCIDENT_20261114.md) 和 [逐分支记录](docs/maintenance/BRANCH_DISPOSITION_20261114.md)。
 
@@ -21,7 +21,7 @@ python tools/check.py
 python tools/build.py
 ```
 
-正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.34_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
+正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.35_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
 
 工坊包包含自动加载的版本身份文件，客户端/服务端日志打印 `version`、完整源码 `commit` 与运行端。核对日志及随包清单可判断实际部署是否一致。
 
@@ -58,3 +58,10 @@ python tools/build.py
 ## v0.9.34 活动导航按钮统一
 
 活动首页「全部活动」、列表页「返回活动首页」及详情页「返回」改为同一个 `drawActivityNavButton` 绘制函数：统一 `JournalQuiet` 贴图与按下/悬停视觉、20 设计像素金色文字及绘制式图标，返回按钮高度与首页按钮一致（45）。保留原有各页按钮位置、宽度、文字和返回路径；没有修改活动配置、图片尺寸或服务端功能。细节见 [按钮统一记录](docs/maintenance/ACTIVITY_NAV_0934.md)。
+
+## v0.9.35 周期展示活动及红色标签居中
+
+- 红色活动类型标签只读取 `categoryLabel.CN`，不从时间/技术类型推断。按实际字体尺寸与文字宽度在胶囊框内上下左右居中。
+- 无领奖的 `.note.json` 可用 `schedule: {"type":"HOURLY","minute":0}` 显示**每小时整点**，或 `schedule: {"type":"DAILY","hour":8,"minute":30}` 显示**每日 08:30**；无需虚构起止日期，状态持续**进行中**。执行仍由外部世界事件/空投模组负责。
+- 单场活动 JSON 的 `images` 包含 `image/listImage/detailImage/artOnly`，自动关联三处图片并参与首页轮播，无需额外创建 `banners.json`；已有 `banners.json` 继续生效且优先，首页最多五张轮播。
+- 示例配置见 `docs/examples/hourly_airdrop/`（图像与 TXT 配置可直接作为服务器独立资源使用）。

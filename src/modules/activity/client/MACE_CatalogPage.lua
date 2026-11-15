@@ -194,9 +194,17 @@ function Page:prerender()
                     local tagX=titleX+Style.width(title,UIFont.Medium,25*u)/u+17
                     local tagFill={a=.94,r=.37,g=.19,b=.14}
                     softPill(tagX,y+15,tagW,28,tagFill)
-                    -- The label is already explicitly bounded on the server;
-                    -- do not pass Chinese text through the old UTF-8 truncator.
-                    word(cat,tagX+11,y+19,UIFont.Small,{r=.96,g=.82,b=.70,a=1},15)
+                    -- Center the actual rendered text horizontally and vertically;
+                    -- a fixed left/top offset misaligned four-character labels.
+                    local tagFont=15*u
+                    local tagPixelX,tagPixelY=px(tagX),px(y+15)
+                    local tagPixelW,tagPixelH=px(tagW),px(28)
+                    local fitted=Style.fit(cat,UIFont.Small,tagFont,tagPixelW-px(20))
+                    local textW=Style.width(fitted,UIFont.Small,tagFont)
+                    Style.text(self,fitted,
+                        math.floor(tagPixelX+(tagPixelW-textW)/2+.5),
+                        math.floor(tagPixelY+(tagPixelH-tagFont)/2+.5),
+                        UIFont.Small,{r=.96,g=.82,b=.70,a=1},tagFont,true)
                 end
                 Theme.DrawTexture(self,"UI_Calendar",px(titleX),px(y+61),px(20),px(20),.75,C.TextMuted)
                 local when=V.time(row)

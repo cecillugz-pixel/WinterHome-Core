@@ -471,7 +471,9 @@ local function decodeDefinitions(parsed)
 end
 
 local function parseBanners(source,catalog)
-    if source==nil then return {intervalMs=7000,slides={}} end
+    -- Existing explicit slides take priority. Images embedded in each activity
+    -- JSON are added automatically, without requiring a banners.json file.
+    if source==nil then source={slides={}} end
     assert(type(source)=="table" and type(source.slides)=="table","banners.slides array required")
     local count=#source.slides
     assert(count<=5,"banners.slides: at most five slides")
@@ -480,7 +482,7 @@ local function parseBanners(source,catalog)
         and interval>=5 and interval<=30,"banners.intervalSeconds: 5..30 integer required")
     local visible={}
     for _,row in ipairs(catalog) do if row.visible~=false then visible[row.id]=true end end
-    local slides,seen={},{}
+    local slides,seen,byEvent={}, {}, {}
     for i,row in ipairs(source.slides) do
         local prefix="banners.slides["..i.."]"
         assert(type(row)=="table",prefix..": object required")
@@ -503,6 +505,23 @@ local function parseBanners(source,catalog)
         end
         slides[#slides+1]={image=row.image,eventId=row.eventId,
             listImage=row.listImage,detailImage=row.detailImage,artOnly=row.artOnly==true}
+        byEvent[row.eventId]=true
+    end
+    for _,event in ipairs(catalog) do
+        local pictures=event.images
+        if event.visible~=false and pictures and not byEvent[event.id] and #slides<5 then
+            -- A duplicate filename must never silently replace another event's
+            -- picture. Explicit banners keep priority if there is a conflict.
+            if not seen[pictures.image] and not seen[pictures.listImage]
+                and not seen[pictures.detailImage] then
+                slides[#slides+1]={eventId=event.id,image=pictures.image,
+                    listImage=pictures.listImage,detailImage=pictures.detailImage,
+                    artOnly=pictures.artOnly==true}
+                seen[pictures.image]=true;seen[pictures.listImage]=true
+                seen[pictures.detailImage]=true
+                byEvent[event.id]=true
+            end
+        end
     end
     return {intervalMs=interval*1000,slides=slides}
 end

@@ -83,6 +83,11 @@ local function effect(id)
 end
 local function eventCode(row)
     if row.kind=="note" then
+        -- Recurring announcements are always active; their occurrence is
+        -- implemented by the separate world-event system, not this UI.
+        if row.schedule and (row.schedule.type=="HOURLY" or row.schedule.type=="DAILY") then
+            return "active"
+        end
         if not row.startAt or not row.endAt then return "notice" end
         if not data or type(data.now)~="number" then return "unknown" end
         -- Use authoritative server time, not the player's local clock.
@@ -143,6 +148,16 @@ local function localTime(timestamp,offset)
     return os.date("!%Y-%m-%d %H:%M",timestamp+(offset or 480)*60)
 end
 local function timeText(row)
+    -- Display-only recurring notices intentionally have no artificial end date.
+    if row.kind=="note" and row.schedule then
+        local period=row.schedule
+        if period.type=="HOURLY" then
+            if period.minute==0 then return tx("HourlyOnHour") end
+            return string.format(tx("HourlyAtMinute"),period.minute)
+        elseif period.type=="DAILY" then
+            return tx("Daily").." "..string.format("%02d:%02d",period.hour,period.minute)
+        end
+    end
     if row.startAt and row.endAt then
         local off=row.utcOffsetMinutes or 480
         local zone=off==480 and tx("BeijingTime") or ("UTC"..(off>=0 and "+" or "-")

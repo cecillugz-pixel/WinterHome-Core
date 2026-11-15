@@ -118,7 +118,7 @@ function C.prepare(parsed)
                 -- effects, or executable behavior to this definition.
                 local allowed={id=true,title=true,sort=true,visible=true,content=true,
                     startTime=true,endTime=true,startAt=true,endAt=true,utcOffsetMinutes=true,
-                    categoryLabel=true}
+                    schedule=true,images=true,categoryLabel=true}
                 for key in pairs(e) do
                     check(allowed[key],e.id,"unsupported note field: "..tostring(key))
                 end
@@ -133,10 +133,33 @@ function C.prepare(parsed)
                     e.endAt=C.parseTime(e.endTime,offset)
                     check(e.startAt and e.endAt,e.id,"use YYYY-MM-DD HH:MM for both times")
                 end
-                check(type(e.startAt)=="number" and type(e.endAt)=="number"
-                    and e.startAt==math.floor(e.startAt) and e.endAt==math.floor(e.endAt)
-                    and e.startAt>=0 and e.endAt<=4102444800 and e.startAt<e.endAt,
-                    e.id,"start must precede end")
+                -- Display-only recurring notices do NOT execute the activity engine;
+                -- their frequency describes an external world event.
+                if e.schedule~=nil then
+                    check(type(e.schedule)=="table",e.id..".schedule","object required")
+                    local s=e.schedule
+                    check(s.type=="HOURLY" or s.type=="DAILY",e.id..".schedule.type",
+                        "display notice supports HOURLY or DAILY")
+                    check(e.startAt==nil and e.endAt==nil,e.id,
+                        "display schedule cannot use fixed dates")
+                    for key in pairs(s) do
+                        check(key=="type" or key=="minute" or (key=="hour" and s.type=="DAILY"),
+                            e.id..".schedule","unsupported field: "..tostring(key))
+                    end
+                    check(type(s.minute)=="number" and s.minute==math.floor(s.minute)
+                        and s.minute>=0 and s.minute<=59,e.id..".schedule.minute",
+                        "minute 0..59 required")
+                    if s.type=="DAILY" then
+                        check(type(s.hour)=="number" and s.hour==math.floor(s.hour)
+                            and s.hour>=0 and s.hour<=23,e.id..".schedule.hour",
+                            "hour 0..23 required")
+                    end
+                else
+                    check(type(e.startAt)=="number" and type(e.endAt)=="number"
+                        and e.startAt==math.floor(e.startAt) and e.endAt==math.floor(e.endAt)
+                        and e.startAt>=0 and e.endAt<=4102444800 and e.startAt<e.endAt,
+                        e.id,"start must precede end")
+                end
                 check(type(e.content)=="table" and type(e.content.CN)=="string",
                     e.id,getText("IGUI_WinterHome0844_e914410700b8"))
             end
@@ -149,6 +172,32 @@ function C.prepare(parsed)
                 e.startAt=C.parseTime(e.startTime,offset)
                 e.endAt=C.parseTime(e.endTime,offset)
                 check(e.startAt and e.endAt,e.id,"use YYYY-MM-DD HH:MM for both times")
+            end
+            -- Optional image binding on each definition: no separate banner
+            -- configuration is needed for the common one-activity deployment.
+            -- The older standalone banners.json remains supported.
+            local displayImages
+            if e.images~=nil then
+                check(type(e.images)=="table",e.id..".images","object required")
+                local names={}
+                for key,value in pairs(e.images) do
+                    check(key=="image" or key=="listImage" or key=="detailImage" or key=="artOnly",
+                        e.id..".images","unsupported slot: "..tostring(key))
+                    if key=="artOnly" then
+                        check(type(value)=="boolean",e.id..".images.artOnly","boolean required")
+                    else
+                        check(type(value)=="string" and #value<=100
+                            and value:match("^[%w_%-%.]+%.png$") and not value:find("..",1,true),
+                            e.id..".images."..key,"safe PNG filename required")
+                        check(not names[value],e.id..".images","three distinct images required")
+                        names[value]=true
+                    end
+                end
+                check(type(e.images.image)=="string" and type(e.images.listImage)=="string"
+                    and type(e.images.detailImage)=="string",e.id..".images",
+                    "image/listImage/detailImage required")
+                displayImages={image=e.images.image,listImage=e.images.listImage,
+                    detailImage=e.images.detailImage,artOnly=e.images.artOnly==true}
             end
             local text={}
             if e.content~=nil then
@@ -172,6 +221,7 @@ function C.prepare(parsed)
             result[#result+1]={id=e.id,kind=kind,title=label(displayTitle,e.id),sort=e.sort or 100,
                 visible=e.visible~=false,enabled=kind=="note" or e.enabled,body=text,
                 categoryLabel=displayCategory and {CN=displayCategory.CN} or nil,
+                images=displayImages,
                 intro=intro and {CN=intro} or nil,rules=rules and {CN=rules} or nil,
                 _noticeSource=canonical({kind=kind,definition=e,body=text}),
                 startAt=e.startAt,endAt=e.endAt,schedule=e.schedule,utcOffsetMinutes=e.utcOffsetMinutes or 480}
