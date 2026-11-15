@@ -33,7 +33,7 @@ class ActivityCatalogLayout(unittest.TestCase):
         self.assertIn('clip(CARD_X,y,CARD_W,CARD_H,function()',CAT)
         self.assertIn('self.hits[#self.hits+1]={id=row.id,y=y,h=CARD_H}',CAT)
     def test_single_back_control_inherits_real_action(self):
-        self.assertIn('self.backButton=self:hotspot(28,192,160,43,"back")',ENTRY)
+        self.assertIn('self.backButton=self:hotspot(28,192,160,45,"back")',ENTRY)
         self.assertIn('local catalog=self.section=="catalog"',ENTRY)
         self.assertIn('tx("BackToLobby","Back to Lobby")',ENTRY)
         self.assertIn('elseif self.section=="catalog" then self:selectSection("lobby")',ENTRY)

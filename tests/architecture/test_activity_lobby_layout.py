@@ -61,7 +61,7 @@ class ActivityLobbyTests(unittest.TestCase):
                         'function MAC_ActivityWindow:drawCalendar(d)')
         self.assertIn('Style.skin(self,"PosterFrame",sx,sy,sw,sh,self:sz(25),1)', lobby)
         self.assertNotIn('self:drawRectBorder(sx,sy,sw,sh', lobby)
-        self.assertIn('Style.quietButton(self,bx,by,bw,bh,hovered,false)', lobby)
+        self.assertIn('drawActivityNavButton(self,bx,by,bw,bh,self.scale,hovered,', lobby)
         self.assertNotIn('self:drawRectBorder(bx,by,bw,bh', lobby)
         for piece in ('TL','TR','BL','BR','T','B','L','R'):
             texture = ROOT / 'assets/activity/42/textures/MewrenActivity' / ('PosterFrame_' + piece + '.png')

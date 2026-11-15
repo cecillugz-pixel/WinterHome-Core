@@ -102,6 +102,39 @@ local W=1240
 -- action retains its original coordinates and floats OVER the artwork.
 -- Drawing, frame, navigation and hit targets share these coordinates.
 local LOBBY={x=20,y=194,w=1200,h=597,footerX=1023,footerY=733,footerW=181,footerH=45}
+-- One rendering contract for all three Activity Center navigation buttons.
+-- The lobby paints on the owning panel; catalog/detail paint on their ISButton.
+-- Both call this exact function with the same textures, hover overlay, icon
+-- geometry, font, color and centering rules (only label/icon and width differ).
+local function drawActivityNavButton(ui,x,y,w,h,unit,hovered,label,iconKind)
+    Style.quietButton(ui,x,y,w,h,hovered,false)
+    if hovered then ui:drawRect(x+2,y+2,w-4,h-4,.09,1,.82,.47) end
+    local function dp(n) return math.max(1,math.floor(n*unit+.5)) end
+    local gold=C0.gold
+    local iconX=x+dp(25)
+    local iconY=y+math.floor((h-dp(45))/2+.5)
+    if iconKind=="back" then
+        -- A drawn chevron/shaft rather than a font-dependent '<' glyph.
+        local bx,by=iconX+dp(2),iconY+dp(21)
+        ui:drawRect(bx,by,dp(20),dp(2),1,gold.r,gold.g,gold.b)
+        for i=0,7 do
+            ui:drawRect(bx+dp(i),by-dp(i),dp(2),dp(2),1,gold.r,gold.g,gold.b)
+            ui:drawRect(bx+dp(i),by+dp(i),dp(2),dp(2),1,gold.r,gold.g,gold.b)
+        end
+    else
+        -- Keep the homepage's original three-line menu icon.
+        for i=0,2 do
+            ui:drawRect(iconX,iconY+dp(13+i*7),dp(20),dp(2),1,gold.r,gold.g,gold.b)
+        end
+    end
+    local fontSize=dp(20)
+    local textX=x+dp(56)
+    local textW=math.max(dp(1),w-dp(64))
+    local fitted=Style.fit(label,UIFont.Medium,fontSize,textW)
+    local textWidth=Style.width(fitted,UIFont.Medium,fontSize)
+    Style.text(ui,fitted,textX+(textW-textWidth)/2,
+        y+math.floor((h-fontSize)/2),UIFont.Medium,gold,fontSize,true)
+end
 local function bannerDotX(count,index)
     return LOBBY.x+LOBBY.w/2+(index-(count+1)/2)*34
 end
@@ -438,19 +471,12 @@ function MAC_ActivityWindow:createChildren()
         self.bannerRight=self:hotspot(LOBBY.x+LOBBY.w-68,LOBBY.y+LOBBY.h/2-34,56,68,"banner_next")
         self.allButton=self:hotspot(LOBBY.footerX,LOBBY.footerY,LOBBY.footerW,LOBBY.footerH,"all_events")
         self.bannerDots={}
-        self.backButton=self:hotspot(28,192,160,43,"back")
+        self.backButton=self:hotspot(28,192,160,45,"back")
         self.backButton.prerender=function(b)
             local hovered=b.mouseOver and b:isMouseOver()
             local catalog=self.section=="catalog"
-            -- Exactly the lobby's lower-right quiet button texture and gold
-            -- font; only the label/direction differ, not the click contract.
-            Style.quietButton(b,0,0,b.width,b.height,hovered,b.pressed)
             local label=catalog and tx("BackToLobby","Back to Lobby") or tx("Back","Back")
-            local text="<  "..label
-            local size=(catalog and 20 or 18)*self.scale
-            local fitted=Style.fit(text,UIFont.Medium,size,b.width-self:sz(20))
-            Style.text(b,fitted,(b.width-Style.width(fitted,UIFont.Medium,size))/2,
-                (b.height-size)/2,UIFont.Medium,Style.colors.Action,size,true)
+            drawActivityNavButton(b,0,0,b.width,b.height,self.scale,hovered,label,"back")
         end
         self.backButton.render=function() end
     end
@@ -490,18 +516,18 @@ function MAC_ActivityWindow:refreshHotspots()
         self.bannerRight:setVisible(lobby and #slides>1)
         self.allButton:setVisible(lobby)
         self.backButton:setVisible(not lobby)
-        -- Catalog's compact title band centers the larger return button
-        -- beside "All Activities". Other screens retain old geometry.
+        -- Preserve each screen's layout and label; both use the shared
+        -- Activity Center navigation painter and its common 45px height.
         if catalog then
             self.backButton:setX(self:px(28))
             self.backButton:setY(self:sz(Style.CATALOG_OVERLAY_TOP+9))
             self.backButton:setWidth(self:sz(188))
-            self.backButton:setHeight(self:sz(43))
+            self.backButton:setHeight(self:sz(45))
         else
             self.backButton:setX(self:px(28))
             self.backButton:setY(self:contentY(192))
             self.backButton:setWidth(self:sz(160))
-            self.backButton:setHeight(self:sz(43))
+            self.backButton:setHeight(self:sz(45))
         end
         return
     end
@@ -730,12 +756,9 @@ function MAC_ActivityWindow:drawLobby()
     local fx,fy,fw,fh=LOBBY.footerX,LOBBY.footerY,LOBBY.footerW,LOBBY.footerH
     local hovered=self.allButton and self.allButton.mouseOver and self.allButton:isMouseOver()
     local bx,by,bw,bh=self:px(fx),self:py(fy),self:sz(fw),self:sz(fh)
-    -- The native textured button already has its own border. No second box.
-    Style.quietButton(self,bx,by,bw,bh,hovered,false)
-    if hovered then self:drawRect(bx+2,by+2,bw-4,bh-4,.09,1,.82,.47) end
-    for i=0,2 do self:drawBox(fx+25,fy+13+i*7,20,2,C0.gold) end
-    self:center(tx("AllEvents","All Activities"),fx+112,fy+11,
-        UIFont.Medium,C0.gold,125,20)
+    -- The same complete painter is called by the catalog/detail return buttons.
+    drawActivityNavButton(self,bx,by,bw,bh,self.scale,hovered,
+        tx("AllEvents","All Activities"),"menu")
 end
 function MAC_ActivityWindow:drawCalendar(d)
     self:tex(texture.UI_Calendar,44,203,29,29,Style.colors.Action)

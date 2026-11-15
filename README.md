@@ -1,6 +1,6 @@
 # WinterHome-Core · 冬日之家综合模组
 
-Project Zomboid B42 · 源码版本 **0.9.33** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
+Project Zomboid B42 · 源码版本 **0.9.34** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
 
 **唯一更新主线是 `main`。** 每次开发、检查和交付均沿最新main向前推进。`archive-20261114/*` 仅保存旧分支事故证据，不用于继续开发或构建。版本收束记录及历史功能处置见 [事故调查](docs/maintenance/INCIDENT_20261114.md) 和 [逐分支记录](docs/maintenance/BRANCH_DISPOSITION_20261114.md)。
 
@@ -21,7 +21,7 @@ python tools/check.py
 python tools/build.py
 ```
 
-正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.33_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
+正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.34_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
 
 工坊包包含自动加载的版本身份文件，客户端/服务端日志打印 `version`、完整源码 `commit` 与运行端。核对日志及随包清单可判断实际部署是否一致。
 
@@ -54,3 +54,7 @@ python tools/build.py
 ## 活动海报三图标准
 
 首页 **1200×597**、列表 **324×96**、详情 **1168×165**，三张独立 PNG 不可强行拉伸。制作、配置和校验见 [活动图片三位置统一规范](docs/planning/ACTIVITY_IMAGE_STANDARD.md)。
+
+## v0.9.34 活动导航按钮统一
+
+活动首页「全部活动」、列表页「返回活动首页」及详情页「返回」改为同一个 `drawActivityNavButton` 绘制函数：统一 `JournalQuiet` 贴图与按下/悬停视觉、20 设计像素金色文字及绘制式图标，返回按钮高度与首页按钮一致（45）。保留原有各页按钮位置、宽度、文字和返回路径；没有修改活动配置、图片尺寸或服务端功能。细节见 [按钮统一记录](docs/maintenance/ACTIVITY_NAV_0934.md)。
