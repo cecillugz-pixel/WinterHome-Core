@@ -16,6 +16,7 @@ local CARD_X,CARD_W,CARD_H,CARD_STEP=24,1152,96,109
 local FIRST_Y,VIEW_TOP,VIEW_BOTTOM=78,72,591
 local VIEW_H=VIEW_BOTTOM-VIEW_TOP
 local PHOTO_W=324
+local PHOTO_FADE_W=112
 local function tx(key,fallback)
     local name="IGUI_MewrenActivity_"..key
     local value=getText(name)
@@ -163,7 +164,6 @@ function Page:prerender()
             clip(CARD_X,y,CARD_W,CARD_H,function()
                 rect(CARD_X,y,CARD_W,CARD_H,1,.094,.091,.084)
                 rect(CARD_X+PHOTO_W,y+2,CARD_W-PHOTO_W-3,CARD_H-4,1,.105,.102,.097)
-                if hovering then rect(CARD_X+1,y+1,CARD_W-2,CARD_H-2,.06,.92,.78,.50) end
                 -- A reserved photo slot, not a second framed picture panel.
                 rect(CARD_X+1,y+1,PHOTO_W-1,CARD_H-2,1,.065,.065,.064)
                 local name=thumb(row)
@@ -172,9 +172,17 @@ function Page:prerender()
                     -- The photo is cropped flush to the card's own edges.
                     Style.cover(self,img,px(CARD_X+1),px(y+1),px(PHOTO_W-1),px(CARD_H-2),1,false)
                 end
-                -- The last part of a real thumbnail dissolves into the card.
-                Style.fade(self,px(CARD_X+PHOTO_W-62),px(y+1),px(63),px(CARD_H-2),
-                    {r=.105,g=.102,b=.097},.02,.97,true)
+                -- Pixel-wide alpha blending avoids 24 visible gradient bands.
+                local fadeLeft=px(CARD_X+PHOTO_W-PHOTO_FADE_W)
+                local fadeRight=px(CARD_X+PHOTO_W+1)
+                local fadePixels=math.max(1,fadeRight-fadeLeft)
+                for step=0,fadePixels-1 do
+                    local progress=(step+.5)/fadePixels
+                    self:drawRect(fadeLeft+step,px(y+1),1,px(CARD_H-2),
+                        progress,.105,.102,.097)
+                end
+                -- Hover tint must cover both the rendered photo and card body.
+                if hovering then rect(CARD_X+1,y+1,CARD_W-2,CARD_H-2,.08,1,.94,.82) end
                 local titleX=CARD_X+PHOTO_W+19
                 local cat=category(row)
                 local hasTag=cat~=""

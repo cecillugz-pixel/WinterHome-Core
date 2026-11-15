@@ -38,4 +38,18 @@ class ActivityCatalogLayout(unittest.TestCase):
         self.assertIn('tx("BackToLobby","Back to Lobby")',ENTRY)
         self.assertIn('elseif self.section=="catalog" then self:selectSection("lobby")',ENTRY)
 
+    def test_poster_fade_and_hover_layering(self):
+        render=CAT.split('local name=thumb(row)',1)[1].split('local titleX=',1)[0]
+        self.assertIn('local PHOTO_FADE_W=112',CAT)
+        self.assertIn('for step=0,fadePixels-1 do',render)
+        self.assertIn('self:drawRect(fadeLeft+step,px(y+1),1',render)
+        self.assertNotIn('Style.fade(self',render)
+        hover='if hovering then rect(CARD_X+1,y+1,CARD_W-2,CARD_H-2,.08,1,.94,.82) end'
+        self.assertIn(hover,render)
+        self.assertLess(render.index('Style.cover(self,img'),
+                        render.index('self:drawRect(fadeLeft+step'))
+        self.assertLess(render.index('self:drawRect(fadeLeft+step'),
+                        render.index(hover))
+        self.assertEqual(CAT.count(hover),1)
+
 if __name__=='__main__': unittest.main()
