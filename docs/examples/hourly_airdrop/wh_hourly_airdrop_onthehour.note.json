@@ -19,5 +19,6 @@
     "listImage": "wh_hourly_airdrop_list_324x96.png",
     "detailImage": "wh_hourly_airdrop_detail_1168x165.png",
     "artOnly": true
-  }
+  },
+  "statusSource": "world.airdrop"
 }

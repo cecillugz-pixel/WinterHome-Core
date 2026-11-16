@@ -23,14 +23,11 @@ local function tx(key,fallback)
     return value==name and fallback or value
 end
 local function phase(row)
-    local data=V.data()
-    local now=data and data.now
-    if type(now)=="number" then
-        if type(row.startAt)=="number" and now<row.startAt then return "upcoming" end
-        if type(row.endAt)=="number" and now>=row.endAt then return "ended" end
-    end
+    -- Recurring effects and world events must use their live codes, never the
+    -- multi-day technical startAt/endAt validity window.
     local code=V.code(row)
-    if code=="not_started" then return "upcoming" end
+    if code=="not_started" or code=="outside_hours" or code=="notice"
+        or code=="unknown" or code=="market_unavailable" then return "upcoming" end
     if code=="ended" or code=="disabled" then return "ended" end
     return "active"
 end
@@ -206,10 +203,11 @@ function Page:prerender()
                         math.floor(tagPixelY+(tagPixelH-tagFont)/2+.5),
                         UIFont.Small,{r=.96,g=.82,b=.70,a=1},tagFont,true)
                 end
-                Theme.DrawTexture(self,"UI_Calendar",px(titleX),px(y+61),px(20),px(20),.75,C.TextMuted)
+                Theme.DrawTexture(self,"UI_Calendar",px(titleX),px(y+59),px(22),px(22),.90,C.TextMuted)
                 local when=V.time(row)
                 if type(when)~="string" then when="" end
-                word(when:gsub("\n.*",""),titleX+30,y+62,UIFont.Small,C.TextMuted,16,570)
+                -- Clear, larger schedule line: frequency | exact local time.
+                word(when:gsub("\n.*",""),titleX+33,y+60,UIFont.Small,C.TextMuted,20,565)
                 local state=phase(row)
                 local label=V.status(V.code(row),V.effect(row.id) or row)
                 local bg,textTone
@@ -217,8 +215,8 @@ function Page:prerender()
                     bg={a=.95,r=.13,g=.29,b=.19}
                     textTone={r=.89,g=.96,b=.86,a=1}
                 elseif state=="upcoming" then
-                    bg={a=.95,r=.15,g=.23,b=.33}
-                    textTone={r=.84,g=.91,b=.99,a=1}
+                    bg={a=.94,r=.19,g=.19,b=.19}
+                    textTone={r=.83,g=.82,b=.79,a=1}
                 else
                     bg={a=.92,r=.14,g=.14,b=.14}
                     textTone=C.TextMuted

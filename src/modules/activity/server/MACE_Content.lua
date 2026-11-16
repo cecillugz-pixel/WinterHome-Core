@@ -118,7 +118,7 @@ function C.prepare(parsed)
                 -- effects, or executable behavior to this definition.
                 local allowed={id=true,title=true,sort=true,visible=true,content=true,
                     startTime=true,endTime=true,startAt=true,endAt=true,utcOffsetMinutes=true,
-                    schedule=true,images=true,categoryLabel=true}
+                    schedule=true,images=true,categoryLabel=true,statusSource=true}
                 for key in pairs(e) do
                     check(allowed[key],e.id,"unsupported note field: "..tostring(key))
                 end
@@ -135,6 +135,12 @@ function C.prepare(parsed)
                 end
                 -- Display-only recurring notices do NOT execute the activity engine;
                 -- their frequency describes an external world event.
+                if e.statusSource~=nil then
+                    check(e.statusSource=="world.airdrop",e.id..".statusSource",
+                        "only world.airdrop is currently supported")
+                    check(type(e.schedule)=="table" and e.schedule.type=="HOURLY",
+                        e.id..".statusSource","world.airdrop requires an HOURLY schedule")
+                end
                 if e.schedule~=nil then
                     check(type(e.schedule)=="table",e.id..".schedule","object required")
                     local s=e.schedule
@@ -224,7 +230,8 @@ function C.prepare(parsed)
                 images=displayImages,
                 intro=intro and {CN=intro} or nil,rules=rules and {CN=rules} or nil,
                 _noticeSource=canonical({kind=kind,definition=e,body=text}),
-                startAt=e.startAt,endAt=e.endAt,schedule=e.schedule,utcOffsetMinutes=e.utcOffsetMinutes or 480}
+                startAt=e.startAt,endAt=e.endAt,schedule=e.schedule,statusSource=e.statusSource,
+                utcOffsetMinutes=e.utcOffsetMinutes or 480}
         end
     end
     for _,entry in ipairs(parsed.plainTexts or {}) do
