@@ -122,7 +122,8 @@ end
 -- Both call this exact function with the same textures, hover overlay, icon
 -- geometry, font, color and centering rules (only label/icon and width differ).
 local function drawActivityNavButton(ui,x,y,w,h,unit,hovered,label,iconKind)
-    drawActivityButtonSurface(ui,x,y,w,h,hovered,false)
+    Style.quietButton(ui,x,y,w,h,hovered,false)
+    if hovered then ui:drawRect(x+2,y+2,w-4,h-4,.09,1,.82,.47) end
     local function dp(n) return math.max(1,math.floor(n*unit+.5)) end
     local gold=C0.gold
     local iconX=x+dp(25)

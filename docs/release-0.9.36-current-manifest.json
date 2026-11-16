@@ -1,6 +1,6 @@
 {
   "version": "0.9.36",
-  "source_delivery": "优化活动中心首页轮播导航：左右箭头与『全部活动』复用同一九宫格按钮贴图及悬停反馈，底部指示条统一底板、等距居中，点击区对齐；保持现有轮播行为（源码静态审查，待游戏内验收）",
+  "source_delivery": "活动中心轮播控件统一使用 JournalQuiet 材质与悬停高亮；箭头左右对称、指示条统一底板和居中边距；保留旧版导航单绘制函数架构约束，待 CI 自动验证",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -779,8 +779,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_Client.lua",
-      "bytes": 54661,
-      "sha256": "19846364805e079ea0130b651117704451636e8e1a0e7182d4cf770ba8102bc2"
+      "bytes": 54720,
+      "sha256": "4cade6ae255fdf3b431f50e6602d69ccf30671c7954b3301026a01e21a6a4689"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_Entry.lua",
