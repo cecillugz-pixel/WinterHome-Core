@@ -183,14 +183,17 @@ local function reputationTokens(ledger,guildId)
  end
  return ledger.tokens
 end
-function S.addGuildReputation(guildId,amount,token,info)
+function S.addGuildReputation(guildId,amount,token,info,sourceWeek)
  if type(amount)~='number' or amount~=math.floor(amount) or amount<=0 or type(token)~='string' then return false,'invalid_reputation' end
+ -- Delayed payments belong to their original calendar week, not the retry week.
+ if sourceWeek~=nil and (type(sourceWeek)~='number' or sourceWeek~=math.floor(sourceWeek) or sourceWeek<0 or sourceWeek>W.week()) then return false,'invalid_reputation_week' end
  local ledger=Store.load(guildId,{reputation=0,tokens={}})
  local tokens=reputationTokens(ledger,guildId)
  local receipt=tokens[token]
  if receipt~=nil and type(receipt)~='table' then return false,'unsupported_reputation_receipt' end
+ if receipt and (receipt.amount~=amount or (sourceWeek~=nil and receipt.week~=sourceWeek)) then return false,'reputation_receipt_conflict' end
  if not receipt then
-  receipt={amount=amount,week=W.week(),info=info};tokens[token]=receipt
+  receipt={amount=amount,week=sourceWeek or W.week(),info=info};tokens[token]=receipt
   ledger.reputation=(tonumber(ledger.reputation) or 0)+amount;Store.save(guildId,ledger)
  end
  if receipt.week==W.week() then W.reputation(guildId,receipt.amount,receipt.info,token) end
@@ -380,7 +383,10 @@ local function snapshot(player)
   data.nativeFaction=nativeRecord(f)
   data.mine={name=G.factionName(f),tag=G.factionTag(f),owner=G.owner(f),
    manifesto=m.manifesto or '',reputation=m.reputation or 0,level=G.level(m.reputation or 0),
-   cap=G.cap(m.reputation or 0),members=people,me=me,dayDonated=((donation and (donation.day==G.dayKey() or donation.pending~=nil)) or m.donations[user]==G.dayKey() or db().dailyAccounts[user]==G.dayKey()),
+   cap=G.cap(m.reputation or 0),members=people,me=me,
+   dayDonated=((donation and donation.day==G.dayKey()) or m.donations[user]==G.dayKey() or db().dailyAccounts[user]==G.dayKey()) or false,
+   donationPendingPaid=(type(donation and donation.pending)=='table' and donation.pending.paid==true),
+   donationNeedsReview=(donation and donation.pending~=nil and not (type(donation.pending)=='table' and donation.pending.paid==true)) or false,
    applications=applications,canManage=can(f,m,user,'approve') or can(f,m,user,'kick') or can(f,m,user,'manifesto') or can(f,m,user,'settings'),
    rank=rank(f,m,user),permissions={approve=can(f,m,user,'approve'),kick=can(f,m,user,'kick'),
     manifesto=can(f,m,user,'manifesto')},roles=m.roles,
@@ -558,7 +564,10 @@ function S.captureGuild(player)
 end
 function S.finishDonation(id,donations)
  local pending=donations.pending
- if not pending or not pending.paid then return false,'review_required' end
+ if type(pending)~='table' or pending.paid~=true then return false,'review_required' end
+ if type(pending.day)~='number' or pending.day~=math.floor(pending.day) or pending.day<0 then return false,'invalid_donation_day' end
+ local expectedWeek=math.floor((pending.day-4)/7)
+ if pending.week~=nil and pending.week~=expectedWeek then return false,'donation_week_mismatch' end
  -- A pre-R17 paid receipt has no character owner. Never guess from the
  -- currently connected alt; retain the paid receipt for reviewed recovery.
  local user=pending.username
@@ -568,11 +577,32 @@ function S.finishDonation(id,donations)
  if not target then return false,'guild_not_found' end
  Contributions.creditDonation(target,user,nil,pending.day,pending.week)
  local token=pending.reputationToken or ('donation-role:'..Contributions.legacyKey(user)..':'..tostring(pending.day))
- local ok,code=S.addGuildReputation(pending.guild,100,token,pending.info)
+ local ok,code=S.addGuildReputation(pending.guild,100,token,pending.info,pending.week or expectedWeek)
  if not ok then return false,code end
  donations.day=pending.day;donations.lastUsername=user;donations.lastGuild=pending.guild;donations.pending=nil;Store.save(Contributions.donationKey(user),donations)
  target.donations=target.donations or {};target.donations[user]=donations.day;db().dailyAccounts[user]=donations.day;touch()
  return true
+end
+-- Retry only proved-paid receipts during player synchronization; never charge again.
+-- Keep unresolved receipts for review and throttle repeated failures.
+local donationResumeAttempts={}
+local function resumePaidDonation(player)
+ local donations,_,user=S.donationState(player)
+ local pending=donations and donations.pending
+ if type(pending)~='table' or pending.paid~=true then return end
+ local now=G.now() or 0
+ local token=tostring(pending.reputationToken or pending.day or '')..':'..tostring(pending.guild or '')
+ local last=donationResumeAttempts[user]
+ if last and last.token==token and now>=last.at and now-last.at<600 then return end
+ donationResumeAttempts[user]={token=token,at=now}
+ local safe,ok,why=pcall(S.finishDonation,user,donations)
+ if not safe or not ok then
+  print('[MewrenGuild] paid donation requires review character='..tostring(user)..' day='..tostring(pending.day)..' reason='..tostring(safe and why or ok))
+  return
+ end
+ local f=G.playerFaction(player)
+ if f then local m=meta(f);m.reputation=Store.load(m.progressId,{}).reputation end
+ print('[MewrenGuild] resumed paid donation character='..tostring(user)..' day='..tostring(pending.day))
 end
 local ContributionRecovery=require 'MewrenGuild/MewrenGuild_ContributionRecovery'
 local function recoveryTarget(args)
@@ -651,7 +681,7 @@ local function process(player,command,args)
   if not safe then print('[MewrenGuild] manual recovery failed: '..tostring(ok));ok=false;message='IGUI_MewrenGuild_RecoveryInvalid' end
   reply(player,ok,message);return
  end
- if command=='sync' then reply(player,true,'');return end
+ if command=='sync' then resumePaidDonation(player);reply(player,true,'');return end
  local user=G.username(player)
  if user=='' then reply(player,false,G.tr("IGUI_MewrenGuild_V021_d1748a31f615"));return end
  local f=G.playerFaction(player)
@@ -780,7 +810,16 @@ local function process(player,command,args)
   local id=user
   local donations,donationKey=donationAccount(m,user)
   if donations.pending then
-   local ok,code=S.finishDonation(id,donations);reply(player,ok,code or '');return
+   local safe,ok,code=pcall(S.finishDonation,id,donations)
+   if not safe then
+    print('[MewrenGuild] paid donation manual retry error character='..tostring(user)..' reason='..tostring(ok))
+    reply(player,false,G.tr('IGUI_MewrenGuild_DonationReviewRequired'));return
+   end
+   if ok then
+    m.reputation=Store.load(m.progressId,{}).reputation;touch()
+    reply(player,true,G.tr('IGUI_MewrenGuild_DonationResumed'))
+   else reply(player,false,G.tr('IGUI_MewrenGuild_DonationReviewRequired')..' ('..tostring(code)..')') end
+   return
   end
   if donations.day==G.dayKey() or db().dailyAccounts[user]==G.dayKey() then reply(player,false,G.tr("IGUI_MewrenGuild_V021_a9203bea196e"));return end
   local cost,cp,rep=100,10,100

@@ -621,9 +621,10 @@ function W:visibleChildren()
         local d=L.HomeDonation(donation,data().usesSoloWallet==true and not self.layout.compactHome)
         self.donateButton.homeBaseY=d.buttonY
         if not self.layout.compactHome then self.topup:setY(d.topupY) end
-        self.donateButton:setEnable(not m.dayDonated and (data().wallet==nil or data().wallet>=(tonumber(data().config and data().config.cost) or 0)))
-        self.donateButton:setTitle(m.dayDonated and tr('AlreadyDonated') or data().wallet~=nil and data().wallet<(tonumber(data().config and data().config.cost) or 0) and tr('InsufficientFundsShort') or tr('Donate'))
-        self.donateButton.tooltip=tr('DonationExplain')
+        local enough=data().wallet==nil or data().wallet>=(tonumber(data().config and data().config.cost) or 0)
+        self.donateButton:setEnable(not m.donationNeedsReview and (m.donationPendingPaid or (not m.dayDonated and enough)))
+        self.donateButton:setTitle(m.donationNeedsReview and tr('DonationReviewRequired') or m.donationPendingPaid and tr('ResumePaidDonation') or m.dayDonated and tr('AlreadyDonated') or not enough and tr('InsufficientFundsShort') or tr('Donate'))
+        self.donateButton.tooltip=m.donationPendingPaid and tr('ResumePaidDonation') or tr('DonationExplain')
     end
     if Honor.packPending and self.packRequestedAt and getTimestampMs()-self.packRequestedAt>10000 then Honor.packPending=false end
     for i,button in ipairs(self.packButtons) do
@@ -864,9 +865,10 @@ function W:renderHome(m,canvas)
     end
     divider(canvas,b.x+18,d.buttonY-14,b.w-36)
     local low=data().wallet~=nil and data().wallet<(tonumber(cfg.cost) or 0)
-    local state=m.dayDonated and tr('DonationDoneHint') or low and tr('BalanceShortHint') or tr('AvailableDonate')
-    icon(canvas,m.dayDonated and 'check' or 'clock',b.x+18,d.stateY,20,m.dayDonated and P.Success or P.TextMuted)
-    write(canvas,state,b.x+46,d.stateY,m.dayDonated and 'success' or 'dim',18,b.w-64)
+    local done=m.dayDonated and not m.donationPendingPaid and not m.donationNeedsReview
+    local state=m.donationNeedsReview and tr('DonationReviewRequired') or m.donationPendingPaid and tr('ResumePaidDonation') or done and tr('DonationDoneHint') or low and tr('BalanceShortHint') or tr('AvailableDonate')
+    icon(canvas,done and 'check' or 'clock',b.x+18,d.stateY,20,done and P.Success or P.TextMuted)
+    write(canvas,state,b.x+46,d.stateY,done and 'success' or 'dim',18,b.w-64)
     local balance=tr('AccountBalance')..(data().wallet~=nil and number(data().wallet) or '--')
     local resetW=measure(tr('DonationReset'),17)
     local balanceW=b.w-36-resetW-20
