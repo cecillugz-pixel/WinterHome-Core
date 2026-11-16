@@ -28,7 +28,7 @@ class DetailTwoModeLayoutTest(unittest.TestCase):
         self.assertIn('local hx,hy,hw,hh=20,75,1168,165',DETAIL)
         self.assertIn('px(hero and 25 or 11),hero and 1 or .83',DETAIL)
         self.assertIn('Style.skin(self,"PosterFrame"',DETAIL)
-        self.assertIn('kind="posterFrame"',SCROLL)
+        self.assertIn('d.kind=="posterFrame"',SCROLL)
         self.assertIn('kind="posterFrame"',DETAIL)
         self.assertIn('Style.cover(self,poster,px(hx),px(hy),px(hw),px(hh),1)',DETAIL)
         self.assertNotIn('if #cards==0 then cards[1]=',DETAIL)
