@@ -150,20 +150,16 @@ local function drawActivityNavButton(ui,x,y,w,h,unit,hovered,label,iconKind)
     Style.text(ui,fitted,textX+(textW-textWidth)/2,
         y+math.floor((h-fontSize)/2),UIFont.Medium,gold,fontSize,true)
 end
--- Font-independent symmetric chevrons, rendered over the same real button skin.
+-- High-resolution transparent PNG chevrons replace the old block-by-block
+-- rectangle glyph. The existing quiet nine-slice plate and hover stay intact.
 local function drawCarouselArrow(ui,x,y,w,h,unit,hovered,pressed,right)
     drawActivityButtonSurface(ui,x,y,w,h,hovered,pressed)
-    local cx,cy=x+math.floor(w/2+.5),y+math.floor(h/2+.5)
-    local thickness=math.max(2,math.floor(3*unit+.5))
-    local direction=right and 1 or -1
-    local gold=C0.gold
-    local alpha=hovered and 1 or .90
-    for i=0,11 do
-        local dx=math.floor(direction*(i-5.5)*1.4*unit+.5)
-        local dy=math.floor((11-i)*1.2*unit+.5)
-        ui:drawRect(cx+dx,cy-dy,thickness,thickness,alpha,gold.r,gold.g,gold.b)
-        ui:drawRect(cx+dx,cy+dy,thickness,thickness,alpha,gold.r,gold.g,gold.b)
-    end
+    local glyphW=math.min(w,math.max(1,math.floor(36*unit+.5)))
+    local glyphH=math.min(h,math.max(1,math.floor(40*unit+.5)))
+    local glyphX=x+math.floor((w-glyphW)/2+.5)
+    local glyphY=y+math.floor((h-glyphH)/2+.5)
+    local texture=right and "CarouselChevron_Right" or "CarouselChevron_Left"
+    Theme.DrawTexture(ui,texture,glyphX,glyphY,glyphW,glyphH,hovered and 1 or .92)
 end
 local function bannerDotX(count,index)
     return LOBBY.x+LOBBY.w/2+(index-(count+1)/2)*CAROUSEL_INDICATOR.step
@@ -173,12 +169,11 @@ local function bannerIndicatorRect(count)
         +CAROUSEL_INDICATOR.hitW+CAROUSEL_INDICATOR.platePadding*2
     return LOBBY.x+(LOBBY.w-w)/2,LOBBY.footerY,w,LOBBY.footerH
 end
-local function drawIndicatorBar(ui,x,y,w,h,c)
-    -- Pixel-aligned capsule ends instead of square, alias-prone lines.
-    local cap=math.max(1,math.floor(h/3))
-    ui:drawRect(x+cap,y,w-2*cap,h,c.a,c.r,c.g,c.b)
-    ui:drawRect(x,y+cap,cap,h-2*cap,c.a,c.r,c.g,c.b)
-    ui:drawRect(x+w-cap,y+cap,cap,h-2*cap,c.a,c.r,c.g,c.b)
+-- Both active and idle markers are anti-aliased RGBA capsules, never
+-- assembled from pixel-sized rectangles at game-render resolution.
+local function drawIndicatorBar(ui,x,y,w,h,active,hovered)
+    local texture=active and "CarouselIndicator_Active" or "CarouselIndicator_Idle"
+    Theme.DrawTexture(ui,texture,x,y,w,h,hovered and 1 or .94)
 end
 local BODY_BASE_Y,BODY_HEIGHT=181,567
 local LEFT={x=22,y=181,w=593,h=546}
@@ -807,10 +802,8 @@ function MAC_ActivityWindow:drawLobby()
             local hovered=dot and dot.mouseOver and dot:isMouseOver()
             local length=self:sz(active and 22 or 12)
             local center=self:px(bannerDotX(#slides,i))
-            local tone=active and C0.gold or hovered and color(.79,.69,.52,.96)
-                or color(.57,.56,.53,.86)
             drawIndicatorBar(self,math.floor(center-length/2+.5),barY,
-                length,barH,tone)
+                length,barH,active,hovered)
         end
     end
     -- Dedicated slim nine-slice poster rim: subtle patina and fine rounded corners.
