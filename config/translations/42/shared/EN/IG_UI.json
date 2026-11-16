@@ -3766,6 +3766,8 @@
   "IGUI_MewrenSafehouse_AllowLoot": "Allow non-members to take items",
   "IGUI_MewrenSafehouse_MembersInvite": "Allow members to invite players",
   "IGUI_MewrenSafehouse_AllowRespawn": "Allow member respawning",
+  "IGUI_MewrenSafehouse_RespawnHere": "Respawn in Safehouse",
+  "IGUI_MewrenSafehouse_RespawnServerDisabled": "Safehouse respawn is disabled by the server",
   "IGUI_MewrenSafehouse_NameHint": "Safehouse name",
   "IGUI_MewrenSafehouse_Rename": "Rename",
   "IGUI_MewrenSafehouse_TransferHint": "Member username receiving ownership",

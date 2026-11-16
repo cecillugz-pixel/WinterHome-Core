@@ -169,12 +169,13 @@ function H.Snapshot(p)
         if row.id==primary and row.role=='owner' then
             local native=H.byId[primary]
             if native then
+                row.selfRespawn=native:isRespawnInSafehouse(name)
                 row.players=S.list(native:getPlayers())
                 if not S.contains(row.players,native:getOwner()) then table.insert(row.players,1,native:getOwner()) end
             end
         end
     end
-    H.SendToPlayer(p,'State',{houses=rows,primary=primary or '',invites=invites,serverTime=now(),revision=db().revision,config=S.copy(S.Config),engine=S.engine(),username=name,
+    H.SendToPlayer(p,'State',{houses=rows,primary=primary or '',invites=invites,serverTime=now(),revision=db().revision,config=S.copy(S.Config),engine=S.engine(),username=name,safehouseRespawnEnabled=getServerOptions():getBoolean('SafehouseAllowRespawn'),
         buildPolicyKey='BuildPolicy'})
 end
 function H.Detail(p,h)

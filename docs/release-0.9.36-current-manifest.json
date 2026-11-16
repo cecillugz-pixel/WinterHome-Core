@@ -1,6 +1,6 @@
 {
   "version": "0.9.36",
-  "source_delivery": "v0.9.36 安全屋出生点：原版 Lua 合并安全屋、固定点、服务器区域；保留联机死亡位置/队友复活及可选旧引擎桥接功能（仅源码验收）",
+  "source_delivery": "v0.9.36 安全屋房主手动勾选原版『在安全屋出生』：使用原版标记，仅点击时服务端校验与同步，无周期扫描；保留原版死亡与服务器出生点选项（静态检查，待实测）",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1219,13 +1219,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Spawn.lua",
-      "bytes": 2958,
-      "sha256": "74ca3cd700f0733b8ab4eff9b3e67954d7f1177b6f21b9904445f469d75c12b8"
+      "bytes": 3081,
+      "sha256": "75479e5974d1528c6025f0a13750a2db012428b93c8320acbad82080a24917af"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Window.lua",
-      "bytes": 18914,
-      "sha256": "9fdccc70dc466bc9574223177dbe8738b0b30c58831ccbeff5c52f35ab1b07ee"
+      "bytes": 19641,
+      "sha256": "106c961e187ce21dd70d6cb750c0eb025392b75b785182c125648e307509e284"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/animal_catalog_client.lua",
@@ -2149,13 +2149,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Server.lua",
-      "bytes": 9467,
-      "sha256": "b9068e3cd27e2d15cea5189a70835a9b78cb77e01659a45cd3979a8b5ab742ce"
+      "bytes": 10077,
+      "sha256": "e44eabe315d66e1bf6967c0c4de93ab7a642a1ea8568d39506af1f8c2af403a9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/ServerCore.lua",
-      "bytes": 17438,
-      "sha256": "99894e043e888a02d223a0d94ff2310de370a01303e8b71f6c65d5d92b3ccae5"
+      "bytes": 17583,
+      "sha256": "651ca8d4690f744f463c13c3a00cd752082adbf776fee29e392e23cee7b39576"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Transactions.lua",
@@ -2914,8 +2914,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 281126,
-      "sha256": "2aebcb51428b559f9ac9e1f8cb980f5aae7273e26460c020f0799d8a87994a8c"
+      "bytes": 281280,
+      "sha256": "4253a0fd57e2f62cabf96dacd5ac353975901358689bd24b3e8013146d820d23"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -2949,8 +2949,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 281403,
-      "sha256": "e6ebf33a928e445278f6a2a922daf172152c740654beff394ba1574abd49ae65"
+      "bytes": 281560,
+      "sha256": "17d67994b3fc1f1caf77ed411c8b7234d715b5d345dee8b9cfa039a8c59cf75a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",

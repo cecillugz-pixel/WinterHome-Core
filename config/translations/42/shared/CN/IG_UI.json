@@ -3766,6 +3766,8 @@
   "IGUI_MewrenSafehouse_AllowLoot": "允许非成员取用物资",
   "IGUI_MewrenSafehouse_MembersInvite": "允许成员邀请其他玩家",
   "IGUI_MewrenSafehouse_AllowRespawn": "允许成员在安全屋复活",
+  "IGUI_MewrenSafehouse_RespawnHere": "在安全屋出生",
+  "IGUI_MewrenSafehouse_RespawnServerDisabled": "服务器未开启允许在安全屋出生",
   "IGUI_MewrenSafehouse_NameHint": "安全屋名称",
   "IGUI_MewrenSafehouse_Rename": "修改名称",
   "IGUI_MewrenSafehouse_TransferHint": "接收产权的正式成员用户名",

@@ -78,6 +78,21 @@ handlers.Policy=function(p,a,h)
     if not S.isPermissionField(a.field) or type(a.value)~='boolean' then denied() end
     H.Meta(h)[a.field]=a.value;sync(h)
 end
+-- Native owner opt-in; no periodic scan, data is stored on the game's SafeHouse.
+handlers.OwnerRespawn=function(p,a,h)
+    local name=requireOwner(p,h);active(h)
+    if type(a.value)~='boolean' then denied() end
+    if not getServerOptions():getBoolean('SafehouseAllowRespawn') then error('SafehouseRespawnDisabled',0) end
+    local previous=h:isRespawnInSafehouse(name)
+    if previous~=a.value then
+        h:setRespawnInSafehouse(a.value,name)
+        if not H.SyncHouse(h) then
+            h:setRespawnInSafehouse(previous,name)
+            error('SyncFailed',0)
+        end
+    end
+    H.Snapshot(p)
+end
 handlers.Rename=function(p,a,h)
     requireOwner(p,h);active(h);local title=S.name(a.title,60);if not title then denied() end
     h:setTitle(title);sync(h)

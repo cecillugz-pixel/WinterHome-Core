@@ -181,6 +181,11 @@ function W:buildManage(pane,pw,ph)
         toggle:setHeight(px(pane,34));self.toggles[key]=add(pane,toggle)
         if key=='protectAnimals' then toggle.tooltip=tr('AnimalProtectionHint') end
     end
+    -- Owner-only vanilla respawn preference; changed only by an explicit click.
+    self.ownerRespawn=add(pane,P.CreateToggle(px(pane,right),px(pane,245),px(pane,60),self,function(_,_,value)
+        if not C.send('OwnerRespawn',{houseId=self.selected,value=value}) then self:refreshManage() end
+    end,{value=false}))
+    self.ownerRespawn:setHeight(px(pane,34))
     self.renameEntry=self:entry(pane,right,290,pw-right-145,tr('NameHint'))
     self.rename=self:button(pane,tr('Rename'),pw-135,290,135,function()C.send('Rename',{houseId=self.selected,title=self.renameEntry:getText()})end)
     self.transferEntry=self:entry(pane,right,338,pw-right-145,tr('TransferHint'))
@@ -190,7 +195,7 @@ function W:buildManage(pane,pw,ph)
     self.delete=self:button(pane,tr('Delete'),right,390,180,function()
         self:confirm(tr('DeleteConfirm'),function()C.send('Delete',{houseId=self.selected,confirm=true})end)
     end,'danger')
-    self.ownerControls={self.members,self.online,self.inviteEntry,self.invite,self.remove,self.renameEntry,self.rename,self.transferEntry,self.transfer,self.delete}
+    self.ownerControls={self.members,self.online,self.inviteEntry,self.invite,self.remove,self.renameEntry,self.rename,self.transferEntry,self.transfer,self.delete,self.ownerRespawn}
     for _,toggle in pairs(self.toggles)do self.ownerControls[#self.ownerControls+1]=toggle end
     function pane:render()
         local own=C.row(C.data.primary)
@@ -202,6 +207,7 @@ function W:buildManage(pane,pw,ph)
         text(self,tr('ManageHeading',own.name),0,0,pw,colors.Action,24)
         text(self,tr('MembersHeading'),0,47,left,colors.Action,20)
         text(self,tr('PermissionsHeading'),right,47,pw-right,colors.Action,20)
+        text(self,tr('RespawnHere'),right+70,251,pw-right-78,colors.Text,18)
         for i,f in ipairs(fields) do
             local column=math.floor((i-1)/3)
             local line=(i-1)%3
@@ -239,6 +245,9 @@ function W:refreshManage()
         toggle:setValue(own and primary.policy and primary.policy[key],false)
         toggle:setThemeEnabled(own==true)
     end
+    self.ownerRespawn:setValue(own and primary.selfRespawn == true,false)
+    self.ownerRespawn:setThemeEnabled(own and C.data.safehouseRespawnEnabled == true)
+    self.ownerRespawn.tooltip=C.data.safehouseRespawnEnabled==false and tr('RespawnServerDisabled') or nil
     for _,button in ipairs({self.remove,self.rename,self.transfer,self.delete,self.invite})do button:setEnable(own==true)end
 end
 function W:refresh()

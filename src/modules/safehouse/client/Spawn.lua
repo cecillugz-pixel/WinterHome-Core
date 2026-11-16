@@ -35,7 +35,9 @@ function MapSpawnSelect:getSpawnRegions()
         local houses=SafeHouse.getSafehouseList()
         for i=0,houses:size()-1 do
             local h=houses:get(i)
-            if SafeHouse.whCanRespawn(user,h:getX(),h:getY(),h:getW(),h:getH()) then
+            if (h:getOwner()==user or h:getPlayers():contains(user))
+                and h:isRespawnInSafehouse(user)
+                and SafeHouse.whCanRespawn(user,h:getX(),h:getY(),h:getW(),h:getH()) then
                 add(L.text(h:getOwner()==user and 'OwnedSpawn' or 'JoinedSpawn',h:getTitle()),
                     'WHSH:area:'..h:getX()..':'..h:getY()..':'..h:getW()..':'..h:getH(),
                     h:getX()+math.floor(h:getW()/2),h:getY()+math.floor(h:getH()/2),0)
