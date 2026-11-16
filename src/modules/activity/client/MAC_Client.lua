@@ -102,13 +102,27 @@ local W=1240
 -- action retains its original coordinates and floats OVER the artwork.
 -- Drawing, frame, navigation and hit targets share these coordinates.
 local LOBBY={x=20,y=194,w=1200,h=597,footerX=1023,footerY=733,footerW=181,footerH=45}
+-- All carousel controls share the real "All Activities" button's quiet nine-slice
+-- texture and hover/press finish. Geometry is in 1240-wide design coordinates.
+local CAROUSEL_BUTTON={w=54,h=66,inset=14}
+local CAROUSEL_INDICATOR={step=34,hitW=30,barH=7,platePadding=16}
+local function carouselButtonX(right)
+    if right then return LOBBY.x+LOBBY.w-CAROUSEL_BUTTON.inset-CAROUSEL_BUTTON.w end
+    return LOBBY.x+CAROUSEL_BUTTON.inset
+end
+local function carouselButtonY()
+    return LOBBY.y+(LOBBY.h-CAROUSEL_BUTTON.h)/2
+end
+local function drawActivityButtonSurface(ui,x,y,w,h,hovered,pressed)
+    Style.quietButton(ui,x,y,w,h,hovered,pressed)
+    if hovered then ui:drawRect(x+2,y+2,w-4,h-4,.09,1,.82,.47) end
+end
 -- One rendering contract for all three Activity Center navigation buttons.
 -- The lobby paints on the owning panel; catalog/detail paint on their ISButton.
 -- Both call this exact function with the same textures, hover overlay, icon
 -- geometry, font, color and centering rules (only label/icon and width differ).
 local function drawActivityNavButton(ui,x,y,w,h,unit,hovered,label,iconKind)
-    Style.quietButton(ui,x,y,w,h,hovered,false)
-    if hovered then ui:drawRect(x+2,y+2,w-4,h-4,.09,1,.82,.47) end
+    drawActivityButtonSurface(ui,x,y,w,h,hovered,false)
     local function dp(n) return math.max(1,math.floor(n*unit+.5)) end
     local gold=C0.gold
     local iconX=x+dp(25)
@@ -135,8 +149,35 @@ local function drawActivityNavButton(ui,x,y,w,h,unit,hovered,label,iconKind)
     Style.text(ui,fitted,textX+(textW-textWidth)/2,
         y+math.floor((h-fontSize)/2),UIFont.Medium,gold,fontSize,true)
 end
+-- Font-independent symmetric chevrons, rendered over the same real button skin.
+local function drawCarouselArrow(ui,x,y,w,h,unit,hovered,pressed,right)
+    drawActivityButtonSurface(ui,x,y,w,h,hovered,pressed)
+    local cx,cy=x+math.floor(w/2+.5),y+math.floor(h/2+.5)
+    local thickness=math.max(2,math.floor(3*unit+.5))
+    local direction=right and 1 or -1
+    local gold=C0.gold
+    local alpha=hovered and 1 or .90
+    for i=0,11 do
+        local dx=math.floor(direction*(i-5.5)*1.4*unit+.5)
+        local dy=math.floor((11-i)*1.2*unit+.5)
+        ui:drawRect(cx+dx,cy-dy,thickness,thickness,alpha,gold.r,gold.g,gold.b)
+        ui:drawRect(cx+dx,cy+dy,thickness,thickness,alpha,gold.r,gold.g,gold.b)
+    end
+end
 local function bannerDotX(count,index)
-    return LOBBY.x+LOBBY.w/2+(index-(count+1)/2)*34
+    return LOBBY.x+LOBBY.w/2+(index-(count+1)/2)*CAROUSEL_INDICATOR.step
+end
+local function bannerIndicatorRect(count)
+    local w=(count-1)*CAROUSEL_INDICATOR.step
+        +CAROUSEL_INDICATOR.hitW+CAROUSEL_INDICATOR.platePadding*2
+    return LOBBY.x+(LOBBY.w-w)/2,LOBBY.footerY,w,LOBBY.footerH
+end
+local function drawIndicatorBar(ui,x,y,w,h,c)
+    -- Pixel-aligned capsule ends instead of square, alias-prone lines.
+    local cap=math.max(1,math.floor(h/3))
+    ui:drawRect(x+cap,y,w-2*cap,h,c.a,c.r,c.g,c.b)
+    ui:drawRect(x,y+cap,cap,h-2*cap,c.a,c.r,c.g,c.b)
+    ui:drawRect(x+w-cap,y+cap,cap,h-2*cap,c.a,c.r,c.g,c.b)
 end
 local BODY_BASE_Y,BODY_HEIGHT=181,567
 local LEFT={x=22,y=181,w=593,h=546}
@@ -467,8 +508,10 @@ function MAC_ActivityWindow:createChildren()
     else
         if MACE_Client then MACE_Client.attach(self) end
         self.bannerClick=self:hotspot(LOBBY.x,LOBBY.y,LOBBY.w,LOBBY.h,"banner_open")
-        self.bannerLeft=self:hotspot(LOBBY.x+12,LOBBY.y+LOBBY.h/2-34,56,68,"banner_prev")
-        self.bannerRight=self:hotspot(LOBBY.x+LOBBY.w-68,LOBBY.y+LOBBY.h/2-34,56,68,"banner_next")
+        self.bannerLeft=self:hotspot(carouselButtonX(false),carouselButtonY(),
+            CAROUSEL_BUTTON.w,CAROUSEL_BUTTON.h,"banner_prev")
+        self.bannerRight=self:hotspot(carouselButtonX(true),carouselButtonY(),
+            CAROUSEL_BUTTON.w,CAROUSEL_BUTTON.h,"banner_next")
         self.allButton=self:hotspot(LOBBY.footerX,LOBBY.footerY,LOBBY.footerW,LOBBY.footerH,"all_events")
         self.bannerDots={}
         self.backButton=self:hotspot(28,192,160,45,"back")
@@ -493,14 +536,15 @@ function MAC_ActivityWindow:refreshHotspots()
         -- clickable indicator for each actual slide, never a decorative dummy.
         while #self.bannerDots<#slides do
             local index=#self.bannerDots+1
-            self.bannerDots[index]=self:hotspot(0,0,26,28,"banner_dot",index)
+            self.bannerDots[index]=self:hotspot(0,0,CAROUSEL_INDICATOR.hitW,
+                LOBBY.footerH,"banner_dot",index)
         end
         for index,button in ipairs(self.bannerDots) do
             local visible=lobby and #slides>1 and index<=#slides
             button:setVisible(visible)
             if visible then
-                button:setX(self:px(bannerDotX(#slides,index)-13))
-                button:setY(self:contentY(LOBBY.y+LOBBY.h-35))
+                button:setX(self:px(bannerDotX(#slides,index)-CAROUSEL_INDICATOR.hitW/2))
+                button:setY(self:contentY(LOBBY.footerY))
             end
         end
         if self.eventsView then
@@ -730,18 +774,40 @@ function MAC_ActivityWindow:drawLobby()
             UIFont.Medium,C0.soft,620,26)
     end
     if #slides>1 then
-        -- Navigation is outside the contents of the event artwork, but still
-        -- inside the poster frame. Buttons use the identical hotspots below.
-        local cy=y+h/2-34
-        self:drawBox(x+12,cy,56,68,color(.012,.012,.012,.31))
-        self:drawBox(x+w-68,cy,56,68,color(.012,.012,.012,.31))
-        self:center("<",x+40,cy+15,UIFont.Large,C0.gold,45,36)
-        self:center(">",x+w-40,cy+15,UIFont.Large,C0.gold,45,36)
+        -- The arrows use the same quiet button skin/hover as "All Activities".
+        -- Painter and hitboxes share one symmetric set of design coordinates.
+        local navY=carouselButtonY()
+        local navW,navH=self:sz(CAROUSEL_BUTTON.w),self:sz(CAROUSEL_BUTTON.h)
+        local left=self.bannerLeft
+        local right=self.bannerRight
+        drawCarouselArrow(self,self:px(carouselButtonX(false)),self:py(navY),
+            navW,navH,self.scale,left and left.mouseOver and left:isMouseOver(),
+            left and left.pressed,false)
+        drawCarouselArrow(self,self:px(carouselButtonX(true)),self:py(navY),
+            navW,navH,self.scale,right and right.mouseOver and right:isMouseOver(),
+            right and right.pressed,true)
+        -- Position indicator: compact matching button plate, aligned to the
+        -- bottom-right action's vertical baseline and centered on the poster.
+        local ix,iy,iw,ih=bannerIndicatorRect(#slides)
+        local anyHover=false
         for i=1,#slides do
-            local centerX=bannerDotX(#slides,i)
-            local length=i==self.bannerIndex and 20 or 10
-            self:drawBox(centerX-length/2,y+h-24,length,7,
-                i==self.bannerIndex and C0.gold or color(.63,.62,.60,.76))
+            local dot=self.bannerDots[i]
+            if dot and dot.mouseOver and dot:isMouseOver() then anyHover=true;break end
+        end
+        drawActivityButtonSurface(self,self:px(ix),self:py(iy),
+            self:sz(iw),self:sz(ih),anyHover,false)
+        local barH=self:sz(CAROUSEL_INDICATOR.barH)
+        local barY=self:py(iy)+math.floor((self:sz(ih)-barH)/2+.5)
+        for i=1,#slides do
+            local active=i==self.bannerIndex
+            local dot=self.bannerDots[i]
+            local hovered=dot and dot.mouseOver and dot:isMouseOver()
+            local length=self:sz(active and 22 or 12)
+            local center=self:px(bannerDotX(#slides,i))
+            local tone=active and C0.gold or hovered and color(.79,.69,.52,.96)
+                or color(.57,.56,.53,.86)
+            drawIndicatorBar(self,math.floor(center-length/2+.5),barY,
+                length,barH,tone)
         end
     end
     -- Dedicated slim nine-slice poster rim: subtle patina and fine rounded corners.

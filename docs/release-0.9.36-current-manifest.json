@@ -1,6 +1,6 @@
 {
   "version": "0.9.36",
-  "source_delivery": "v0.9.36 安全屋房主手动勾选原版『在安全屋出生』：使用原版标记，仅点击时服务端校验与同步，无周期扫描；保留原版死亡与服务器出生点选项（静态检查，待实测）",
+  "source_delivery": "优化活动中心首页轮播导航：左右箭头与『全部活动』复用同一九宫格按钮贴图及悬停反馈，底部指示条统一底板、等距居中，点击区对齐；保持现有轮播行为（源码静态审查，待游戏内验收）",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -779,8 +779,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_Client.lua",
-      "bytes": 51345,
-      "sha256": "67d3fd8a47131d94b4ecbebe53d522c4f30fcfaa946d207d3b68ca3151531c39"
+      "bytes": 54661,
+      "sha256": "19846364805e079ea0130b651117704451636e8e1a0e7182d4cf770ba8102bc2"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_Entry.lua",
