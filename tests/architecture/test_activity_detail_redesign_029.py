@@ -21,14 +21,16 @@ class TestDetailRedesign(unittest.TestCase):
         section = DETAIL.split('function Page:prerender()', 1)[1]
         self.assertNotIn('Style.frame(self,0,0,self.width,self.height,u)', section)
         self.assertNotIn('panel(20,169,685,152)', section)
-        self.assertIn('self.hasTasks and 207 or 407', section)
+        self.assertIn('self.hasLower and 102 or 342', section)
         self.assertIn('self.rewardVisible and 692 or 1168', section)
+        self.assertIn('Style.rule(self,px(0),px(0),px(1208),.88)', section)
+        self.assertIn('Theme.DrawTexture(self,"Catalog_Header_TaskScene"', section)
         self.assertIn('Style.skin(self,"PosterFrame"', section)
     def test_real_releases_only(self):
         self.assertNotIn('if #cards==0 then cards[1]=', DETAIL)
         self.assertIn('for _,r in ipairs(row.rewardPreview or {})', DETAIL)
         self.assertIn('self.rewardVisible=#previews>0 or self.footerRow~=nil', DETAIL)
-        self.assertIn('self.reward:setVisible(self.hasTasks and self.rewardVisible)', DETAIL)
+        self.assertIn('self.reward:setVisible(self.rewardVisible)', DETAIL)
         self.assertIn('Journal.button(pane,action.url', DETAIL)
         self.assertIn('V.send(url);self.message="";self:rebuild()', DETAIL)
     def test_real_server_progress_not_fictitious_overall(self):

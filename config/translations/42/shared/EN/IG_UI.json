@@ -3846,6 +3846,8 @@
   "IGUI_MewrenActivity_AllEvents": "All Activities",
   "IGUI_MewrenActivity_BannersEmpty": "No banners available",
   "IGUI_MewrenActivity_BannerLoading": "Loading poster...",
+  "IGUI_MewrenActivity_DetailTitle": "Activity Details",
+  "IGUI_MewrenActivity_BackToEvents": "Back to Activities",
   "IGUI_MewrenActivity_BackToLobby": "Back to Lobby",
   "IGUI_MewrenActivity_Back": "Back",
   "IGUI_MewrenActivity_ViewEvent": "View Activity Details",

@@ -17,7 +17,7 @@ class ActivityImageStandardTests(unittest.TestCase):
         self.assertIn('w=1200,h=597',client)
         self.assertIn('PHOTO_W=324',catalog)
         self.assertIn('CARD_H,CARD_STEP=24,1152,96,109',catalog)
-        self.assertIn('20,10,1168,165',detail)
+        self.assertIn('20,75,1168,165',detail)
         self.assertIn('"listImage","detailImage"',server)
         self.assertIn('if img and slide and not slide.artOnly',client)
     def test_sample_three_real_pngs(self):

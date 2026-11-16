@@ -64,6 +64,10 @@ function JournalScroll:prerender()
             if d.kind=="image" then Theme.DrawTexture(self,d.texture,d.x,y,d.w,d.h,d.alpha)
             elseif d.kind=="rect" then self:drawRect(d.x,y,d.w,d.h,c[4],c[1],c[2],c[3])
             elseif d.kind=="border" then self:drawRectBorder(d.x,y,d.w,d.h,c[4],c[1],c[2],c[3])
+            elseif d.kind=="posterFrame" then
+                -- Shared carousel poster-frame nine-slice, clipped with scroll.
+                Style.skin(self,"PosterFrame",d.x,y,d.w,d.h,
+                    math.max(1,math.floor(11*(self.unit or 1)+.5)),d.alpha or .83)
             elseif d.kind=="text" then Style.text(self,d.text,d.x,y,d.font,{r=c[1],g=c[2],b=c[3],a=c[4]},d.size,d.shadow)
             elseif d.kind=="nav" then Style.nav(self,d,y,hover and hover==d.url,self.pressed and self.pressed==d.url)
             elseif d.kind=="button" then Style.button(self,d.x,y,d.w,d.h,hover and hover==d.url,self.pressed and self.pressed==d.url,d.disabled,d.selected)

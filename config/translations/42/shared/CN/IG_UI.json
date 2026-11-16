@@ -3846,6 +3846,8 @@
   "IGUI_MewrenActivity_AllEvents": "全部活动",
   "IGUI_MewrenActivity_BannersEmpty": "暂无活动海报",
   "IGUI_MewrenActivity_BannerLoading": "海报加载中...",
+  "IGUI_MewrenActivity_DetailTitle": "活动详情",
+  "IGUI_MewrenActivity_BackToEvents": "返回活动",
   "IGUI_MewrenActivity_BackToLobby": "返回活动首页",
   "IGUI_MewrenActivity_Back": "返回",
   "IGUI_MewrenActivity_ViewEvent": "查看活动详情",

@@ -519,7 +519,9 @@ function MAC_ActivityWindow:createChildren()
         self.backButton.prerender=function(b)
             local hovered=b.mouseOver and b:isMouseOver()
             local catalog=self.section=="catalog"
-            local label=catalog and tx("BackToLobby","Back to Lobby") or tx("Back","Back")
+            local detail=self.section=="detail"
+            local label=catalog and tx("BackToLobby","Back to Lobby")
+                or detail and tx("BackToEvents","Back to Events") or tx("Back","Back")
             drawActivityNavButton(b,0,0,b.width,b.height,self.scale,hovered,label,"back")
         end
         self.backButton.render=function() end
@@ -561,9 +563,9 @@ function MAC_ActivityWindow:refreshHotspots()
         self.bannerRight:setVisible(lobby and #slides>1)
         self.allButton:setVisible(lobby)
         self.backButton:setVisible(not lobby)
-        -- Preserve each screen's layout and label; both use the shared
-        -- Activity Center navigation painter and its common 45px height.
-        if catalog then
+        -- Catalog and detail now use the identical 62px second-level
+        -- navigation row. The button has matching geometry and hitbox.
+        if catalog or detail then
             self.backButton:setX(self:px(28))
             self.backButton:setY(self:sz(Style.CATALOG_OVERLAY_TOP+9))
             self.backButton:setWidth(self:sz(188))

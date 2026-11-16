@@ -59,13 +59,13 @@ function Page:createChildren()
         p.contentWidth=p.width-self:px(gutter or 0)
         p.offset=0
     end
-    -- The hero is native to this page; the old independent heading box was
-    -- responsible for placing small text over an otherwise empty backdrop.
+    -- The page uses the same 62px subnavigation strip as the catalog.
+    -- Both adaptive layouts are placed below the unmodified 1168x165 hero.
     self.heading:setVisible(false)
-    place(self.document,43,234,635,146,14)
-    place(self.list,37,444,663,143,12)
-    place(self.reward,750,445,414,86,8)
-    place(self.controls,944,533,220,58,0)
+    place(self.document,42,292,623,54,14)
+    place(self.list,36,412,663,180,12)
+    place(self.reward,750,410,414,108,8)
+    place(self.controls,944,534,220,54,0)
     self.controls.isPrimary=true
     self:rebuild()
 end
@@ -162,7 +162,7 @@ function Page:progress(pane,row,y,width)
     local action=row.action
     local actionW=action and px(140) or 0
     Kit.fill(pane,0,top,cardW,cardH,{r=.111,g=.105,b=.096,a=.93},.93)
-    Kit.edge(pane,0,top,cardW,cardH,colors.BorderSoft,.45)
+    pane.draws[#pane.draws+1]={kind="posterFrame",x=0,y=top,w=cardW,h=cardH,alpha=.72}
     Journal.art(pane,row.done and "Journal_Done" or "Journal_Target",
         px(12),top+px(13),px(32),px(32),1)
     local available=math.max(px(110),cardW-px(76)-actionW)
@@ -233,9 +233,8 @@ function Page:liveRows(pane,rows,y,width)
             -- Insert the card behind the already generated goal icons/text.
             table.insert(pane.draws,begin,{kind="rect",x=0,y=top,w=width,h=h,
                 color=Kit.rgba({r=.111,g=.105,b=.096,a=.93})})
-            table.insert(pane.draws,begin+1,{kind="border",x=0,y=top,w=width,h=h,
-                color=Kit.rgba({r=colors.BorderSoft.r,g=colors.BorderSoft.g,
-                    b=colors.BorderSoft.b,a=.45})})
+            table.insert(pane.draws,begin+1,{kind="posterFrame",x=0,y=top,
+                w=width,h=h,alpha=.72})
             y=top+h+self:px(7)
         elseif row.kind=="reward" then
             y=self:inlineReward(pane,row,y,width)
@@ -329,8 +328,10 @@ function Page:rebuild()
     self.introText,self.rulesText=self:description(chosen)
     local previews={}
     for _,r in ipairs(self.liveRowsData or {}) do
+        -- Claimable rewards are not fake tasks; keep the two sections
+        -- independently optional, including reward-only configurations.
         if r.kind=="progress" or r.kind=="goal" or r.kind=="submit"
-            or (r.kind=="reward" and r.collectible) then
+            or (r.kind=="reward" and not r.collectible and r.url) then
             self.hasTasks=true
         end
         if r.kind=="reward" and r.collectible then
@@ -340,21 +341,30 @@ function Page:rebuild()
         end
     end
     self.rewardVisible=#previews>0 or self.footerRow~=nil
-    if self.hasTasks then
-        -- A whole-width information row now gives descriptions about five to
-        -- six comfortable lines instead of the previous 87px viewport.
-        self:placeScroll(self.document,42,232,623,148,12)
-        self:placeScroll(self.list,36,439,self.rewardVisible and 664 or 1136,156,12)
-        self:placeScroll(self.reward,750,445,414,self.footerRow and 86 or 141,10)
-        self:placeScroll(self.controls,944,533,220,58,0)
+    self.hasLower=self.hasTasks or self.rewardVisible
+    if self.hasLower then
+        -- Navigation and poster take the same space in both modes; a short
+        -- intro band leaves a scrollable task/reward area below.
+        self:placeScroll(self.document,42,291,623,53,12)
+        if self.hasTasks then
+            self:placeScroll(self.list,36,411,self.rewardVisible and 664 or 1136,181,12)
+        end
+        if self.rewardVisible then
+            local rx=self.hasTasks and 750 or 40
+            local rw=self.hasTasks and 414 or 1124
+            self:placeScroll(self.reward,rx,410,rw,self.footerRow and 107 or 167,10)
+        end
+        self:placeScroll(self.controls,self.hasTasks and 944 or 946,529,218,56,0)
     else
-        self:placeScroll(self.document,43,233,637,330,14)
+        -- Without executable sections, the intro and status become balanced
+        -- left/right information panels rather than an empty lower half.
+        self:placeScroll(self.document,42,307,623,242,12)
     end
     self:drawHeader(chosen and V.label(chosen.title) or tx("Events"),
         chosen and V.status(self.liveCode,V.effect(chosen.id) or chosen) or "")
     local dy=0
     if V.conflict() then
-        self.hasTasks=false;self.footerRow=nil;self.rewardVisible=false
+        self.hasTasks=false;self.footerRow=nil;self.rewardVisible=false;self.hasLower=false
         dy=Journal.lines(self.document,tx("Conflict"),0,0,17,
             colors.Danger,self.document.contentWidth)
     elseif chosen then
@@ -392,6 +402,7 @@ function Page:rebuild()
                 local x=col*(cardW+gap)
                 local y=line*(cardH+self:px(9))
                 Journal.art(pane,"Mainline_RewardCard",x,y,cardW,cardH,.90)
+                pane.draws[#pane.draws+1]={kind="posterFrame",x=x,y=y,w=cardW,h=cardH,alpha=.83}
                 local icon=self:px(46)
                 pane.draws[#pane.draws+1]={kind="rewardIcon",x=x+(cardW-icon)/2,
                     y=y+self:px(5),w=icon,h=icon,item=reward.item,
@@ -410,13 +421,13 @@ function Page:rebuild()
                 self:px(5),17,colors.Text,pane.contentWidth)+self:px(9)
         end
     end
-    if self.footerRow and self.hasTasks then
+    if self.footerRow and self.rewardVisible then
         self:drawPrimary(buttonLabel(self.footerRow),self.footerRow.url,
             not self.footerRow.url)
     end
     self.list:setVisible(self.hasTasks)
-    self.reward:setVisible(self.hasTasks and self.rewardVisible)
-    self.controls:setVisible(self.hasTasks and self.footerRow~=nil)
+    self.reward:setVisible(self.rewardVisible)
+    self.controls:setVisible(self.rewardVisible and self.footerRow~=nil)
     for _,pane in ipairs({self.document,self.list,self.reward,self.controls}) do
         pane.offset=math.max(0,math.min(pane.offset,pane:limit()))
         pane:positionRichText()
@@ -444,10 +455,11 @@ function Page:prerender()
         if w then value=Style.fit(value,font,size*u,px(w)) end
         Style.text(self,value,px(x),px(y),font,tone,size*u,true)
     end
-    local function thinFrame(x,y,w,h)
-        -- The worn-gold poster frame is used sparingly at low opacity;
-        -- no separate heavy JournalFrame is placed around each section.
-        Style.skin(self,"PosterFrame",px(x),px(y),px(w),px(h),px(10),.56)
+    local function thinFrame(x,y,w,h,hero)
+        -- Same nine-slice PNG and 25px hero corner treatment as the
+        -- homepage carousel; content cards reuse its smaller corner tiles.
+        Style.skin(self,"PosterFrame",px(x),px(y),px(w),px(h),
+            px(hero and 25 or 11),hero and 1 or .83)
     end
     local function section(key,fallback,x,y,icon)
         if icon then Style.icon(self,icon,px(x),px(y),px(22),1) end
@@ -456,10 +468,20 @@ function Page:prerender()
         if value==token then value=fallback end
         label(value,x+32,y-1,UIFont.Medium,colors.Action,22,500)
     end
-    -- The three pages retain the one outer shell and shared 80px header.
-    -- This page never draws a separate window title/header scene.
-    -- HERO: one real banner, or a neutral black canvas. Never random scenery.
-    local hx,hy,hw,hh=20,10,1168,165
+    -- Identical catalog subnavigation: same original right-side artwork,
+    -- two gold lines, separator and 32px heading. The return button remains
+    -- owned and hit-tested by MAC_ActivityWindow at the catalog coordinates.
+    Theme.DrawTexture(self,"Catalog_Header_TaskScene",px(700),px(0),px(468),px(62),.86)
+    Style.rule(self,px(0),px(0),px(1208),.88)
+    fill(221,14,1,34,.65,.70,.54,.34)
+    local navTitle=getText("IGUI_MewrenActivity_DetailTitle")
+    if navTitle=="IGUI_MewrenActivity_DetailTitle" then navTitle="活动详情" end
+    label(navTitle,246,12,UIFont.Large,colors.Action,32,790)
+    Style.rule(self,px(24),px(60),px(1152),.74)
+
+    -- The hero is always the real configured detailImage, cropped exactly
+    -- as before and framed by the carousel's original PosterFrame skin.
+    local hx,hy,hw,hh=20,75,1168,165
     fill(hx,hy,hw,hh,1,.029,.029,.029)
     local poster
     if row then
@@ -471,69 +493,81 @@ function Page:prerender()
         end
     end
     if poster then
-        -- Real posters may already carry authored headings and lighting;
-        -- preserve their colors instead of painting a heavy fake overlay.
         Style.cover(self,poster,px(hx),px(hy),px(hw),px(hh),1)
     end
-    thinFrame(hx,hy,hw,hh)
-    -- The parent's standard return button occupies the left of the hero.
-    -- Text begins after it and always comes from the selected server record.
+    thinFrame(hx,hy,hw,hh,true)
     if not poster then
-        -- Artwork banners already include their authored event typography.
-        -- Do not stamp a second title over a real event's poster artwork.
+        -- Only draw overlay text on the fallback canvas. Real banners include
+        -- their authored copy, which must never be duplicated by the UI.
         if row then
-            label(displayCategory(row),205,38,UIFont.Small,colors.Action,18,660)
-            label(self.heroTitle or V.label(row.title),205,76,UIFont.Large,
+            label(displayCategory(row),54,hy+30,UIFont.Small,colors.Action,18,670)
+            label(self.heroTitle or V.label(row.title),54,hy+69,UIFont.Large,
                 colors.Text,36,830)
         else
-            label(self.heroTitle,225,76,UIFont.Large,colors.Text,32,850)
+            label(self.heroTitle,54,hy+69,UIFont.Large,colors.Text,32,850)
         end
     end
 
-    -- ONE continuous information band. The right-hand side is a column of
-    -- metadata in the same panel, not a second framed journal window.
-    local infoY=185
-    local infoH=self.hasTasks and 207 or 407
-    fill(20,infoY,1168,infoH,.80,.086,.081,.076)
-    thinFrame(20,infoY,1168,infoH)
-    if self.showRules then
-        section("Rules","Activity rules",42,194,"Journal_Target")
+    local infoY=250
+    local infoH=self.hasLower and 102 or 342
+    local statusX=self.hasLower and 718 or 756
+    if self.hasLower then
+        fill(20,infoY,1168,infoH,.86,.086,.081,.076)
+        thinFrame(20,infoY,1168,infoH)
+        -- Clean dividing line within the single intro/status band.
+        fill(690,infoY+13,1,infoH-26,.48,.52,.46,.34)
     else
-        section("Intro","About the activity",42,194,"Journal_Target")
+        -- True two-column layout when there are no tasks or rewards.
+        -- Both panels use exactly the poster-border nine-slice texture.
+        fill(20,infoY,692,infoH,.88,.086,.081,.076)
+        fill(729,infoY,459,infoH,.88,.086,.081,.076)
+        thinFrame(20,infoY,692,infoH)
+        thinFrame(729,infoY,459,infoH)
+        -- Reuse the module's existing scenic texture as subtle atmosphere,
+        -- not a new or generated illustration and never as status content.
+        Theme.DrawTexture(self,"Journal_Scene_Activity",
+            px(22),px(infoY+120),px(688),px(infoH-122),.11)
     end
-    if self.hasTasks then
-        fill(689,202,1,170,.48,.52,.46,.34)
+
+    if self.showRules then
+        section("Rules","Activity rules",42,infoY+10,"Journal_Target")
+    else
+        section("Intro","About the activity",42,infoY+10,"Journal_Target")
     end
     if row then
-        local mx=self.hasTasks and 718 or 743
-        label(self.heroStatus,mx,208,UIFont.Medium,activeColor(self.liveCode),19,412)
+        local statusY=infoY+(self.hasLower and 13 or 28)
+        label(self.heroStatus,statusX,statusY,UIFont.Medium,
+            activeColor(self.liveCode),self.hasLower and 19 or 24,400)
         local when=V.time(row)
         if type(when)=="string" then
-            label(when:gsub("\n.*",""),mx,245,UIFont.Small,
-                colors.TextMuted,16,self.hasTasks and 428 or 387)
+            label(when:gsub("\n.*",""),statusX,statusY+(self.hasLower and 29 or 60),
+                UIFont.Small,colors.TextMuted,self.hasLower and 17 or 20,
+                self.hasLower and 420 or 404)
         end
-        -- A task's numeric progress appears only inside its task card.
-        -- The information band shows status/time, never the first task again.
         if row.kind=="effect" then
             local e=V.effect(row.id)
             if e and type(e.multiplier)=="number" then
-                label(tx("KillMultiplier")..tostring(e.multiplier),mx,278,
-                    UIFont.Small,colors.Action,17,400)
+                label(tx("KillMultiplier")..tostring(e.multiplier),
+                    statusX,statusY+(self.hasLower and 56 or 112),
+                    UIFont.Small,colors.Action,self.hasLower and 17 or 21,405)
             end
         end
     end
-    if self.hasTasks then
-        -- Tasks and reward layouts adapt to what the server actually defines.
-        local lowerY=408
-        local lowerH=189
-        local tasksW=self.rewardVisible and 692 or 1168
-        fill(20,lowerY,tasksW,lowerH,.78,.082,.080,.075)
-        thinFrame(20,lowerY,tasksW,lowerH)
-        section("Objectives","Activity tasks",39,415,"Journal_Target")
+
+    if self.hasLower then
+        local lowerY,lowerH=363,239
+        if self.hasTasks then
+            local tasksW=self.rewardVisible and 692 or 1168
+            fill(20,lowerY,tasksW,lowerH,.85,.082,.080,.075)
+            thinFrame(20,lowerY,tasksW,lowerH)
+            section("Objectives","Activity tasks",39,lowerY+8,"Journal_Target")
+        end
         if self.rewardVisible then
-            fill(729,lowerY,459,lowerH,.78,.082,.080,.075)
-            thinFrame(729,lowerY,459,lowerH)
-            section("Rewards","Rewards",746,415,"Journal_Gift")
+            local rewardX=self.hasTasks and 729 or 20
+            local rewardW=self.hasTasks and 459 or 1168
+            fill(rewardX,lowerY,rewardW,lowerH,.85,.082,.080,.075)
+            thinFrame(rewardX,lowerY,rewardW,lowerH)
+            section("Rewards","Rewards",rewardX+17,lowerY+8,"Journal_Gift")
         end
     end
     if self.imageVersion~=ImageAdapter.version() then self:rebuild() end
