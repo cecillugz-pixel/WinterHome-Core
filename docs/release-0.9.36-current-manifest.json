@@ -1,6 +1,6 @@
 {
   "version": "0.9.36",
-  "source_delivery": "v0.9.36 仅客户端活动时间显示：双倍冬日币每日限时效果优先显示每日20:00—20:30；保留现行双倍收益后端",
+  "source_delivery": "v0.9.36 安全屋出生点：原版 Lua 合并安全屋、固定点、服务器区域；保留联机死亡位置/队友复活及可选旧引擎桥接功能（仅源码验收）",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1219,8 +1219,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Spawn.lua",
-      "bytes": 2523,
-      "sha256": "8769c5232f8093c97250dfd68b0e8acd616e9b84fb065726235048c13381b813"
+      "bytes": 2958,
+      "sha256": "74ca3cd700f0733b8ab4eff9b3e67954d7f1177b6f21b9904445f469d75c12b8"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Window.lua",
