@@ -18,8 +18,8 @@ class RecurringDisplayNoteTests(unittest.TestCase):
         self.assertIn('if s.type=="DAILY" then',CONTENT)
         self.assertIn('return "active"',CLIENT)
         self.assertIn('if row.kind=="note" and row.schedule then',CLIENT)
-        self.assertIn('if period.minute==0 then return tx("HourlyOnHour") end',CLIENT)
-        self.assertIn('return tx("Daily").." "..string.format("%02d:%02d"',CLIENT)
+        self.assertIn('minute==0 and tx("OnTheHour")',CLIENT)
+        self.assertIn('return tx("Daily").." | "..string.format("%02d:%02d"',CLIENT)
         # Never expand the executor's supported reward-activity schedule list.
         self.assertIn('ALWAYS=true,ONCE=true,DAILY=true,WEEKLY=true',SERVER)
         self.assertNotIn('HOURLY=true',SERVER)

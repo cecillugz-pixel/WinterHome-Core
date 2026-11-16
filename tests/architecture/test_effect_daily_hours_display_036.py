@@ -10,7 +10,7 @@ class DailyWindowDisplayTest(unittest.TestCase):
         s=CLIENT.split('local function timeText(row)',1)[1].split('function C.request(force)',1)[0]
         self.assertLess(s.index('if row.kind=="effect" then'),s.index('if row.startAt and row.endAt then'))
         self.assertIn('local h=(effect(row.id) or row).dailyHours',s)
-        self.assertIn('return tx("Daily").." "..first.."—"..last,{first,last}',s)
+        self.assertIn('return tx("Daily").." | "..first.." - "..last,{first,last}',s)
         self.assertIn('clock(h.startMinute),clock(h.endMinute)',s)
     def test_backend_reward_multiplier_unmodified(self):
         self.assertIn('function C.effectInHours(event,now)',CORE)
