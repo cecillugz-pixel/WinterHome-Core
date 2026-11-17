@@ -1,7 +1,6 @@
 -- WinterHome B42 overhead honors: fixed-size plaque in native camera-synced OnPostRender.
 -- BASE: the 0.9.12 user-verified jitter-free OnPostRender + getNameCoords combination.
--- Only the world-FBO inverse-zoom compensation below is new; no new UI events,
--- game-native tag overrides, camera-frame Java access, or server/reward changes.
+-- Read the shared event-driven title cache; world rendering stays unchanged.
 if isServer() and not isClient() then return end
 
 local Honor = require 'WinterHome/WH_HonorClient'
@@ -22,7 +21,7 @@ local FAMILIES = {
     guild    = { r = 0.65, g = 0.48, b = 0.88 },
 }
 
-local records, lastPacket = {}, nil
+local records, lastRevision = {}, nil
 local lastStatus = nil
 local nativeCoord = nil
 local nativeCoordDisabled = false
@@ -70,7 +69,7 @@ local function status(code)
 end
 
 local function reset()
-    records, lastPacket, lastStatus = {}, nil, nil
+    records, lastRevision, lastStatus = {}, nil, nil
     nativeCoord, nativeCoordDisabled, coordProbeFailed = nil, false, false
     paintFailed, firstDrawLogged, lastFontHeight = false, false, nil
 end
@@ -89,26 +88,24 @@ local function parseBoardAndRank(t)
 end
 
 local function rebuild()
-    local packet = Honor.displays
+    local revision = Honor.titleRevision or 0
     local tm = getTextManager()
     local fontHeight = tm:getFontHeight(FONT)
-    if packet == lastPacket and lastFontHeight == fontHeight then return end
-    lastPacket, lastFontHeight = packet, fontHeight
+    if revision == lastRevision and lastFontHeight == fontHeight then return end
+    lastRevision, lastFontHeight = revision, fontHeight
     local previous = records
     records = {}
-    if type(packet) ~= 'table' or type(packet.entries) ~= 'table' then
-        status('WAIT_DISPLAY_PACKET')
-        return
-    end
-    for id, e in pairs(packet.entries) do
-        local t = e and e.lines and e.lines[1]
+    for username, t in pairs(Honor.chatTitles or {}) do
         if t and type(t.expiresAt) == 'number' then
-            local label = t.name or (t.labelKey and getText(t.labelKey))
-            if label ~= nil then
+            local rows = Honor.chatDefinitions and Honor.chatDefinitions[t.board]
+            local definition = rows and rows[t.rank]
+            local label = (not definition or definition.enabled ~= false) and
+                (definition and definition.name or t.name or getText('IGUI_WH_title_'..t.board..t.rank))
+            if label then
                 label = tostring(label):gsub('[%c]', ' ')
                 if label ~= '' then
                     local board, rank = parseBoardAndRank(t)
-                    -- Visual rarity only; honor calculation and server payload stay untouched.
+                    -- Keep the user-approved rarity palette and plaque geometry.
                     local c = t.color or {}
                     local color = TITLE_RANK_COLORS[rank] or {
                         r = type(c.r) == 'number' and c.r or 0.90,
@@ -118,14 +115,14 @@ local function rebuild()
                     local key = table.concat({
                         label, board, rank, color.r, color.g, color.b, fontHeight
                     }, ':')
-                    local old = previous[tostring(id)]
+                    local old = previous[username]
                     local rec = old and old.key == key and old or {
                         key = key, label = label, board = board, rank = rank,
                         color = color, width = math.max(1, tm:MeasureStringX(FONT, label)),
                         height = fontHeight,
                     }
                     rec.expiresAt = t.expiresAt
-                    records[tostring(id)] = rec
+                    records[username] = rec
                 end
             end
         end
@@ -294,22 +291,18 @@ end
 local function draw()
     rebuild()
     local viewer = getSpecificPlayer(0)
-    local packet = Honor.displays
-    if not viewer or type(packet) ~= 'table' or type(packet.entries) ~= 'table' or
-       not Honor.displaysAt or getTimestampMs() - Honor.displaysAt > 7500 then return end
+    if not viewer then return end
     local nowMs = getTimestampMs()
-    local serverNow = (packet.serverTime or 0) +
-        math.max(0, (nowMs - Honor.displaysAt) / 1000)
+    local serverNow = Honor.serverNow()
     local zoom = getCore():getZoom(0)
     if not zoom or zoom <= 0 then zoom = 1 end
     local drawn = {}
 
     local function consider(p)
-        if not p or not p.getOnlineID then return end
-        local id = tostring(p:getOnlineID())
-        if drawn[id] then return end
-        drawn[id] = true
-        local rec = records[id]
+        if not p or not p.getUsername then return end
+        if drawn[p] then return end
+        drawn[p] = true
+        local rec = records[p:getUsername()]
         if rec and rec.expiresAt > serverNow and visible(viewer, p) then
             drawOne(p, rec, zoom, nowMs)
         end

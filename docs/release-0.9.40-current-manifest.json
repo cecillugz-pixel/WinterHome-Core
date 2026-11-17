@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "世界聊天称号事件接入：首次快照、现有绑定及装备撤销变更通知；服务端公开状态复用；客户端到期与离线清理",
+  "source_delivery": "头顶与聊天共用事件缓存；删除 2.5 秒 displays 请求、旧 WH_Display 服务端整理模块及头顶 7.5 秒数据包依赖；保留绘制几何和可见性判断",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1489,8 +1489,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_ChatTitles.lua",
-      "bytes": 3939,
-      "sha256": "65465b02fd1111d1c2909edc8b1a5c206bdff8020784ce7c5c6c414586a0003a"
+      "bytes": 3945,
+      "sha256": "e0eab48fc1fbffb1f507dec70a1f9cea29ee7103dff7ef91244ade5445f76616"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_CoreHUD.lua",
@@ -1499,8 +1499,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua",
-      "bytes": 9659,
-      "sha256": "7aeb705244a5a85f04e69c1e322fd4cd991fb7095afcb836784fc4031aa46617"
+      "bytes": 9271,
+      "sha256": "83d70bb178a72bf1a0b7fd2cc300daf8407d5139abc910987d0e7bb81c8f60b4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua",
@@ -1509,8 +1509,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua",
-      "bytes": 13792,
-      "sha256": "a831fac42fb41a1fc5dec8cf379051db0b9e78ac2e36beafeca46fad41656512"
+      "bytes": 13512,
+      "sha256": "5b5ba6a300255f373eafdae4ef6ca3840bce1e8d257329d082e26fa3d4b88e54"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua",
@@ -2304,18 +2304,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_ChatTitlesServer.lua",
-      "bytes": 3145,
-      "sha256": "5b7e2164581ee5ba60c1418b9baf93b09942a11e24b74faff0ae987ced47effe"
+      "bytes": 3143,
+      "sha256": "adbe975f237d44c8501c9dc168ba6eaabf6094cb237d1bd03dcbbe25e2ec2502"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
       "bytes": 4664,
       "sha256": "be1e3d0edf6865a0453b6f62bd4ee200eaf1152d7844bd0423062f7336a65be7"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Display.lua",
-      "bytes": 2470,
-      "sha256": "fa7671e40dae31a5b49c795190939b2a7d9fd951b6a0c281e55e54a9eb05e752"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Effects.lua",
@@ -2334,8 +2329,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Rewards.lua",
-      "bytes": 9823,
-      "sha256": "15514ea5895c3b2b4a9e6c25a2ced9312e633d9bea522b78bfcb0711aaf9a9f4"
+      "bytes": 9773,
+      "sha256": "a14ca08b74533eb3890bd8b608f98545b0a88a17492ce87cefc4cd4766a93afa"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Store.lua",

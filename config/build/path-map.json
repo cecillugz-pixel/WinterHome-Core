@@ -5734,10 +5734,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_ChatTitlesServer.lua"
     },
     {
-      "source": "src/modules/titles/server/WH_Display.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Display.lua"
-    },
-    {
       "source": "src/modules/titles/shared/WH_TitleDefinitions.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHome/WH_TitleDefinitions.lua"
     },

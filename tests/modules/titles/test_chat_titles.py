@@ -73,7 +73,7 @@ local function trigger(e,...)for _,f in ipairs(e.handlers)do f(...)end end
 package.preload['ISUI/ISContextMenu']=function()return {}end
 local sends={}
 package.preload['MewrenActivity/MAC_Transport']=function()return {registerClient=function()end,
- send=function(p,m,c,args)sends[#sends+1]=args end}end
+ send=function(p,m,c,args)sends[#sends+1]={command=c,args=args} end}end
 getText=function(s)return s end
 local own={getUsername=function()return 'Alice' end}
 getSpecificPlayer=function()return own end
@@ -83,22 +83,25 @@ local tm={MeasureStringX=function(_,font,text)return #text*10 end,getFontHeight=
 getTextManager=function()return tm end
 ''' + load('src/modules/titles/client/WH_ChatTitles.lua') + r'''
 assert(not MMORPGChat,'Core tolerates absent chat')
-H.send('displays');assert(not sends[#sends].chatTitles,'no bootstrap work requested without chat')
+trigger(Events.OnCreatePlayer,0);trigger(Events.OnGameStart)
+assert(#sends==1 and sends[1].command=='titles','one initial snapshot even without MMORPGChat; lifecycle events deduplicated')
 local registrations=0
 MMORPGChat={inlineProviders={},registerInlineProvider=function(id,fn)
  registrations=registrations+1;MMORPGChat.inlineProviders[id]=fn end}
 trigger(Events.OnGameStart)
 local provider=MMORPGChat.inlineProviders['WinterHome.equippedTitle']
-H.send('displays');assert(sends[#sends].chatTitles,'one-time bootstrap piggybacks existing display request')
+local initialCount=#sends
+for i=1,1000 do now=now+3;trigger(Events.OnTick) end
+assert(#sends==initialCount,'idle ticks send no periodic title request')
+now=100
 local function packet(seq,bootstrap)
  return {session='s',sequence=seq,serverTime=now,entries={},chatTitles=bootstrap and {
  entries={Bob={board='kills',rank=1,expiresAt=200}},definitions={kills={{name='称号',enabled=true}}}} or nil}
 end
-H.receive('WinterHomeProgress','displays',packet(1,true));assert(H.chatReady)
-H.send('displays');assert(not sends[#sends].chatTitles,'ordinary overhead requests carry no chat bootstrap flag')
+H.receive('WinterHomeProgress','titles',packet(1,true));assert(H.chatTitles.Bob and H.titleRevision)
 MMORPGChat.needsRebuild=false
-H.receive('WinterHomeProgress','displays',packet(2,false))
-assert(not MMORPGChat.needsRebuild and registrations==1,'ordinary overhead response never refreshes chat')
+trigger(Events.OnGameStart)
+assert(#sends==initialCount and registrations==1,'repeated lifecycle event does not request snapshot or register again')
 assert(not provider({author='bob'},'font'),'no lowercase/display-name guessing')
 assert(not provider({author='Bob',isServer=true},'font'),'server text has no borrowed card')
 local item=provider({author='Bob'},'font');assert(item and item.width<=512 and item.height==22)
@@ -125,12 +128,12 @@ trigger(Events.OnMiniScoreboardUpdate);assert(H.chatTitles.Bob,'full native onli
 getOnlinePlayers=function()return {size=function()return 0 end}end
 local sent=#sends;trigger(Events.OnMiniScoreboardUpdate)
 assert(not H.chatTitles.Bob and #sends==sent,'native disconnect notification cleans locally without request')
-trigger(Events.OnDisconnect);assert(next(H.chatTitles)==nil and not H.chatReady)
+trigger(Events.OnDisconnect);assert(next(H.chatTitles)==nil and H.initialPlayer==nil)
 MMORPGChat.inlineProviders={}
 ''' + load('src/modules/titles/client/WH_ChatTitles.lua') + r'''
 assert(MMORPGChat.inlineProviders['WinterHome.equippedTitle'],'both load orders supported')
 assert(#Events.OnTick.handlers==1,'no new polling loop')
-print('event client: bootstrap, deltas, no overhead coupling, exact identity, expiry, config, logout and load order passed')
+print('event client: bootstrap, deltas, no periodic title traffic, exact identity, expiry, config, logout and load order passed')
 ''')
 
 def mutations():

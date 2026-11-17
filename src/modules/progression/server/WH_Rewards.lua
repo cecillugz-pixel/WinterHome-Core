@@ -114,15 +114,14 @@ local rates=setmetatable({},{__mode='k'})
 local function command(module,cmd,player,args)
  if module~='WinterHomeProgress' or not player then return end
  local at=getTimestampMs();rates[player]=rates[player] or {}
- local bucket=(cmd=='status' or cmd=='guildStatus' or cmd=='displays') and cmd or 'action'
+ local bucket=(cmd=='status' or cmd=='guildStatus' or cmd=='titles') and cmd or 'action'
  if rates[player][bucket] and at-rates[player][bucket]<250 then return end;rates[player][bucket]=at
  args=type(args)=='table' and args or {}
  local ok,success,code,results=pcall(function()
   W.rotate()
-  if cmd=='displays' then
-   local payload=require('WinterHome/WH_Display').build(player)
-   if args.chatTitles then payload.chatTitles=require('WinterHome/WH_ChatTitlesServer').snapshot(player) end
-   T.reply(player,'WinterHomeProgress','displays',payload);return true
+  if cmd=='titles' then
+   local titles=require('WinterHome/WH_ChatTitlesServer').snapshot(player)
+   T.reply(player,'WinterHomeProgress','titles',{chatTitles=titles,honor=W.honor(player),serverTime=getTimestamp()});return true
   end
   if cmd=='adminTitles' or cmd=='removeTitle' or cmd=='grantTitle' then
    if not W.isTitleAdmin(player) then return false,'admin_required' end
@@ -164,8 +163,8 @@ local function command(module,cmd,player,args)
   return false,'invalid_request'
  end)
  if not ok then print('[WinterHome] reward request failed: '..tostring(success));success=false;code='storage_or_delivery_error' end
- -- Display queries already replied above; do not send a second full honor/pack packet.
- if ok and cmd=='displays' then return end
+ -- Initial title snapshot already replied; do not send a second honor/pack packet.
+ if ok and cmd=='titles' then return end
  reply(player,success,code,results,cmd)
 end
 T.registerServer('WinterHomeProgress',command,function()F.reload(true)end)

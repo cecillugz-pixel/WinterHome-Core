@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 CLIENT = ROOT / "src/modules/titles/client/WH_Overhead.lua"
-SERVER = ROOT / "src/modules/titles/server/WH_Display.lua"
+SERVER = ROOT / "src/modules/titles/server/WH_ChatTitlesServer.lua"
 
 
 def run_lua(source):
@@ -61,6 +61,7 @@ IsoGameCharacter={getNameCoords=function(x,y,z,ox,oy,zoom,v)
 end}
 local player={}
 function player:getOnlineID()return 42 end
+function player:getUsername()return "Alice" end
 function player:getX()return 10 end
 function player:getY()return 10 end
 function player:getZ()return 0 end
@@ -81,10 +82,10 @@ getTextManager=function()return {
  end,
 }end
 getText=function(x)return x end
-H={displaysAt=4900,displays={serverTime=100,entries={['42']={lines={{
+H={titleRevision=1,serverNow=function()return 100 end,chatDefinitions={},chatTitles={Alice={
  name='生存大师',labelKey='IGUI_WH_title_survival2',
  board=BOARD,rank=RANK,expiresAt=200,color={r=1,g=0.8,b=0.3}
-}}}}}}
+}}}
 """
 
 

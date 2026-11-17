@@ -92,6 +92,6 @@ if Events.OnMiniScoreboardUpdate then Events.OnMiniScoreboardUpdate.Add(function
  for name in pairs(H.chatTitles) do
   if not names[name] then H.chatTitles[name]=nil;changed=true end
  end
- if changed then B.refresh() end
+ if changed then H.titlesChanged() end
 end) end
 return B

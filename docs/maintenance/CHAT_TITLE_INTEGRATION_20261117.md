@@ -8,9 +8,9 @@ MMORPGChat 已有 `registerInlineProvider()`，但没有 Core 的称号 provider
 
 ## 选择与服务端成本
 
-用户最终原则是减少服务端计算，允许客户端承担更多工作。采用一次初始快照与事件增量；放弃每 2.5 秒在显示响应中附带全服称号。也不改原生聊天消息协议，不为每条发言查询称号。
+用户最终原则是减少服务端计算，允许客户端承担更多工作。采用一次初始快照与事件增量，头顶与聊天共用缓存；删除每 2.5 秒显示请求及其服务端附近称号整理模块。也不改原生聊天消息协议，不为每条发言查询称号。
 
-- 首次现有 displays 请求附带 bootstrap 标志，收到初始快照后普通请求不再携带。未收到快照时仅借助原有请求恢复初始化，没有新定时器或请求通道。
+- 本角色创建/游戏开始时发起一次 titles 初始请求；两个生命周期事件按当前人物对象去重。复活产生新人物对象时重新初始化，断线时清空。无需 MMORPGChat 也为头顶显示取得缓存，没有周期请求或重试定时器。
 - 在现有 W.bind 成功时登记玩家一次，复用原有账号归属。后续 bind 对聊天只执行内存记录比较，不重读账本、不遍历玩家、不发送包。身份尚未就绪时不建立错误关联，后续原有 bind 成功即可通知。
 - 服务端用弱玩家键保存已公布的公开称号。初始快照枚举一次当前在线名单，复用这些记录；不为每位新接收者重新读取每名玩家的称号账本。
 - 装备/切换、管理员撤销在原有写入成功后通知。一次真实变更才遍历在线名单，将同账号的在线角色一并更新；不对每条聊天消息或每次头顶请求执行该遍历。重复装备已装备称号不再写盘或发送通知。
@@ -18,7 +18,7 @@ MMORPGChat 已有 `registerInlineProvider()`，但没有 Core 的称号 provider
 - 到期判断、卡片布局、文本宽度、缓存查询均在客户端。离线清理使用客户端已有的原生 OnMiniScoreboardUpdate 通知及原生在线 ID 名单，不请求服务器名单，不按地图位置裁剪。
 - 无称号用 false 删除客户端条目。公开数据不携带 Steam ID、奖励账本、钱包或坐标。客户端按精确登录用户名对应聊天作者，沿用服务端现有账号所有权规则。
 
-服务端新增开销并非绝对零：连接初始化、实际变更和少量内存状态比较仍有成本。这里没有为聊天新增服务端定时任务、周期扫描、校验认证层或按消息通信。原有头顶显示的 2.5 秒请求仍然存在，其既有开销没有在本次消除。
+服务端新增开销并非绝对零：连接初始化、实际变更和少量内存状态比较仍有成本。这里没有新增服务端定时任务、周期扫描、校验认证层或按消息通信。后续本轮修改已删除头顶显示的 2.5 秒请求及 WH_Display.lua；40 人在线时，理论上减少约每秒 16 次显示请求及对应距离筛选/响应整理，未将其描述为实际测量的 CPU 降幅。原有公会窗口打开时的状态请求属于其他功能，保持原样。
 
 ## 文件范围
 
@@ -28,18 +28,21 @@ MMORPGChat 已有 `registerInlineProvider()`，但没有 Core 的称号 provider
 | titles/client/WH_ChatTitles.lua（新增） | 读取客户端缓存，注册通用 inline provider，黑底等级色卡片、长文本处理及本地离线清理 |
 | progression/server/WH_Progress.lua | 成功绑定、装备及撤销操作通知；重复装备不再写盘 |
 | progression/server/WH_Config.lua | 配置实际变更后公布公开定义 |
-| progression/server/WH_Rewards.lua | 仅初始化请求附带快照 |
-| progression/client/WH_HonorClient.lua | 独立于附近显示表的聊天缓存、初始请求标志及增量接收 |
+| progression/server/WH_Rewards.lua | 一次 titles 请求返回快照及本人荣誉，删除 displays 分支 |
+| progression/client/WH_HonorClient.lua | 头顶/聊天共享缓存、变化修订号、去重的一次初始请求；删除 2.5 秒请求 |
+| titles/client/WH_Overhead.lua | 按用户名读取共享缓存及公开定义，变化时重建；删除旧数据包依赖及 7.5 秒失效门槛，保留绘制/可见性逻辑 |
+| titles/server/WH_Display.lua（删除） | 不再需要服务端维护附近玩家名单及距离筛选 |
 | config/build/path-map.json | 两个新增 Lua 的游戏加载映射 |
 | docs/release-0.9.40-current-manifest.json | 显式冻结已审查的运行文件差异 |
 
-`WH_Display.lua`、`WH_Overhead.lua`、MCP_ChatBridge.lua 及 MMORPGChat v1.2.7 均不修改。没有把聊天室功能并入武器、修复包或其他独立模组。Core 的角色面板昵称点击联动仍使用原实现。
+后续修改以 `fdf9e7e78143a6fec646b4081569decbbb617cb4` 为主线起点，删除 `WH_Display.lua` 并调整 `WH_Overhead.lua` 的数据读取部分。MCP_ChatBridge.lua 及 MMORPGChat v1.2.7 均不修改。没有把聊天室功能并入武器、修复包或其他独立模组。Core 的角色面板昵称点击联动仍使用原实现。
 
 ## 验证与实际限制
 
 - `tests/modules/titles/test_chat_titles.py`：事件服务端缓存、重复 bind 的无重读/无遍历/无通信、同账号多角色、首次快照、撤销、过期、配置变更、精确用户名、离线、加载顺序；同时运行真实 WH_Progress.lua 验证装备/切换/撤销操作的通知入口。
+- `tests/modules/titles/test_overhead_event_cache.py`：长时间没有新包、走入显示范围无需请求、隐身/死亡/视线、名称/开关/撤销/到期及重置；没有使用旧显示包或新定时器。原有头顶样式与六档缩放×三次平移测试仍执行，仅将其测试输入接入新共享缓存，几何/颜色断言不变。
 - `tests/modules/titles/verify_mmorpgchat_integration.py <用户交付包中的 MMORPGChat.lua>`：直接加载未修改的 v1.2.7、实际 Core provider 与 MCP_ChatBridge，在模拟面板的 180/320/600px 宽度验证卡片位于昵称前、昵称点击区域不覆盖卡片、撤销后的重建移除组件。模拟面板不能证明原生 UI 已验收。
-- `python tools/check.py`：完整既有检查入口，包含新回归；没有用本次较窄测试代替旧检查。
+- `python tools/check.py`：完整既有检查入口，包含新回归；没有用本次较窄测试代替旧检查。历史输出保留检查明确只允许退役 WH_Display.lua 这一条路径，其他历史输出仍必须完整保留；交易/公会/车辆等行为断言不变。
 - `docs/audits/chat-title-engine-api-20261117.json`：实际游戏 JAR 的相关公开接口、事件及类哈希。借助 ASM 检查了原生作者来源、广播重载与客户端退出事件路径。游戏 JAR 不进入仓库。
 
 待真实 B42.22.2 双客户端验证：相距很远的世界聊天卡片、刚进服且已有聊天记录、装备切换/管理员撤销、同 Steam 账号多角色、到期及配置开关、离线重连、滚动/换行/缩放后的卡片及昵称点击。客户端历史消息按当前公开称号重绘，不冻结为发言当时的称号。有效期到时停止绘制，不为收回空白占位另加周期重排任务。

@@ -1,4 +1,4 @@
--- Public chat titles are sent at initial connection and existing honor changes.
+-- Shared overhead/chat titles: initial connection and existing honor changes.
 -- No tick, scheduled task, per-message lookup or periodic roster work.
 if isClient and isClient() then return end
 local W=require 'WinterHome/WH_Progress'

@@ -160,7 +160,11 @@ class RetirementTests(unittest.TestCase):
         before = {x["path"]: (x["bytes"],x["sha256"]) for x in old["files"]}
         after = {x["path"]: (x["bytes"],x["sha256"]) for x in current["files"]}
         self.assertEqual(len(before),1448)
-        self.assertTrue(set(before).issubset(after))
+        # User-approved replacement of the polling title display service by
+        # the shared event cache. Keep the historical-output guard exact:
+        # no other prior output may disappear, including market files.
+        retired_title = PREFIX + MOD + 'media/lua/server/WinterHome/WH_Display.lua'
+        self.assertEqual(set(before) - set(after), {retired_title})
         mapping = json.loads((ROOT / "config/build/path-map.json").read_text(encoding="utf-8"))
         self.assertEqual(mapping["version"],version)
         self.assertEqual({PREFIX+x["output"] for x in mapping["entries"]},set(after))
