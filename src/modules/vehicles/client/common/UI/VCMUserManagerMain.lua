@@ -215,6 +215,7 @@ function VCM.UI.UserManagerMain:setVehiclePreview(vehicleID)
         self.btnModify.title = getText("IGUI_VCM_User_Manager_btnManagePermissions")
         self.btnUnclaim:setEnable(false)
         if self.btnSummon then self.btnSummon:setEnable(false) end
+        if self.btnForceRecovery then self.btnForceRecovery:setEnable(false) end
         return
     end
 
@@ -228,6 +229,9 @@ function VCM.UI.UserManagerMain:setVehiclePreview(vehicleID)
     if self.btnSummon then
         self.btnSummon:setEnable(canManage and record.StorageState == "PACKED")
     end
+    if self.btnForceRecovery then
+        self.btnForceRecovery:setEnable(record.OwnerPlayerID == getPlayer():getUsername())
+    end
     self.btnModify.title = getText("IGUI_VCM_User_Manager_btnManagePermissions")
 end
 
@@ -239,6 +243,40 @@ function VCM.UI.UserManagerMain:btnSummon_onClick()
     local player, script = getPlayer(), record.CarModel
     self:close()
     VCMStorage.Cursor.open(player, id, script)
+end
+
+
+function VCM.UI.UserManagerMain:btnForceRecovery_onClick()
+    local id = self:getSelectedVehicleID()
+    local record = id and VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    local player = getPlayer()
+    if not record or not player or record.OwnerPlayerID ~= player:getUsername() then return end
+    self:closeReleaseDialog()
+    self.pendingForceVehicleID = id
+    local scale = WHSkin.uiScale()
+    local width = math.min(math.floor(540 * scale), getCore():getScreenWidth() - 30)
+    local height = math.floor(180 * scale)
+    local message = getText("IGUI_VCM_Storage_ForceConfirm", getVehicleDisplayName(record))
+    self.modDialog = ISModalDialog:new((getCore():getScreenWidth() - width) / 2,
+        (getCore():getScreenHeight() - height) / 2, width, height,
+        message, true, self, VCM.UI.UserManagerMain.btnForceRecovery_onConfirmClick,
+        player:getPlayerNum(), nil)
+    self.modDialog:initialise()
+    WHSkin.modal(self.modDialog)
+    self.modDialog:addToUIManager()
+end
+
+function VCM.UI.UserManagerMain:btnForceRecovery_onConfirmClick(btn)
+    local id = self.pendingForceVehicleID
+    self.pendingForceVehicleID = nil
+    self.modDialog = nil
+    if not id or btn.internal == "NO" then return end
+    local record = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    local player = getPlayer()
+    if not record or not player or record.OwnerPlayerID ~= player:getUsername() then return end
+    local script = record.CarModel
+    self:close()
+    VCMStorage.Cursor.open(player, id, script, "force")
 end
 
 function VCM.UI.UserManagerMain:btnBuySlot_onClick()
@@ -323,6 +361,7 @@ function VCM.UI.UserManagerMain:closeReleaseDialog()
         self.modDialog = nil
     end
     self.pendingReleaseVehicleID = nil
+    self.pendingForceVehicleID = nil
 end
 
 function VCM.UI.UserManagerMain:btnModify_onClick(btn)
@@ -601,6 +640,18 @@ function VCM.UI.UserManagerMain:createChildren()
     local manageButtonX = releaseButtonX - gap - manageButtonWidth
     local summonButtonWidth = math.floor(184 * scale)
     local summonX = manageButtonX - gap - summonButtonWidth
+    local recoverButtonWidth = math.floor(180 * scale)
+    local recoverX = summonX - gap - recoverButtonWidth
+    self.btnForceRecovery = ISButton:new(recoverX, buttonY, recoverButtonWidth, buttonHeight,
+        getText("IGUI_VCM_Storage_Force"), self, VCM.UI.UserManagerMain.btnForceRecovery_onClick)
+    self.btnForceRecovery:initialise()
+    self.btnForceRecovery:instantiate()
+    self.btnForceRecovery:setEnable(false)
+    self.btnForceRecovery:setTooltip(getText("IGUI_VCM_Storage_ForceTooltip"))
+    self.btnForceRecovery.joypadParent = self
+    WHSkin.button(self.btnForceRecovery, "action")
+    self:addChild(self.btnForceRecovery)
+    self.focusTail = addFocusLink(self.focusTail, self.btnForceRecovery)
     self.btnSummon = ISButton:new(summonX, buttonY, summonButtonWidth, buttonHeight,
         getText("IGUI_VCM_Storage_Summon"), self, VCM.UI.UserManagerMain.btnSummon_onClick)
     self.btnSummon:initialise()
