@@ -31,7 +31,8 @@ end
 function VCM.storageResult(args)
     local player = getPlayer()
     if not player or type(args) ~= "table" then return end
-    local key = args.ok and (args.mode == "pack" and "PackedOK" or "SummonedOK")
+    local key = args.ok and (args.mode == "pack" and "PackedOK"
+        or args.mode == "force" and "RecoveredOK" or "SummonedOK")
         or tostring(args.why or "UNKNOWN")
     player:setHaloNote(getText("IGUI_VCM_Storage_" .. key),
         args.ok and 140 or 250, args.ok and 225 or 180, args.ok and 140 or 140, 300)
