@@ -90,6 +90,15 @@ function Play.pack(player, vehicle)
         log("PACK_REJECT", id, player:getUsername(), tostring(snap))
         return false
     end
+    -- Preserve the independent recovery generation when a restored car is
+    -- packed normally, otherwise a later rollback could revive older copies.
+    local previous = Store.read(id)
+    local generation = previous and tonumber(previous.recoveryGeneration) or 0
+    if generation and generation > 0 then
+        snap.recoveryGeneration = generation
+        snap.modData = snap.modData or {}
+        snap.modData.VCMRecoveryGeneration = generation
+    end
     snap.state = "PACKED"
     snap.packedBy = player:getUsername()
     snap.history = { { t = getTimestampMs(), ev = "PACKED", by = snap.packedBy,
@@ -202,11 +211,193 @@ function Play.hasPackedSnapshot(id)
     return s and s.state == "PACKED" or false
 end
 
+
+-- User-triggered emergency reset. The old entity's passengers, engine,
+-- towing, cargo, position, and previous storage state are NEVER eligibility
+-- conditions: those fields can themselves be corrupted by a world rollback.
+local function recoveryOwner(player, id)
+    local r = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    return player and r and r.OwnerPlayerID == player:getUsername() and r or nil
+end
+
+local function currentlyLoaded(id)
+    local matched = {}
+    local vehicles = getCell() and getCell():getVehicles()
+    if not vehicles then return matched end
+    local it = vehicles:iterator()
+    while it:hasNext() do
+        local v = it:next()
+        local md = v:getModData()
+        if md and md.VCMVehicleID == id then matched[#matched + 1] = v end
+    end
+    return matched
+end
+
+local function removeLoadedPreviousGeneration(id, generation)
+    for _, vehicle in ipairs(currentlyLoaded(id)) do
+        if (tonumber(vehicle:getModData().VCMRecoveryGeneration) or 0) < generation then
+            -- The B42 engine's permanentlyRemove() ejects occupants itself.
+            local ok, err = pcall(function() vehicle:permanentlyRemove() end)
+            if not ok then
+                log("FORCE_REMOVE_UNCERTAIN", id, "-", err)
+                return false
+            end
+        end
+    end
+    return true
+end
+
+function Play.forceRestore(player, args)
+    local id = type(args) == "table" and args.VehicleID or nil
+    local record = type(id) == "number" and recoveryOwner(player, id) or nil
+    if not record then tell(player, "force", "NOT_OWNER"); return false end
+    if busy[id] then tell(player, "force", "BUSY"); return false end
+
+    local x, y, z, dir = args.x, args.y, args.z, args.dir
+    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number"
+        or x ~= math.floor(x) or y ~= math.floor(y) or z ~= math.floor(z)
+        or (dir ~= "N" and dir ~= "E" and dir ~= "S" and dir ~= "W") then
+        tell(player, "force", "BAD_POSITION"); return false
+    end
+    if not near(player, x, y, z, M.PACK_RANGE) then tell(player, "force", "TOO_FAR"); return false end
+    local square = getCell():getGridSquare(x, y, z)
+    if not square then tell(player, "force", "UNLOADED"); return false end
+
+    local snap, readWhy = Store.read(id)
+    if not snap and readWhy ~= "NO_SNAPSHOT" then
+        tell(player, "force", readWhy or "CORRUPT"); return false
+    end
+    if not snap then
+        local old = currentlyLoaded(id)
+        if #old > 0 then
+            local ok, captured = pcall(Snapshot.capture, old[1])
+            if ok then snap = captured end
+        end
+    end
+    local scriptName = snap and snap.script or record.CarModel
+    local script = type(scriptName) == "string" and getScriptManager():getVehicle(scriptName) or nil
+    if not script then tell(player, "force", "SCRIPT_MISSING"); return false end
+    -- A free physical destination is necessary to avoid overlapping an
+    -- unrelated player's car; this does not inspect the old car's state.
+    local placeWhy = Footprint.clear(script, x, y, z, dir)
+    if placeWhy then tell(player, "force", placeWhy); return false end
+
+    busy[id] = true
+    snap = snap or { script = scriptName, history = {}, modData = {} }
+    local generation = (tonumber(snap.recoveryGeneration) or 0) + 1
+    snap.recoveryGeneration = generation
+    snap.modData = snap.modData or {}
+    snap.modData.VCMVehicleID = id
+    snap.modData.VCMRecoveryGeneration = generation
+    snap.state = "UNPACKED"
+    snap.settled = nil
+    -- Independent bucket files are not rolled back with the world. Commit
+    -- the new version first, then delete the old entity and create its heir.
+    local wrote, writeWhy = Store.write(id, snap)
+    if not wrote then
+        busy[id] = nil
+        tell(player, "force", writeWhy or "WRITE_FAILED")
+        return false
+    end
+    if not removeLoadedPreviousGeneration(id, generation) then
+        busy[id] = nil
+        tell(player, "force", "REMOVE_UNCERTAIN")
+        return false
+    end
+
+    local snapshotComplete = Snapshot.missing(snap) == nil
+    local ok, vehicle, spawnWhy
+    if snapshotComplete then
+        ok, vehicle, spawnWhy = pcall(M.Spawn.spawn, snap, square, dir, {})
+    else
+        -- A claim without a usable old capsule is reconstructed as a fresh
+        -- factory vehicle of that claim's model instead of staying stuck.
+        ok, vehicle = pcall(addVehicleDebug, scriptName, IsoDirections[dir], nil, square)
+        if ok and vehicle and vehicle:getSqlId() ~= -1 then
+            vehicle:getModData().VCMVehicleID = id
+            vehicle:getModData().VCMRecoveryGeneration = generation
+            vehicle:transmitModData()
+            vehicle:exit(nil)
+        else
+            spawnWhy = "BLOCKED"
+        end
+    end
+    if not ok or not vehicle or vehicle:getSqlId() == -1 then
+        busy[id] = nil
+        tell(player, "force", ok and (spawnWhy or "BLOCKED") or "SPAWN_UNCERTAIN")
+        log("FORCE_SPAWN_UNCERTAIN", id, player:getUsername(), ok and spawnWhy or tostring(vehicle))
+        return false
+    end
+
+    local md = vehicle:getModData()
+    md.VCMVehicleID = id
+    md.VCMRecoveryGeneration = generation
+    vehicle:transmitModData()
+    local captured, fresh = pcall(Snapshot.capture, vehicle)
+    local stored
+    if captured then
+        fresh.state = "UNPACKED"
+        fresh.recoveryGeneration = generation
+        fresh.settled = nil
+        fresh.history = snap.history or {}
+        local at = { x = math.floor(vehicle:getX()), y = math.floor(vehicle:getY()),
+            z = math.floor(vehicle:getZ()), car = vehicle:getSqlId() }
+        stored = Store.event(id, fresh, "FORCE_RECOVERED", player, at)
+    else
+        log("FORCE_POST_SNAPSHOT_FAILED", id, player:getUsername(), fresh)
+    end
+    Store.schedule(id)
+    updateClaim(id, record, "WORLD")
+    VCM.refreshVehicleState(vehicle, true)
+    M.Fx.broadcast("unpack", { x = math.floor(vehicle:getX()), y = math.floor(vehicle:getY()),
+        z = math.floor(vehicle:getZ()), style = 1 })
+    busy[id] = nil
+    tell(player, "force", stored and nil or "WRITE_FAILED")
+    log("FORCE_RECOVERED", id, player:getUsername(), "generation=" .. tostring(generation))
+    return true
+end
+
+-- LoadChunk schedules a one-time inspection of *loaded* vehicles. The
+-- version record is the only durable tombstone; there is no retry queue,
+-- timer scan, or background search for nonexistent old cars.
+local loadedChunkPending = true
+if Events.LoadChunk then
+    Events.LoadChunk.Add(function() loadedChunkPending = true end)
+end
+local function purgeStaleLoaded()
+    local vehicles = getCell() and getCell():getVehicles()
+    if not vehicles then return end
+    local stale = {}
+    local it = vehicles:iterator()
+    while it:hasNext() do
+        local vehicle = it:next()
+        local md = vehicle:getModData()
+        local id = md and md.VCMVehicleID
+        if type(id) == "number" then
+            local st = Store.status(id)
+            local active = st and tonumber(st.recoveryGeneration) or 0
+            if active and active > 0 and (tonumber(md.VCMRecoveryGeneration) or 0) < active then
+                stale[#stale + 1] = vehicle
+            end
+        end
+    end
+    for _, vehicle in ipairs(stale) do
+        local id = vehicle:getModData().VCMVehicleID
+        local ok, err = pcall(function() vehicle:permanentlyRemove() end)
+        if ok then log("STALE_VEHICLE_REMOVED", id, "-")
+        else log("STALE_VEHICLE_REMOVE_FAILED", id, "-", err) end
+    end
+end
+
 local last = 0
 Events.OnTick.Add(function()
     local now = getTimestampMs()
     if now - last < 1000 then return end
     last = now
     Store.settleDue(now)
+    if loadedChunkPending then
+        loadedChunkPending = false
+        purgeStaleLoaded()
+    end
 end)
 return Play
