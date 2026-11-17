@@ -5,13 +5,13 @@ require "VCMStorage/Footprint"
 local M, Footprint = VCMStorage, VCMStorage.Footprint
 local Cursor, Class = {}, nil
 M.Cursor = Cursor
-function Cursor.open(player, vehicleID, script)
+function Cursor.open(player, vehicleID, script, mode)
     if not player or not vehicleID or type(script) ~= "string" then return end
     if not getScriptManager():getVehicle(script) then
         player:setHaloNote(getText("IGUI_VCM_Storage_SCRIPT_MISSING"), 250, 200, 150, 300)
         return
     end
-    local cursor = Cursor.new(player, vehicleID, script)
+    local cursor = Cursor.new(player, vehicleID, script, mode)
     Cursor.current = cursor
     getCell():setDrag(cursor, player:getPlayerNum())
     return cursor
@@ -71,10 +71,12 @@ function Cursor:create(x, y, z)
     local sq = getCell():getGridSquare(x, y, z)
     if not sq or self:judge(sq) then return end
     local args = { VehicleID = self.vehicleID, x = x, y = y, z = z, dir = self.dir }
+    local force = self.mode == "force"
     if isClient() then
-        sendClientCommand(self.character, "VCM", "storageSummon", args)
+        sendClientCommand(self.character, "VCM", force and "storageForceRestore" or "storageSummon", args)
     elseif M.Play then
-        M.Play.summon(self.character, args)
+        if force then M.Play.forceRestore(self.character, args)
+        else M.Play.summon(self.character, args) end
     end
 end
 function Cursor:getAPrompt()
@@ -82,7 +84,7 @@ function Cursor:getAPrompt()
 end
 function Cursor:getLBPrompt() return nil end
 function Cursor:getRBPrompt() return nil end
-function Cursor.new(player, vehicleID, script)
+function Cursor.new(player, vehicleID, script, mode)
     if not Class then
         Class = ISBuildingObject:derive("VCMStoragePlacementCursor")
         for k, v in pairs(Cursor) do Class[k] = v end
@@ -95,6 +97,7 @@ function Cursor.new(player, vehicleID, script)
     o.player = player:getPlayerNum()
     o.vehicleID = vehicleID
     o.script = script
+    o.mode = mode
     o.joypad = JoypadState.players[o.player + 1] ~= nil
     o.skipBuildAction = true
     o.skipWalk2 = true
