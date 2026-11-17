@@ -526,6 +526,8 @@ VCM.onClientCommand = function(moduleName, command, playerObj, arg)
         VCMStorage.Play.intent(playerObj, arg)
     elseif moduleName == "VCM" and command == "storageSummon" then
         VCMStorage.Play.summon(playerObj, arg)
+    elseif moduleName == "VCM" and command == "storageForceRestore" then
+        VCMStorage.Play.forceRestore(playerObj, arg)
     elseif moduleName == "VCM" and command == "buyClaimSlot" then
         VCM.buyClaimSlot(playerObj, arg)
     elseif moduleName == "VCM" and command == "claimVehicle" then
