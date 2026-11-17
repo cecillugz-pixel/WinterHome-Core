@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "活动中心首页轮播控件抗锯齿素材更新：新增左右透明 PNG 箭头与选中/未选中胶囊指示条，替换旧的 Lua 逐格矩形绘制，保留 JournalQuiet 边框/悬停与全部点击区域、轮播逻辑；静态检查和工坊打包待验收。",
+  "source_delivery": "VCM玩家自助强制恢复：不把旧车载人、驾驶、位置、收纳状态、拖挂或货物作为前置条件，独立快照版本防旧车回档后复制，复用原有UI按钮与确认弹窗；B42.22.2实服验收待进行。",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -6634,8 +6634,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserManagerMain.lua",
-      "bytes": 39991,
-      "sha256": "b481b7f89aa7ab424dc4d2160ec77f2decdfecbad7de0828aa4f26b8f22b4e3a"
+      "bytes": 42483,
+      "sha256": "4a786baf8228a085ac2484691b382864caf071faa512a0b07b17bf6c0ec9ce6d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserPermissionPanel.lua",
@@ -6649,8 +6649,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMClient.lua",
-      "bytes": 10479,
-      "sha256": "6e9bca253076af1c49f1e80189a106f71ba43d023f22979c9a20711ca856b556"
+      "bytes": 10529,
+      "sha256": "87a6fee3662ba0ba730ae933f6a720707feaa0f1a2e0b6276864ea4d60b647b8"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMClientOverrideVanilla.lua",
@@ -6669,8 +6669,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMStorage/Cursor.lua",
-      "bytes": 3873,
-      "sha256": "483a1706dbf0a1406d643b43d6672b984aef7cf49ba32d87e68a45c5e2187fc6"
+      "bytes": 4056,
+      "sha256": "5eaab3e98fbc15aff64f59a0d122467cf36c768ca96a763e0d5d40ac2110a327"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMStorage/Effects.lua",
@@ -6694,8 +6694,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServer.lua",
-      "bytes": 24014,
-      "sha256": "5d06df3c654193877acd4a23a6198129da1c3ae44b9f96fa99a7071afe9df363"
+      "bytes": 24140,
+      "sha256": "ef0fdf4bb6561cea22fdf899122fbe87acf22fd385d1947de4c4b01003d92595"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServerOverride.lua",
@@ -6704,8 +6704,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Controller.lua",
-      "bytes": 9026,
-      "sha256": "9b60e3380a7a6c277e9e54ecd6c04ab49d29d996666936896d6b6c6bab5049ff"
+      "bytes": 17097,
+      "sha256": "901c8e41e24cf6e03d081dd80334666d47ebf38ae0d5303729eaa531cf6428d9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Fx.lua",
@@ -6724,8 +6724,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Store.lua",
-      "bytes": 23806,
-      "sha256": "2e2e84082800603d6899b07eb3aaa0ca4bf7e38f6fe8276c44af306eecc582b1"
+      "bytes": 23875,
+      "sha256": "84e9c45a2b35dd4c579cf768dd76af5fc9a9867cf065ba23886a7796cad2b681"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/MewrenCasino_PackageFingerprint.lua",
@@ -6759,8 +6759,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 11098,
-      "sha256": "a9bd6314dfb174323fdf383cd726fda1c3162b531ef3c9e7125062fbe2d4e833"
+      "bytes": 11562,
+      "sha256": "cd4f8cbfe745b244f96a98410b3f6593df84f7a60c5c0af0ba958bef63ef1441"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/Tooltip.json",
@@ -6774,8 +6774,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 10957,
-      "sha256": "634bcde90902ec384b156f3e56baf493789f12e471c2d2472a3d2294d6f79f76"
+      "bytes": 11395,
+      "sha256": "a94cedb53f7a61e8d35b590a0c570d41dca7dc9b10aa1bd82e0e25b5262c8464"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/EN/Tooltip.json",
