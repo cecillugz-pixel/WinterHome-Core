@@ -120,7 +120,9 @@ local function command(module,cmd,player,args)
  local ok,success,code,results=pcall(function()
   W.rotate()
   if cmd=='displays' then
-   T.reply(player,'WinterHomeProgress','displays',require('WinterHome/WH_Display').build(player));return true
+   local payload=require('WinterHome/WH_Display').build(player)
+   if args.chatTitles then payload.chatTitles=require('WinterHome/WH_ChatTitlesServer').snapshot(player) end
+   T.reply(player,'WinterHomeProgress','displays',payload);return true
   end
   if cmd=='adminTitles' or cmd=='removeTitle' or cmd=='grantTitle' then
    if not W.isTitleAdmin(player) then return false,'admin_required' end

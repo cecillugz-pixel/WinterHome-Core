@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "VCM玩家自助强制恢复：不把旧车载人、驾驶、位置、收纳状态、拖挂或货物作为前置条件，独立快照版本防旧车回档后复制，复用原有UI按钮与确认弹窗；B42.22.2实服验收待进行。",
+  "source_delivery": "世界聊天称号事件接入：首次快照、现有绑定及装备撤销变更通知；服务端公开状态复用；客户端到期与离线清理",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1488,14 +1488,19 @@
       "sha256": "d9946ce792896dcefe0778d13a2fbc57208d03fa773804bf6c2309caba904c96"
     },
     {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_ChatTitles.lua",
+      "bytes": 3939,
+      "sha256": "65465b02fd1111d1c2909edc8b1a5c206bdff8020784ce7c5c6c414586a0003a"
+    },
+    {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_CoreHUD.lua",
       "bytes": 6158,
       "sha256": "179941204faaaebd9862ad313869dbd665491800972f6b50bc50df5860c99fe5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua",
-      "bytes": 8742,
-      "sha256": "d72d0fb613c8b990d607d0594101a9052aefcb408cf9b1f9670385ca75854351"
+      "bytes": 9659,
+      "sha256": "7aeb705244a5a85f04e69c1e322fd4cd991fb7095afcb836784fc4031aa46617"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua",
@@ -2298,9 +2303,14 @@
       "sha256": "866e79389ceb2193ed6e90baa24b5d545f737d8029201bca326a19bd3f8ff01a"
     },
     {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_ChatTitlesServer.lua",
+      "bytes": 3145,
+      "sha256": "5b7e2164581ee5ba60c1418b9baf93b09942a11e24b74faff0ae987ced47effe"
+    },
+    {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
-      "bytes": 4564,
-      "sha256": "723cd7784d55abca3fec1fdcf17d3cfc5afc2e60eade118b01d3b96ffa54db29"
+      "bytes": 4664,
+      "sha256": "be1e3d0edf6865a0453b6f62bd4ee200eaf1152d7844bd0423062f7336a65be7"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Display.lua",
@@ -2314,8 +2324,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
-      "bytes": 19945,
-      "sha256": "77f25f58106a6a7e72944c3dc66b9dcdf383ba6f2e61c79d92d20dc4510e87f9"
+      "bytes": 20249,
+      "sha256": "92731aa7c7d1cdf9428e4c7f719d27576f465d096bea6ab203fbb0e83c7a7112"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua",
@@ -2324,8 +2334,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Rewards.lua",
-      "bytes": 9689,
-      "sha256": "d8760056971b5a049b4be5d8ced03e40cb1173a71c7fdfe8ac87200d0c07488f"
+      "bytes": 9823,
+      "sha256": "15514ea5895c3b2b4a9e6c25a2ced9312e633d9bea522b78bfcb0711aaf9a9f4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Store.lua",

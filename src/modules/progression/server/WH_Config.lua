@@ -71,6 +71,7 @@ function S.reload(force)
   return cfg,signature
  end)
  if ok and candidate then backup.config=candidate;backup.signature=signature;backup.packSource=PACK_FILE;Store.save('config_valid',backup);S.current=candidate;S.error=nil;S.revision=S.revision+1
+  if WinterHomeChatTitlesServer then WinterHomeChatTitlesServer.configChanged(candidate.titles) end
  elseif not ok then S.error=tostring(candidate);print('[WinterHome] retaining last valid config: '..S.error) end
  return S.current
 end

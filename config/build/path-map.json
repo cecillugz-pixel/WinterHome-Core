@@ -5722,8 +5722,16 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/Tasks/MAT_JSON.lua"
     },
     {
+      "source": "src/modules/titles/client/WH_ChatTitles.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_ChatTitles.lua"
+    },
+    {
       "source": "src/modules/titles/client/WH_Overhead.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua"
+    },
+    {
+      "source": "src/modules/titles/server/WH_ChatTitlesServer.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_ChatTitlesServer.lua"
     },
     {
       "source": "src/modules/titles/server/WH_Display.lua",

@@ -1,0 +1,51 @@
+{
+  "jar_sha256": "3c4a7c5f149d784758c6fb5f8fa85f3a21d572e38bc081400e89035f8120d287",
+  "native_game_tested": false,
+  "classes": {
+    "zombie/Lua/LuaManager$GlobalObject": {
+      "sha256": "675c3dad3479ec4e6bf8d0f6aa41aeb2ffcf5570df17d3ac07eab99508221059",
+      "methods": [
+        [
+          "getOnlinePlayers",
+          "()Ljava/util/ArrayList;"
+        ],
+        [
+          "sendServerCommand",
+          "(Ljava/lang/String;Ljava/lang/String;Lse/krka/kahlua/vm/KahluaTable;)V"
+        ],
+        [
+          "sendServerCommand",
+          "(Lzombie/characters/IsoPlayer;Ljava/lang/String;Ljava/lang/String;Lse/krka/kahlua/vm/KahluaTable;)V"
+        ]
+      ]
+    },
+    "zombie/chat/ChatMessage": {
+      "sha256": "0ff11f87895d2b5d39e07e6abba76d0b69910d1423e5906f88a527e8995dabd3",
+      "methods": [
+        [
+          "getAuthor",
+          "()Ljava/lang/String;"
+        ]
+      ]
+    },
+    "zombie/chat/ChatManager": {
+      "sha256": "225fb2b4a782ee9767f0260c98a97b4092337f5ed0b1d301cff49ef1563e6639",
+      "methods": [
+        [
+          "sendMessageToChat",
+          "(Ljava/lang/String;Lzombie/network/chat/ChatType;Ljava/lang/String;)V"
+        ],
+        [
+          "sendMessageToChat",
+          "(Lzombie/network/chat/ChatType;Ljava/lang/String;)V"
+        ]
+      ]
+    }
+  },
+  "native_event_registered": true,
+  "bytecode_review": [
+    "ChatManager.sendMessageToChat(ChatType,String) uses IsoPlayer.getUsername as author",
+    "GameClient.receivePlayerTimeout removes the remote player and triggers OnMiniScoreboardUpdate",
+    "getOnlinePlayers client path returns GameClient.getPlayers (native player ID map; no 20-tile filter)"
+  ]
+}

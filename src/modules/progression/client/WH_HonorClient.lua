@@ -2,11 +2,15 @@
 if isServer() and not isClient() then return end
 require 'ISUI/ISContextMenu'
 local Transport=require 'MewrenActivity/MAC_Transport'
-local H={packs={},honor={badges={},titles={},equipped={}},receivedAt=0}
+local H={packs={},honor={badges={},titles={},equipped={}},receivedAt=0,chatTitles={},chatDefinitions={}}
 WinterHomeHonorClient=H
 function H.send(command,args)
  local p=getSpecificPlayer(0)
- if p then Transport.send(p,'WinterHomeProgress',command,args or {}) end
+ if p then
+  args=args or {}
+  if command=='displays' and not H.chatReady and MMORPGChat and MMORPGChat.registerInlineProvider then args.chatTitles=true end
+  Transport.send(p,'WinterHomeProgress',command,args)
+ end
 end
 function H.serverNow()
  return H.serverTime and H.serverTime+math.max(0,(getTimestampMs()-H.receivedAt)/1000) or getTimestamp()
@@ -131,6 +135,13 @@ local function receiveHonor(h)
 end
 function H.receive(module,command,args)
  if type(args)~='table' then return end
+ if module=='WinterHomeProgress' and command=='chatTitles' then
+  for name,title in pairs(args.entries or {}) do H.chatTitles[name]=title or nil end
+  if args.definitions then H.chatDefinitions=args.definitions end
+  if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
+  if WinterHomeChatTitles then WinterHomeChatTitles.refresh() end
+  return
+ end
  if module=='WinterHomeProgress' and command=='adminTitles' then showAdminTitles(args);return end
  if module=='WinterHomeProgress' and (command=='adminTitleRemoved' or command=='adminTitleGranted') then
   if not H.isTitleAdmin() then return end
@@ -143,8 +154,13 @@ function H.receive(module,command,args)
  if module=='WinterHomeProgress' and command=='displays' then
   if H.displays and H.displays.session==args.session and args.sequence<=H.displays.sequence then return end
   H.displays=args;H.displaysAt=getTimestampMs()
+  if args.chatTitles then
+   H.chatTitles=args.chatTitles.entries or {};H.chatDefinitions=args.chatTitles.definitions or {}
+   H.chatReady=true
+  end
   receiveHonor(args.honor)
   if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
+  if args.chatTitles and WinterHomeChatTitles then WinterHomeChatTitles.refresh() end
   return
  end
  if module=='WinterHomeProgress' and command=='honor' or module=='MewrenServerLeaderboard' and command=='snapshot' then
@@ -180,6 +196,8 @@ end)
 local function reset()
  H.honor={badges={},titles={},equipped={}};H.packs={};H.displays=nil;H.serverTime=nil;H.lastCode=nil;H.claimCode=nil;H.results=nil
  H.claimPending=false;H.packPending=false;H.adminAnchor=nil;H.adminTarget=nil;H.adminAction=nil;H.adminNotice=nil;lastStatus=-10000;lastDisplay=-10000
+ H.chatTitles={};H.chatDefinitions={};H.chatReady=false
+ if WinterHomeChatTitles then WinterHomeChatTitles.refresh() end
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
 if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then reset();H.send('displays') end end)end

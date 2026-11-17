@@ -59,6 +59,7 @@ function W.bind(player)
  local users=identities();local name=player:getUsername()
  if users.users[name]~=id then users.users[name]=id;Store.save('identities',users) end
  if W.resolveOffline then W.resolveOffline(name,id) end
+ if WinterHomeChatTitlesServer then WinterHomeChatTitlesServer.join(player,id) end
  return id
 end
 function W.accountForName(name)return identities().users[name]end
@@ -299,7 +300,10 @@ function W.equip(player,key,category)
  if not t or t.revoked or not t.claimed or t.rank>3 or t.expires<=now() then return false,'title_unavailable' end
  local definition=W.titleDefinition(t.board,t.rank)
  if not definition or not definition.enabled then return false,'title_unavailable' end
- h.equipped={title=key};Store.save('honor_'..id,h);return true,'equipped'
+ if h.equipped.title==key then return true,'equipped' end
+ h.equipped={title=key};Store.save('honor_'..id,h)
+ if WinterHomeChatTitlesServer then WinterHomeChatTitlesServer.changed(id,h) end
+ return true,'equipped'
 end
 -- Only the server-authenticated admin role may inspect/grant/revoke titles.
 function W.isTitleAdmin(player)
@@ -361,6 +365,7 @@ function W.removeTitle(player,username,key)
  t.revoked={at=now(),by=player:getUsername()}
  if h.equipped.title==key then h.equipped={} end
  Store.save('honor_'..id,h)
+ if WinterHomeChatTitlesServer then WinterHomeChatTitlesServer.changed(id,h) end
  return true,'title_removed'
 end
 -- Unconfigured currency remains explicit and blocks payment; no invented amount.

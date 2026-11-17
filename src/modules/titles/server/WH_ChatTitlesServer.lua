@@ -1,0 +1,87 @@
+-- Public chat titles are sent at initial connection and existing honor changes.
+-- No tick, scheduled task, per-message lookup or periodic roster work.
+if isClient and isClient() then return end
+local W=require 'WinterHome/WH_Progress'
+local F=require 'WinterHome/WH_Config'
+local T=require 'MewrenActivity/MAC_Transport'
+local S={}
+WinterHomeChatTitlesServer=S
+local joined=setmetatable({},{__mode='k'})
+
+local function publish(args)
+ args.serverTime=getTimestamp()
+ if T.isLocal() then
+  local player=getSpecificPlayer(0)
+  if player then T.reply(player,'WinterHomeProgress','chatTitles',args) end
+ else
+  sendServerCommand('WinterHomeProgress','chatTitles',args)
+ end
+end
+local function public(h)
+ local key=h and h.equipped and h.equipped.title
+ local t=key and h.titles and h.titles[key]
+ if t and not t.revoked and t.claimed and t.rank<=3 and t.expires>getTimestamp() then
+  -- Definitions (name/enabled) are sent separately. A config edit updates all
+  -- clients without walking players or reading/copying every honor ledger.
+  return {board=t.board,rank=t.rank,expiresAt=t.expires}
+ end
+ return false
+end
+local function definitions(config)
+ local result={}
+ for board,rows in pairs(config or require('WinterHome/WH_TitleDefinitions').defaults) do
+  result[board]={}
+  for rank,d in ipairs(rows) do result[board][rank]={name=d.name,enabled=d.enabled} end
+ end
+ return result
+end
+function S.join(player,id)
+ -- Called by the existing account bind, only on its first successful identity
+ -- for this player object. Steam-pending logins need no retry timer here.
+ local name=player:getUsername()
+ local old=joined[player]
+ if old and old.id==id and old.name==name then return end
+ local record={id=id,name=name}
+ joined[player]=record
+ record.title=public(W.publicHonorForId(id))
+ publish({entries={[name]=record.title}})
+end
+function S.changed(id,h)
+ -- An actual equip/revoke operation, not a poll. Include online alts sharing
+ -- the existing honor account; never accept a client-provided account ID.
+ local entries={}
+ local title=public(h)
+ local online=getOnlinePlayers and getOnlinePlayers()
+ if online then for i=0,online:size()-1 do
+  local p=online:get(i)
+  local name=p:getUsername()
+  local record=joined[p]
+  if (record and record.id or W.accountForName(name))==id then
+   joined[p]={id=id,name=name,title=title};entries[name]=title
+  end
+ end end
+ if T.isLocal() then
+  local p=getSpecificPlayer(0)
+  if p and W.accountForName(p:getUsername())==id then entries[p:getUsername()]=title end
+ end
+ if next(entries) then publish({entries=entries}) end
+end
+function S.snapshot(viewer)
+ local entries={}
+ local function add(p)
+  local record=joined[p]
+  if not record then W.bind(p);record=joined[p] end
+  local title=record and record.title
+  if title and title.expiresAt>getTimestamp() then entries[record.name]=title end
+ end
+ local online=getOnlinePlayers and getOnlinePlayers()
+ if online then for i=0,online:size()-1 do
+  add(online:get(i))
+ end end
+ add(viewer)
+ return {entries=entries,definitions=definitions(F.reload().titles)}
+end
+function S.configChanged(config)
+ publish({definitions=definitions(config)})
+end
+return S
