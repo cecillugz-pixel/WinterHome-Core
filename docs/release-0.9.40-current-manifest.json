@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "取消通过客户端人物列表误删全服称号；缓存仅由服务端变更、有效期及本地会话重置控制",
+  "source_delivery": "修复多人客户端加载 WH_Config 时调用仅服务端启用的配置调度器；保留服务端及单人热更新",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2309,8 +2309,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
-      "bytes": 4664,
-      "sha256": "be1e3d0edf6865a0453b6f62bd4ee200eaf1152d7844bd0423062f7336a65be7"
+      "bytes": 4698,
+      "sha256": "12fd7c7e5c151eb100f9fe57e3009896afec9fd9e08a45def0890f4cc3548602"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Effects.lua",
