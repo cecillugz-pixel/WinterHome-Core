@@ -77,7 +77,7 @@ function S.reload(force)
 end
 -- Use the existing shared scheduler; retain the 15-second hot-update interval.
 -- The non-event fallback is used by standalone validation/tools only.
-if Events and (Events.OnTickEvenPaused or Events.OnTick) then
+if not (isClient and isClient()) and Events and (Events.OnTickEvenPaused or Events.OnTick) then
  local Scheduler=require 'MewrenActivity/MAC_ConfigScheduler'
  Scheduler.register('winterhome_progress',function()return 15000 end,0,function()S.reload(true)end)
  scheduled=true
