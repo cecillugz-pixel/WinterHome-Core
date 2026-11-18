@@ -192,134 +192,6 @@ local function serviceItemTexture(row)
     return nil
 end
 
-local VehiclePreview = ISUIElement:derive("YeseMarketVehicleCardPreview")
-
-function VehiclePreview:instantiate()
-    if UI3DScene == nil then return end
-    self.javaObject = UI3DScene.new(self)
-    self.javaObject:setX(self.x)
-    self.javaObject:setY(self.y)
-    self.javaObject:setWidth(self.width)
-    self.javaObject:setHeight(self.height)
-    self.javaObject:setAnchorLeft(self.anchorLeft)
-    self.javaObject:setAnchorRight(self.anchorRight)
-    self.javaObject:setAnchorTop(self.anchorTop)
-    self.javaObject:setAnchorBottom(self.anchorBottom)
-    self.javaObject:setConsumeMouseEvents(false)
-end
-
-local function projectedVehicleSize(scene, script)
-    local extents = scriptValue(script, "getExtents")
-    local ok, width, height = pcall(function()
-        local ex, ey, ez = 1.8, 1.8, 4.8
-        if extents ~= nil then ex, ey, ez = extents:x(), extents:y(), extents:z() end
-        local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-        for _, x in ipairs({ -ex / 2, ex / 2 }) do
-            for _, y in ipairs({ -ey / 2, ey / 2 }) do
-                for _, z in ipairs({ -ez / 2, ez / 2 }) do
-                    local sx = tonumber(scene:sceneToUIX(x, y, z))
-                    local sy = tonumber(scene:sceneToUIY(x, y, z))
-                    if not sx or not sy then error("projection unavailable") end
-                    minX, maxX = math.min(minX, sx), math.max(maxX, sx)
-                    minY, maxY = math.min(minY, sy), math.max(maxY, sy)
-                end
-            end
-        end
-        return maxX - minX, maxY - minY
-    end)
-    if ok and width > 0 and height > 0 and width < math.huge and height < math.huge then return width, height end
-    return nil, nil
-end
-
-function VehiclePreview:resetView(script)
-    if self.javaObject == nil then return end
-    if self.fittedScript == self.currentScript and self.fittedWidth == self.width and self.fittedHeight == self.height then return end
-    pcall(function() self.javaObject:fromLua1("setView", "UserDefined") end)
-    pcall(function() self.javaObject:fromLua3("setViewRotation", 20.0, -45.0, 0.0) end)
-    pcall(function() self.javaObject:fromLua1("setZoom", 1) end)
-    pcall(function() self.javaObject:fromLua1("setDrawGrid", false) end)
-    -- Zoom levels are discrete, not scale factors. Use the engine projection to
-    -- fill the new preview area, with a little clearance around tall/long cars.
-    -- This runs only when a pooled card changes model or dimensions.
-    local low, high, best = 1, 20, 1
-    local width, height = projectedVehicleSize(self.javaObject, script)
-    if width ~= nil then
-        while low <= high do
-            local zoom = math.floor((low + high) / 2)
-            pcall(function() self.javaObject:fromLua1("setZoom", zoom) end)
-            width, height = projectedVehicleSize(self.javaObject, script)
-            if width == nil then break end
-            if width <= self.width * .88 and height <= self.height * .86 then
-                best, low = zoom, zoom + 1
-            else high = zoom - 1 end
-        end
-    else
-        -- Some game builds do not expose projection helpers to Lua.
-        best = 4
-    end
-    pcall(function() self.javaObject:fromLua1("setZoom", best) end)
-    self.fittedScript, self.fittedWidth, self.fittedHeight = self.currentScript, self.width, self.height
-end
-
-function VehiclePreview:clearScript()
-    self.currentScript = nil
-    self.fittedScript = nil
-    if self.javaObject ~= nil then
-        pcall(function() self.javaObject:fromLua2("setObjectVisible", "previewVeh", false) end)
-    end
-    self:setVisible(false)
-end
-
-function VehiclePreview:setScript(scriptName, script)
-    local value = tostring(scriptName or "")
-    if value == "" or self.javaObject == nil then
-        self:clearScript()
-        return
-    end
-    if self.currentScript ~= value then
-        self.currentScript = value
-        pcall(function() self.javaObject:fromLua2("setVehicleScript", "previewVeh", value) end)
-        local offset = scriptValue(script, "getCenterOfMassOffset")
-        if offset ~= nil then
-            pcall(function()
-                self.javaObject:fromLua4("setObjectPosition", "previewVeh", -offset:x(), -offset:y() / 2, -offset:z())
-            end)
-        else
-            pcall(function() self.javaObject:fromLua4("setObjectPosition", "previewVeh", 0.0, 0.0, 0.0) end)
-        end
-    end
-    self:resetView(script)
-    pcall(function() self.javaObject:fromLua2("setObjectVisible", "previewVeh", true) end)
-    self:setVisible(true)
-end
-
-function VehiclePreview:onMouseDown(x, y)
-    return false
-end
-
-function VehiclePreview:onMouseUp(x, y)
-    return false
-end
-
-function VehiclePreview:onRightMouseDown(x, y)
-    return false
-end
-
-function VehiclePreview:onRightMouseUp(x, y)
-    return false
-end
-
-function VehiclePreview:onMouseWheel(del)
-    if self.grid then return self.grid.viewport:onMouseWheel(del) end
-    return false
-end
-
-function VehiclePreview:new(x, y, width, height)
-    local o = ISUIElement.new(self, x, y, width, height)
-    o.currentScript = nil
-    return o
-end
-
 local Grid = require "MewrenTrading/ui/components/catalogue_grid"
 
 local function createPage(context)
@@ -376,8 +248,6 @@ local function createPage(context)
                         view.category, view.categoryName = category, text(CATEGORY_KEYS[category] or "Category_other")
                         view.badge = typeLabel(script, category)
                         view.valid = script ~= nil
-                        view.previewScript = script and tostring(row.script) or nil
-                        view.vehicleScript = script
                         view.description = text("Vehicle_Seats") .. ": " .. tostring(details.seats or "-")
                             .. " / " .. text("Vehicle_EngineForce") .. ": " .. tostring(details.engineForce or "-")
                         local tooltip = { view.description }
@@ -409,39 +279,6 @@ local function createPage(context)
                 end
             end
             return "BuyVehicle", args
-        end,
-        syncCard = function(card, view, grid)
-            if view == nil or view.previewScript == nil then
-                if card.vehiclePreview then card.vehiclePreview:clearScript() end
-                return
-            end
-            local geometry = Grid.CardContentLayout(card, view)
-            if card.vehiclePreview == nil then
-                local preview = VehiclePreview:new(geometry.previewX, geometry.previewY, geometry.previewWidth, geometry.previewHeight)
-                preview.grid = grid
-                preview:initialise(); preview:instantiate()
-                if preview.javaObject ~= nil then
-                    pcall(function() preview.javaObject:fromLua1("setMaxZoom", 20) end)
-                    pcall(function() preview.javaObject:fromLua1("createVehicle", "previewVeh") end)
-                end
-                card:addChild(preview)
-                card.vehiclePreview = preview
-            end
-            local preview = card.vehiclePreview
-            preview.tooltip = card.tooltip
-            preview:setX(geometry.previewX); preview:setY(geometry.previewY)
-            preview:setWidth(geometry.previewWidth); preview:setHeight(geometry.previewHeight)
-            if preview.currentScript ~= view.previewScript then
-                preview:setScript(view.previewScript, view.vehicleScript)
-            else
-                preview:resetView(view.vehicleScript)
-                preview:setVisible(preview.javaObject ~= nil)
-            end
-        end,
-        deactivated = function(grid)
-            for _, card in ipairs(grid.cards) do
-                if card.vehiclePreview then card.vehiclePreview:clearScript() end
-            end
         end,
     })
     root.search.tooltip = text("Vehicle_SearchHint")

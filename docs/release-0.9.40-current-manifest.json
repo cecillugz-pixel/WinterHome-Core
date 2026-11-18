@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "修复多人客户端加载 WH_Config 时调用仅服务端启用的配置调度器；保留服务端及单人热更新",
+  "source_delivery": "停用车辆管理与交易站的 B42 车辆 3D 预览，避免皮肤矩阵异常中断 UI 渲染",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1444,13 +1444,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/vehicle_management.lua",
-      "bytes": 58140,
-      "sha256": "b26e15d13e0291f0c97affdf06f7224beaf7cedee1e1c630e0953abf85eff088"
+      "bytes": 55070,
+      "sha256": "24c76627f05d3075736b1d6c879e4c58ce3802bcb04b341c35dca65b559fbf28"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/vehicles.lua",
-      "bytes": 18692,
-      "sha256": "b7159ffb8b32ab8cbfa75bc131812b312afebb80160ecd5a43374bf5f43ebdcb"
+      "bytes": 11780,
+      "sha256": "7212aa179e34791b561e63881515f0c16df44fe0be2d5df729c211fb9b431d80"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/primitives.lua",
@@ -6684,8 +6684,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMVehiclePreview.lua",
-      "bytes": 3513,
-      "sha256": "990afce22c60f7d43d3ebbca17322df9e617a0024e90b27252ecf2687f5fac89"
+      "bytes": 433,
+      "sha256": "f2321c791b66c4aef7d0a2da3bd50f72f5de639784ad8d1bdb613e11bc7ed618"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMClaimExpiry.lua",

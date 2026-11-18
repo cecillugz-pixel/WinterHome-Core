@@ -1,5 +1,4 @@
 require "ISUI/ISPanel"
-require "Vehicles/ISUI/ISUI3DScene"
 require "MewrenTrading/ui/page_registry"
 require "MewrenTrading/ui/components/batch_select"
 
@@ -173,68 +172,6 @@ local function itemTexture(fullType)
     return nil
 end
 
-local VehiclePreview = ISUI3DScene:derive("YeseMarketVehicleManagePreview")
-
-function VehiclePreview:prerender()
-    ISUI3DScene.prerender(self)
-    self:drawRectBorderStatic(0, 0, self.width, self.height, 0.28, 0.55, 0.46, 0.34)
-end
-
-function VehiclePreview:onMouseMove(dx, dy)
-    if self.mouseDown ~= true or self.javaObject == nil then return end
-    local ok, rotation = pcall(function() return self.javaObject:fromLua0("getViewRotation") end)
-    if ok and rotation ~= nil then
-        pcall(function()
-            self.javaObject:fromLua3("setViewRotation", rotation:x() + dy, rotation:y() + dx, rotation:z())
-        end)
-    end
-end
-
-function VehiclePreview:resetView()
-    if self.javaObject == nil then return end
-    pcall(function() self:setView("UserDefined") end)
-    pcall(function() self.javaObject:fromLua3("setViewRotation", 20.0, -45.0, 0.0) end)
-    pcall(function() self.javaObject:fromLua1("setZoom", 4) end)
-    pcall(function() self.javaObject:fromLua1("setDrawGrid", false) end)
-end
-
-function VehiclePreview:clearScript()
-    self.currentScript = nil
-    if self.javaObject ~= nil then
-        pcall(function() self.javaObject:fromLua2("setObjectVisible", "previewVeh", false) end)
-    end
-    self:setVisible(false)
-end
-
-function VehiclePreview:setScript(scriptName, script)
-    local value = tostring(scriptName or "")
-    if value == "" or self.javaObject == nil then
-        self:clearScript()
-        return
-    end
-    if self.currentScript ~= value then
-        self.currentScript = value
-        pcall(function() self.javaObject:fromLua2("setVehicleScript", "previewVeh", value) end)
-        local offset = scriptValue(script, "getCenterOfMassOffset")
-        if offset ~= nil then
-            pcall(function()
-                self.javaObject:fromLua4("setObjectPosition", "previewVeh", -offset:x(), -offset:y() / 2, -offset:z())
-            end)
-        end
-    end
-    pcall(function() self.javaObject:fromLua2("setObjectVisible", "previewVeh", true) end)
-    self:resetView()
-    self:setVisible(true)
-end
-
-function VehiclePreview:new(x, y, width, height)
-    local o = ISUI3DScene.new(self, x, y, width, height)
-    o.background = false
-    o.gizmoAxis = "None"
-    o.currentScript = nil
-    return o
-end
-
 local Header = ISPanel:derive("YeseMarketVehicleManageHeader")
 
 function Header:new(x, y, width, height, page)
@@ -293,11 +230,6 @@ end
 function Editor:initialise()
     ISPanel.initialise(self)
     local page = self.page
-    self.preview = prepare(VehiclePreview:new(16, 48, 160, 120))
-    pcall(function() self.preview.javaObject:fromLua1("createVehicle", "previewVeh") end)
-    self.preview:resetView()
-    self.preview:clearScript()
-    self:addChild(self.preview)
     self.priceEntry = prepare(page.context.primitives.CreateTextEntry(16, 116, 160, "", {}))
     self.priceEntry.target = page
     self.priceEntry.onTextChangeFunction = function(target) target:updateEditorState() end
@@ -317,15 +249,7 @@ function Editor:initialise()
 end
 
 function Editor:setRow(row)
-    self.itemIcon = nil
-    if row ~= nil and row.kind == "vehicle" then
-        self.preview:setScript(row.id, row.script)
-    else
-        self.preview:clearScript()
-        if row ~= nil and row.kind == "service" then
-            self.itemIcon = row.texture
-        end
-    end
+    self.itemIcon = row and row.kind == "service" and row.texture or nil
     local storage = row ~= nil and type(row.storage) == "table" and row.storage or {}
     for _, spec in ipairs(STORAGE_FIELDS) do
         self.storageInputs[spec.key]:setText(tostring(storage[spec.key] or ""))
@@ -418,13 +342,6 @@ function Editor:relayout()
     end
     local statsBottom = self.storageVisible == true and self.storageTop or self.priceLabelY
     self.statsY = math.max(84, statsBottom - self.statRowHeight - 8)
-    self.previewHeight = math.max(0, self.statsY - self.previewY - 8)
-    local showPreview = self.previewHeight >= 40 and isVehicle
-    self.preview:setX(16)
-    self.preview:setY(self.previewY)
-    self.preview:setWidth(innerWidth)
-    self.preview:setHeight(math.max(1, self.previewHeight))
-    self.preview:setVisible(showPreview)
     self.priceEntry:setX(16)
     self.priceEntry:setY(priceY)
     self.priceEntry:setWidth(innerWidth)
