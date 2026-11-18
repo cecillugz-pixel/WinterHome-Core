@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "头顶与聊天共用事件缓存；删除 2.5 秒 displays 请求、旧 WH_Display 服务端整理模块及头顶 7.5 秒数据包依赖；保留绘制几何和可见性判断",
+  "source_delivery": "取消通过客户端人物列表误删全服称号；缓存仅由服务端变更、有效期及本地会话重置控制",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1489,8 +1489,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_ChatTitles.lua",
-      "bytes": 3945,
-      "sha256": "e0eab48fc1fbffb1f507dec70a1f9cea29ee7103dff7ef91244ade5445f76616"
+      "bytes": 3589,
+      "sha256": "0bef6f93bcf94361b232c4c6e904a61babad05666405ab7a4633d8b8d6343d42"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_CoreHUD.lua",

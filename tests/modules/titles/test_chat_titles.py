@@ -127,13 +127,15 @@ getOnlinePlayers=function()return {size=function()return 1 end,get=function()ret
 trigger(Events.OnMiniScoreboardUpdate);assert(H.chatTitles.Bob,'full native online list does not apply range filters')
 getOnlinePlayers=function()return {size=function()return 0 end}end
 local sent=#sends;trigger(Events.OnMiniScoreboardUpdate)
-assert(not H.chatTitles.Bob and #sends==sent,'native disconnect notification cleans locally without request')
+assert(H.chatTitles.Bob and #sends==sent,'partial/empty client player list must not erase server-authoritative title')
+getOnlinePlayers=function()return {size=function()return 1 end,get=function()return far end}end
+trigger(Events.OnMiniScoreboardUpdate);assert(provider({author='Bob'},'font'),'moving back into relevance needs no title re-request')
 trigger(Events.OnDisconnect);assert(next(H.chatTitles)==nil and H.initialPlayer==nil)
 MMORPGChat.inlineProviders={}
 ''' + load('src/modules/titles/client/WH_ChatTitles.lua') + r'''
 assert(MMORPGChat.inlineProviders['WinterHome.equippedTitle'],'both load orders supported')
 assert(#Events.OnTick.handlers==1,'no new polling loop')
-print('event client: bootstrap, deltas, no periodic title traffic, exact identity, expiry, config, logout and load order passed')
+print('event client: bootstrap, deltas, no periodic title traffic, exact identity, expiry, config, partial player lists, local reset and load order passed')
 ''')
 
 def mutations():

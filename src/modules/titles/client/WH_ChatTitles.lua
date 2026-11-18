@@ -79,19 +79,8 @@ function B.refresh()
 end
 B.refresh()
 Events.OnGameStart.Add(B.refresh)
--- The engine fires this after removing a disconnected player from its full
--- client ID map. Cleanup stays client-side and sends no scoreboard request.
-if Events.OnMiniScoreboardUpdate then Events.OnMiniScoreboardUpdate.Add(function()
- local online=getOnlinePlayers and getOnlinePlayers()
- if not online then return end
- local names={}
- for i=0,online:size()-1 do names[online:get(i):getUsername()]=true end
- local own=getSpecificPlayer(0)
- if own then names[own:getUsername()]=true end
- local changed=false
- for name in pairs(H.chatTitles) do
-  if not names[name] then H.chatTitles[name]=nil;changed=true end
- end
- if changed then H.titlesChanged() end
-end) end
+-- A client-side IsoPlayer list is not an authoritative membership snapshot.
+-- Never erase a global title merely because its player is absent locally.
+-- Server tombstones clear revoked/unequipped titles, expiry is local, and the
+-- existing HonorClient disconnect reset clears this entire session's cache.
 return B

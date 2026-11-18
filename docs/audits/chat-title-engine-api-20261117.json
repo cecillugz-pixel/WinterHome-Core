@@ -46,6 +46,6 @@
   "bytecode_review": [
     "ChatManager.sendMessageToChat(ChatType,String) uses IsoPlayer.getUsername as author",
     "GameClient.receivePlayerTimeout removes the remote player and triggers OnMiniScoreboardUpdate",
-    "getOnlinePlayers client path returns GameClient.getPlayers (native player ID map; no 20-tile filter)"
+    "getOnlinePlayers client path returns GameClient.getPlayers (native client player ID map; this is not an authoritative global membership snapshot)"
   ]
 }

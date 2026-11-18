@@ -90,5 +90,5 @@ for _,width in ipairs({180,320,600}) do
  H.chatTitles={Bob={name='Title',board='kills',rank=1,expiresAt=200}};WinterHomeChatTitles.refresh()
  widths[#widths+1]=width
 end
-print('unmodified MMORPGChat 1.2.7 + both Core bridges: widget/name order and nickname links at '..table.concat(widths,', ')..'px passed (simulated panel)')
+print('MMORPGChat '..mmo.VERSION..' + both Core bridges: widget/name order and nickname links at '..table.concat(widths,', ')..'px passed (simulated panel)')
 ''')
