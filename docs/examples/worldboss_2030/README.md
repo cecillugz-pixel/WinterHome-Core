@@ -1,10 +1,11 @@
-# 世界首领每日活动配置样例（非正式服自动部署）
+# 世界首领讨伐 · 活动中心展示样例
 
-这个目录仅用于固定三张图片的尺寸、字段和活动内容关联，不替代管理员服务器 `Zomboid/Lua/MewrenActivityCenter/` 下的正式配置。不要整个目录直接覆盖服务器。
+活动中心用现有 TXT 公告机制展示海报、时间和参战说明。保留内部 ID `wh_daily_worldboss_2030_test`，以便既有轮播配置继续引用三张海报。活动中心显示「活动预告」，实际场次状态以公共世界事件的公告和现场 HUD 为准。
 
-- `banners.json`：声明 `image` / `listImage` / `detailImage` 三个位置，`artOnly` 表示主页海报已有美术文字。
-- `notices/images/*.png`：对应 1200×597、324×96、1168×165。
-- `wh_daily_worldboss_2030_test.activity.json`：每日 20:30–21:00 的展示/流程演示，只有时段在线进度及钉子奖励，**没有真正生成 Boss、击杀结算或伤害排名**。
-- `90_每日世界首领讨伐_测试.CN.txt`：文本的内部文件名保留了此前测试名称，玩家看到的是 JSON 的正式标题。内部 `id` 保持不变以兼容之前部署的活动记录。
+部署到服务器 `Zomboid/Lua/MewrenActivityCenter/` 时：
 
-验证：`python tools/check_activity_posters.py docs/examples/worldboss_2030`（工具也支持直接读取 `MewrenActivityCenter/` 目录）。
+- 从 `activities/definitions/` 移走旧的 `wh_daily_worldboss_2030_test.activity.json`，否则 Core 仍会加载原在线任务和钉子奖励。
+- 用本样例更新 `activities/texts/90_每日世界首领讨伐_测试.CN.txt`。保留原文件名和首行 ID，避免同一 ID 同时绑定两篇 TXT。
+- 将 `banners.json` 中的该活动条目合入服务器现有的 `activities/banners.json`，三张 PNG 放到 `notices/images/`。保留其他活动的轮播条目。
+
+验证海报尺寸：`python tools/check_activity_posters.py docs/examples/worldboss_2030`。

@@ -57,6 +57,6 @@
 - 详情顶部横幅：`src/modules/activity/client/MACE_JournalPage.lua`，`hw=1168`、`hh=165`。
 - 服务器轮播配置验证与三图转发：`src/modules/activity/server/MACE_Server.lua`，字段 `image/listImage/detailImage`。
 - 本仓库提供图片尺寸校验工具：`python tools/check_activity_posters.py /path/to/Zomboid/Lua/MewrenActivityCenter`，可在上传之前检查三图、路径与大小。
-- 样例（不是正式服覆盖文件）：`docs/examples/worldboss_2030/`。实际活动结算、时间、奖励仍以正式服 JSON 为准；世界 Boss 实体生成与排行榜尚未接入该演示活动。
+- 样例（不是正式服覆盖文件）：`docs/examples/worldboss_2030/`。世界首领使用 TXT 公告配合既有轮播绑定。场次、榜单和奖励由公共世界事件处理。
 
 **变更规范**：若将来确需调整任一固定尺寸，必须相应修改受影响的 UI 绘制/点击区域、此文档、校验工具、回归测试和样例原图，并确保三页的显示仍不变形；不能只在某一个页面单方面改变比例。
