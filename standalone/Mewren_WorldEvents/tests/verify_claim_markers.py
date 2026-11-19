@@ -58,8 +58,16 @@ assert(#currentMarkers==2 and #arrows==2)
 M.onServerCommand(c.module,'Ended',{event={id='unrelated',kind='airdrop',name='X',x=12,y=34},reason='claimed'})
 assert(#currentMarkers==2)
 local oldAirArrow=arrows[1]
+local oldAirMarker=currentMarkers[1]
+local oldBossArrow=arrows[2]
+M.onServerCommand(c.module,'BossPosition',{id='unrelated',x=200,y=250,z=1})
+assert(#arrows==2)
+M.onServerCommand(c.module,'BossPosition',{id=boss.id,x=200,y=250,z=1})
+assert(#currentMarkers==2 and currentMarkers[1]==oldAirMarker and not oldAirArrow.removed)
+assert(currentMarkers[2].x==200 and currentMarkers[2].y==250 and oldBossArrow.removed)
+assert(arrows[3].x==200 and arrows[3].z==1 and boss.x==56)
 M.onServerCommand(c.module,'Ended',{event=air,reason='claimed'})
-assert(#currentMarkers==1 and currentMarkers[1].x==56,'airdrop marker removed; boss remains')
+assert(#currentMarkers==1 and currentMarkers[1].x==200,'airdrop marker removed; boss remains')
 assert(oldAirArrow.removed,'airdrop direction arrow must be removed')
 assert(WHWE_AdminUI.instance.data.airdrop==nil and WHWE_AdminUI.instance.data.boss==boss, 'admin readout cleared')
 M.onServerCommand(c.module,'Ended',{event=air,reason='claimed'})

@@ -13,6 +13,8 @@ local BOSS_NOTICE_MINUTE = 20 * 60 + 20
 local BOSS_END_MINUTE = 20 * 60 + 45
 local BOSS_HUD_UPDATE_MS = 5000
 local bossScores, bossHudNextAt
+local bossPositionReader, bossPositionNextAt, trackedTyrant
+local BOSS_POSITION_INTERVAL_MS = 10000
 local DAY_MS, UTC8_MS = 86400000, 28800000
 local CLEANUP_RETRY_MS, CLEANUP_WINDOW_MS = 60000, 900000
 local retryLog = {}
@@ -60,7 +62,8 @@ local function serialize(e)
     if not e then return nil end
     return {id=e.id, kind=e.kind, name=e.name, x=e.x, y=e.y, z=e.z,
         phase=e.phase, spawnError=e.spawnError, starts=e.starts, expires=e.expires,
-        presetId=e.presetId, presetName=e.presetName}
+        presetId=e.presetId, presetName=e.presetName,
+        bossX=e.bossX, bossY=e.bossY, bossZ=e.bossZ}
 end
 local function deliver(player, command, args)
     if isServer and isServer() then
@@ -182,7 +185,7 @@ local function sendBossHud(player, now)
     local scores = finished and e.scores or bossScores
     local key = playerKey(player)
     deliver(player, "BossHud", {
-        id=e.id, x=e.x, y=e.y, expires=e.expires, serverNow=now, finished=finished,
+        id=e.id, x=e.bossX or e.x, y=e.bossY or e.y, expires=e.expires, serverNow=now, finished=finished,
         hasScores=scores ~= nil and #scores.top > 0,
         rows=scores and scores.top or {},
         selfScore=scores and key and scores.byPlayer[key] or nil,
@@ -282,7 +285,10 @@ local function materialize(e, preferredSquare, suppressUpdate)
         -- nil only for a pre-upgrade world bag: legacy verification below.
         if type(reason)=="string" then e.lootSignature=reason end
         e.x, e.y, e.z = square:getX(), square:getY(), square:getZ()
-    elseif type(reason) == "string" then e.externalId = reason end
+    elseif type(reason) == "string" then
+        e.externalId = reason
+        if bossPositionReader then bossPositionNextAt = nowMs() + BOSS_POSITION_INTERVAL_MS end
+    end
     e.phase = "spawned"
     if not suppressUpdate then
         broadcast("Updated", {event=serialize(e)})
@@ -375,7 +381,7 @@ function S.endEvent(kind, reason)
             end
             state.lastBossResult = e
         end
-        bossScores, bossHudNextAt = nil, nil
+        bossScores, bossHudNextAt, bossPositionNextAt, trackedTyrant = nil, nil, nil, nil
     end
     if kind == "boss" and reason ~= "defeated" and type(e.externalId) == "string" then
         local now = nowMs()
@@ -469,10 +475,11 @@ function S.notifyBossReward(player, eventId, detail)
     deliver(player, "BossReward", {id=eventId, detail=detail})
     return true
 end
-function S.registerBossAdapter(spawn, cleanup)
+function S.registerBossAdapter(spawn, cleanup, position)
     if type(spawn) ~= "function" then return false end
     bossSpawner = spawn
     tyrantAdapter = false
+    bossPositionReader = type(position) == "function" and position or nil
     bossCleanup = type(cleanup) == "function" and cleanup or nil
     return true
 end
@@ -501,9 +508,36 @@ local function bindTyrant()
     S.registerBossAdapter(function(e)
         local zombie, pid = boss.SpawnWorldBoss(e.x, e.y, e.z, e.id)
         if not zombie then return false, pid end
+        trackedTyrant = zombie
         return true, pid
-    end, function(e, pid) return boss.RemoveWorldBoss(e.id, pid) end)
+    end, function(e, pid) return boss.RemoveWorldBoss(e.id, pid) end, function(id, pid)
+        local zombie = trackedTyrant
+        if not zombie or zombie:isDead() or not zombie:getCurrentSquare() then return end
+        local data = zombie:getModData()
+        if data.RE2TyrantBoss ~= true or data.WHZI_worldBossEventId ~= id
+            or data.RE2TyrantAssignedPID ~= pid then return end
+        return zombie:getX(), zombie:getY(), zombie:getZ()
+    end)
     tyrantAdapter = true
+end
+-- OnTick only checks the active timer. It samples the one tracked entity at most every 10 seconds.
+local function tickBossPosition()
+    if not bossPositionNextAt then return end
+    local now = nowMs()
+    if now < bossPositionNextAt then return end
+    local e = state.active.boss
+    if not e or e.phase ~= "spawned" or now >= e.expires then
+        bossPositionNextAt = nil
+        return
+    end
+    bossPositionNextAt = now + BOSS_POSITION_INTERVAL_MS
+    local ok, x, y, z = pcall(bossPositionReader, e.id, e.externalId)
+    if not ok then return end
+    x, y, z = integer(x), integer(y), integer(z)
+    if not x or not y or not z then return end
+    if x == (e.bossX or e.x) and y == (e.bossY or e.y) and z == (e.bossZ or e.z) then return end
+    e.bossX, e.bossY, e.bossZ = x, y, z
+    broadcast("BossPosition", {id=e.id, x=x, y=y, z=z})
 end
 local function tickBossSchedule(now)
     if not C.boss.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
@@ -757,6 +791,7 @@ if Events.OnServerStarted then Events.OnServerStarted.Add(function()
     S.tick()
 end) end
 if Events.EveryOneMinute then Events.EveryOneMinute.Add(S.tick) end
+if Events.OnTick then Events.OnTick.Add(tickBossPosition) end
 if Events.LoadChunk then Events.LoadChunk.Add(S.onChunkLoaded) end
 if Events.OnObjectAboutToBeRemoved then Events.OnObjectAboutToBeRemoved.Add(S.onObjectAboutToBeRemoved) end
 if Events.OnClientCommand then Events.OnClientCommand.Add(onClientCommand) end

@@ -327,15 +327,24 @@ assert(Again.bossDefeated(bossId)==true)
 -- The Tyrant adapter owns entity calls only. WorldEvents owns clock and cleanup.
 WHWE_Server=nil;package.loaded['WHWE_Server']=nil
 Events.OnServerStarted=event()
+Events.OnTick=event()
 local World=require 'WHWE_Server'
 local death, spawns, removals, notices = nil, {}, {}, {}
 local failSpawn, canRemove = false, false
+local bossX, positionReads = 8000, 0
 RE2TyrantBoss={
     RegisterWorldBossDeathHandler=function(handler) death=handler;return true end,
     SpawnWorldBoss=function(x,y,z,id)
         spawns[#spawns+1]={x=x,y=y,z=z,id=id}
         if failSpawn then return nil,'tyrant-outfit-unavailable' end
-        return {},'tyrant-'..id
+        return {
+            isDead=function() return false end,
+            getCurrentSquare=function() return true end,
+            getModData=function() return {RE2TyrantBoss=true, WHZI_worldBossEventId=id, RE2TyrantAssignedPID='tyrant-'..id} end,
+            getX=function() positionReads=positionReads+1; return bossX end,
+            getY=function() return y end,
+            getZ=function() return z end,
+        },'tyrant-'..id
     end,
     RemoveWorldBoss=function(id,pid)
         assert(pid=='tyrant-'..id)
@@ -367,6 +376,15 @@ World.tick()
 assert(scheduled.phase=='spawned' and #spawns==1 and spawns[1].x==8000)
 assert(notices[#notices]=='IGUI_WHWE_BroadcastBossStarted')
 assert(not death(scheduled.id,'wrong-pid',now))
+local moveAt=now+10000
+bossX=8200
+now=moveAt-1
+Events.OnTick.Fire(); assert(positionReads==0 and scheduled.bossX==nil)
+now=moveAt
+Events.OnTick.Fire();Events.OnTick.Fire()
+assert(positionReads==1 and scheduled.bossX==8200 and scheduled.x==8000)
+assert(packets[#packets].command=='BossPosition' and packets[#packets].args.x==8200)
+
 local function lastFor(player, command)
     for i=#packets,1,-1 do
         local packet=packets[i]
@@ -399,7 +417,8 @@ assert(not World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
 assert(death(scheduled.id,scheduled.externalId,now))
 assert(not store.active.boss and #removals==0)
 local finalBoard=ownBoard()
-assert(finalBoard.finished and finalBoard.expires==midnight+startAt+900000)
+assert(finalBoard.finished and finalBoard.x==8200 and finalBoard.expires==midnight+startAt+900000)
+Events.OnTick.Fire(); assert(positionReads==1)
 assert(#finalBoard.rows==10 and finalBoard.selfScore.rank==12)
 assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],400))
 assert(lastFor(contestants[12],'BossReward')==nil)
@@ -440,7 +459,7 @@ local clientTime=1000
 getTimestampMs=function() return clientTime end
 local near=true
 getSpecificPlayer=function()
-    return {getX=function() return near and 8000 or 0 end, getY=function()return 8001 end}
+    return {getX=function() return near and 8200 or 0 end, getY=function()return 8001 end}
 end
 local hud=require 'WHWE_BossHUD'
 hud.receive(finalBoard)

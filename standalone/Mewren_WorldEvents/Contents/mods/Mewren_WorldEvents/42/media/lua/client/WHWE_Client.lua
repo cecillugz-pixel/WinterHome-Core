@@ -59,19 +59,20 @@ local function removeMarker(kind)
     if arrows[kind] then pcall(function() arrows[kind]:remove() end) end
     arrows[kind]=nil
 end
-local function applyMap(map)
+local function applyMap(map, onlyKind)
     if not map or not map.mapAPI or not map.mapAPI.getMarkersAPI then return end
     if mapAPI and mapAPI~=map.mapAPI then
         for _,kind in ipairs({"airdrop","boss"}) do removeMarker(kind) end
+        onlyKind=nil
     end
     mapAPI=map.mapAPI
-    for _,kind in ipairs({"airdrop","boss"}) do
+    for _,kind in ipairs(onlyKind and {onlyKind} or {"airdrop","boss"}) do
         if markers[kind] then removeMarker(kind) end
         local e=active[kind]
         if e then
             local rgb=colors[kind]
             local ok,marker=pcall(function()
-                return mapAPI:getMarkersAPI():addGridSquareMarker(e.x,e.y,18,rgb[1],rgb[2],rgb[3],0.95)
+                return mapAPI:getMarkersAPI():addGridSquareMarker(e.bossX or e.x,e.bossY or e.y,18,rgb[1],rgb[2],rgb[3],0.95)
             end)
             if ok and marker then
                 markers[kind]=marker
@@ -80,24 +81,24 @@ local function applyMap(map)
         end
     end
 end
-local function updateArrows()
-    for _,kind in ipairs({"airdrop","boss"}) do
+local function updateArrows(onlyKind)
+    for _,kind in ipairs(onlyKind and {onlyKind} or {"airdrop","boss"}) do
         if arrows[kind] then pcall(function() arrows[kind]:remove() end);arrows[kind]=nil end
         local e=active[kind]
         local p=M.player()
         if e and p and getWorldMarkers then
             local rgb=colors[kind]
             local ok,marker=pcall(function()
-                return getWorldMarkers():addDirectionArrow(p,e.x,e.y,e.z,nil,rgb[1],rgb[2],rgb[3],1)
+                return getWorldMarkers():addDirectionArrow(p,e.bossX or e.x,e.bossY or e.y,e.bossZ or e.z,nil,rgb[1],rgb[2],rgb[3],1)
             end)
             if ok then arrows[kind]=marker end
         end
     end
 end
-local function redraw()
+local function redraw(onlyKind)
     local map=ISWorldMap_instance or (ISWorldMap and ISWorldMap.instance)
-    if map then applyMap(map) end
-    updateArrows()
+    if map then applyMap(map, onlyKind) end
+    updateArrows(onlyKind)
 end
 function M.onServerCommand(module,command,args)
     if module~=C.module or type(args)~="table" then return end
@@ -121,6 +122,12 @@ function M.onServerCommand(module,command,args)
         if ui and ui.data and ui.data[k] and ui.data[k].id==args.event.id then
             ui.data[k]=nil
         end
+    elseif command=="BossPosition" then
+        local e=active.boss
+        if not e or e.id~=args.id then return end
+        e.bossX,e.bossY,e.bossZ=args.x,args.y,args.z
+        if bossHud then bossHud.move(args) end
+        redraw("boss")
     elseif command=="BossHud" or command=="BossReward" then
         if not bossHud and (args.id or command=="BossReward") then bossHud=require "WHWE_BossHUD" end
         if bossHud then

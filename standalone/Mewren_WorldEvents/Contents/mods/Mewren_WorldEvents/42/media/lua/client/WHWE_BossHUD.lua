@@ -105,6 +105,12 @@ function HUD.receive(data)
     snapshot = data.id and data or nil
 end
 
+function HUD.move(data)
+    if snapshot and not snapshot.finished and snapshot.id == data.id then
+        snapshot.x, snapshot.y = data.x, data.y
+    end
+end
+
 function HUD.reward(data)
     if type(data.detail) == "string" and data.detail ~= "" then
         reward = {detail=data.detail, expires=getTimestampMs()+6000}
