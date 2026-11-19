@@ -58,6 +58,42 @@ YeseMarketServer={PlayerKey=function()return 'key' end,PlayerData=function()retu
  Pay=function(_,n)account.coins=account.coins-n;return true end,
  AddCoins=function(_,n)account.coins=account.coins+n end,
  GetMewCoins=function()return mew end,AddMewCoins=function(_,n)mew=mew+n;return true end}
+-- The same role capability grants access to seats and unlimited claim slots.
+Capability = { CantBeKickedByAnticheat = {} }
+local function playerWithRole(roleName, drivingBypass)
+    local role = {
+        getName = function() return roleName end,
+        hasCapability = function(_, capability)
+            return drivingBypass and capability == Capability.CantBeKickedByAnticheat
+        end,
+    }
+    return {
+        getRole = function() return role end,
+        getUsername = function() return 'staff' end,
+    }
+end
+local privateVehicle = { getModData = function() return { VCMVehicleID = 42 } end }
+VCM.dbByVehicleID[43] = { OwnerPlayerID = 'staff' }
+for _, case in ipairs({
+    { role = 'player', bypass = false, unlimited = false, managesClaims = false },
+    { role = 'moderator', bypass = true, unlimited = true, managesClaims = false },
+    { role = 'admin', bypass = false, unlimited = true, managesClaims = true },
+}) do
+    local player = playerWithRole(case.role, case.bypass)
+    eq(VCM.canEnterVehicle(player, privateVehicle, 0), case.unlimited, case.role)
+    eq(VCM.checkMaxClaim(player), case.unlimited, case.role)
+    eq(VCM.canManageVehiclePermissions(player, 42), case.managesClaims, case.role)
+    VCM.sendQuota(player)
+    eq(reply.unlimited, case.unlimited, case.role)
+    eq(reply.enabled, not case.unlimited, case.role)
+    if case.unlimited then
+        VCM.buyClaimSlot(player, { requestID = 'staff_' .. case.role, currency = 'coins', price = 500 })
+        eq(reply.outcome, 'failed', case.role)
+        eq(account.coins, 5000, case.role)
+        eq(VCM.getExtraClaimLimit('staff'), 0, case.role)
+    end
+end
+VCM.dbByVehicleID[43] = nil
 VCM.dbQuota.owner={extra=1,requests={}}
 VCM.buyClaimSlot(p,{requestID='purchase_01',currency='coins',price=500})
 eq(reply.outcome,'success');eq(account.coins,4500);eq(VCM.getExtraClaimLimit('owner'),2)

@@ -783,8 +783,7 @@ function VCM.UI.UserManagerMain:render()
     local count = player and VCM.getOwnClaimCount(player:getUsername()) or 0
     local quotaText = getText("IGUI_VCM_Quota", tostring(count), "…")
     if player then
-        local admin = VCM.isFullAdmin(player)
-        if admin then
+        if VCM.hasVehicleDrivingBypass(player) then
             quotaText = getText("IGUI_VCM_QuotaAdmin", tostring(count))
         elseif state and state.username == player:getUsername() then
             quotaText = getText("IGUI_VCM_Quota", tostring(count), tostring((state.base or VCM.getBaseClaimLimit()) + (state.extra or 0)))

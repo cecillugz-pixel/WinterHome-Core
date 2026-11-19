@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "恢复市场车辆列表、车辆管理及 VCM 原生 3D 预览；保留既有功能和接口",
+  "source_delivery": "Vehicle claim slots share the driving bypass permission, with consistent Simplified Chinese parking slot labels.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2934,8 +2934,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/Sandbox.json",
-      "bytes": 43380,
-      "sha256": "dcf4ce573f67f7139ee84a6a4e1e3399eed21af9e23f0b0e0ce7bba876328e3e"
+      "bytes": 43374,
+      "sha256": "6bad38856069e9e8452920c8017263dcd1846f3ba0310a607be5b8af76058852"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/Tooltip.json",
@@ -6639,8 +6639,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserManagerMain.lua",
-      "bytes": 42483,
-      "sha256": "4a786baf8228a085ac2484691b382864caf071faa512a0b07b17bf6c0ec9ce6d"
+      "bytes": 42467,
+      "sha256": "c66975158231dbbf4815a386401330e0ec7b95cad157867fad7052c85a7747af"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserPermissionPanel.lua",
@@ -6699,8 +6699,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServer.lua",
-      "bytes": 24140,
-      "sha256": "ef0fdf4bb6561cea22fdf899122fbe87acf22fd385d1947de4c4b01003d92595"
+      "bytes": 24188,
+      "sha256": "823311be17b7ff0a3e38d0f34cc3b3f5f534ee7b6deab97e3de3fdbb5cd922cc"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServerOverride.lua",
@@ -6764,8 +6764,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 11562,
-      "sha256": "cd4f8cbfe745b244f96a98410b3f6593df84f7a60c5c0af0ba958bef63ef1441"
+      "bytes": 11553,
+      "sha256": "3c35756ed829f91a774acfa2da8c66b7570e170ddc63d50406bb78badcd76dbb"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/Tooltip.json",
@@ -6829,8 +6829,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/VCMShared.lua",
-      "bytes": 17621,
-      "sha256": "109c11e78b7da921138879282f12fed83420bb243a92ee5265e65cd003a25400"
+      "bytes": 17569,
+      "sha256": "3cda19e4144729269e8fbe3ab975ed45330975faed0176a9275f0ee377da13ca"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/VCMSharedOverrideVanilla.lua",

@@ -419,7 +419,7 @@ function VCM.sendQuota(playerObj, outcome, replyID)
         if ok then balance = value end
     end
     local entry = VCM.dbQuota and VCM.dbQuota[name]
-    local unlimited = VCM.isFullAdmin(playerObj)
+    local unlimited = VCM.hasVehicleDrivingBypass(playerObj)
     sendServerCommand(playerObj, "VCM", "claimQuota", {
         username = name, extra = VCM.getExtraClaimLimit(name),
         base = VCM.getBaseClaimLimit(), owned = VCM.getOwnClaimCount(name),
@@ -461,9 +461,10 @@ function VCM.buyClaimSlot(playerObj, args)
             .. " request=" .. id .. " currency=" .. tostring(currency) .. " error=" .. tostring(reason))
     end
     local ok, err = pcall(function()
+        if VCM.hasVehicleDrivingBypass(playerObj) then return end
         local offer = purchaseOffer(playerObj)
         if offer.limitReached then outcome = "limit" return end
-        if not offer.configured or not offer.price or VCM.isFullAdmin(playerObj) then return end
+        if not offer.configured or not offer.price then return end
         price, currency = offer.price, offer.currency
         -- A stale Winter Coin button must never silently debit Mew Coins.
         if args.currency ~= currency or args.price ~= price then outcome = "changed" return end

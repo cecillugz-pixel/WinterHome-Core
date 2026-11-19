@@ -37,8 +37,8 @@ function VCM.formatBeijingTime(timestamp)
 end
 
 
--- Administration and driving are intentionally separate grants. In MP only
--- the highest admin role can manage another player's ownership or permissions.
+-- In multiplayer, only the highest admin role can manage another player's
+-- ownership or permissions.
 function VCM.isFullAdmin(playerObj)
     if not playerObj then return false end
     if not isClient() and not isServer() then return true end
@@ -53,6 +53,7 @@ function VCM.isFullAdmin(playerObj)
     return accessOK and string.lower(tostring(access or "")) == "admin"
 end
 
+-- The driving bypass also grants unlimited personal claim slots.
 function VCM.hasVehicleDrivingBypass(playerObj)
     if VCM.isFullAdmin(playerObj) then return true end
     if not playerObj or not Capability or not Capability.CantBeKickedByAnticheat then return false end
@@ -139,7 +140,7 @@ end
 
 function VCM.checkMaxClaim(playerObj)
     if not playerObj then return false end
-    if VCM.isFullAdmin(playerObj) then
+    if VCM.hasVehicleDrivingBypass(playerObj) then
         return true
     end
     if not VCM.dbByVehicleID then return false end
@@ -317,8 +318,7 @@ function VCM.getSimpleBooleanPermission(details)
 	return false
 end
 
--- The weaker administrator capability bypasses only entering/driving/switching
--- seats, not cargo protection, repairs, towing or ownership-management checks.
+-- The driving bypass skips the ownership check for entering and switching seats.
 function VCM.canEnterVehicle(playerObj, vehicleObj, seat)
     if not playerObj or not vehicleObj then return false end
     if VCM.hasVehicleDrivingBypass(playerObj) then return true end
