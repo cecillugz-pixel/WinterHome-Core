@@ -20,7 +20,7 @@ assert not missing,missing
 s=next(p.read_text(encoding='utf-8') for p in lua if p.name=='WHWE_Server.lua')
 assert s.count('forcedPresetId,true)')==2
 assert 'forcedPresetId,true,square' in s
-assert 'if not manual then state.nextAt[kind]' in s
+assert 'if kind == "airdrop" and not manual then state.nextAt[kind]' in s
 assert 'setIgnoreRemoveSandbox(true)' in next(p.read_text(encoding='utf-8') for p in lua if p.name=='WHWE_Airdrop.lua')
 assert 'InventoryItemFactory.CreateItem' not in '\n'.join(p.read_text(encoding='utf-8') for p in lua if p.name in ('WHWE_Server.lua','WHWE_Airdrop.lua')), 'B42 Lua global regression'
 assert 'OnObjectAboutToBeRemoved.Add(S.onObjectAboutToBeRemoved)' in s

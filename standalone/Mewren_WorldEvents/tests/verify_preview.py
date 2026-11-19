@@ -324,6 +324,79 @@ Again.registerBossAdapter(function(e,square)bossCount=bossCount+1;return true,'e
 assert(Again.adminAction(admin,'ForceEvent',{kind='boss',mode='here'},false)==true and bossCount==1)
 local bossId=store.active.boss.id
 assert(Again.bossDefeated(bossId)==true)
+-- The Tyrant adapter owns entity calls only. WorldEvents owns clock and cleanup.
+WHWE_Server=nil;package.loaded['WHWE_Server']=nil
+Events.OnServerStarted=event()
+local World=require 'WHWE_Server'
+local death, spawns, removals, notices = nil, {}, {}, {}
+local failSpawn, canRemove = false, false
+RE2TyrantBoss={
+    RegisterWorldBossDeathHandler=function(handler) death=handler;return true end,
+    SpawnWorldBoss=function(x,y,z,id)
+        spawns[#spawns+1]={x=x,y=y,z=z,id=id}
+        if failSpawn then return nil,'tyrant-outfit-unavailable' end
+        return {},'tyrant-'..id
+    end,
+    RemoveWorldBoss=function(id,pid)
+        assert(pid=='tyrant-'..id)
+        removals[#removals+1]=id
+        return canRemove,'boss-not-loaded'
+    end,
+}
+MewrenMegaphoneServer={BroadcastLocalizedSystem=function(key)
+    notices[#notices+1]=key
+    return true
+end}
+local midnight, day = 864000000-28800000, 86400000
+local warningAt, startAt = (20*60+20)*60000, (20*60+30)*60000
+now=midnight+warningAt
+C.boss.points={{x=8000,y=8001,z=0,name='Tyrant Arena'}}
+World.tick();assert(#notices==0 and type(death)=='function','automatic Boss must default off')
+C.boss.enabled=true
+World.tick();World.tick()
+assert(#notices==1 and notices[1]=='IGUI_WHWE_BroadcastBossWarning')
+now=midnight+startAt+1000
+World.tick()
+local scheduled=store.active.boss
+assert(scheduled and scheduled.phase=='pending' and #spawns==0)
+assert(scheduled.starts==midnight+startAt and scheduled.expires==scheduled.starts+900000)
+assert(notices[#notices]=='IGUI_WHWE_BroadcastBossRally')
+assert(not death(scheduled.id,'tyrant-'..scheduled.id,now))
+addSquare(8000,8001,0)
+World.tick()
+assert(scheduled.phase=='spawned' and #spawns==1 and spawns[1].x==8000)
+assert(notices[#notices]=='IGUI_WHWE_BroadcastBossStarted')
+assert(not death(scheduled.id,'wrong-pid',now))
+assert(death(scheduled.id,scheduled.externalId,now))
+assert(not store.active.boss and #removals==0)
+World.tick();assert(#spawns==1,'same local slot cannot start twice')
+
+failSpawn=true
+local started, reason=World.adminAction(admin,'ForceEvent',{kind='boss',mode='selected',index=1},false)
+assert(not started and reason=='tyrant-outfit-unavailable' and not store.active.boss)
+failSpawn=false
+assert(World.adminAction(admin,'ForceEvent',{kind='boss',mode='selected',index=1},false))
+local expired=store.active.boss
+now=expired.expires
+assert(death(expired.id,expired.externalId,now))
+assert(not store.active.boss and #removals==1 and store.bossCleanup[expired.id])
+assert(notices[#notices]=='IGUI_WHWE_BroadcastBossExpired')
+now=now+59999;World.tick();assert(#removals==1)
+canRemove=true
+now=now+1;World.tick()
+assert(#removals==2 and not store.bossCleanup[expired.id])
+
+now=midnight+day+startAt+60000
+World.tick();assert(not store.active.boss,'late startup cannot replay a missed slot')
+assert(World.adminAction(admin,'ForceEvent',{kind='boss',mode='selected',index=1},false))
+local persisted=store.active.boss
+WHWE_Server=nil;package.loaded['WHWE_Server']=nil
+Events.OnServerStarted=event()
+require 'WHWE_Server'
+Events.OnServerStarted.Fire()
+assert(not store.active.boss and removals[#removals]==persisted.id)
+assert(notices[#notices]=='IGUI_WHWE_BroadcastBossStopped')
+print('PASS: Tyrant binding, UTC+8 slots, ready/pending notices, exact death identity, bounded cleanup retry and restart cancellation')
 print('PASS: any bag-content transfer or pickup ends only matching marker, item-ID swap, no-touch, legacy upgrade, unloaded tile, restart, all previous scenarios')
 '''.replace('__SHARED__',str(MOD/'media/lua/shared')).replace('__SERVER__',str(MOD/'media/lua/server')).replace('__CLIENT__',str(MOD/'media/lua/client')))
 finally:

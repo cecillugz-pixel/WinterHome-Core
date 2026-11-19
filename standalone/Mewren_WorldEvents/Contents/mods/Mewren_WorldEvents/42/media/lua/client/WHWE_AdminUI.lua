@@ -176,7 +176,10 @@ function U:render()
         label("PoolHeader",24,254)
         label("TestPresetHeader",544,254)
         label("TestLocationHint",24,659)
-        local event=self.data and (self.selectedKind=="boss" and self.data.boss or self.data.airdrop)
+        local event
+        if self.data then
+            if self.selectedKind=="boss" then event=self.data.boss else event=self.data.airdrop end
+        end
         local phase=event and tr(event.phase=="spawned" and "PhaseSpawned" or "PhasePending") or "-"
         self:drawText(tr("Active")..": "..(event and (event.name.." ("..phase..")") or "-"),a(605),a(788),.7,.8,.92,1,UIFont.Small)
         if event and event.spawnError then
@@ -191,9 +194,20 @@ function U:updateKind()
     if self.kindAirdrop then self.kindAirdrop:setTitle(tr(self.selectedKind=="airdrop" and "SelectedAirdrop" or "TypeAirdrop")) end
     if self.kindBoss then self.kindBoss:setTitle(tr(self.selectedKind=="boss" and "SelectedBoss" or "TypeBoss")) end
 end
-function U:onSelectAirdrop() self.selectedKind="airdrop";self:updateKind() end
+function U:updateTestPoints()
+    if not self.testPointList then return end
+    self.testPointList:clear()
+    local data=self.data or {}
+    local points
+    if self.selectedKind=="boss" then points=data.bossPoints else points=data.points end
+    for i,point in ipairs(points or {}) do
+        local text=tostring(i)..". "..tostring(point.name).." ["..point.x..","..point.y..","..point.z.."]"
+        self.testPointList:addItem(text,point)
+    end
+end
+function U:onSelectAirdrop() self.selectedKind="airdrop";self:updateKind();self:updateTestPoints() end
 function U:onSelectBoss()
-    self.selectedKind="boss";self:updateKind()
+    self.selectedKind="boss";self:updateKind();self:updateTestPoints()
     if not (self.data and self.data.bossAdapterReady) then self.status=tr("Reason_no_boss_adapter") end
 end
 function U:updateTestMode()
@@ -287,11 +301,12 @@ function U:updateFromServer(data)
     end
     if self.selectNewest and data.presets and #data.presets>0 then oldId=data.presets[#data.presets].id end
     self.selectNewest=nil
-    self.pointsList:clear();self.testPointList:clear()
+    self.pointsList:clear()
     for i,p in ipairs(data.points or {}) do
         local text=tostring(i)..". "..tostring(p.name).." ["..p.x..","..p.y..","..p.z.."]"
-        self.pointsList:addItem(text,p);self.testPointList:addItem(text,p)
+        self.pointsList:addItem(text,p)
     end
+    self:updateTestPoints()
     self.presetList:clear();self.testPresetList:clear()
     local selected=1
     for i,p in ipairs(data.presets or {}) do

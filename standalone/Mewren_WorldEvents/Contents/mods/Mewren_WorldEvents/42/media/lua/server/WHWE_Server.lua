@@ -7,7 +7,11 @@ WHWE_Server = WHWE_Server or {}
 local S = WHWE_Server
 if S.loaded then return S end
 S.loaded = true
-local state, bossSpawner, bossCleanup
+local state, bossSpawner, bossCleanup, tyrantAdapter
+local BOSS_START_MINUTE = 20 * 60 + 30
+local BOSS_NOTICE_MINUTE = 20 * 60 + 20
+local DAY_MS, UTC8_MS = 86400000, 28800000
+local CLEANUP_RETRY_MS, CLEANUP_WINDOW_MS = 60000, 900000
 local retryLog = {}
 local KINDS = {"airdrop", "boss"}
 local function log(msg) print("[MewrenWorldEvents] " .. tostring(msg)) end
@@ -89,7 +93,9 @@ local function publicNotice(event, action, reason)
     end
     local prefix=event.kind=="airdrop" and "IGUI_WHWE_BroadcastAirdrop" or "IGUI_WHWE_BroadcastBoss"
     local suffix
-    if action=="start" then suffix="Started"
+    if action=="warning" then suffix="Warning"
+    elseif action=="start" and event.kind=="boss" and event.phase=="pending" then suffix="Rally"
+    elseif action=="start" then suffix="Started"
     elseif reason=="claimed" or reason=="defeated" then suffix="Claimed"
     elseif reason=="expired" then suffix="Expired"
     else suffix="Stopped" end
@@ -142,11 +148,10 @@ local function prepare()
     state.points = type(state.points) == "table" and state.points or copyPoints(C.points)
     state.seq = integer(state.seq) or 0
     state.revision = integer(state.revision) or 0
-    for _, kind in ipairs(KINDS) do
-        if not integer(state.nextAt[kind]) then
-            state.nextAt[kind] = nowMs() + minuteMs(specs(kind).intervalMinutes)
-        end
+    if not integer(state.nextAt.airdrop) then
+        state.nextAt.airdrop = nowMs() + minuteMs(a.intervalMinutes)
     end
+    state.bossCleanup = type(state.bossCleanup) == "table" and state.bossCleanup or {}
     return state
 end
 local function sendState(player)
@@ -160,7 +165,7 @@ local function adminPayload()
     return {enabled=state.settings.airdrop.enabled,
         intervalMinutes=state.settings.airdrop.intervalMinutes,
         lifetimeMinutes=state.settings.airdrop.lifetimeMinutes,
-        points=copyPoints(state.points), presets=copyPresets(state.settings.airdrop.presets),
+        points=copyPoints(state.points), bossPoints=copyPoints(C.boss.points), presets=copyPresets(state.settings.airdrop.presets),
         bagItem=state.settings.airdrop.bagItem,
         nextAt=state.nextAt.airdrop, serverNow=nowMs(),
         airdrop=serialize(state.active.airdrop), boss=serialize(state.active.boss),
@@ -172,8 +177,12 @@ end
 local function pointKey(p)
     return tostring(p.x) .. ":" .. tostring(p.y) .. ":" .. tostring(p.z)
 end
-local function pickPoint()
-    local pool=state.points
+local function pointPool(kind)
+    if kind == "boss" then return C.boss.points or {} end
+    return state.points
+end
+local function pickPoint(kind)
+    local pool=pointPool(kind)
     if #pool==0 then return nil end
     local index=ZombRand and (ZombRand(#pool)+1) or math.random(#pool)
     return pool[index]
@@ -221,7 +230,10 @@ local function materialize(e, preferredSquare, suppressUpdate)
         e.x, e.y, e.z = square:getX(), square:getY(), square:getZ()
     elseif type(reason) == "string" then e.externalId = reason end
     e.phase = "spawned"
-    if not suppressUpdate then broadcast("Updated", {event=serialize(e)}) end
+    if not suppressUpdate then
+        broadcast("Updated", {event=serialize(e)})
+        if e.kind == "boss" then publicNotice(e, "start") end
+    end
     log("spawned " .. e.kind .. " " .. e.id)
     return true, "spawned"
 end
@@ -271,20 +283,42 @@ function S.checkAirdropClaimed()
     end
     return false
 end
+-- Removal is an event decision. The adapter only removes the requested entity.
+local function cleanBoss(ticket)
+    if not bossCleanup then return false end
+    local ok, removed, reason = pcall(bossCleanup, ticket.event, ticket.pid)
+    if ok and removed == true then return true end
+    log("boss cleanup pending " .. ticket.event.id .. ": " .. tostring(ok and reason or removed))
+    return false
+end
+local function retryBossCleanup(now)
+    for id, ticket in pairs(state.bossCleanup) do
+        if now >= ticket.untilAt then
+            state.bossCleanup[id] = nil
+            log("boss cleanup retry window elapsed " .. id .. " pid=" .. ticket.pid)
+        elseif bossCleanup and now >= ticket.nextAt then
+            if cleanBoss(ticket) then state.bossCleanup[id] = nil
+            else ticket.nextAt = now + CLEANUP_RETRY_MS end
+        end
+    end
+end
 function S.endEvent(kind, reason)
     if not prepare() then return false, "storage_unavailable" end
     local e = state.active[kind]
     if not e then return false, "no_active" end
     -- Airdrop bags are permanent player-owned rewards once placed.
     -- Ending a session ONLY removes the marker/event state; it never reclaims loot.
-    if kind == "boss" and bossCleanup then
-        local ok, err = pcall(bossCleanup, serialize(e), e.externalId)
-        if not ok then log("boss cleanup error: " .. tostring(err)) end
-    end
     state.active[kind] = nil
+    retryLog[e.id] = nil
+    if kind == "boss" and reason ~= "defeated" and type(e.externalId) == "string" then
+        local now = nowMs()
+        local ticket = {event=serialize(e), pid=e.externalId,
+            nextAt=now+CLEANUP_RETRY_MS, untilAt=now+CLEANUP_WINDOW_MS}
+        if not cleanBoss(ticket) then state.bossCleanup[e.id] = ticket end
+    end
     -- If an event ran longer than its interval, do not immediately chain another one.
     local spec = specs(kind)
-    if spec and (integer(state.nextAt[kind]) or 0) <= nowMs() then
+    if kind == "airdrop" and spec and (integer(state.nextAt[kind]) or 0) <= nowMs() then
         state.nextAt[kind] = nowMs() + minuteMs(spec.intervalMinutes)
     end
     broadcast("Ended", {event=serialize(e),reason=reason or "ended"})
@@ -292,7 +326,7 @@ function S.endEvent(kind, reason)
     log("ended " .. e.id .. " " .. tostring(reason))
     return true, "ended"
 end
-function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare)
+function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, scheduledAt)
     if not prepare() or not C.enabled then return false, "disabled" end
     local spec = specs(kind)
     if not spec then return false, "unknown_kind" end
@@ -304,7 +338,7 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare)
         chosenPreset=pickPreset(forcedPresetId)
         if not chosenPreset then return false, forcedPresetId and "invalid_preset" or "no_presets_configured" end
     end
-    local point = override or pickPoint()
+    local point = override or pickPoint(kind)
     if not point then return false, "no_points_configured" end
     local x, y, z = integer(point.x), integer(point.y), integer(point.z or 0)
     if not x or not y or not z then return false, "invalid_point" end
@@ -312,7 +346,7 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare)
     local now = nowMs()
     local e = {id=tostring(now) .. "_" .. tostring(state.seq), kind=kind,
         x=x, y=y, z=z, name=type(point.name) == "string" and point.name or kind,
-        starts=now, expires=now+minuteMs(spec.lifetimeMinutes), phase="pending"}
+        starts=scheduledAt or now, expires=(scheduledAt or now)+minuteMs(spec.lifetimeMinutes), phase="pending"}
     if kind == "airdrop" then
         e.presetId = chosenPreset.id
         e.presetName = chosenPreset.name
@@ -326,12 +360,13 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare)
     -- Try before announcing: at an administrator's loaded square a failed
     -- entity must NOT produce a successful-looking location arrow.
     local placed, placeReason = materialize(e, preferredSquare, true)
-    if manual and preferredSquare and not placed then
+    if not placed and ((manual and preferredSquare) or (kind == "boss" and placed == false)) then
         state.active[kind] = nil
-        log("admin immediate event rejected " .. e.id .. ": " .. tostring(placeReason))
+        retryLog[e.id] = nil
+        log("event start rejected " .. e.id .. ": " .. tostring(placeReason))
         return false, placeReason or "spawn_exception"
     end
-    if not manual then state.nextAt[kind] = now + minuteMs(spec.intervalMinutes) end
+    if kind == "airdrop" and not manual then state.nextAt[kind] = now + minuteMs(spec.intervalMinutes) end
     broadcast("Started", {event=serialize(e)})
     publicNotice(e,"start")
     log("started " .. kind .. " " .. e.id .. " at " .. x .. "," .. y .. "," .. z .. " (" .. e.phase .. ")")
@@ -340,13 +375,53 @@ end
 function S.registerBossAdapter(spawn, cleanup)
     if type(spawn) ~= "function" then return false end
     bossSpawner = spawn
+    tyrantAdapter = false
     bossCleanup = type(cleanup) == "function" and cleanup or nil
     return true
 end
-function S.bossDefeated(id)
-    if not prepare() then return false end
+function S.bossDefeated(id, pid, deadAtMs)
+    if not prepare() or type(id) ~= "string" then return false end
+    local ticket = state.bossCleanup[id]
+    if ticket and ticket.pid == pid then
+        state.bossCleanup[id] = nil
+        return false
+    end
     local e = state.active.boss
-    return e and e.id == id and S.endEvent("boss", "defeated") or false
+    if not e or e.id ~= id or e.phase ~= "spawned" then return false end
+    if (tyrantAdapter or pid ~= nil) and e.externalId ~= pid then return false end
+    local at = integer(deadAtMs) or nowMs()
+    if at >= e.expires then return S.endEvent("boss", "expired") end
+    if at < e.starts then return false end
+    return S.endEvent("boss", "defeated")
+end
+local function bindTyrant()
+    if bossSpawner then return end
+    local boss = RE2TyrantBoss
+    if type(boss) ~= "table" or type(boss.SpawnWorldBoss) ~= "function"
+        or type(boss.RemoveWorldBoss) ~= "function"
+        or type(boss.RegisterWorldBossDeathHandler) ~= "function" then return end
+    if not boss.RegisterWorldBossDeathHandler(S.bossDefeated) then return end
+    S.registerBossAdapter(function(e)
+        local zombie, pid = boss.SpawnWorldBoss(e.x, e.y, e.z, e.id)
+        if not zombie then return false, pid end
+        return true, pid
+    end, function(e, pid) return boss.RemoveWorldBoss(e.id, pid) end)
+    tyrantAdapter = true
+end
+local function tickBossSchedule(now)
+    if not C.boss.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
+    local localMs = now + UTC8_MS
+    local minute = math.floor((localMs % DAY_MS) / 60000)
+    local slot = localMs - (localMs % DAY_MS) - UTC8_MS + BOSS_START_MINUTE * 60000
+    if minute == BOSS_NOTICE_MINUTE and state.lastBossNotice ~= slot then
+        if publicNotice({kind="boss"}, "warning") then state.lastBossNotice = slot end
+    elseif minute == BOSS_START_MINUTE and state.lastBossSlot ~= slot then
+        state.lastBossSlot = slot
+        if not state.active.boss then
+            local ok, reason = S.startEvent("boss", nil, nil, false, nil, slot)
+            if not ok then log("scheduled boss skipped: " .. tostring(reason)) end
+        end
+    end
 end
 local function validatePoint(args)
     if type(args) ~= "table" then return nil end
@@ -481,8 +556,9 @@ local function change(command, args, player)
             return S.startEvent(kind,nil,forcedPresetId,true)
         elseif mode == "selected" then
             local index=integer(args.index)
-            if not index or index < 1 or index > #state.points then return false, "invalid_selection" end
-            return S.startEvent(kind,state.points[index],forcedPresetId,true)
+            local pool = pointPool(kind)
+            if not index or index < 1 or index > #pool then return false, "invalid_selection" end
+            return S.startEvent(kind,pool[index],forcedPresetId,true)
         end
         return false, "invalid_mode"
     elseif command == "StopEvent" then
@@ -506,6 +582,7 @@ function S.adminAction(player, command, args, localDirect)
     if not prepare() then return false, "storage_unavailable" end
     if command == "Request" then sendState(player); return true end
     if not isAdmin(player, localDirect) then return false, "permission_denied" end
+    bindTyrant()
     if command == "AdminRequest" then sendAdminState(player); return true end
     local ok, result = change(command, args, player)
     if ok then
@@ -525,14 +602,21 @@ end
 function S.tick()
     if not prepare() or not C.enabled then return end
     local now = nowMs()
+    bindTyrant()
+    retryBossCleanup(now)
     for _, kind in ipairs(KINDS) do
         local active=state.active[kind]
         if active then
             if kind == "airdrop" and active.phase == "spawned" and S.checkAirdropClaimed() then
                 -- Claim already broadcast an Ended packet to everyone.
             elseif now >= (integer(active.expires) or now) then S.endEvent(kind, "expired")
-            else materialize(active) end
-        else
+            elseif active.phase == "pending" then
+                local placed = materialize(active)
+                if kind == "boss" and placed == false and active.phase == "pending" then
+                    S.endEvent("boss", "spawn_failed")
+                end
+            end
+        elseif kind == "airdrop" then
             local spec=specs(kind)
             if spec.enabled and now >= (integer(state.nextAt[kind]) or now) then
                 local ok, reason=S.startEvent(kind)
@@ -543,6 +627,7 @@ function S.tick()
             end
         end
     end
+    tickBossSchedule(now)
 end
 -- Event-only chunk callback. Never scans or deletes previous event rewards.
 function S.onChunkLoaded(chunk)
@@ -559,7 +644,12 @@ function S.onChunkLoaded(chunk)
     end
 end
 if Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(prepare) end
-if Events.OnServerStarted then Events.OnServerStarted.Add(function() prepare();S.tick() end) end
+if Events.OnServerStarted then Events.OnServerStarted.Add(function()
+    if not prepare() then return end
+    bindTyrant()
+    if state.active.boss then S.endEvent("boss", "restart") end
+    S.tick()
+end) end
 if Events.EveryOneMinute then Events.EveryOneMinute.Add(S.tick) end
 if Events.LoadChunk then Events.LoadChunk.Add(S.onChunkLoaded) end
 if Events.OnObjectAboutToBeRemoved then Events.OnObjectAboutToBeRemoved.Add(S.onObjectAboutToBeRemoved) end
