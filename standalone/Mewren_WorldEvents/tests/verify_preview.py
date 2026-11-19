@@ -367,8 +367,100 @@ World.tick()
 assert(scheduled.phase=='spawned' and #spawns==1 and spawns[1].x==8000)
 assert(notices[#notices]=='IGUI_WHWE_BroadcastBossStarted')
 assert(not death(scheduled.id,'wrong-pid',now))
+local function lastFor(player, command)
+    for i=#packets,1,-1 do
+        local packet=packets[i]
+        if packet.who==player and packet.command==command then return packet.args end
+    end
+end
+local contestants={}
+for i=1,12 do
+    local id='char'..i
+    local p={getUsername=function() return id end, getDisplayName=function() return 'Player '..i end}
+    contestants[i]=p
+    players[#players+1]=p
+    assert(World.recordBossDamage(scheduled.id,scheduled.externalId,p,130-i))
+end
+assert(not World.recordBossDamage(scheduled.id,'wrong-pid',contestants[12],1000))
+assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],-1))
+assert(not World.adminAction(admin,'RecordBossDamage',{eventId=scheduled.id,damage=10000},false))
+local function ownBoard()
+    assert(World.adminAction(contestants[12],'Request',{},false))
+    return assert(lastFor(contestants[12],'BossHud'))
+end
+assert(not ownBoard().hasScores)
+now=now+5000
+World.tick()
+local liveBoard=assert(lastFor(contestants[12],'BossHud'))
+assert(#liveBoard.rows==10 and liveBoard.rows[10].rank==10 and liveBoard.rows[11]==nil)
+assert(liveBoard.selfScore.rank==12 and liveBoard.selfScore.damage==118)
+assert(liveBoard.rows[1].key==nil and liveBoard.selfScore.key==nil)
+assert(not World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
 assert(death(scheduled.id,scheduled.externalId,now))
 assert(not store.active.boss and #removals==0)
+local finalBoard=ownBoard()
+assert(finalBoard.finished and finalBoard.expires==midnight+startAt+900000)
+assert(#finalBoard.rows==10 and finalBoard.selfScore.rank==12)
+assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],400))
+assert(lastFor(contestants[12],'BossReward')==nil)
+assert(World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
+assert(lastFor(contestants[12],'BossReward').detail=='coins +300')
+
+-- Render the real panel using native-shaped test doubles and a skewed local clock.
+local drawn, hudPanel = {}, nil
+ISPanel={}
+function ISPanel:derive()
+    local class={}
+    class.__index=class
+    function class:new(x,y,w,h) return setmetatable({x=x,y=y,width=w,height=h},class) end
+    function class:initialise() end
+    function class:instantiate() self.javaObject={setConsumeMouseEvents=function(_,v) assert(v==false) end} end
+    function class:setWantMouseEvents(v) assert(v==false) end
+    function class:addToUIManager() hudPanel=self end
+    function class:removeFromUIManager() hudPanel=nil end
+    function class:setX(v) self.x=v end
+    function class:setY(v) self.y=v end
+    function class:setWidth(v) self.width=v end
+    function class:setHeight(v) self.height=v end
+    function class:drawRect() end
+    function class:drawRectBorder() end
+    function class:drawText(t,x,y)
+        assert(y+10<=self.height)
+        drawn[#drawn+1]=t
+    end
+    class.drawTextRight=class.drawText
+    return class
+end
+package.preload['ISUI/ISPanel']=function() return ISPanel end
+UIFont={Small='small'}
+getCore=function() return {getScreenWidth=function()return 1280 end,getScreenHeight=function()return 720 end} end
+getTextManager=function() return {getFontHeight=function()return 12 end,MeasureStringX=function(_,_,t)return #t*7 end} end
+getText=function(k,p) return p and (k..' '..tostring(p)) or k end
+local clientTime=1000
+getTimestampMs=function() return clientTime end
+local near=true
+getSpecificPlayer=function()
+    return {getX=function() return near and 8000 or 0 end, getY=function()return 8001 end}
+end
+local hud=require 'WHWE_BossHUD'
+hud.receive(finalBoard)
+hud.tick();assert(hudPanel and hudPanel.board.finished)
+hudPanel:prerender()
+local rendered=table.concat(drawn,'|')
+assert(rendered:find('Player 10',1,true) and not rendered:find('Player 11',1,true))
+assert(rendered:find('IGUI_WHWE_BossHUD_Rank 12',1,true))
+assert(rendered:find('IGUI_WHWE_BossHUD_HideAt 20:45',1,true))
+near=false
+hud.tick();assert(not hudPanel)
+hud.reward({detail='coins +300'})
+hud.tick();assert(hudPanel and hudPanel.toast and not hudPanel.board)
+near=true
+clientTime=clientTime+6000
+hud.tick();assert(hudPanel and hudPanel.board and not hudPanel.toast)
+clientTime=1000+finalBoard.expires-finalBoard.serverNow
+hud.tick();assert(not hudPanel)
+hud.reset()
+getTimestampMs=function() return now end
 World.tick();assert(#spawns==1,'same local slot cannot start twice')
 
 failSpawn=true

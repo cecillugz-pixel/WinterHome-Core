@@ -5,7 +5,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 base=root/'Contents/mods/Mewren_WorldEvents/42'
 lua=list((base/'media/lua').rglob('*.lua'))
-assert len(lua)==6, lua
+assert len(lua)==7, lua
 for f in lua:
     content=f.read_text(encoding='utf-8')
     assert not re.search(r'[\u3400-\u9fff]',content),f

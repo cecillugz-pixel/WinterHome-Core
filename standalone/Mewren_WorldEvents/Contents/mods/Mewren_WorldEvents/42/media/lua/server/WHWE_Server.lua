@@ -10,6 +10,9 @@ S.loaded = true
 local state, bossSpawner, bossCleanup, tyrantAdapter
 local BOSS_START_MINUTE = 20 * 60 + 30
 local BOSS_NOTICE_MINUTE = 20 * 60 + 20
+local BOSS_END_MINUTE = 20 * 60 + 45
+local BOSS_HUD_UPDATE_MS = 5000
+local bossScores, bossHudNextAt
 local DAY_MS, UTC8_MS = 86400000, 28800000
 local CLEANUP_RETRY_MS, CLEANUP_WINDOW_MS = 60000, 900000
 local retryLog = {}
@@ -66,14 +69,20 @@ local function deliver(player, command, args)
         WHWE_Client.onServerCommand(C.module, command, args)
     end
 end
-local function broadcast(command, args)
+local function eachPlayer(callback)
     if isServer and isServer() then
         local players = getOnlinePlayers and getOnlinePlayers() or nil
         if players then for i = 0, players:size() - 1 do
             local p = players:get(i)
-            if p then deliver(p, command, args) end
+            if p then callback(p) end
         end end
-    else deliver(nil, command, args) end
+    else
+        local player = WHWE_Client and WHWE_Client.player and WHWE_Client.player()
+        callback(player)
+    end
+end
+local function broadcast(command, args)
+    eachPlayer(function(player) deliver(player, command, args) end)
 end
 -- The event system owns event state, while Megaphone owns ALL public notices.
 -- Deliberately no direct MMORPGChat dependency or second announcement packet.
@@ -154,12 +163,57 @@ local function prepare()
     state.bossCleanup = type(state.bossCleanup) == "table" and state.bossCleanup or {}
     return state
 end
+local function playerKey(player)
+    local key = player and player.getUsername and player:getUsername()
+    return type(key) == "string" and key ~= "" and key or nil
+end
+local function bossHudEvent(now)
+    local e = state.active.boss
+    if e and e.phase == "spawned" and now < e.expires then return e, false end
+    e = state.lastBossResult
+    if e and now < e.expires then return e, true end
+end
+local function sendBossHud(player, now)
+    local e, finished = bossHudEvent(now)
+    if not e then
+        deliver(player, "BossHud", {serverNow=now})
+        return
+    end
+    local scores = finished and e.scores or bossScores
+    local key = playerKey(player)
+    deliver(player, "BossHud", {
+        id=e.id, x=e.x, y=e.y, expires=e.expires, serverNow=now, finished=finished,
+        hasScores=scores ~= nil and #scores.top > 0,
+        rows=scores and scores.top or {},
+        selfScore=scores and key and scores.byPlayer[key] or nil,
+    })
+end
+local function pushBossHud(now)
+    eachPlayer(function(player) sendBossHud(player, now) end)
+end
+local function rankBossScores(scores)
+    local ordered = {}
+    for key, score in pairs(scores.totals) do
+        ordered[#ordered + 1] = {key=key, name=score.name, damage=score.damage}
+    end
+    table.sort(ordered, function(a, b)
+        if a.damage == b.damage then return a.key < b.key end
+        return a.damage > b.damage
+    end)
+    scores.top, scores.byPlayer = {}, {}
+    for rank, score in ipairs(ordered) do
+        local row = {name=score.name, damage=score.damage, rank=rank}
+        scores.byPlayer[score.key] = row
+        if rank <= 10 then scores.top[rank] = row end
+    end
+end
 local function sendState(player)
     local rows = {}
     for _, kind in ipairs(KINDS) do
         if state.active[kind] then rows[#rows + 1] = serialize(state.active[kind]) end
     end
     deliver(player, "State", {active=rows})
+    sendBossHud(player, nowMs())
 end
 local function adminPayload()
     return {enabled=state.settings.airdrop.enabled,
@@ -232,7 +286,10 @@ local function materialize(e, preferredSquare, suppressUpdate)
     e.phase = "spawned"
     if not suppressUpdate then
         broadcast("Updated", {event=serialize(e)})
-        if e.kind == "boss" then publicNotice(e, "start") end
+        if e.kind == "boss" then
+            pushBossHud(nowMs())
+            publicNotice(e, "start")
+        end
     end
     log("spawned " .. e.kind .. " " .. e.id)
     return true, "spawned"
@@ -310,6 +367,16 @@ function S.endEvent(kind, reason)
     -- Ending a session ONLY removes the marker/event state; it never reclaims loot.
     state.active[kind] = nil
     retryLog[e.id] = nil
+    if kind == "boss" then
+        if reason == "defeated" then
+            if bossScores then
+                rankBossScores(bossScores)
+                e.scores = {top=bossScores.top, byPlayer=bossScores.byPlayer}
+            end
+            state.lastBossResult = e
+        end
+        bossScores, bossHudNextAt = nil, nil
+    end
     if kind == "boss" and reason ~= "defeated" and type(e.externalId) == "string" then
         local now = nowMs()
         local ticket = {event=serialize(e), pid=e.externalId,
@@ -322,6 +389,7 @@ function S.endEvent(kind, reason)
         state.nextAt[kind] = nowMs() + minuteMs(spec.intervalMinutes)
     end
     broadcast("Ended", {event=serialize(e),reason=reason or "ended"})
+    if kind == "boss" then pushBossHud(nowMs()) end
     publicNotice(e,"end",reason)
     log("ended " .. e.id .. " " .. tostring(reason))
     return true, "ended"
@@ -344,9 +412,11 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     if not x or not y or not z then return false, "invalid_point" end
     state.seq = state.seq + 1
     local now = nowMs()
+    local expires = now + minuteMs(spec.lifetimeMinutes)
+    if scheduledAt then expires = scheduledAt + (BOSS_END_MINUTE - BOSS_START_MINUTE) * 60000 end
     local e = {id=tostring(now) .. "_" .. tostring(state.seq), kind=kind,
         x=x, y=y, z=z, name=type(point.name) == "string" and point.name or kind,
-        starts=scheduledAt or now, expires=(scheduledAt or now)+minuteMs(spec.lifetimeMinutes), phase="pending"}
+        starts=scheduledAt or now, expires=expires, phase="pending"}
     if kind == "airdrop" then
         e.presetId = chosenPreset.id
         e.presetName = chosenPreset.name
@@ -368,9 +438,36 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     end
     if kind == "airdrop" and not manual then state.nextAt[kind] = now + minuteMs(spec.intervalMinutes) end
     broadcast("Started", {event=serialize(e)})
+    if kind == "boss" and placed then pushBossHud(now) end
     publicNotice(e,"start")
     log("started " .. kind .. " " .. e.id .. " at " .. x .. "," .. y .. "," .. z .. " (" .. e.phase .. ")")
     return true, e.phase
+end
+-- Trusted server input only: callers pass validated, post-hit effective damage.
+function S.recordBossDamage(eventId, pid, player, damage)
+    if not prepare() then return false end
+    local e, key = state.active.boss, playerKey(player)
+    local now = nowMs()
+    if not e or e.phase ~= "spawned" or e.id ~= eventId or type(pid) ~= "string" or e.externalId ~= pid
+        or not key or now >= e.expires or type(damage) ~= "number"
+        or damage ~= damage or damage <= 0 or damage == math.huge then return false end
+    bossScores = bossScores or {totals={}, top={}, byPlayer={}}
+    local old = bossScores.totals[key]
+    local total = (old and old.damage or 0) + damage
+    if total == math.huge then return false end
+    local name = player.getDisplayName and player:getDisplayName()
+    bossScores.totals[key] = {name=type(name) == "string" and name ~= "" and name or key, damage=total}
+    if not bossHudNextAt then bossHudNextAt = now + BOSS_HUD_UPDATE_MS end
+    return true
+end
+-- Call only after the reward backend confirms delivery to this character.
+function S.notifyBossReward(player, eventId, detail)
+    if not prepare() or not playerKey(player) then return false end
+    local result = state.lastBossResult
+    if not result or result.id ~= eventId or type(detail) ~= "string" or detail == ""
+        or #detail > 256 then return false end
+    deliver(player, "BossReward", {id=eventId, detail=detail})
+    return true
 end
 function S.registerBossAdapter(spawn, cleanup)
     if type(spawn) ~= "function" then return false end
@@ -604,6 +701,15 @@ function S.tick()
     local now = nowMs()
     bindTyrant()
     retryBossCleanup(now)
+    if state.lastBossResult and now >= state.lastBossResult.expires then state.lastBossResult = nil end
+    if bossHudNextAt and now >= bossHudNextAt then
+        bossHudNextAt = nil
+        local e = state.active.boss
+        if e and e.phase == "spawned" and now < e.expires then
+            rankBossScores(bossScores)
+            pushBossHud(now)
+        end
+    end
     for _, kind in ipairs(KINDS) do
         local active=state.active[kind]
         if active then

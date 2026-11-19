@@ -5,7 +5,7 @@ local M=WHWE_Client
 if M.loaded then return M end
 M.loaded=true
 local active,markers,arrows={},{},{}
-local mapAPI
+local mapAPI, bossHud
 local colors={airdrop={0.16,0.8,1},boss={1,0.22,0.18}}
 function M.player(index)
     return (getSpecificPlayer and getSpecificPlayer(index or 0)) or (getPlayer and getPlayer())
@@ -120,6 +120,11 @@ function M.onServerCommand(module,command,args)
         local ui=WHWE_AdminUI and WHWE_AdminUI.instance
         if ui and ui.data and ui.data[k] and ui.data[k].id==args.event.id then
             ui.data[k]=nil
+        end
+    elseif command=="BossHud" or command=="BossReward" then
+        if not bossHud and (args.id or command=="BossReward") then bossHud=require "WHWE_BossHUD" end
+        if bossHud then
+            if command=="BossHud" then bossHud.receive(args) else bossHud.reward(args) end
         end
     elseif command=="AdminState" then
         if WHWE_AdminUI and WHWE_AdminUI.instance then WHWE_AdminUI.instance:updateFromServer(args) end
