@@ -44,6 +44,7 @@ local CLAIM_MAX_DISTANCE = 5
 local STATE_REFRESH_MAX_DISTANCE = 20
 local pendingWear = {}
 local lastWearSample = {}
+local drivingByOwner = {}
 
 local function rejectClaim(playerObj, requestedVehicleID, reason, vehicleObj)
 	local username = playerObj and playerObj:getUsername() or "unknown"
@@ -98,7 +99,7 @@ function VCM.claimVehicle(playerObj, args)
 		return rejectClaim(playerObj, requestedVehicleID, "vehicle-id-mismatch", vehicleObj)
 	end
 
-	if vehicleObj:isRemovedFromWorld() or VCMStorage.Play.isStaleVehicle(vehicleObj) then
+	if vehicleObj:isRemovedFromWorld() then
 		return rejectClaim(playerObj, requestedVehicleID, "vehicle-removed", vehicleObj)
 	end
 
@@ -321,6 +322,39 @@ function VCM.refreshVehicleState(vehicleObj, includeStatus, changedPart)
 	return true
 end
 
+-- Sample the last driven vehicle once when the existing roster poll sees
+-- the driver leave it. The client keeps its original position update protocol.
+local function trackDriving(owner, vehicle, trailer)
+    local previous = drivingByOwner[owner]
+    if previous then
+        if previous.vehicle ~= vehicle then VCM.refreshVehicleState(previous.vehicle, true) end
+        if previous.trailer and previous.trailer ~= trailer then
+            VCM.refreshVehicleState(previous.trailer, true)
+        end
+    end
+    if vehicle then
+        if not previous then
+            drivingByOwner[owner] = { vehicle = vehicle, trailer = trailer }
+        else
+            previous.vehicle, previous.trailer = vehicle, trailer
+        end
+    else
+        drivingByOwner[owner] = nil
+    end
+end
+
+function VCM.flushParkedVehicleStates(onlinePlayers)
+    for owner, recorded in pairs(drivingByOwner) do
+        local player = onlinePlayers[owner]
+        local vehicle = player and player:getVehicle()
+        if vehicle == recorded.vehicle and player:isDriving() then
+            trackDriving(owner, vehicle, vehicle:getVehicleTowing())
+        else
+            trackDriving(owner, nil, nil)
+        end
+    end
+end
+
 function VCM.updateServerVehicleState(playerObj, args)
 	local runtimeVehicleID = type(args) == "table" and args.vehicle or nil
 	if not playerObj or type(runtimeVehicleID) ~= "number" then return false end
@@ -338,8 +372,13 @@ function VCM.updateServerVehicleState(playerObj, args)
     local last = lastWearSample[id]
     local active = playerObj:getVehicle()
     local driving = active and playerObj:isDriving()
-    if driving and active ~= vehicleObj and active:getVehicleTowing() ~= vehicleObj then return false end
-    if not driving and active and active ~= vehicleObj then return false end
+    if driving then
+        local trailer = active:getVehicleTowing()
+        if active ~= vehicleObj and trailer ~= vehicleObj then return false end
+        trackDriving(playerObj:getUsername(), active, trailer)
+    elseif active and active ~= vehicleObj then
+        return false
+    end
     local includeStatus = not driving or (pendingWear[id] == true
         and (not last or now - last >= VCM.getSetting("VehicleCoordinateUpdateThrottle")))
     return VCM.refreshVehicleState(vehicleObj, includeStatus)

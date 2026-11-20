@@ -183,10 +183,6 @@ local function wrapVehicleStateRefresh(actionClass, originalKey, recordPart)
 	VCM[originalKey] = actionClass.complete
 	actionClass.complete = function(self, ...)
         local vehicle = self.vehicle
-        if vehicle and (vehicle:isRemovedFromWorld() or (VCMStorage and VCMStorage.Play
-            and VCMStorage.Play.isStaleVehicle(vehicle))) then
-            return false
-        end
         local result = VCM[originalKey](self, ...)
         if result ~= false and vehicle and type(VCM.refreshVehicleState) == "function" then
             VCM.refreshVehicleState(vehicle, true, recordPart and self.part or nil)
@@ -208,15 +204,12 @@ if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
     and not VCM.oISRemoveBurntVehicleComplete then
     VCM.oISRemoveBurntVehicleComplete = ISRemoveBurntVehicle.complete
     function ISRemoveBurntVehicle:complete()
-        local play = VCMStorage and VCMStorage.Play
         local vehicle = self.vehicle
-        if play and vehicle and (vehicle:isRemovedFromWorld() or not play.canSalvage(vehicle)
-            or not VCM.getSimpleBooleanPermission(VCM.checkPermission(self.character, vehicle))) then
-            return false
-        end
+        local wasPresent = vehicle and not vehicle:isRemovedFromWorld()
         local result = VCM.oISRemoveBurntVehicleComplete(self)
-        if result ~= false and play and vehicle and vehicle:isRemovedFromWorld() then
-            return play.finishSalvage(vehicle, self.character)
+        local play = VCMStorage and VCMStorage.Play
+        if play and wasPresent and vehicle:isRemovedFromWorld() then
+            play.retireSalvagedClaim(vehicle, self.character)
         end
         return result
     end

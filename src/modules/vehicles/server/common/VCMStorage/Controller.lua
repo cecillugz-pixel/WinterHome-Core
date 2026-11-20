@@ -18,12 +18,8 @@ local intents = {} -- username -> { vehicleId, untilMs }; matched to B42 server 
 local busy = {} -- claim ID -> current save/spawn operation, no recurring scans
 
 local function tell(player, mode, why)
-    if not player then return end
-    local result = { mode = mode, ok = why == nil, why = why }
-    if isServer() then
-        sendServerCommand(player, "VCM", "storageResult", result)
-    elseif VCM.storageResult then
-        VCM.storageResult(result)
+    if player and isServer() then
+        sendServerCommand(player, "VCM", "storageResult", { mode = mode, ok = why == nil, why = why })
     end
 end
 local function log(event, id, user, why)
@@ -233,24 +229,17 @@ function Play.isStaleVehicle(vehicle)
     return (tonumber(data.VCMRecoveryGeneration) or 0) < generation
 end
 
-function Play.canSalvage(vehicle)
-    local id = vehicle:getModData().VCMVehicleID
-    if type(id) ~= "number" then return true end
-    if busy[id] or Play.isStaleVehicle(vehicle) then return false end
-    local stored = Store.status(id)
-    return not stored or stored.state == "UNPACKED"
-end
-
-function Play.finishSalvage(vehicle, player)
-    if not vehicle:isRemovedFromWorld() then return false end
+function Play.retireSalvagedClaim(vehicle, player)
+    if not vehicle:isRemovedFromWorld() or Play.isStaleVehicle(vehicle) then return false end
     local data = vehicle:getModData()
     local id = data.VCMVehicleID
     local record = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
     if not record then return true end
-    -- Save the terminal status before materials can be paid out.
+    -- Keep the independent recovery record invalid even if the world rolls back.
     local terminal = { state = "VOID", settled = true, scrapped = true,
         recoveryGeneration = tonumber(data.VCMRecoveryGeneration) or 0 }
-    if not Store.event(id, terminal, "SCRAPPED", player, { car = vehicle:getSqlId() }) then return false end
+    local recorded, reason = Store.event(id, terminal, "SCRAPPED", player, { car = vehicle:getSqlId() })
+    if not recorded then log("SCRAP_RECORD_FAILED", id, player and player:getUsername(), reason) end
     -- Reconcile old claim ModData; the recovery store now owns the terminal state.
     record.StorageState = nil
     return VCM.unclaimVehicle(nil, id)

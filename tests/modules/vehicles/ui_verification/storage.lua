@@ -116,7 +116,7 @@ assert(pack(original))
 assert(not summon(2) and spawnCalls == 0)
 settle()
 local rolledBack = car(2)
-assert(Play.isStaleVehicle(rolledBack) and not Play.canSalvage(rolledBack))
+assert(Play.isStaleVehicle(rolledBack))
 assert(not summon(2) and Store.read(2).state == 'PACKED')
 spawnMode = 'ok'
 assert(summon(2) and Store.read(2).state == 'UNPACKED')
@@ -131,33 +131,34 @@ local uncertain = Store.read(3)
 assert(uncertain.state == 'UNPACKED' and Store.uncertain(3, uncertain))
 assert(not summon(3) and spawnCalls == 3)
 
--- Third-party completion on the server pays only after physical removal and persisted release.
+-- Observe third-party removal without changing calls, rewards or return values.
 local target = car(4)
-local drops, torch, allowRemoval = 0, 0, false
+local allowRemoval = false
 function getActivatedMods() return { contains = function(_, id) return id == 'VehicleSalvageOverhaulB42' end } end
-Perks = { MetalWelding = {} }
-function ZombRand() return 0 end
-function ZombRandFloat() return 0 end
+function getVehicleById(id) if id == 4 then return target end end
 package.preload['TimedActions/ISVehicleSalvage'] = function()
-    ISVehicleSalvage = { new = function() end, isValid = function() return true end }
+    ISVehicleSalvage = { new = function() end }
 end
+local function drop() return 'original rewards' end
+local function consumeTorch() return 'original tool use' end
+local function grantXp() return 'original XP' end
 package.preload['VRO_SalvageCommands'] = function()
     VRO_SalvageCommands = {
-        removeVehicle = function() if allowRemoval then target:permanentlyRemove() end end,
-        dropSalvage = function(_, args)
-            assert(target.removed and not VCM.dbByVehicleID[4] and Store.read(4).scrapped)
-            drops = drops + #args.items
+        removeVehicle = function(actualPlayer, args)
+            assert(actualPlayer == player and args.vehicle == 4)
+            if allowRemoval then target:permanentlyRemove() end
+            return 'original removal result'
         end,
-        drainTorch = function() torch = torch + 1 end,
-        addXp = function() end,
+        dropSalvage = drop, drainTorch = consumeTorch, addXp = grantXp,
     }
 end
 require 'TimedActions/ISVehicleSalvage_VCM_Patch'
-local action = setmetatable({ vehicle = target, character = player }, { __index = ISVehicleSalvage })
-assert(VRO_SalvageCommands.dropSalvage == nil and VRO_SalvageCommands.removeVehicle == nil)
-assert(not action:complete() and drops == 0 and torch == 0 and VCM.dbByVehicleID[4])
+assert(VRO_SalvageCommands.dropSalvage == drop and VRO_SalvageCommands.drainTorch == consumeTorch
+    and VRO_SalvageCommands.addXp == grantXp)
+assert(VRO_SalvageCommands.removeVehicle(player, { vehicle = 4 }) == 'original removal result')
+assert(VCM.dbByVehicleID[4] and not Store.read(4))
 allowRemoval = true
-assert(action:complete() and drops > 0 and torch == 1)
-assert(not action:complete() and torch == 1)
+assert(VRO_SalvageCommands.removeVehicle(player, { vehicle = 4 }) == 'original removal result')
+assert(not VCM.dbByVehicleID[4] and Store.read(4).scrapped)
 assert(Play.isStaleVehicle(car(4)) and not summon(4))
-print('PASS pack removal failure, one-use summon, known and uncertain spawn failures, rollback, and authoritative whole-car salvage')
+print('PASS pack removal failure, one-use summon, known and uncertain spawn failures, rollback, and salvage claim cleanup')

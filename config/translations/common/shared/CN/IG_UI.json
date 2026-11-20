@@ -159,7 +159,8 @@
     "IGUI_VCM_Storage_BLOCKED": "该位置无法生成车辆",
     "IGUI_VCM_Storage_UNKNOWN": "操作失败，请查看服务端日志",
     "IGUI_VCM_WindowTitle": "冬日之家车辆管理",
-    "IGUI_VCM_Storage_Force": "修正车辆记录",
-    "IGUI_VCM_Storage_ForceTooltip": "按现有实车或有效收纳记录修正车辆面板。",
-    "IGUI_VCM_Storage_RecoveredOK": "车辆记录已修正"
+    "IGUI_VCM_Storage_Force": "强制恢复",
+    "IGUI_VCM_Storage_ForceTooltip": "异常修复：使原车辆失效，并在选定位置重建。旧车再次加载时自动删除。",
+    "IGUI_VCM_Storage_ForceConfirm": "确定强制恢复车辆 %1 吗？\n原车辆无论当前状态如何都将失效；近期改装及车内物品可能无法找回。\n确认后请在附近选择新车位置。",
+    "IGUI_VCM_Storage_RecoveredOK": "车辆已强制恢复"
 }

@@ -132,6 +132,7 @@ eq(disk.VCMByVehicleID[42].ClaimExpiresAt, now + 14 * 86400)
 -- Driving samples position independently from the coalesced condition scan.
 local x, driving, scans = 0, true, 0
 local player = {
+    getUsername = function() return 'owner' end,
     getX = function() return x end, getY = function() return 0 end, getZ = function() return 0 end,
     isDriving = function() return driving end,
 }
@@ -139,6 +140,7 @@ local moving = {
     getId = function() return 2 end, getModData = function() return { VCMVehicleID = 42 } end,
     getX = player.getX, getY = player.getY, getZ = player.getZ,
     isRemovedFromWorld = function() return false end,
+    getVehicleTowing = function() end,
 }
 player.getVehicle = function() return driving and moving or nil end
 function getVehicleById(id) if id == 2 then return moving end end
@@ -158,7 +160,7 @@ condition, now = 80, now + 1
 VCM.updateServerVehicleState(player, { vehicle = 2 })
 eq(scans, 1, 'per-vehicle wear limit')
 x, driving = x + 1, false
-VCM.updateServerVehicleState(player, { vehicle = 2 })
+VCM.flushParkedVehicleStates({ owner = player })
 eq(scans, 2, 'parking final status')
 eq(disk.VCMByVehicleID[42].LastConditionPercent, 80)
 eq(disk.VCMByVehicleID[42].LastLocationX, x)

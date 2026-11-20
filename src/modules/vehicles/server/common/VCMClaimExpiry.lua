@@ -145,22 +145,23 @@ function VCM.claimExpiryTick()
     if now == lastPoll then return end
     lastPoll = now
     local days = syncPolicy(now)
-    if days <= 0 then
-        onlineOwners = {}
-        return
-    end
-
     local current = {}
     if isServer() then
         local players = getOnlinePlayers()
         if not players then return end -- Never expire based on an unavailable roster.
         for i = 0, players:size() - 1 do
             local player = players:get(i)
-            if player then current[player:getUsername()] = true end
+            if player then current[player:getUsername()] = player end
         end
     else
         local player = getPlayer()
-        if player then current[player:getUsername()] = true end
+        if player then current[player:getUsername()] = player end
+    end
+
+    if VCM.flushParkedVehicleStates then VCM.flushParkedVehicleStates(current) end
+    if days <= 0 then
+        onlineOwners = {}
+        return
     end
 
     for owner in pairs(current) do

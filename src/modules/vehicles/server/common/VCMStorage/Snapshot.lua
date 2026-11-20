@@ -230,10 +230,6 @@ local function restorePart(vehicle, part, ps)
             part:setInventoryItem(item) -- recomputes capacity from item condition, model flags
             callPartLua(vehicle, part, "install") -- KI5/damnlib switch models here
         else
-            if cur then
-                part:setInventoryItem(nil)
-                callPartLua(vehicle, part, "uninstall", cur)
-            end
             M.log("part " .. part:getId() .. ": item type missing " .. tostring(ps.item))
         end
     elseif cur then
@@ -330,18 +326,10 @@ function Snapshot.restore(vehicle, snap, opts)
     for i = 0, vehicle:getPartCount() - 1 do
         local part = vehicle:getPartByIndex(i)
         local ps = snap.parts[part:getId()]
-        local types = part:getItemType()
         if ps then
             restorePart(vehicle, part, ps)
-        elseif types and not types:isEmpty() then
-            local generated = part:getInventoryItem()
-            if generated then
-                part:setInventoryItem(nil)
-                callPartLua(vehicle, part, "uninstall", generated)
-            end
-        end
-        if types and not types:isEmpty() and not part:getInventoryItem() then
-            emptySlots[#emptySlots + 1] = part:getId()
+            local types = part:getItemType()
+            if not ps.item and types and not types:isEmpty() then emptySlots[#emptySlots + 1] = part:getId() end
         end
         local inv = part:getItemContainer()
         if inv then inv:removeAllItems() end
