@@ -22,7 +22,8 @@ def checks(output=None):
         shutil.copyfile(ROOT/'tests/modules/vehicles/ui_verification/translations.lua',tmp/'checks/translations.lua')
         runner=ROOT/'tests/modules/character/bonus_verification/run.py'
         for test in ['character/bonus_verification/contracts.lua','character/bonus_verification/ui.lua',
-                     'vehicles/ui_verification/data.lua','vehicles/ui_verification/layout.lua']:
+                     'vehicles/ui_verification/data.lua','vehicles/ui_verification/layout.lua',
+                     'vehicles/ui_verification/storage.lua']:
             subprocess.run([sys.executable,str(runner),str(ROOT/'tests/modules'/test)],cwd=tmp,check=True)
     print('All required offline checks passed; native game acceptance is separate.',flush=True)
 

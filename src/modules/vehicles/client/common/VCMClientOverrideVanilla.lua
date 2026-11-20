@@ -244,6 +244,19 @@ function ISDetachTrailerFromVehicle:new(character, vehicle, attachment)
 	return temp
 end
 
+if not VCM.oISDetachTrailerPerform then
+    VCM.oISDetachTrailerPerform = ISDetachTrailerFromVehicle.perform
+    function ISDetachTrailerFromVehicle:perform()
+        local trailer = self.vehicle and self.vehicle:getVehicleTowing()
+        local result = VCM.oISDetachTrailerPerform(self)
+        if trailer and VCM.requestLoadedVehicleState then
+            VCM.requestLoadedVehicleState(self.character, self.vehicle)
+            VCM.requestLoadedVehicleState(self.character, trailer)
+        end
+        return result
+    end
+end
+
 -- World right-click administration remains independent of the personal HUD.
 function VCM.addAdminWorldContextMenu(playerNum, context, worldObjects, test)
     if test then return end

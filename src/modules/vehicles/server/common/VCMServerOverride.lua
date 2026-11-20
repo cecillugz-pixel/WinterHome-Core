@@ -2,15 +2,15 @@ if isClient() and not isServer() then
 	return
 end
 
--- Refresh the saved state after the vanilla server changes a vehicle part's
--- condition. This is event-driven and does not scan loaded or world vehicles.
+-- Merge ordinary wear into the next position or parking update.
 
 if not VCM.oLowerCondition then
     VCM.oLowerCondition = Vehicles.LowerCondition
 end
 
 function Vehicles.LowerCondition(vehicle, part, elapsedMinutes)
+	local before = part and part:getCondition()
 	local result = VCM.oLowerCondition(vehicle, part, elapsedMinutes)
-	VCM.refreshVehicleState(vehicle)
+	if part and part:getCondition() ~= before then VCM.markVehicleWear(vehicle) end
 	return result
 end

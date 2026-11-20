@@ -159,8 +159,7 @@
     "IGUI_VCM_Storage_BLOCKED": "Blocked placement",
     "IGUI_VCM_Storage_UNKNOWN": "Operation failed; check server log",
     "IGUI_VCM_WindowTitle": "WinterHome Vehicle Management",
-    "IGUI_VCM_Storage_Force": "Force Restore",
-    "IGUI_VCM_Storage_ForceTooltip": "Emergency recovery: invalidate the old vehicle and reconstruct it nearby.",
-    "IGUI_VCM_Storage_ForceConfirm": "Force restore %1?\nThe original vehicle will be invalidated regardless of its state. Recent changes and cargo may be lost.\nAfter confirming, choose a new placement location.",
-    "IGUI_VCM_Storage_RecoveredOK": "Vehicle force-restored"
+    "IGUI_VCM_Storage_Force": "Repair Record",
+    "IGUI_VCM_Storage_ForceTooltip": "Update the vehicle panel from the existing vehicle or its active storage record.",
+    "IGUI_VCM_Storage_RecoveredOK": "Vehicle record corrected"
 }

@@ -112,6 +112,64 @@ failKey=nil
 VCM.dbQuota.owner.extra=4
 VCM.buyClaimSlot(p,{requestID='purchase_04',currency='mewCoins',price=500})
 eq(reply.outcome,'success');eq(mew,4500);eq(VCM.getExtraClaimLimit('owner'),5)
+-- Owner activity writes at the session boundaries, not once per minute online.
+local online = true
+function getOnlinePlayers()
+    return { size = function() return online and 1 or 0 end, get = function() return p end }
+end
+VCM.refreshClaimExpiryForPlayer(p)
+local firstSeen = disk.VCMByVehicleID[42].LastOwnerSeenAt
+now = now + 180
+VCM.claimExpiryTick()
+VCM.refreshClaimExpiryForPlayer(p)
+eq(disk.VCMByVehicleID[42].LastOwnerSeenAt, firstSeen, 'online activity')
+online = false
+now = now + 1
+VCM.claimExpiryTick()
+eq(disk.VCMByVehicleID[42].LastOwnerSeenAt, now, 'logout activity')
+eq(disk.VCMByVehicleID[42].ClaimExpiresAt, now + 14 * 86400)
+
+-- Driving samples position independently from the coalesced condition scan.
+local x, driving, scans = 0, true, 0
+local player = {
+    getX = function() return x end, getY = function() return 0 end, getZ = function() return 0 end,
+    isDriving = function() return driving end,
+}
+local moving = {
+    getId = function() return 2 end, getModData = function() return { VCMVehicleID = 42 } end,
+    getX = player.getX, getY = player.getY, getZ = player.getZ,
+    isRemovedFromWorld = function() return false end,
+}
+player.getVehicle = function() return driving and moving or nil end
+function getVehicleById(id) if id == 2 then return moving end end
+local condition = 92
+VCM.getVehicleStatus = function()
+    scans = scans + 1
+    return { LastConditionPercent = condition, LastStatusUpdateDateTime = now }
+end
+VCM.updateServerVehicleState(player, { vehicle = 2 })
+eq(scans, 0, 'position sample traversed parts')
+for _ = 1, 50 do VCM.markVehicleWear(moving) end
+x, now = x + 1, now + 10
+VCM.updateServerVehicleState(player, { vehicle = 2 })
+eq(scans, 1, 'wear events coalesced')
+VCM.markVehicleWear(moving)
+condition, now = 80, now + 1
+VCM.updateServerVehicleState(player, { vehicle = 2 })
+eq(scans, 1, 'per-vehicle wear limit')
+x, driving = x + 1, false
+VCM.updateServerVehicleState(player, { vehicle = 2 })
+eq(scans, 2, 'parking final status')
+eq(disk.VCMByVehicleID[42].LastConditionPercent, 80)
+eq(disk.VCMByVehicleID[42].LastLocationX, x)
+local emptyWheel = {
+    getId = function() return 'TireFrontLeft' end, getCondition = function() return 0 end,
+    getInventoryItem = function() return nil end,
+}
+eq(VCM.refreshVehicleState(moving, true, emptyWheel), true)
+eq(disk.VCMByVehicleID[42].LastPartStates.TireFrontLeft.item, false)
+eq(VCM.refreshVehicleState(moving, true, emptyWheel), false, 'unchanged part update')
+
 -- Fixed timezone must never affect saved epochs, expiration intervals or local TZ.
 eq(VCM.formatBeijingTime(0),'1970-01-01 08:00')
 eq(VCM.formatBeijingTime(1794057900),'2026-11-07 21:25')

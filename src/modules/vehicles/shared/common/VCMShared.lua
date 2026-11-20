@@ -418,9 +418,8 @@ function VCM.getVehicleStatus(vehicleObj)
 end
 
 -- Build a server-originated snapshot for one loaded claimed vehicle. Location
--- timestamps change only when coordinates change; status timestamps record the
--- most recent loaded-state sample.
-function VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, forceStatusTimestamp)
+-- and status timestamps change only when a recorded value changes.
+function VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, includeStatus, changedPart)
 	if not vehicleObj or vehicleObj:isRemovedFromWorld() then return nil end
 	vehicleID = vehicleID or VCM.getVehicleID(vehicleObj)
 	if not vehicleID or not VCM.dbByVehicleID or not VCM.dbByVehicleID[vehicleID] then return nil end
@@ -438,22 +437,33 @@ function VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, forceStatusTimestamp
 		snapshot.LastLocationUpdateDateTime = getTimestamp()
 	end
 
-	local status = VCM.getVehicleStatus(vehicleObj)
-	if status then
-		local statusChanged = record.LastConditionPercent ~= status.LastConditionPercent
-			or record.LastFuelAmount ~= status.LastFuelAmount
-			or record.LastFuelCapacity ~= status.LastFuelCapacity
-			or record.LastFuelPercent ~= status.LastFuelPercent
-		if forceStatusTimestamp or statusChanged then
-			for k, v in pairs(status) do
-				snapshot[k] = v
-			end
-		end
-	end
+    if includeStatus then
+        local status = VCM.getVehicleStatus(vehicleObj)
+        if status then
+            for k, v in pairs(status) do
+                if k ~= "LastStatusUpdateDateTime" and record[k] ~= v then
+                    snapshot[k] = v
+                    snapshot.LastStatusUpdateDateTime = status.LastStatusUpdateDateTime
+                end
+            end
+        end
+    end
 
-	if not snapshot.LastLocationUpdateDateTime and not snapshot.LastStatusUpdateDateTime then
-		return nil
-	end
+    if changedPart then
+        local partID = changedPart:getId()
+        local item = changedPart:getInventoryItem()
+        local fullType = item and item:getFullType() or false
+        local condition = changedPart:getCondition()
+        local old = record.LastPartStates and record.LastPartStates[partID]
+        if not old or old.item ~= fullType or old.condition ~= condition then
+            snapshot.ChangedPartID = partID
+            snapshot.ChangedPartItem = fullType
+            snapshot.ChangedPartCondition = condition
+        end
+    end
+
+    if not snapshot.LastLocationUpdateDateTime and not snapshot.LastStatusUpdateDateTime
+        and not snapshot.ChangedPartID then return nil end
 	return snapshot
 end
 
@@ -485,6 +495,13 @@ function VCM.updateVehicleState(args)
 	if type(args.LastStatusUpdateDateTime) == "number" then
 		record.LastStatusUpdateDateTime = args.LastStatusUpdateDateTime
 	end
+
+    if type(args.ChangedPartID) == "string" and type(args.ChangedPartCondition) == "number" then
+        record.LastPartStates = record.LastPartStates or {}
+        record.LastPartStates[args.ChangedPartID] = {
+            item = args.ChangedPartItem or false, condition = args.ChangedPartCondition
+        }
+    end
 
 	-- Exclude pure clients; dedicated servers and single-player persist the data.
 	if not (isClient() and not isServer()) then

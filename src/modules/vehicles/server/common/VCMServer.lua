@@ -42,6 +42,8 @@ require "VCMStorage/Controller"
 
 local CLAIM_MAX_DISTANCE = 5
 local STATE_REFRESH_MAX_DISTANCE = 20
+local pendingWear = {}
+local lastWearSample = {}
 
 local function rejectClaim(playerObj, requestedVehicleID, reason, vehicleObj)
 	local username = playerObj and playerObj:getUsername() or "unknown"
@@ -96,7 +98,7 @@ function VCM.claimVehicle(playerObj, args)
 		return rejectClaim(playerObj, requestedVehicleID, "vehicle-id-mismatch", vehicleObj)
 	end
 
-	if vehicleObj:isRemovedFromWorld() then
+	if vehicleObj:isRemovedFromWorld() or VCMStorage.Play.isStaleVehicle(vehicleObj) then
 		return rejectClaim(playerObj, requestedVehicleID, "vehicle-removed", vehicleObj)
 	end
 
@@ -198,6 +200,7 @@ function VCM.unclaimVehicle(playerObj, vehicleID)
 	if VCM.dbByVehicleID[vehicleID] then
 		local ownerPlayerID = VCM.dbByVehicleID[vehicleID].OwnerPlayerID
 		VCM.forgetExpiryClaim(vehicleID, ownerPlayerID)
+        pendingWear[vehicleID], lastWearSample[vehicleID] = nil, nil
 		VCM.dbByVehicleID[vehicleID] = nil
 		ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
 		local payload = {
@@ -294,16 +297,24 @@ function VCM.updateSpecifyVehicleUserPermission(playerObj, arg)
 end
 
 -- Refresh one loaded claimed vehicle using the authoritative server object.
--- No coordinates, condition values, or fuel values supplied by a client are
--- accepted or persisted.
-function VCM.refreshVehicleState(vehicleObj, forceStatusTimestamp)
+function VCM.markVehicleWear(vehicleObj)
+    local id = vehicleObj and vehicleObj:getModData().VCMVehicleID
+    if id and VCM.dbByVehicleID and VCM.dbByVehicleID[id] then pendingWear[id] = true end
+end
+
+-- The server samples the actual vehicle, including any part changed by a completed action.
+function VCM.refreshVehicleState(vehicleObj, includeStatus, changedPart)
 	if not vehicleObj or vehicleObj:isRemovedFromWorld() then return false end
 	local vehicleID = vehicleObj:getModData().VCMVehicleID
 	if type(vehicleID) ~= "number" or not VCM.dbByVehicleID or not VCM.dbByVehicleID[vehicleID] then
 		return false
 	end
 
-	local snapshot = VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, forceStatusTimestamp)
+    if includeStatus then
+        pendingWear[vehicleID] = nil
+        lastWearSample[vehicleID] = getTimestamp()
+    end
+    local snapshot = VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, includeStatus, changedPart)
 	if not snapshot then return false end
 	if not VCM.updateVehicleState(snapshot) then return false end
 	sendServerCommand("VCM", "updateClientVehicleState", snapshot)
@@ -322,7 +333,16 @@ function VCM.updateServerVehicleState(playerObj, args)
 		return false
 	end
 
-	return VCM.refreshVehicleState(vehicleObj, true)
+    local id = vehicleObj:getModData().VCMVehicleID
+    local now = getTimestamp()
+    local last = lastWearSample[id]
+    local active = playerObj:getVehicle()
+    local driving = active and playerObj:isDriving()
+    if driving and active ~= vehicleObj and active:getVehicleTowing() ~= vehicleObj then return false end
+    if not driving and active and active ~= vehicleObj then return false end
+    local includeStatus = not driving or (pendingWear[id] == true
+        and (not last or now - last >= VCM.getSetting("VehicleCoordinateUpdateThrottle")))
+    return VCM.refreshVehicleState(vehicleObj, includeStatus)
 end
 
 -- The vanilla mechanics admin UI sends its permanent-removal request through

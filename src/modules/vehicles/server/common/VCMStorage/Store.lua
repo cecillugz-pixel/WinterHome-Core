@@ -186,7 +186,8 @@ Store.listeners = {}
 local function remember(capsuleId, snap, written, quiet)
     status[capsuleId] = { state = snap.state, settled = snap.settled == true, sealed = snap.sealed, seen = snap.seen,
         light = snap.light == true, trade = type(snap.escrow) == "table" and snap.escrow.active == true,
-        recoveryGeneration = tonumber(snap.recoveryGeneration) or 0 }
+        recoveryGeneration = tonumber(snap.recoveryGeneration) or 0,
+        priorRecoveryGeneration = tonumber(snap.priorRecoveryGeneration), scrapped = snap.scrapped == true }
     for _, fn in ipairs(Store.listeners) do
         local ok, err = pcall(fn, capsuleId, snap, written, quiet)
         if not ok then M.log("store listener failed: " .. tostring(err)) end
@@ -506,8 +507,8 @@ function Store.claim(capsuleId, player)
     if not snap then return nil, why end
     if Store.isStale(snap) then return nil, "STALE", snap end
     local uncertain = Store.uncertain(capsuleId, snap)
-    if snap.state ~= "PACKED" or uncertain then
-        why = uncertain and "UNCERTAIN" or "NOT_PACKED"
+    if snap.state ~= "PACKED" or snap.settled ~= true then
+        why = snap.state == "PACKED" and (uncertain and "UNCERTAIN" or "BUSY") or "NOT_PACKED"
         Store.event(capsuleId, snap, "REJECTED", player, { why = why })
         return nil, why
     end
@@ -536,7 +537,7 @@ end
 -- Unpack spawn failed after claim: back to PACKED with the reason in history.
 function Store.release(capsuleId, snap, player, why)
     if snap.state ~= "UNPACKED" then return nil, "BAD_TRANSITION" end
-    return Store.undo(capsuleId, snap, { state = "PACKED" }, player, "UNPACK_FAILED", why)
+    return Store.undo(capsuleId, snap, { state = "PACKED", settled = true }, player, "UNPACK_FAILED", why)
 end
 
 -- A stale UNPACKED record the world save does not know about (no mark: a crash or a rollback since the unpack) whose

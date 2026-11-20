@@ -5,7 +5,6 @@ require "VCMShared"
 local CHECK_SECONDS = 60
 local BATCH_SIZE = 50
 local onlineOwners = {}
-local renewedAt = {}
 local ownerIndex = {}
 local lastPoll, lastCheck = nil, nil
 
@@ -80,7 +79,7 @@ end
 
 function VCM.initClaimExpiry()
     VCM.dbClaimExpiry = ModData.getOrCreate("VCMClaimExpiry")
-    onlineOwners, renewedAt, ownerIndex = {}, {}, {}
+    onlineOwners, ownerIndex = {}, {}
     lastPoll, lastCheck = nil, nil
     for id, record in pairs(VCM.dbByVehicleID) do
         VCM.indexExpiryClaim(id, record.OwnerPlayerID)
@@ -114,7 +113,9 @@ local function renewOwner(owner, now, days, wasOnline)
         local record = VCM.dbByVehicleID[id]
         if record then
             local deadline = record.ClaimExpiresAt
-            if not wasOnline and type(deadline) == "number" and deadline > 0 and deadline <= now then
+            if not wasOnline and type(deadline) == "number" and deadline > 0 and deadline <= now
+                and record.StorageState ~= "PACKED"
+                and not (VCMStorage and VCMStorage.Play and VCMStorage.Play.hasPackedSnapshot(id)) then
                 expired[#expired + 1] = id
             else
                 setActivity(id, record, now, days, updates)
@@ -124,7 +125,6 @@ local function renewOwner(owner, now, days, wasOnline)
     -- Collect first; unclaim modifies the owner index.
     for _, id in ipairs(expired) do releaseExpired(id, VCM.dbByVehicleID[id], now) end
     broadcastUpdates(updates)
-    renewedAt[owner] = now
 end
 
 -- Authenticated commands provide immediate login renewal before quota replies.
@@ -135,9 +135,7 @@ function VCM.refreshClaimExpiryForPlayer(player)
     local days = syncPolicy(now)
     if days <= 0 then return end
     local owner = player:getUsername()
-    if not onlineOwners[owner] or not renewedAt[owner] or now - renewedAt[owner] >= CHECK_SECONDS then
-        renewOwner(owner, now, days, onlineOwners[owner] == true)
-    end
+    if not onlineOwners[owner] then renewOwner(owner, now, days, false) end
     onlineOwners[owner] = true
 end
 
@@ -148,7 +146,7 @@ function VCM.claimExpiryTick()
     lastPoll = now
     local days = syncPolicy(now)
     if days <= 0 then
-        onlineOwners, renewedAt = {}, {}
+        onlineOwners = {}
         return
     end
 
@@ -166,15 +164,12 @@ function VCM.claimExpiryTick()
     end
 
     for owner in pairs(current) do
-        if not onlineOwners[owner] or not renewedAt[owner] or now - renewedAt[owner] >= CHECK_SECONDS then
-            renewOwner(owner, now, days, onlineOwners[owner] == true)
-        end
+        if not onlineOwners[owner] then renewOwner(owner, now, days, false) end
     end
     for owner in pairs(onlineOwners) do
         if not current[owner] then
             -- Capture departure to start a full offline interval, within one poll.
             renewOwner(owner, now, days, true)
-            renewedAt[owner] = nil
         end
     end
     onlineOwners = current

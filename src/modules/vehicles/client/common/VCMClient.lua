@@ -231,30 +231,41 @@ function VCM.ClientOnReceiveGlobalModData(key, modData)
 	end
 end
 
-local function requestLoadedVehicleState(player, vehicle)
-	if not vehicle then return end
+function VCM.requestLoadedVehicleState(player, vehicle)
+	if not vehicle or vehicle:isRemovedFromWorld() then return end
 	local vehicleID = VCM.getVehicleID(vehicle)
 	if vehicleID and VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID] then
-		sendClientCommand(player, "VCM", "updateServerVehicleState", { vehicle = vehicle:getId() })
+        local args = { vehicle = vehicle:getId() }
+        if isClient() then
+            sendClientCommand(player, "VCM", "updateServerVehicleState", args)
+        elseif VCM.updateServerVehicleState then
+            VCM.updateServerVehicleState(player, args)
+        end
 	end
 end
 
 function VCM.onEnterVehicle(player)
 	if not player then return end
-	requestLoadedVehicleState(player, player:getVehicle())
+	VCM.requestLoadedVehicleState(player, player:getVehicle())
 end
 
+local trackedVehicle, trackedTrailer
+
 function VCM.trackVehicleStateTick()
-	local player = getPlayer()
-	if not player or not VCM.trackVehicleStateDateTime then return end
-	if player:isDriving() and getTimestamp() - VCM.trackVehicleStateDateTime >= VCM.getSetting("VehicleCoordinateUpdateThrottle") then
-		local vehicle = player:getVehicle()
-		if vehicle then
-			requestLoadedVehicleState(player, vehicle)
-			requestLoadedVehicleState(player, vehicle:getVehicleTowing())
-		end
-		VCM.trackVehicleStateDateTime = getTimestamp()
-	end
+    local player = getPlayer()
+    if not player or not VCM.trackVehicleStateDateTime then return end
+    local vehicle = player:isDriving() and player:getVehicle() or nil
+    local trailer = vehicle and vehicle:getVehicleTowing()
+    if trackedVehicle and trackedVehicle ~= vehicle then VCM.requestLoadedVehicleState(player, trackedVehicle) end
+    if trackedTrailer and trackedTrailer ~= trailer then VCM.requestLoadedVehicleState(player, trackedTrailer) end
+    trackedVehicle, trackedTrailer = vehicle, trailer
+
+    local now = getTimestamp()
+    if vehicle and now - VCM.trackVehicleStateDateTime >= VCM.getSetting("VehicleCoordinateUpdateThrottle") then
+        VCM.requestLoadedVehicleState(player, vehicle)
+        VCM.requestLoadedVehicleState(player, trailer)
+        VCM.trackVehicleStateDateTime = now
+    end
 end
 
 function VCM.AfterGameStart()

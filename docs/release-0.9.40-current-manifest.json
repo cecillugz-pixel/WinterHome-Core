@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "Vehicle claim slots share the driving bypass permission, with consistent Simplified Chinese parking slot labels.",
+  "source_delivery": "Vehicle claim sessions, coalesced wear and authoritative single-use storage, repair and salvage.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -6639,8 +6639,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserManagerMain.lua",
-      "bytes": 42467,
-      "sha256": "c66975158231dbbf4815a386401330e0ec7b95cad157867fad7052c85a7747af"
+      "bytes": 41444,
+      "sha256": "2418be4e4cbec2773c01f7a19b52697802b60187b8277342edc41ec316d16c45"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserPermissionPanel.lua",
@@ -6654,13 +6654,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMClient.lua",
-      "bytes": 10529,
-      "sha256": "87a6fee3662ba0ba730ae933f6a720707feaa0f1a2e0b6276864ea4d60b647b8"
+      "bytes": 11147,
+      "sha256": "39576c8dad246a6713458854281f07bca295d34a5da1b215b83637d527323b9a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMClientOverrideVanilla.lua",
-      "bytes": 9565,
-      "sha256": "dbfce0b03b7a4f7a448452a0d6ab093dc98e5b6da7b40bea639af1a3ff9c4db9"
+      "bytes": 10098,
+      "sha256": "8637a4e96ca3373c98b651f810bc0801280ab17e4df45b5a14f8fc9a4042be5c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMHudEntry.lua",
@@ -6674,8 +6674,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMStorage/Cursor.lua",
-      "bytes": 4056,
-      "sha256": "5eaab3e98fbc15aff64f59a0d122467cf36c768ca96a763e0d5d40ac2110a327"
+      "bytes": 3873,
+      "sha256": "483a1706dbf0a1406d643b43d6672b984aef7cf49ba32d87e68a45c5e2187fc6"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMStorage/Effects.lua",
@@ -6689,8 +6689,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMClaimExpiry.lua",
-      "bytes": 7675,
-      "sha256": "39e32bcf887868347c485cfbacf409b43dade1b3ade2b9c02f7fd5a3cd9a3b40"
+      "bytes": 7503,
+      "sha256": "5b65a41fd84fae61b890d0c71793490e3ee78eb84505d63be8b8130d89f54410"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMQuotaPersistence.lua",
@@ -6699,18 +6699,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServer.lua",
-      "bytes": 24188,
-      "sha256": "823311be17b7ff0a3e38d0f34cc3b3f5f534ee7b6deab97e3de3fdbb5cd922cc"
+      "bytes": 25247,
+      "sha256": "bb7c59e74267e8020b008078c1ddfa43bf1de9c86f9a1eae1dcc290767d53d0d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServerOverride.lua",
-      "bytes": 479,
-      "sha256": "448b2eebe5c9b7c5351b3b2335fff37cd9f9b9465fe13c1c557ef4db19e58156"
+      "bytes": 480,
+      "sha256": "795e194f5135ce4e3aafa1574096ef8d92a3507cec1ed649af47b19bcaade81f"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Controller.lua",
-      "bytes": 17097,
-      "sha256": "901c8e41e24cf6e03d081dd80334666d47ebf38ae0d5303729eaa531cf6428d9"
+      "bytes": 14697,
+      "sha256": "60ee65358dc8d02fc59110eb21f9f179be5be23048d86defa24c05df70fc2c7b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Fx.lua",
@@ -6719,18 +6719,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Snapshot.lua",
-      "bytes": 16205,
-      "sha256": "74b1adaabf6b1b5639ea1ab4cf17c6bd68fc1f1683fdfb91487f4fdbcb356589"
+      "bytes": 16637,
+      "sha256": "1d23c29207423c492637aa156ddf89cd58cf91a0fde14399cc2997cb31232f07"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Spawn.lua",
-      "bytes": 2657,
-      "sha256": "9e4bff61c8c5ea123a5b46ebb9693430159b250279963635b0faea04e86ed3e8"
+      "bytes": 2709,
+      "sha256": "24064b60d541fececcd24d23e1d92f21e02b5d3bb613722c70b386cb1feb8212"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Store.lua",
-      "bytes": 23875,
-      "sha256": "84e9c45a2b35dd4c579cf768dd76af5fc9a9867cf065ba23886a7796cad2b681"
+      "bytes": 24049,
+      "sha256": "df3c611760c81467db5f1601f64aaea23d7308da5f72db611c5b3b46d4167e5c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/MewrenCasino_PackageFingerprint.lua",
@@ -6744,8 +6744,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/TimedActions/ISVehicleSalvage_VCM_Patch.lua",
-      "bytes": 1519,
-      "sha256": "9852d759b7f2599b86aa86446979a58c2fd2c04ab97b4948154a8d35867e0372"
+      "bytes": 5058,
+      "sha256": "d2b6ddd59fdbf8448b6d5ba0461c491c0829683fa5eee596f73c6c19de01e854"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/TimedActions/VCMClaimAction.lua",
@@ -6764,8 +6764,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 11553,
-      "sha256": "3c35756ed829f91a774acfa2da8c66b7570e170ddc63d50406bb78badcd76dbb"
+      "bytes": 11300,
+      "sha256": "080e3b4ddff8f9e66237d4aafaa36da06d9b1ed5cf8c16ebe31ddfcf2aa5a372"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/Tooltip.json",
@@ -6779,8 +6779,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 11395,
-      "sha256": "a94cedb53f7a61e8d35b590a0c570d41dca7dc9b10aa1bd82e0e25b5262c8464"
+      "bytes": 11189,
+      "sha256": "093f79e79699f4514e0c6e494a9d0ebee3c88aeb17a20c1841ca2d69a9a17d0c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/EN/Tooltip.json",
@@ -6829,13 +6829,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/VCMShared.lua",
-      "bytes": 17569,
-      "sha256": "3cda19e4144729269e8fbe3ab975ed45330975faed0176a9275f0ee377da13ca"
+      "bytes": 18409,
+      "sha256": "efa640e03a47d42d16d408f94cac7165225f99a4e381ac9632787a8293e5a862"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/VCMSharedOverrideVanilla.lua",
-      "bytes": 6737,
-      "sha256": "703f2eae05e60cd5cd9f964a0346e24263660e787afacdc3205efc428672bb98"
+      "bytes": 7942,
+      "sha256": "17815c203a6d1c23fc4d14ce7fa07aac6a193eace59d4e9644198e78585e3df0"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/VCMStorage/Core.lua",
