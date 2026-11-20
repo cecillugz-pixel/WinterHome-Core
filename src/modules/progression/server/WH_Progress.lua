@@ -302,7 +302,7 @@ function W.equip(player,key,category)
  if not definition or not definition.enabled then return false,'title_unavailable' end
  if h.equipped.title==key then return true,'equipped' end
  h.equipped={title=key};Store.save('honor_'..id,h)
- if WinterHomeChatTitlesServer then WinterHomeChatTitlesServer.changed(id,h) end
+ if WinterHomeChatTitlesServer then WinterHomeChatTitlesServer.changed(id,h,player) end
  return true,'equipped'
 end
 -- Only the server-authenticated admin role may inspect/grant/revoke titles.

@@ -46,23 +46,27 @@ function S.join(player,id)
  record.title=public(W.publicHonorForId(id))
  publish({entries={[name]=record.title}})
 end
-function S.changed(id,h)
+function S.changed(id,h,actor)
  -- An actual equip/revoke operation, not a poll. Include online alts sharing
  -- the existing honor account; never accept a client-provided account ID.
  local entries={}
  local title=public(h)
+ local function update(player,name)
+  joined[player]={id=id,name=name,title=title};entries[name]=title
+ end
+ if actor then update(actor,actor:getUsername()) end
  local online=getOnlinePlayers and getOnlinePlayers()
  if online then for i=0,online:size()-1 do
   local p=online:get(i)
   local name=p:getUsername()
   local record=joined[p]
-  if (record and record.id or W.accountForName(name))==id then
-   joined[p]={id=id,name=name,title=title};entries[name]=title
+  if p~=actor and (record and record.id or W.accountForName(name))==id then
+   update(p,name)
   end
  end end
  if T.isLocal() then
   local p=getSpecificPlayer(0)
-  if p and W.accountForName(p:getUsername())==id then entries[p:getUsername()]=title end
+  if p and p~=actor and W.accountForName(p:getUsername())==id then update(p,p:getUsername()) end
  end
  if next(entries) then publish({entries=entries}) end
 end

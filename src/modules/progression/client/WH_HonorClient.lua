@@ -3,6 +3,7 @@ if isServer() and not isClient() then return end
 require 'ISUI/ISContextMenu'
 local Transport=require 'MewrenActivity/MAC_Transport'
 local H={packs={},honor={badges={},titles={},equipped={}},receivedAt=0,chatTitles={},chatDefinitions={}}
+local titleAttempts,nextTitleRequest,receivedTitles=0,0,false
 WinterHomeHonorClient=H
 function H.send(command,args)
  local p=getSpecificPlayer(0)
@@ -129,9 +130,20 @@ function H.claimable()
  return n
 end
 local function receiveHonor(h)
- if not h or H.honor.revision and h.revision and h.revision<H.honor.revision then return end
+ if not h or H.honor.revision and h.revision and h.revision<H.honor.revision then return false end
  if h.week and H.honor.week and h.week~=H.honor.week then H.claimCode=nil;H.results=nil end
  H.honor=h
+ return true
+end
+local function refreshOwnTitle()
+ local player=getSpecificPlayer(0)
+ local title=H.equipped()
+ if not player or not title then return end
+ local username=player:getUsername()
+ local cached=H.chatTitles[username]
+ if cached and cached.board==title.board and cached.rank==title.rank and cached.expiresAt==title.expires then return end
+ H.chatTitles[username]={board=title.board,rank=title.rank,expiresAt=title.expires}
+ H.titlesChanged()
 end
 function H.receive(module,command,args)
  if type(args)~='table' then return end
@@ -152,16 +164,19 @@ function H.receive(module,command,args)
   return
  end
  if module=='WinterHomeProgress' and command=='titles' then
-  H.chatTitles=args.chatTitles.entries or {};H.chatDefinitions=args.chatTitles.definitions or {}
+  if receivedTitles or type(args.chatTitles)~='table' or type(args.chatTitles.entries)~='table' then return end
+  receivedTitles=true
+  H.chatTitles=args.chatTitles.entries;H.chatDefinitions=args.chatTitles.definitions or {}
   receiveHonor(args.honor)
   if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
   H.titlesChanged()
   return
  end
  if module=='WinterHomeProgress' and command=='honor' or module=='MewrenServerLeaderboard' and command=='snapshot' then
-  receiveHonor(args.honor)
+  local updated=receiveHonor(args.honor)
   if args.packs then H.packs=args.packs end
   if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
+  if updated and command=='honor' and args.request=='equip' and args.ok==true then refreshOwnTitle() end
   if args.code then
    H.lastCode=args.code
    if args.request=='claimAll' or args.request=='claim' or not args.request and H.claimPending then H.claimCode=args.code;H.results=args.results end
@@ -182,8 +197,17 @@ Transport.registerClient('WinterHomeProgress',H.receive)
 Events.OnServerCommand.Add(H.receive)
 local lastStatus=-10000
 Events.OnTick.Add(function()
- if not getSpecificPlayer(0) then return end
+ local player=getSpecificPlayer(0)
+ if not player then return end
  local at=getTimestampMs()
+ -- Both startup events can fire before the server registers the local player.
+ -- Wait for the assigned online ID and stop retrying once the snapshot arrives.
+ if player==H.initialPlayer and not receivedTitles and titleAttempts<3 and at>=nextTitleRequest
+    and (not isClient() or player:getOnlineID()~=-1) then
+  titleAttempts=titleAttempts+1
+  nextTitleRequest=at+2000
+  H.send('titles')
+ end
  local guild=MewrenGuildClient and MewrenGuildClient.window
  if guild and guild:getIsVisible() and at-lastStatus>=3000 then lastStatus=at;H.send('guildStatus') end
 end)
@@ -191,6 +215,7 @@ local function reset()
  H.honor={badges={},titles={},equipped={}};H.packs={};H.serverTime=nil;H.lastCode=nil;H.claimCode=nil;H.results=nil
  H.claimPending=false;H.packPending=false;H.adminAnchor=nil;H.adminTarget=nil;H.adminAction=nil;H.adminNotice=nil;lastStatus=-10000
  H.chatTitles={};H.chatDefinitions={};H.initialPlayer=nil
+ titleAttempts,nextTitleRequest,receivedTitles=0,0,false
  H.titlesChanged()
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
@@ -198,7 +223,6 @@ local function start()
  local p=getSpecificPlayer(0)
  if not p or H.initialPlayer==p then return end
  reset();H.initialPlayer=p
- H.send('titles')
 end
 if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then start() end end)end
 Events.OnGameStart.Add(start)

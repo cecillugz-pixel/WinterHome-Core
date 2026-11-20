@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "Restore global vehicle replacement at the selected point from authoritative current data and remove all claim and snapshot records after dismantling.",
+  "source_delivery": "Request the initial title snapshot after the player receives an online ID, retry until acknowledged within the login window, and refresh equipped titles from the authoritative reply and broadcast.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1499,8 +1499,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua",
-      "bytes": 9271,
-      "sha256": "83d70bb178a72bf1a0b7fd2cc300daf8407d5139abc910987d0e7bb81c8f60b4"
+      "bytes": 10496,
+      "sha256": "2e9381a2cd1a21d5ab03af595c1c5a5e44dcff1c2e9148ba3ca6296e2c2e07ef"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua",
@@ -2304,8 +2304,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_ChatTitlesServer.lua",
-      "bytes": 3143,
-      "sha256": "adbe975f237d44c8501c9dc168ba6eaabf6094cb237d1bd03dcbbe25e2ec2502"
+      "bytes": 3286,
+      "sha256": "94e80cab113e367945d82815531716f1fc0211c6e1cdfaa1d19373123ef73522"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
@@ -2319,8 +2319,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
-      "bytes": 20249,
-      "sha256": "92731aa7c7d1cdf9428e4c7f719d27576f465d096bea6ab203fbb0e83c7a7112"
+      "bytes": 20256,
+      "sha256": "a79e345ed938fc7ce1446469f9fa678db7165768ec032685bff22670b4e9e813"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua",

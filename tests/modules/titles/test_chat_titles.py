@@ -44,10 +44,12 @@ assert(p.entries.Alice and p.entries.Alt and not p.entries.Bob,'snapshot include
 assert(p.definitions.kills[1].name=='King' and p.definitions.kills[1].bonus==nil,'public definitions only')
 local cachedReads=reads;S.snapshot(a);assert(reads==cachedReads,'bootstrap reuses published public records, no ledger reads')
 local before=rosters
-honors.a.titles.one.rank=2;S.changed('a',honors.a)
+list={alt,b}
+honors.a.titles.one.rank=2;S.changed('a',honors.a,a)
 local delta=broadcasts[#broadcasts]
-assert(delta.entries.Alice.rank==2 and delta.entries.Alt.rank==2 and not delta.entries.Bob,'one operation updates account aliases')
+assert(delta.entries.Alice.rank==2 and delta.entries.Alt.rank==2 and not delta.entries.Bob,'notify the actor even if the roster omits them, plus account aliases')
 assert(rosters==before+1,'roster traversed only by actual change')
+list={a,alt,b}
 honors.a.titles.one.revoked={};S.changed('a',honors.a)
 assert(broadcasts[#broadcasts].entries.Alice==false,'revocation clears public state')
 local oldReads,oldRosters=reads,rosters
@@ -75,7 +77,8 @@ local sends={}
 package.preload['MewrenActivity/MAC_Transport']=function()return {registerClient=function()end,
  send=function(p,m,c,args)sends[#sends+1]={command=c,args=args} end}end
 getText=function(s)return s end
-local own={getUsername=function()return 'Alice' end}
+local onlineId=-1
+local own={getUsername=function()return 'Alice' end,getOnlineID=function()return onlineId end}
 getSpecificPlayer=function()return own end
 ''' + 'local H=(function()\n' + (ROOT/'src/modules/progression/client/WH_HonorClient.lua').read_text() + '\nend)()\n' + r'''
 package.preload['WinterHome/WH_HonorClient']=function()return H end
@@ -84,21 +87,43 @@ getTextManager=function()return tm end
 ''' + load('src/modules/titles/client/WH_ChatTitles.lua') + r'''
 assert(not MMORPGChat,'Core tolerates absent chat')
 trigger(Events.OnCreatePlayer,0);trigger(Events.OnGameStart)
-assert(#sends==1 and sends[1].command=='titles','one initial snapshot even without MMORPGChat; lifecycle events deduplicated')
+trigger(Events.OnTick)
+assert(#sends==0,'wait until the server assigns the online ID')
+onlineId=42;trigger(Events.OnTick);trigger(Events.OnTick)
+assert(#sends==1 and sends[1].command=='titles','one initial request even without MMORPGChat')
+H.receive('WinterHomeProgress','titles',{})
+now=101;trigger(Events.OnTick)
+assert(#sends==1,'respect the retry interval while awaiting a valid snapshot')
+now=102;trigger(Events.OnTick)
+assert(#sends==2 and sends[2].command=='titles','recover a missed response during login')
 local registrations=0
 MMORPGChat={inlineProviders={},registerInlineProvider=function(id,fn)
  registrations=registrations+1;MMORPGChat.inlineProviders[id]=fn end}
 trigger(Events.OnGameStart)
 local provider=MMORPGChat.inlineProviders['WinterHome.equippedTitle']
 local initialCount=#sends
-for i=1,1000 do now=now+3;trigger(Events.OnTick) end
-assert(#sends==initialCount,'idle ticks send no periodic title request')
 now=100
-local function packet(seq,bootstrap)
- return {session='s',sequence=seq,serverTime=now,entries={},chatTitles=bootstrap and {
- entries={Bob={board='kills',rank=1,expiresAt=200}},definitions={kills={{name='称号',enabled=true}}}} or nil}
+local function packet()
+ return {serverTime=now,chatTitles={
+ entries={Alice={board='kills',rank=1,expiresAt=200},Bob={board='kills',rank=1,expiresAt=200}},
+ definitions={kills={{name='称号',enabled=true},{name='新称号',enabled=true}}}}}
 end
-H.receive('WinterHomeProgress','titles',packet(1,true));assert(H.chatTitles.Bob and H.titleRevision)
+H.receive('WinterHomeProgress','titles',packet());assert(H.chatTitles.Bob and H.titleRevision)
+for i=1,1000 do now=now+3;trigger(Events.OnTick) end
+assert(#sends==initialCount,'idle ticks send no title traffic once the snapshot arrives')
+now=100
+local function equipReply(revision,rank,ok)
+ H.receive('WinterHomeProgress','honor',{request='equip',ok=ok,serverTime=now,
+  honor={revision=revision,equipped={title='equipped'},titles={
+   equipped={board='kills',rank=rank,claimed=true,expires=200}}}})
+end
+equipReply(2,2,true)
+assert(H.chatTitles.Alice.rank==2 and H.chatTitles.Bob.rank==1,'successful equip response refreshes only the local title without a broadcast')
+local revision=H.titleRevision
+equipReply(1,1,true);equipReply(2,1,false)
+assert(H.chatTitles.Alice.rank==2 and H.titleRevision==revision,'old or unsuccessful equip replies do not change visible titles')
+H.receive('WinterHomeProgress','titles',packet())
+assert(H.chatTitles.Alice.rank==2 and H.titleRevision==revision,'duplicate initial response cannot replace the updated display')
 MMORPGChat.needsRebuild=false
 trigger(Events.OnGameStart)
 assert(#sends==initialCount and registrations==1,'repeated lifecycle event does not request snapshot or register again')
@@ -131,6 +156,11 @@ assert(H.chatTitles.Bob and #sends==sent,'partial/empty client player list must 
 getOnlinePlayers=function()return {size=function()return 1 end,get=function()return far end}end
 trigger(Events.OnMiniScoreboardUpdate);assert(provider({author='Bob'},'font'),'moving back into relevance needs no title re-request')
 trigger(Events.OnDisconnect);assert(next(H.chatTitles)==nil and H.initialPlayer==nil)
+onlineId=-1;trigger(Events.OnCreatePlayer,0);trigger(Events.OnGameStart);trigger(Events.OnTick)
+assert(#sends==initialCount,'a new session waits for its own online ID')
+onlineId=43
+for i=1,8 do now=now+2;trigger(Events.OnTick) end
+assert(#sends==initialCount+3,'unanswered bootstrap is retried only a bounded number of times')
 MMORPGChat.inlineProviders={}
 ''' + load('src/modules/titles/client/WH_ChatTitles.lua') + r'''
 assert(MMORPGChat.inlineProviders['WinterHome.equippedTitle'],'both load orders supported')
@@ -151,7 +181,11 @@ package.preload['WinterHome/WH_Store']=function()return S end
 package.preload['MewrenActivity/Tasks/MAT_Core']=function()return C end
 local joins,changes=0,0
 WinterHomeChatTitlesServer={join=function(p,id)assert(id=='account');joins=joins+1 end,
- changed=function(id,h)assert(id=='account');changes=changes+1 end}
+ changed=function(id,h,actor)
+  assert(id=='account')
+  if h.equipped.title then assert(actor and actor:getUsername()=='Alice','equip forwards the authenticated actor') end
+  changes=changes+1
+ end}
 ''' + 'local W=(function()\n' + (ROOT/'src/modules/progression/server/WH_Progress.lua').read_text() + '\nend)()\n' + r'''
 W.titleDefinition=function()return {enabled=true}end
 local p={id=nil,getUsername=function()return 'Alice' end,getAccessLevel=function()return 'admin' end}
