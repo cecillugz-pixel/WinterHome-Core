@@ -274,10 +274,12 @@ function Store.drop(ids)
     local gone = {}
     for b, changes in pairs(byBucket) do
         if rewrite(b, changes) then
+            -- Dismantled vehicles must also be absent from the fallback copy.
+            local backupCleared = rewrite(b, changes)
             for id in pairs(changes) do
                 status[id], warned[id], pending[id] = nil, nil, nil
                 Store.unmark(id)
-                gone[#gone + 1] = id
+                if backupCleared then gone[#gone + 1] = id end
             end
         end
     end
@@ -502,12 +504,15 @@ end
 -- Returns snap, or nil plus a reason:
 --   "STALE" (+ snap): the capsule's cargo is a second copy, the caller hands it to Guard.stale;
 --   "UNCERTAIN" / "NOT_PACKED": REJECTED event, the capsule is left alone (its cargo may be the only copy).
-function Store.claim(capsuleId, player)
+function Store.claim(capsuleId, player, removedNow)
     local snap, why = Store.read(capsuleId)
     if not snap then return nil, why end
     if Store.isStale(snap) then return nil, "STALE", snap end
     local uncertain = Store.uncertain(capsuleId, snap)
-    if snap.state ~= "PACKED" or snap.settled ~= true then
+    local wasSettled = snap.settled == true
+    -- Only the server call that just removed the live source can consume a
+    -- pending snapshot immediately. Ordinary summon waits for settlement.
+    if snap.state ~= "PACKED" or (not wasSettled and not (removedNow and pending[capsuleId])) then
         why = snap.state == "PACKED" and (uncertain and "UNCERTAIN" or "BUSY") or "NOT_PACKED"
         Store.event(capsuleId, snap, "REJECTED", player, { why = why })
         return nil, why
@@ -519,7 +524,7 @@ function Store.claim(capsuleId, player)
     if not ok then return nil, werr end
     Store.schedule(capsuleId)
     Store.mark(capsuleId)
-    return snap
+    return snap, nil, wasSettled
 end
 
 -- A spawn that did not happen is undone: state and settled go back to `prev` = { state, settled, uncertain }, with
@@ -535,9 +540,9 @@ function Store.undo(capsuleId, snap, prev, player, ev, why)
 end
 
 -- Unpack spawn failed after claim: back to PACKED with the reason in history.
-function Store.release(capsuleId, snap, player, why)
+function Store.release(capsuleId, snap, player, why, wasSettled)
     if snap.state ~= "UNPACKED" then return nil, "BAD_TRANSITION" end
-    return Store.undo(capsuleId, snap, { state = "PACKED", settled = true }, player, "UNPACK_FAILED", why)
+    return Store.undo(capsuleId, snap, { state = "PACKED", settled = wasSettled }, player, "UNPACK_FAILED", why)
 end
 
 -- A stale UNPACKED record the world save does not know about (no mark: a crash or a rollback since the unpack) whose

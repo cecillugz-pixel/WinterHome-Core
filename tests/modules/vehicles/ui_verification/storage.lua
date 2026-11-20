@@ -36,14 +36,25 @@ local player = {
     getX = square.getX, getY = square.getY, getZ = square.getZ,
     getPerkLevel = function() return 0 end,
 }
+local loadedVehicles = {}
 function getCell()
     return {
-        getGridSquare = function() return square end,
-        getVehicles = function() return { iterator = function() return { hasNext = function() return false end } end } end,
+        getGridSquare = function(_, x, y, z)
+            return { getX = function() return x end, getY = function() return y end, getZ = function() return z end }
+        end,
+        getVehicles = function()
+            return { iterator = function()
+                local i = 0
+                return {
+                    hasNext = function() return i < #loadedVehicles end,
+                    next = function() i = i + 1; return loadedVehicles[i] end,
+                }
+            end }
+        end,
     }
 end
 function getScriptManager() return { getVehicle = function() return {} end } end
-IsoDirections = { N = 'N' }
+IsoDirections = { N = 'N', E = 'E' }
 
 require 'VCMShared'
 require 'VCMStorage/Controller'
@@ -62,6 +73,7 @@ local function car(id, failRemove)
         removed = false,
         getModData = function() return data end, getSquare = function() return square end,
         getId = function() return id end, getSqlId = function() return id end,
+        getScriptName = function() return 'Base.Car' end,
         getX = square.getX, getY = square.getY, getZ = square.getZ,
         getMaxPassengers = function() return 0 end, getPartCount = function() return 0 end,
         getVehicleTowing = function() end, getVehicleTowedBy = function() end,
@@ -91,14 +103,20 @@ end
 local function summon(id)
     return Play.summon(player, { VehicleID = id, x = 1, y = 0, z = 0, dir = 'N' })
 end
+local function force(id)
+    return Play.forceRestore(player, { VehicleID = id, x = 4, y = 2, z = 0, dir = 'E' })
+end
 local function settle()
     now = now + 6000
     Store.settleDue(now)
 end
 
 local spawnMode, spawnCalls = 'blocked', 0
-function addVehicleDebug()
+local destination, facing, source
+function addVehicleDebug(_, direction, _, landing)
     spawnCalls = spawnCalls + 1
+    destination, facing = landing, direction
+    if source then assert(source.removed, 'the original must be removed before placement') end
     if spawnMode == 'error' then error('unconfirmed engine result') end
     if spawnMode == 'ok' then return car(2) end
 end
@@ -108,8 +126,8 @@ assert(not pack(failed))
 settle()
 assert(not Store.read(1).settled and not Play.isStaleVehicle(failed))
 assert(not summon(1) and spawnCalls == 0)
-assert(not Play.forceRestore(player, { VehicleID = 1 }) and spawnCalls == 0)
-assert(not Play.forceRestore(player, { VehicleID = car(7):getId() }) and spawnCalls == 0)
+assert(not force(1) and spawnCalls == 0)
+assert(not force(car(7):getId()) and spawnCalls == 0)
 
 local original = car(2)
 assert(pack(original))
@@ -130,6 +148,68 @@ settle()
 local uncertain = Store.read(3)
 assert(uncertain.state == 'UNPACKED' and Store.uncertain(3, uncertain))
 assert(not summon(3) and spawnCalls == 3)
+
+-- Forced recovery keeps the selected position and takes only the live car's current parts.
+local live = car(5)
+local prior = M.Snapshot.capture(live)
+prior.state, prior.settled = 'UNPACKED', true
+prior.parts.TireFrontLeft.item = 'Base.NormalTire1'
+assert(Store.write(5, prior))
+loadedVehicles, spawnMode, source = { live }, 'ok', live
+assert(not Play.forceRestore(player, { VehicleID = 5 }) and not live.removed and spawnCalls == 3)
+assert(force(5) and live.removed)
+assert(destination:getX() == 4 and destination:getY() == 2 and facing == 'E')
+assert(Store.read(5).parts.TireFrontLeft.item == nil and Store.read(5).state == 'UNPACKED')
+assert(not force(5) and spawnCalls == 4)
+
+-- A valid packed source can be placed once through either UI command.
+source = nil
+assert(pack(car(6)))
+settle()
+local oldCopy1, oldCopy2 = car(6), car(6)
+loadedVehicles = { oldCopy1, oldCopy2 }
+assert(force(6) and destination:getX() == 4 and facing == 'E')
+assert(oldCopy1.removed and oldCopy2.removed and Play.isStaleVehicle(car(6)))
+assert(not force(6) and not summon(6) and spawnCalls == 5)
+
+-- A failed live removal never leads to placement, even after the settle window.
+local stuck = car(8, true)
+loadedVehicles = { stuck }
+assert(not force(8) and not stuck.removed)
+settle()
+assert(not force(8) and not summon(8) and spawnCalls == 5)
+
+-- A known blocked placement keeps the just-removed live source available after settling.
+local blocked = car(9)
+loadedVehicles, spawnMode, source = { blocked }, 'blocked', blocked
+assert(not force(9) and blocked.removed and spawnCalls == 6)
+assert(not summon(9) and Store.read(9).settled ~= true)
+settle()
+spawnMode, source = 'ok', nil
+assert(summon(9) and spawnCalls == 7)
+loadedVehicles = {}
+
+-- A legacy snapshot and several old entities still produce exactly one vehicle.
+local legacy1, legacy2 = car(10), car(10)
+local legacy = M.Snapshot.capture(legacy1)
+legacy.state, legacy.settled = 'PACKED', true
+assert(Store.write(10, legacy))
+loadedVehicles = { legacy1, legacy2 }
+assert(force(10) and legacy1.removed and legacy2.removed and spawnCalls == 8)
+assert(Store.read(10).recoveryGeneration > 0 and Play.isStaleVehicle(car(10)))
+
+-- An exception after the native spawn removes the incomplete entity.
+local original = car(11)
+loadedVehicles = { original }
+local spawned
+function addVehicleDebug()
+    spawned = car(99)
+    return spawned
+end
+M.Snapshot.restore = function() error('restore failed after creation') end
+assert(not force(11) and original.removed and spawned.removed)
+assert(Store.read(11).state == 'PACKED')
+loadedVehicles = {}
 
 -- Observe third-party removal without changing calls, rewards or return values.
 local target = car(4)
@@ -157,8 +237,15 @@ assert(VRO_SalvageCommands.dropSalvage == drop and VRO_SalvageCommands.drainTorc
     and VRO_SalvageCommands.addXp == grantXp)
 assert(VRO_SalvageCommands.removeVehicle(player, { vehicle = 4 }) == 'original removal result')
 assert(VCM.dbByVehicleID[4] and not Store.read(4))
+local oldStored = M.Snapshot.capture(target)
+oldStored.state, oldStored.settled = 'UNPACKED', true
+assert(Store.write(4, oldStored))
 allowRemoval = true
 assert(VRO_SalvageCommands.removeVehicle(player, { vehicle = 4 }) == 'original removal result')
-assert(not VCM.dbByVehicleID[4] and Store.read(4).scrapped)
-assert(Play.isStaleVehicle(car(4)) and not summon(4))
-print('PASS pack removal failure, one-use summon, known and uncertain spawn failures, rollback, and salvage claim cleanup')
+assert(not VCM.dbByVehicleID[4] and not Store.read(4))
+local bucket = Store.bucketOf(4)
+for _, side in ipairs({ 'a', 'b' }) do
+    assert(not files[Store.path(bucket, side)]:find('\n4 ', 1, true))
+end
+assert(not summon(4))
+print('PASS selected forced placement, current parts, one-use storage, failure recovery, rollback, and salvage claim cleanup')

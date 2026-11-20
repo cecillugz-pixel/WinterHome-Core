@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "Keep the vehicle update in the backend and observe original salvage removal without changing rewards.",
+  "source_delivery": "Restore global vehicle replacement at the selected point from authoritative current data and remove all claim and snapshot records after dismantling.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -6709,8 +6709,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Controller.lua",
-      "bytes": 14436,
-      "sha256": "7e4eb3f4f28a29a9743b2e21f18c1d907cd2fa4dbf46277b80e00f7d671397e5"
+      "bytes": 17003,
+      "sha256": "bfec5fde769a9e2e2b6a07b2fd831095a549a2c0efd54441e96b1c0eb0cd1f01"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Fx.lua",
@@ -6719,18 +6719,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Snapshot.lua",
-      "bytes": 16205,
-      "sha256": "74b1adaabf6b1b5639ea1ab4cf17c6bd68fc1f1683fdfb91487f4fdbcb356589"
+      "bytes": 16637,
+      "sha256": "1d23c29207423c492637aa156ddf89cd58cf91a0fde14399cc2997cb31232f07"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Spawn.lua",
-      "bytes": 2709,
-      "sha256": "24064b60d541fececcd24d23e1d92f21e02b5d3bb613722c70b386cb1feb8212"
+      "bytes": 2979,
+      "sha256": "af088a3754d0b13a92cd0ee5dc4ee2bc3bf751c3de99d2f533cc3e613c3bd40a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Store.lua",
-      "bytes": 24049,
-      "sha256": "df3c611760c81467db5f1601f64aaea23d7308da5f72db611c5b3b46d4167e5c"
+      "bytes": 24490,
+      "sha256": "7f6ab31332dd3e4f5ef0c1eddbad4503b0b6054a955e129a2956e31111f76501"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/MewrenCasino_PackageFingerprint.lua",

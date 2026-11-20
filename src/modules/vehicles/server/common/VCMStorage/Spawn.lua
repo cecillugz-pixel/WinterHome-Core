@@ -43,9 +43,16 @@ function Spawn.spawn(snap, square, dir, opts)
         M.log("engine did not place " .. snap.script)
         return nil, "BLOCKED"
     end
-    Snapshot.restore(vehicle, snap, opts)
-    local cargo = { home = 0, other = 0, ground = 0 }
-    if opts.persist ~= false then vehicle:exit(nil) end -- exit(null) only runs VehiclesDB2.updateVehicleAndTrailer (BaseVehicle.java:2543-2549)
-    return vehicle, cargo
+    local restored, errorMessage = pcall(function()
+        Snapshot.restore(vehicle, snap, opts)
+        if opts.persist ~= false then vehicle:exit(nil) end
+    end)
+    if not restored then
+        M.log("restore failed for " .. snap.script .. ": " .. tostring(errorMessage))
+        local removed = pcall(function() vehicle:permanentlyRemove() end)
+        if removed and vehicle:isRemovedFromWorld() then return nil, "CORRUPT" end
+        return nil, "SPAWN_UNCERTAIN"
+    end
+    return vehicle, { home = 0, other = 0, ground = 0 }
 end
 return Spawn
