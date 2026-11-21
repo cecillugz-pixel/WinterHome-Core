@@ -205,19 +205,15 @@ ui:onBossPrivateTab();assert(ui.page=='bossPrivate' and ui.section=='boss')
 assert(ui.bossPrivateTab.visible==true and ui.bossTestTab.visible==true)
 ui.privateTestNames:setText('alice,bob')
 ui:onPrivateHere()
-assert(commands[#commands].cmd=='StartPrivateBossTest' and commands[#commands].args.mode=='here'
+assert(commands[#commands].cmd=='StartBossRewardTrial' and commands[#commands].args.mode=='here'
   and commands[#commands].args.testers=='alice,bob' and commands[#commands].args.kind==nil)
 ui:onPrivateRandom()
-assert(commands[#commands].cmd=='StartPrivateBossTest' and commands[#commands].args.mode=='random')
+assert(commands[#commands].cmd=='StartBossRewardTrial' and commands[#commands].args.mode=='random')
 ui.privateBossPointsList.selected=1;ui:onPrivateSelected()
-assert(commands[#commands].cmd=='StartPrivateBossTest'
+assert(commands[#commands].cmd=='StartBossRewardTrial'
   and commands[#commands].args.mode=='selected' and commands[#commands].args.index==1)
-ui:onPrivatePreview()
-assert(commands[#commands].cmd=='PreviewPrivateBossSettlement')
-ui:onPrivatePayout()
-assert(commands[#commands].cmd=='PayoutPrivateBossTest' and commands[#commands].args.kind==nil)
 ui:onPrivateStop()
-assert(commands[#commands].cmd=='StopPrivateBossTest')
+assert(commands[#commands].cmd=='StopBossRewardTrial')
 ui:onSelectAirdrop();assert(ui.selectedKind=='airdrop' and ui.page=='test')
 assert(ui.bossTestTab.visible==false and ui.bossPrivateTab.visible==false and ui.sitesTab.visible==true)
 ui:onRefresh();assert(commands[#commands].cmd=='AdminRequest')

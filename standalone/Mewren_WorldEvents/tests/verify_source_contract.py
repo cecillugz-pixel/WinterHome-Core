@@ -38,8 +38,8 @@ assert 'hudRadius = 200' in (base/'media/lua/shared/WHWE_Config.lua').read_text(
 assert 'pointPool(kind)' in s and 'state.settings.boss.enabled' in s
 ui=(base/'media/lua/client/WHWE_AdminUI.lua').read_text(encoding='utf-8')
 assert 'self.pages={sites={},loot={},test={},bossSites={},bossTest={},bossPrivate={}}' in ui
-assert 'StartPrivateBossTest' in ui and 'StopPrivateBossTest' in ui
-assert 'PreviewPrivateBossSettlement' in ui
+assert 'StartBossRewardTrial' in ui and 'StopBossRewardTrial' in ui
+assert 'PreviewPrivateBossSettlement' not in ui and 'PayoutPrivateBossTest' not in ui
 assert 'function U:onBossForceHere()' in ui and 'function U:onBossStop()' in ui
 assert 'self.kindBoss=' not in ui, 'Boss controls must not be hidden under Airdrop test tabs'
 assert 'snapshot.hudRadius' in (base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
@@ -56,7 +56,7 @@ assert 'if isParticipant(e,p) then deliver(p, command, payload) end' in s
 assert 'boss.RegisterWorldBossDamageHandler,S.recordBossDamage' in s
 assert 'Events.OnTick.Add(tickBossScores)' in s and 'BOSS_HUD_UPDATE_MS = 5000' in s
 assert 'e.scores={totals={},top={},byPlayer={}}' in s and 'state.bossHistory' in s
-assert 'privateTest=e.privateTest == true' in s
+assert 'rewardTrial=e.rewardTrial == true' in s
 assert 'BOSS_REWARD_MIN_DAMAGE = 20' in s and 'WinterHomeGrowth.ClassifiedBlueprintDossier' in s
 assert 'math.max(400, 1500 - rank * 100)' in s and 'math.max(2, 13 - rank)' in s
 assert 'state.bossRewardDays[key]=day' in s and 'payPendingBossPrizes(player)' in s
@@ -69,10 +69,10 @@ assert 'PRIVATE_SAFETY_RADIUS = 500' in s
 assert 'dryRun=true, paid=false' in s, 'Do not impersonate actual money or items'
 assert 'sendTestSettlement' in s and 'dryRun=true, paid=false' in s
 assert 'command == "PayoutPrivateBossTest"' in s
-assert 'pcall(market.AddMewCoins,p,1' in s, 'Explicit one-coin API only'
-assert 'state.testRewardDays[key]=day' in s, 'Account/day payout cap'
-assert 'ledger[key]={day=day,status="attempted",name=name}' in s, (
-    'Attempt must be marked before external credit')
+assert 'StartBossRewardTrial' in s and 'StopBossRewardTrial' in s
+assert 'TEMP_REWARD_TRIAL' in s and 'bossRewardTrial' in s
+assert 'claim.trial=true' in s and 'state.bossRewardDays[key]=day' in s
+assert 'AddMewCoins' not in s and 'PayoutPrivateBossTest' not in s
 assert 'if event and event.privateTest then return true end' in s, 'Public megaphone bypass'
 client=(base/'media/lua/client/WHWE_Client.lua').read_text(encoding='utf-8')
 assert 'command=="Started" or command=="Updated"' in client

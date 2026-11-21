@@ -40,7 +40,7 @@ jobs:
           mod = root / "Contents/mods/Mewren_WorldEvents/42"
           meta = (mod / "mod.info").read_text(encoding="utf-8")
           info = (root / "workshop.txt").read_text(encoding="utf-8")
-          assert "modversion=0.2.21" in meta, "Package version is not 0.2.21"
+          assert "modversion=0.2.22" in meta, "Package version is not 0.2.22"
           assert "id=Mewren_WorldEvents" in meta
           assert "id=3838722894" in info
           assert (root/"preview.png").read_bytes() == (mod/"poster.png").read_bytes()
@@ -49,7 +49,7 @@ jobs:
           assert len(files) == 13, [(p.relative_to(root)).as_posix() for p in files]
           dist = Path("dist/worldevents")
           dist.mkdir(parents=True, exist_ok=True)
-          name = "Mewren_WorldEvents_v0.2.21_Workshop.zip"
+          name = "Mewren_WorldEvents_v0.2.22_Workshop.zip"
           archive = dist / name
           with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
               for p in files:
@@ -63,7 +63,7 @@ jobs:
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           (dist / "SHA256SUMS.txt").write_text(f"{digest}  {name}\n",encoding="utf-8")
           (dist / "release-notes.md").write_text(
-              "Mewren_WorldEvents v0.2.21 — Steam Workshop full delivery package.\n\n"
+              "Mewren_WorldEvents v0.2.22 — Steam Workshop full delivery package.\n\n"
               "- Workshop ID: 3838722894; Mod ID: Mewren_WorldEvents.\n"
               "- Independent airdrop and World Boss administrative panels, settings and points.\n"
               "- Boss schedule is Beijing HH:MM with 10-minute warning; HUD defaults to 200 tiles.\n"
@@ -72,7 +72,7 @@ jobs:
               "- Private Boss rehearsal: only enrolled testers get map/HUD/score and messages; no megaphone.\n"
               "- Real effective-damage handler linked; optional explicit 1-MewCoin payout once/account/day.\n"
               "- Physical Tyrant is shared-world; 500-tile proximity safety checks, not guaranteed instancing.\n"
-              "- Official Boss prizes: 1400-to-400 Winter Coins and 12-to-2 Classified Dossiers; 1000 displayed damage minimum; live multiplayer validation pending.\n\n"
+              "- Official prizes and repeatable independent no-announcement reward trials; trial rewards are real without consuming official daily claims; multiplayer verification pending.\n\n"
               f"SHA-256: {digest}\n",encoding="utf-8"
           )
           print(f"WORKSHOP_ZIP={archive} FILES={len(files)} SIZE={archive.stat().st_size} SHA256={digest}")
@@ -83,21 +83,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="mewren-worldevents-v0.2.21"
+          TAG="mewren-worldevents-v0.2.22"
           DIST="dist/worldevents"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # Rebuild this same version after a correction; keep only one delivery link.
             gh release upload "$TAG" \
-              "$DIST/Mewren_WorldEvents_v0.2.21_Workshop.zip" \
+              "$DIST/Mewren_WorldEvents_v0.2.22_Workshop.zip" \
               "$DIST/SHA256SUMS.txt" \
               --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$DIST/release-notes.md"
           else
             gh release create "$TAG" \
-              "$DIST/Mewren_WorldEvents_v0.2.21_Workshop.zip" \
+              "$DIST/Mewren_WorldEvents_v0.2.22_Workshop.zip" \
               "$DIST/SHA256SUMS.txt" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "Mewren WorldEvents v0.2.21 · Steam Workshop delivery" \
+              --title "Mewren WorldEvents v0.2.22 · Steam Workshop delivery" \
               --notes-file "$DIST/release-notes.md"
           fi
