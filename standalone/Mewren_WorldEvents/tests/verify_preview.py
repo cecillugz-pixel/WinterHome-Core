@@ -477,6 +477,8 @@ now=now+5000
 World.tick()
 local liveBoard=assert(lastFor(contestants[12],'BossHud'))
 assert(#liveBoard.rows==10 and liveBoard.rows[10].rank==10 and liveBoard.rows[11]==nil)
+assert(store.active.boss.scores.totals.char12.damage==118,'score must persist in active session')
+assert(liveBoard.rows[1].damage==129,'server must rank by true HP')
 assert(liveBoard.hudRadius==200)
 assert(liveBoard.selfScore.rank==12 and liveBoard.selfScore.damage==118)
 assert(liveBoard.rows[1].key==nil and liveBoard.selfScore.key==nil)
@@ -487,6 +489,8 @@ local finalBoard=ownBoard()
 assert(finalBoard.finished and finalBoard.x==8200 and finalBoard.expires==midnight+startAt+900000)
 Events.OnTick.Fire(); assert(positionReads==1)
 assert(#finalBoard.rows==10 and finalBoard.selfScore.rank==12)
+assert(#store.bossHistory>0 and store.bossHistory[#store.bossHistory].reason=='defeated')
+assert(store.bossHistory[#store.bossHistory].settlement.char12.rank==12)
 assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],400))
 assert(lastFor(contestants[12],'BossReward')==nil)
 assert(World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
@@ -543,6 +547,7 @@ hud.tick();assert(hudPanel and hudPanel.board.finished)
 hudPanel:prerender()
 local rendered=table.concat(drawn,'|')
 assert(rendered:find('Player 10',1,true) and not rendered:find('Player 11',1,true))
+assert(rendered:find('6,450',1,true),'HUD must show true HP times fifty')
 assert(rendered:find('IGUI_WHWE_BossHUD_Rank 12',1,true))
 assert(rendered:find('IGUI_WHWE_BossHUD_HideAt 21:30',1,true))
 near=false
@@ -567,6 +572,7 @@ local expired=store.active.boss
 now=expired.expires
 assert(death(expired.id,expired.externalId,now))
 assert(not store.active.boss and #removals==1 and store.bossCleanup[expired.id])
+assert(store.bossHistory[#store.bossHistory].reason=='expired')
 assert(notices[#notices]=='IGUI_WHWE_BroadcastBossExpired')
 now=now+59999;World.tick();assert(#removals==1)
 canRemove=true
@@ -583,6 +589,7 @@ Events.LoadChunk=event()
 require 'WHWE_Server'
 Events.OnServerStarted.Fire()
 assert(not store.active.boss and removals[#removals]==persisted.id)
+assert(store.bossHistory[#store.bossHistory].reason=='restart')
 assert(notices[#notices]=='IGUI_WHWE_BroadcastBossStopped')
 -- A start shortly after midnight must warn on the previous Beijing calendar day.
 local reloaded=require 'WHWE_Server'

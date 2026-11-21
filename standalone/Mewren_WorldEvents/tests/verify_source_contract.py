@@ -54,6 +54,8 @@ assert 'eventMessage(e,"Started", {event=serialize(e)})' in s
 assert 'eventMessage(e,"Ended", {event=serialize(e)' in s
 assert 'if isParticipant(e,p) then deliver(p, command, payload) end' in s
 assert 'boss.RegisterWorldBossDamageHandler,S.recordBossDamage' in s
+assert 'Events.OnTick.Add(tickBossScores)' in s and 'BOSS_HUD_UPDATE_MS = 5000' in s
+assert 'e.scores={totals={},top={},byPlayer={}}' in s and 'state.bossHistory' in s
 assert 'privateTest=e.privateTest == true' in s
 assert 'PRIVATE_SAFETY_RADIUS = 500' in s
 assert 'dryRun=true, paid=false' in s, 'Do not impersonate actual money or items'

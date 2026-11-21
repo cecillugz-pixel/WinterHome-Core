@@ -22,6 +22,8 @@ local function fit(text, font, width)
 end
 
 local function damageText(amount)
+    -- Server ranks in true HP; the Tyrant health HUD displays true HP x 50.
+    amount = (tonumber(amount) or 0) * 50
     local whole, fraction = string.format("%.3f", amount):match("^(%d+)(%.%d+)$")
     local grouped = whole:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
     return grouped .. fraction:gsub("0+$", ""):gsub("%.$", "")
@@ -112,7 +114,7 @@ function HUD.testSettlement(data)
     if data.dryRun~=true or data.paid~=false then return end
     local rank=tonumber(data.rank) or 0
     local damage=tonumber(data.damage) or 0
-    local detail=tr("BossHUD_TestSettlementDetail",rank,string.format("%.2f",damage))
+    local detail=tr("BossHUD_TestSettlementDetail",rank,string.format("%.0f",damage * 50))
     reward={detail=detail,dryRun=true,expires=getTimestampMs()+12000}
 end
 function HUD.testPayout(data)

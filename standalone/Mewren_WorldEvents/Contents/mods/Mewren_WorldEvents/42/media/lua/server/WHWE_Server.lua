@@ -10,7 +10,7 @@ S.loaded = true
 local state, bossSpawner, bossCleanup, tyrantAdapter
 local BOSS_WARNING_LEAD_MINUTES = 10
 local BOSS_HUD_UPDATE_MS = 5000
-local bossScores, bossHudNextAt
+local bossHudNextAt
 local bossPositionReader, bossPositionNextAt, trackedTyrant
 local BOSS_POSITION_INTERVAL_MS = 10000
 local DAY_MS, UTC8_MS = 86400000, 28800000
@@ -19,7 +19,6 @@ local retryLog = {}
 local KINDS = {"airdrop", "boss", "bossTest"}
 local PRIVATE_SAFETY_RADIUS = 500 -- A physical Tyrant is never client-instanced.
 local PRIVATE_MAX_TESTERS = 8
-local testBossScores
 local function log(msg) print("[MewrenWorldEvents] " .. tostring(msg)) end
 local function nowMs() return getTimestampMs() end
 local function integer(value)
@@ -202,6 +201,7 @@ local function prepare()
     state.testRewardLedger=type(state.testRewardLedger)=="table" and state.testRewardLedger or {}
     state.testRewardOrder=type(state.testRewardOrder)=="table" and state.testRewardOrder or {}
     state.testRewardDays=type(state.testRewardDays)=="table" and state.testRewardDays or {}
+    state.bossHistory=type(state.bossHistory)=="table" and state.bossHistory or {}
     return state
 end
 local function playerKey(player)
@@ -266,7 +266,7 @@ local function sendBossHud(player, now)
         deliver(player, "BossHud", {serverNow=now})
         return
     end
-    local scores = finished and e.scores or (e.privateTest and testBossScores or bossScores)
+    local scores = e.scores
     local key = playerKey(player)
     deliver(player, "BossHud", {
         id=e.id, x=e.bossX or e.x, y=e.bossY or e.y, starts=e.starts, phase=e.phase,
@@ -494,20 +494,25 @@ function S.endEvent(kind, reason)
     state.active[kind] = nil
     retryLog[e.id] = nil
     if kind == "boss" or kind == "bossTest" then
-        local scores=e.privateTest and testBossScores or bossScores
-        if reason == "defeated" then
-            if scores then
-                rankBossScores(scores)
-                e.scores = {top=scores.top, byPlayer=scores.byPlayer}
+        local scores=e.scores
+        if scores then rankBossScores(scores) end
+        e.endedAt=nowMs()
+        e.endReason=reason or "ended"
+        e.settlement={}
+        if reason=="defeated" and scores then
+            for key,row in pairs(scores.byPlayer) do
+                if row.damage>0 then
+                    e.settlement[key]={damage=row.damage,rank=row.rank,status="awaiting_reward_rules"}
+                end
             end
             if e.privateTest then state.lastBossTestResult=e
             else state.lastBossResult=e end
         end
-        if e.privateTest then
-            testBossScores=nil
-        else
-            bossScores=nil
-        end
+        -- One bounded persistent result per session. No second damage ledger.
+        state.bossHistory[#state.bossHistory+1]={
+            id=e.id,kind=e.kind,pid=e.externalId,reason=e.endReason,
+            endedAt=e.endedAt,scores=scores,settlement=e.settlement}
+        if #state.bossHistory>32 then table.remove(state.bossHistory,1) end
         bossHudNextAt, bossPositionNextAt, trackedTyrant = nil, nil, nil
     end
     if (kind == "boss" or kind=="bossTest") and reason ~= "defeated"
@@ -558,6 +563,9 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     local e = {id=tostring(now) .. "_" .. tostring(state.seq), kind=kind,
         x=x, y=y, z=z, name=type(point.name) == "string" and point.name or kind,
         starts=scheduledAt or now, expires=expires, phase="pending"}
+    if kind=="boss" or kind=="bossTest" then
+        e.scores={totals={},top={},byPlayer={}}
+    end
     if kind=="bossTest" then
         state.lastBossTestResult=nil
         e.privateTest=true
@@ -606,9 +614,12 @@ function S.recordBossDamage(eventId, pid, player, damage)
         or not key or (e.privateTest and not isParticipant(e,player))
         or now >= e.expires or type(damage) ~= "number"
         or damage ~= damage or damage <= 0 or damage == math.huge then return false end
-    local scores=e.privateTest and testBossScores or bossScores
-    scores = scores or {totals={}, top={}, byPlayer={}}
-    if e.privateTest then testBossScores=scores else bossScores=scores end
+    -- The active event itself is Global ModData; accepted damage survives server saves.
+    local scores=e.scores
+    if not scores then
+        scores={totals={},top={},byPlayer={}}
+        e.scores=scores
+    end
     local old = scores.totals[key]
     local total = (old and old.damage or 0) + damage
     if total == math.huge then return false end
@@ -616,6 +627,20 @@ function S.recordBossDamage(eventId, pid, player, damage)
     scores.totals[key] = {name=type(name) == "string" and name ~= "" and name or key, damage=total}
     if not bossHudNextAt then bossHudNextAt = now + BOSS_HUD_UPDATE_MS end
     return true
+end
+-- One cheap clock gate per frame; only sort and send every five seconds.
+local function tickBossScores()
+    if not bossHudNextAt then return end
+    local now=nowMs()
+    if now<bossHudNextAt then return end
+    local e=state and (state.active.boss or state.active.bossTest)
+    if not e or e.phase~="spawned" or now>=e.expires then
+        bossHudNextAt=nil
+        return
+    end
+    bossHudNextAt=now+BOSS_HUD_UPDATE_MS
+    if e.scores then rankBossScores(e.scores) end
+    pushBossHud(now,e.privateTest and e or nil)
 end
 -- Call only after the reward backend confirms delivery to this character.
 function S.notifyBossReward(player, eventId, detail)
@@ -1058,15 +1083,7 @@ function S.tick()
     bindTyrant()
     retryBossCleanup(now)
     if state.lastBossResult and now >= state.lastBossResult.expires then state.lastBossResult = nil end
-    if bossHudNextAt and now >= bossHudNextAt then
-        bossHudNextAt=nil
-        local e=state.active.boss or state.active.bossTest
-        local scores=e and (e.privateTest and testBossScores or bossScores)
-        if e and scores and e.phase=="spawned" and now<e.expires then
-            rankBossScores(scores)
-            pushBossHud(now,e.privateTest and e or nil)
-        end
-    end
+    tickBossScores()
     for _, kind in ipairs(KINDS) do
         local active=state.active[kind]
         if active then
@@ -1135,6 +1152,7 @@ if Events.OnServerStarted then Events.OnServerStarted.Add(function()
 end) end
 if Events.EveryOneMinute then Events.EveryOneMinute.Add(S.tick) end
 if Events.OnTick then
+    Events.OnTick.Add(tickBossScores)
     Events.OnTick.Add(tickBossPosition)
     Events.OnTick.Add(tickPrivateSafety)
 end
