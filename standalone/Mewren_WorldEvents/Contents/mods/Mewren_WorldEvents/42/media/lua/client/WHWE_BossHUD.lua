@@ -44,7 +44,8 @@ function Panel:prerender()
     local line, font = self.lineHeight, UIFont.Small
     if self.toast then
         border(self, 0, 0, w, line + 10)
-        self:drawText(fit(tr("BossHUD_Reward", self.toast.detail), font, w - 20),
+        self:drawText(fit(tr(self.toast.dryRun and "BossHUD_TestSettlement" or "BossHUD_Reward",
+            self.toast.detail), font, w - 20),
             10, 5, 0.95, 0.93, 0.88, 1, font)
         y = line + 16
     end
@@ -61,7 +62,7 @@ function Panel:prerender()
     local function separator()
         self:drawRect(10, y - 2, w - 20, 1, 0.55, 0.43, 0.42, 0.40)
     end
-    left(tr("BossHUD_Title"), 10, 0.95)
+    left(tr(data.privateTest and "BossHUD_TestTitle" or "BossHUD_Title"), 10, 0.95)
     right(tr(data.finished and "BossHUD_Defeated" or
         (data.phase=="pending" and "BossHUD_Pending" or "BossHUD_Running")), 0.90)
     y = y + line + 2
@@ -107,6 +108,13 @@ function HUD.receive(data)
     snapshot = data.id and data or nil
 end
 
+function HUD.testSettlement(data)
+    if data.dryRun~=true or data.paid~=false then return end
+    local rank=tonumber(data.rank) or 0
+    local damage=tonumber(data.damage) or 0
+    local detail=tr("BossHUD_TestSettlementDetail",rank,string.format("%.2f",damage))
+    reward={detail=detail,dryRun=true,expires=getTimestampMs()+12000}
+end
 function HUD.move(data)
     if snapshot and not snapshot.finished and snapshot.id == data.id then
         snapshot.x, snapshot.y = data.x, data.y
