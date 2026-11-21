@@ -248,10 +248,13 @@ local function nextPublicBossMinutes(now)
 end
 local function bossHudEvent(now, player)
     local e=state.active.bossTest
-    if e and isParticipant(e,player) and now<e.expires then return e,false end
+    if e and isParticipant(e,player)
+        and (e.phase == "pending" or e.phase == "spawned")
+        and now<e.expires then return e,false end
     -- The live public event must always take precedence over a past test result.
     e=state.active.boss
-    if e and now<e.expires then return e,false end
+    if e and (e.phase == "pending" or e.phase == "spawned")
+        and now<e.expires then return e,false end
     local result=state.lastBossTestResult
     if result and isParticipant(result,player) and now<result.expires then return result,true end
     e=state.lastBossResult
