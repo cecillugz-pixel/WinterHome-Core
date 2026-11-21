@@ -426,10 +426,10 @@ local function retryBossCleanup(now)
     end
 end
 -- World Boss: rank 1..5 = 9/8/7/6/5 recipe pages;
--- 6..10 = 4; 11..20 = 3; 21+ = 2. Winter Coins are unchanged.
+-- 6..10 = 4; 11th onward = 3. Winter Coins are unchanged.
 local function bossPrizeForRank(rank)
-    rank=math.max(1, integer(rank) or 21)
-    local pages=rank<=5 and (10-rank) or (rank<=10 and 4 or (rank<=20 and 3 or 2))
+    rank=math.max(1, integer(rank) or 11)
+    local pages=rank<=5 and (10-rank) or (rank<=10 and 4 or 3)
     return math.max(400, 1500-rank*100), pages
 end
 

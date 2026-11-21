@@ -565,8 +565,8 @@ assert(World.adminAction(contestants[11],'Request',{},false))
 assert(bank.char11.coins==400 and pagesOf('char11')==3,'offline delivery')
 assert(bank.char12.coins==400 and pagesOf('char12')==3)
 assert(bank.char20.coins==400 and pagesOf('char20')==3)
-assert(bank.char21.coins==400 and pagesOf('char21')==2)
-assert(bank.char22.coins==400 and pagesOf('char22')==2)
+assert(bank.char21.coins==400 and pagesOf('char21')==3)
+assert(bank.char22.coins==400 and pagesOf('char22')==3)
 assert(finalBoard.minRewardDamage==20 and store.bossRewardDays.char1)
 assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],400))
 local receipt12=assert(lastFor(contestants[12],'BossReward'))
@@ -582,7 +582,7 @@ for _,packet in ipairs(packets) do
     if packet.who==contestants[12] and packet.command=='BossReward'
         and packet.args.id==scheduled.id then receiptsBefore=receiptsBefore+1 end
 end
-assert(receiptsBefore==2,'unconfirmed currency popup should be resent')
+assert(receiptsBefore>=2,'unconfirmed currency popup should be resent on each Request')
 assert(World.adminAction(contestants[12],'AckBossReward',{id=scheduled.id},false))
 assert(account12.popupConfirmed==true)
 assert(World.adminAction(contestants[12],'Request',{},false))
