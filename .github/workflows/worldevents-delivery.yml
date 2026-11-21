@@ -76,13 +76,18 @@ jobs:
           TAG="mewren-worldevents-v0.2.17"
           DIST="dist/worldevents"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG exists; do not silently overwrite a previously delivered package." >&2
-            exit 1
+            # Rebuild this same version after a correction; keep only one delivery link.
+            gh release upload "$TAG" \
+              "$DIST/Mewren_WorldEvents_v0.2.17_Workshop.zip" \
+              "$DIST/SHA256SUMS.txt" \
+              --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$DIST/release-notes.md"
+          else
+            gh release create "$TAG" \
+              "$DIST/Mewren_WorldEvents_v0.2.17_Workshop.zip" \
+              "$DIST/SHA256SUMS.txt" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Mewren WorldEvents v0.2.17 · Steam Workshop delivery" \
+              --notes-file "$DIST/release-notes.md"
           fi
-          gh release create "$TAG" \
-            "$DIST/Mewren_WorldEvents_v0.2.17_Workshop.zip" \
-            "$DIST/SHA256SUMS.txt" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "Mewren WorldEvents v0.2.17 · Steam Workshop delivery" \
-            --notes-file "$DIST/release-notes.md"
