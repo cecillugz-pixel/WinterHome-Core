@@ -593,7 +593,8 @@ local function tickBossSchedule(now)
             if not ok then log("scheduled boss skipped: " .. tostring(reason)) end
         end
     end
-endlocal function validatePoint(args)
+end
+local function validatePoint(args)
     if type(args) ~= "table" then return nil end
     local x,y,z=integer(args.x),integer(args.y),integer(args.z or 0)
     if not x or not y or not z or math.abs(x)>100000 or math.abs(y)>100000 or z < -10 or z > 30 then return nil end
