@@ -129,9 +129,10 @@ function U:createChildren()
 
     -- World Boss / completely separate persisted settings & battle locations.
     self.bossToggle=b("bossSites",24,198,172,38,"Disabled",U.onBossToggle)
-    self.bossLifetime=e("bossSites",220,198,135,38,"15")
-    self.bossRadius=e("bossSites",404,198,135,38,"100")
-    self.bossSave=b("bossSites",575,198,208,38,"BossSaveSettings",U.onSaveBoss)
+    self.bossTime=e("bossSites",220,198,135,38,"20:30")
+    self.bossLifetime=e("bossSites",380,198,135,38,"15")
+    self.bossRadius=e("bossSites",540,198,135,38,"200")
+    self.bossSave=b("bossSites",700,198,208,38,"BossSaveSettings",U.onSaveBoss)
     self.bossPointsList=l("bossSites",24,281,1072,330)
     self.bossX=e("bossSites",24,662,108,38,"")
     self.bossY=e("bossSites",148,662,108,38,"")
@@ -223,8 +224,9 @@ function U:render()
         self:drawActiveEvent(self.data and self.data.airdrop)
     elseif self.page=="bossSites" then
         label("BossAutoSchedule",24,175)
-        label("BossLifetimeMinutes",220,175)
-        label("BossHudRadius",404,175)
+        label("BossStartTime",220,175)
+        label("BossLifetimeMinutes",380,175)
+        label("BossHudRadius",540,175)
         label("BossPoolHeader",24,253)
         label("Coordinates",24,634)
         label("PointName",404,634)
@@ -358,8 +360,9 @@ function U:updateFromServer(data)
 
     self.bossEnabled=data.bossEnabled==true
     self:updateBossToggle()
+    self.bossTime:setText(tostring(data.bossStartTime or "20:30"))
     self.bossLifetime:setText(tostring(data.bossLifetimeMinutes or 15))
-    self.bossRadius:setText(tostring(data.bossHudRadius or 100))
+    self.bossRadius:setText(tostring(data.bossHudRadius or 200))
     self.bossPointsList:clear()
     for i,p in ipairs(data.bossPoints or {}) do
         self.bossPointsList:addItem(tostring(i)..". "..tostring(p.name).." ["..p.x..","..p.y..","..p.z.."]",p)
@@ -404,8 +407,8 @@ end
 function U:onToggle() self.enabled=not self.enabled;self:updateToggle() end
 function U:onBossToggle() self.bossEnabled=not self.bossEnabled;self:updateBossToggle() end
 function U:onSaveBoss()
-    send("SaveBossSettings",{enabled=self.bossEnabled,lifetimeMinutes=self.bossLifetime:getText(),
-        hudRadius=self.bossRadius:getText()})
+    send("SaveBossSettings",{enabled=self.bossEnabled,startTime=self.bossTime:getText(),
+        lifetimeMinutes=self.bossLifetime:getText(),hudRadius=self.bossRadius:getText()})
 end
 function U:onAddBossPoint()
     send("AddBossPoint",{x=self.bossX:getText(),y=self.bossY:getText(),z=self.bossZ:getText(),
