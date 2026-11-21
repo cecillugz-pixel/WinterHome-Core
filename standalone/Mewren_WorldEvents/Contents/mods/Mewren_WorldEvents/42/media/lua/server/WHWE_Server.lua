@@ -199,6 +199,9 @@ local function prepare()
         state.nextAt.airdrop = nowMs() + minuteMs(a.intervalMinutes)
     end
     state.bossCleanup = type(state.bossCleanup) == "table" and state.bossCleanup or {}
+    state.testRewardLedger=type(state.testRewardLedger)=="table" and state.testRewardLedger or {}
+    state.testRewardOrder=type(state.testRewardOrder)=="table" and state.testRewardOrder or {}
+    state.testRewardDays=type(state.testRewardDays)=="table" and state.testRewardDays or {}
     return state
 end
 local function playerKey(player)
@@ -244,17 +247,15 @@ local function nextPublicBossMinutes(now)
     return left/60000
 end
 local function bossHudEvent(now, player)
-    local e = state.active.bossTest
-    if e and isParticipant(e,player)
-        and (e.phase == "pending" or e.phase == "spawned") and now < e.expires then
-        return e,false
-    end
+    local e=state.active.bossTest
+    if e and isParticipant(e,player) and now<e.expires then return e,false end
+    -- The live public event must always take precedence over a past test result.
+    e=state.active.boss
+    if e and now<e.expires then return e,false end
+    e=state.lastBossResult
+    if e and now<e.expires then return e,true end
     local result=state.lastBossTestResult
-    if result and isParticipant(result,player) and now < result.expires then return result,true end
-    e = state.active.boss
-    if e and (e.phase == "pending" or e.phase == "spawned") and now < e.expires then return e,false end
-    e = state.lastBossResult
-    if e and now < e.expires then return e,true end
+    if result and isParticipant(result,player) and now<result.expires then return result,true end
 end
 local function sendBossHud(player, now)
     local e, finished = bossHudEvent(now, player)
@@ -555,6 +556,7 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
         x=x, y=y, z=z, name=type(point.name) == "string" and point.name or kind,
         starts=scheduledAt or now, expires=expires, phase="pending"}
     if kind=="bossTest" then
+        state.lastBossTestResult=nil
         e.privateTest=true
         e.participants=privateRoster.participants
         e.participantNames=privateRoster.names
@@ -923,6 +925,66 @@ local function change(command, args, player)
         if scores then rankBossScores(scores) end
         sendTestSettlement(e,scores)
         return true,"test_settlement_preview"
+    elseif command == "PayoutPrivateBossTest" then
+        -- EXPLICIT administrator-only one-coin real-wallet smoke test.
+        -- Never invoked by kill/death/timer paths and NEVER used for official awards.
+        local e=state.lastBossTestResult
+        if not e or not e.privateTest or not e.scores or nowMs()>=e.expires then
+            return false,"test_not_settled"
+        end
+        local market=YeseMarketServer
+        if not market or type(market.AddMewCoins)~="function"
+            or type(market.PlayerKey)~="function" then return false,"test_bank_unavailable" end
+        local day=math.floor((nowMs()+UTC8_MS)/DAY_MS)
+        local ledger=state.testRewardLedger[e.id]
+        if type(ledger)~="table" then
+            ledger={}
+            state.testRewardLedger[e.id]=ledger
+            state.testRewardOrder[#state.testRewardOrder+1]=e.id
+            while #state.testRewardOrder>64 do
+                local older=table.remove(state.testRewardOrder,1)
+                state.testRewardLedger[older]=nil
+            end
+        end
+        local paid,already,failed,eligible=0,0,0,0
+        eachPlayer(function(p)
+            local name=playerKey(p)
+            local score=name and e.scores.byPlayer and e.scores.byPlayer[name]
+            if isParticipant(e,p) and score and score.damage>0 then
+                eligible=eligible+1
+                local keyOk,key=pcall(market.PlayerKey,p)
+                if not keyOk or type(key)~="string" or key=="" then
+                    failed=failed+1
+                elseif state.testRewardDays[key]==day or ledger[key] then
+                    already=already+1
+                else
+                    -- Conservatively mark an attempt BEFORE the external mutation.
+                    -- An exception after credit is never retried automatically.
+                    ledger[key]={day=day,status="attempted",name=name}
+                    state.testRewardDays[key]=day
+                    local apiOk,ok,balance,why=pcall(market.AddMewCoins,p,1,
+                        "worldboss_private_test_"..e.id,"MewrenWorldEvents")
+                    if apiOk and ok==true then
+                        ledger[key].status="paid"
+                        ledger[key].balance=balance
+                        paid=paid+1
+                        deliver(p,"BossTestPayout",{eventId=e.id,paid=true,amount=1,
+                            balance=balance})
+                    else
+                        ledger[key].status="review"
+                        failed=failed+1
+                        log("PRIVATE_BOSS_TEST_PAYOUT_REVIEW event="..e.id..
+                            " account="..tostring(key).." reason="..tostring(why or balance))
+                    end
+                end
+            end
+        end)
+        log("PRIVATE_BOSS_TEST_PAYOUT event="..e.id.." paid="..paid
+            .." duplicate="..already.." review="..failed.." eligible="..eligible)
+        if eligible==0 then return false,"no_test_scores" end
+        if failed>0 then return false,"test_payout_review" end
+        if paid==0 then return false,"test_payout_limit" end
+        return true,"test_payout_done"
     elseif command == "ForceEvent" then
         -- One administrator entry point for every known event kind. The Boss
         -- remains an external adapter and never instantiates a placeholder zombie.
@@ -977,7 +1039,9 @@ function S.adminAction(player, command, args, localDirect)
         -- New persistent coordinates/loot become authoritative for the next event.
     end
     local feedbackReason = ok and "ok" or result
-    if ok and command == "ForceEvent" then feedbackReason = result end
+    if ok and (command == "ForceEvent" or command=="PayoutPrivateBossTest") then
+        feedbackReason=result
+    end
     deliver(player, "Feedback", {ok=ok, reason=feedbackReason, command=command, kind=args and args.kind})
     return ok, result
 end
