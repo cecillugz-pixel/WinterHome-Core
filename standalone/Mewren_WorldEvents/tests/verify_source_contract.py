@@ -57,6 +57,14 @@ assert 'boss.RegisterWorldBossDamageHandler,S.recordBossDamage' in s
 assert 'Events.OnTick.Add(tickBossScores)' in s and 'BOSS_HUD_UPDATE_MS = 5000' in s
 assert 'e.scores={totals={},top={},byPlayer={}}' in s and 'state.bossHistory' in s
 assert 'privateTest=e.privateTest == true' in s
+assert 'BOSS_REWARD_MIN_DAMAGE = 20' in s and 'WinterHomeGrowth.ClassifiedBlueprintDossier' in s
+assert 'math.max(400, 1500 - rank * 100)' in s and 'math.max(2, 13 - rank)' in s
+assert 'state.bossRewardDays[key]=day' in s and 'payPendingBossPrizes(player)' in s
+assert 'pcall(market.AddCoins, player, claim.coins)' in s
+assert 'if kind=="boss" and reason=="defeated" then eachPlayer(payPendingBossPrizes) end' in s
+assert 'local scores=e.scores' in s and 'and testBossScores or' not in s
+assert 'BossHUD_MinRewardDamage' in (base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
+
 assert 'PRIVATE_SAFETY_RADIUS = 500' in s
 assert 'dryRun=true, paid=false' in s, 'Do not impersonate actual money or items'
 assert 'sendTestSettlement' in s and 'dryRun=true, paid=false' in s

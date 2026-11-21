@@ -186,5 +186,7 @@
   "IGUI_WHWE_Reason_no_test_scores": "No online tester with positive effective damage; nothing paid",
   "IGUI_WHWE_Reason_test_payout_review": "Some payout attempts need manual ledger review; retries are blocked",
   "IGUI_WHWE_Reason_test_payout_limit": "These accounts have already used today's real-payment smoke test",
-  "IGUI_WHWE_Reason_test_payout_done": "Real 1-MewCoin test payment credited to eligible participants only"
+  "IGUI_WHWE_Reason_test_payout_done": "Real 1-MewCoin test payment credited to eligible participants only",
+  "IGUI_WHWE_BossHUD_MinRewardDamage": "Minimum damage for rewards: %1",
+  "IGUI_WHWE_BossHUD_PublicRewardDetail": "Winter Coins ×%1, Classified Dossiers ×%2"
 }

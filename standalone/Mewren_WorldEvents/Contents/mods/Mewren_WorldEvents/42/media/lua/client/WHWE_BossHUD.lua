@@ -100,6 +100,10 @@ function Panel:prerender()
         0.98, 0.91, 0.76, 1, font)
     self:drawTextRight(own and tr("BossHUD_Rank", tostring(own.rank)) or "-", w - 10, y,
         0.98, 0.91, 0.76, 1, font)
+    if not data.privateTest then
+        y = y + line + 2
+        left(tr("BossHUD_MinRewardDamage", damageText(data.minRewardDamage or 20)), 10, 0.75)
+    end
 end
 
 function HUD.receive(data)
@@ -129,8 +133,13 @@ function HUD.move(data)
 end
 
 function HUD.reward(data)
-    if type(data.detail) == "string" and data.detail ~= "" then
-        reward = {detail=data.detail, expires=getTimestampMs()+6000}
+    local detail=data.detail
+    if (type(detail)~="string" or detail=="")
+        and tonumber(data.coins) and tonumber(data.materials) then
+        detail=tr("BossHUD_PublicRewardDetail", tostring(data.coins), tostring(data.materials))
+    end
+    if type(detail) == "string" and detail ~= "" then
+        reward = {detail=detail, expires=getTimestampMs()+8000}
     end
 end
 
@@ -163,7 +172,7 @@ function HUD.tick()
     local w = math.min(300, math.floor(sw * 0.30))
     local line = getTextManager():getFontHeight(UIFont.Small) + 2
     local rows = board and math.max(1, math.min(10, #(board.rows or {}))) or 0
-    local boardHeight = board and ((rows + 4) * line + 19) or 0
+    local boardHeight = board and ((rows + 4) * line + 19 + (board.privateTest and 0 or line + 2)) or 0
     local toastHeight = reward and (line + (board and 16 or 10)) or 0
     local h = boardHeight + toastHeight
     local x = sw - w - 16

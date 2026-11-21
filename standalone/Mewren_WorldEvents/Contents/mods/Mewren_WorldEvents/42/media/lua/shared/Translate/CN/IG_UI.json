@@ -180,11 +180,13 @@
   "IGUI_WHWE_Reason_test_settlement_preview": "结算预览已发送给测试人员，没有发放任何奖励",
   "IGUI_WHWE_BossPrivatePayout": "实发1冬日币验收",
   "IGUI_WHWE_BossPrivatePayHint": "击败后可手动实发：仅有伤害的测试人员，每账号每天最多1币；失败不自动重试",
-  "IGUI_WHWE_BossHUD_PrivatePaidDetail": "私测真实到账：冬日币 ×1",
+  "IGUI_WHWE_BossHUD_PrivatePaidDetail": "私测真实到账：喵喵币 ×1",
   "IGUI_WHWE_Reason_test_not_settled": "必须先击败私测暴君并完成结算，才能执行真实发放验收",
   "IGUI_WHWE_Reason_test_bank_unavailable": "冬日币账户服务不可用，未执行发放",
   "IGUI_WHWE_Reason_no_test_scores": "没有在线且造成有效伤害的测试人员，未发放",
   "IGUI_WHWE_Reason_test_payout_review": "部分发放结果不确定，已锁定防重复，请核查冬日币流水",
   "IGUI_WHWE_Reason_test_payout_limit": "这些账号今日已经执行过实发验收，不能重复领取",
-  "IGUI_WHWE_Reason_test_payout_done": "真实冬日币验收已到账，仅发放给符合条件的私测人员"
+  "IGUI_WHWE_Reason_test_payout_done": "真实冬日币验收已到账，仅发放给符合条件的私测人员",
+  "IGUI_WHWE_BossHUD_MinRewardDamage": "领取奖励最低伤害：%1",
+  "IGUI_WHWE_BossHUD_PublicRewardDetail": "冬日币 ×%1，保密级配方资料 ×%2"
 }

@@ -496,6 +496,41 @@ assert(liveBoard.hudRadius==200)
 assert(liveBoard.selfScore.rank==12 and liveBoard.selfScore.damage==118)
 assert(liveBoard.rows[1].key==nil and liveBoard.selfScore.key==nil)
 assert(not World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
+-- Native Winter Coin ledger and B42 item inventory stubs for real public rewards.
+local bank, inventoryItems = {}, {}
+YeseMarketServer={
+    PlayerKey=function(p)return 'account:'..p:getUsername()end,
+    PlayerData=function(p)
+        local name=p:getUsername()
+        bank[name]=bank[name] or {coins=0}
+        return bank[name]
+    end,
+    CoinRoom=function(p)return 100000-YeseMarketServer.PlayerData(p).coins end,
+    AddCoins=function(p,amount)
+        local row=YeseMarketServer.PlayerData(p)
+        row.coins=row.coins+amount
+        return row.coins
+    end,
+    RecordPlayerFlow=function()end, SendPlayerState=function()end,
+}
+ScriptManager={instance={getItem=function(_,id)
+    if id=='WinterHomeGrowth.ClassifiedBlueprintDossier' then return {} end
+end}}
+sendAddItemToContainer=function()end
+for _,p in ipairs(contestants) do
+    local inv={items={}}
+    function inv:AddItem(id)
+        assert(id=='WinterHomeGrowth.ClassifiedBlueprintDossier')
+        local obj={fullType=id}
+        self.items[#self.items+1]=obj
+        return obj
+    end
+    function inv:Remove(obj)
+        for i=#self.items,1,-1 do if self.items[i]==obj then table.remove(self.items,i) end end
+    end
+    function p:getInventory()return inv end
+    inventoryItems[p:getUsername()]=inv.items
+end
 assert(death(scheduled.id,scheduled.externalId,now))
 assert(not store.active.boss and #removals==0)
 local finalBoard=ownBoard()
@@ -504,10 +539,18 @@ Events.OnTick.Fire(); assert(positionReads==1)
 assert(#finalBoard.rows==10 and finalBoard.selfScore.rank==12)
 assert(#store.bossHistory>0 and store.bossHistory[#store.bossHistory].reason=='defeated')
 assert(store.bossHistory[#store.bossHistory].settlement.char12.rank==12)
+assert(store.bossHistory[#store.bossHistory].settlement.char12.status=='paid')
+assert(bank.char1.coins==1400 and #inventoryItems.char1==12)
+assert(bank.char2.coins==1300 and #inventoryItems.char2==11)
+assert(bank.char10.coins==500 and #inventoryItems.char10==3)
+assert(bank.char11.coins==400 and #inventoryItems.char11==2)
+assert(bank.char12.coins==400 and #inventoryItems.char12==2)
+assert(finalBoard.minRewardDamage==20 and store.bossRewardDays.char1)
 assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],400))
-assert(lastFor(contestants[12],'BossReward')==nil)
-assert(World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
-assert(lastFor(contestants[12],'BossReward').detail=='coins +300')
+assert(lastFor(contestants[12],'BossReward').coins==400)
+assert(lastFor(contestants[12],'BossReward').materials==2)
+assert(World.adminAction(contestants[12],'Request',{},false))
+assert(bank.char12.coins==400 and #inventoryItems.char12==2,'reconnect must not double-pay')
 
 -- Render the real panel using native-shaped test doubles and a skewed local clock.
 local drawn, hudPanel = {}, nil
@@ -561,12 +604,15 @@ hudPanel:prerender()
 local rendered=table.concat(drawn,'|')
 assert(rendered:find('Player 10',1,true) and not rendered:find('Player 11',1,true))
 assert(rendered:find('6,450',1,true),'HUD must show true HP times fifty')
+assert(rendered:find('IGUI_WHWE_BossHUD_MinRewardDamage',1,true)
+    and rendered:find('1,000',1,true),'HUD reward threshold should show 1,000')
 assert(rendered:find('IGUI_WHWE_BossHUD_Rank 12',1,true))
 assert(rendered:find('IGUI_WHWE_BossHUD_HideAt 21:30',1,true))
 near=false
 hud.tick();assert(not hudPanel)
-hud.reward({detail='coins +300'})
+hud.reward({coins=400,materials=2})
 hud.tick();assert(hudPanel and hudPanel.toast and not hudPanel.board)
+assert(hudPanel.toast.detail:find('IGUI_WHWE_BossHUD_PublicRewardDetail',1,true))
 near=true
 clientTime=clientTime+6000
 hud.tick();assert(hudPanel and hudPanel.board and not hudPanel.toast)
