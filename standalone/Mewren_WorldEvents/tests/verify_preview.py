@@ -391,10 +391,53 @@ local scheduled=store.active.boss
 assert(scheduled and scheduled.phase=='pending' and #spawns==0)
 assert(scheduled.starts==midnight+startAt and scheduled.expires==scheduled.starts+900000)
 assert(notices[#notices]=='IGUI_WHWE_BroadcastBossRally')
+local pendingBoard, pendingStarted, pendingStartedCount, pendingHudCount
+pendingStartedCount,pendingHudCount=0,0
+for _,packet in ipairs(packets) do
+    if packet.command=='Started' and packet.args.event and packet.args.event.id==scheduled.id then
+        assert(packet.args.event.phase=='pending')
+        pendingStarted=packet.args.event
+        pendingStartedCount=pendingStartedCount+1
+    elseif packet.command=='BossHud' and packet.args.id==scheduled.id then
+        assert(packet.args.phase=='pending' and not packet.args.finished)
+        pendingBoard=packet.args
+        pendingHudCount=pendingHudCount+1
+    end
+end
+assert(pendingStarted and pendingStartedCount>=2 and pendingBoard and pendingHudCount>=2,
+    'the live pending Boss must publish global map state and countdown HUD before any chunk loads')
+assert(pendingBoard.expires==scheduled.expires and pendingBoard.starts==scheduled.starts
+    and pendingBoard.hudRadius==200 and pendingBoard.hasScores==false)
 assert(not death(scheduled.id,'tyrant-'..scheduled.id,now))
+-- A fresh player entering the server while the arena is unloaded still receives
+-- the active map marker and the original countdown, not a new event clock.
+local late={getAccessLevel=function()return 'none'end,getUsername=function()return 'late'end}
+assert(World.adminAction(late,'Request',{},false))
+local seenMap,seenHud=false,false
+for _,packet in ipairs(packets) do
+    if packet.who==late and packet.command=='State' then
+        for _,eventState in ipairs(packet.args.active or {}) do
+            if eventState.id==scheduled.id and eventState.phase=='pending' then seenMap=true end
+        end
+    elseif packet.who==late and packet.command=='BossHud' then
+        seenHud=packet.args.id==scheduled.id and packet.args.phase=='pending'
+            and packet.args.expires==scheduled.expires
+    end
+end
+assert(seenMap and seenHud,'late joiners must receive pending Boss location and countdown')
+-- Wrong chunk does not materialize; the matching chunk does so at once, without
+-- waiting for the once-per-minute scheduler or extending the countdown.
+Events.LoadChunk.Fire({wx=801,wy=800})
+assert(scheduled.phase=='pending' and #spawns==0)
 addSquare(8000,8001,0)
-World.tick()
+now=now+25000
+Events.LoadChunk.Fire({wx=800,wy=800})
 assert(scheduled.phase=='spawned' and #spawns==1 and spawns[1].x==8000)
+assert(scheduled.starts==midnight+startAt and scheduled.expires==scheduled.starts+900000,
+    'loaded chunk must not reset the Boss event clock')
+Events.LoadChunk.Fire({wx=800,wy=800})
+World.tick()
+assert(#spawns==1,'loaded chunk and minute tick must never duplicate the same Boss')
 assert(notices[#notices]=='IGUI_WHWE_BroadcastBossStarted')
 assert(not death(scheduled.id,'wrong-pid',now))
 local moveAt=now+10000
@@ -484,6 +527,15 @@ getSpecificPlayer=function()
     return {getX=function() return near and 8200 or 0 end, getY=function()return 8001 end}
 end
 local hud=require 'WHWE_BossHUD'
+hud.receive(pendingBoard)
+hud.tick();assert(hudPanel and hudPanel.board.phase=='pending')
+hudPanel:prerender()
+local preRender=table.concat(drawn,'|')
+assert(preRender:find('IGUI_WHWE_BossHUD_Pending',1,true)
+    and preRender:find('IGUI_WHWE_BossHUD_AwaitingArrival',1,true)
+    and preRender:find('IGUI_WHWE_BossHUD_HideAt 21:30',1,true),
+    'pending battle HUD must show its countdown and waiting-for-spawn state')
+drawn={}
 hud.receive(finalBoard)
 hud.tick();assert(hudPanel and hudPanel.board.finished)
 hudPanel:prerender()
@@ -545,7 +597,18 @@ assert(store.active.boss and store.active.boss.phase=='spawned'
     and store.active.boss.starts==midnight+2*day+5*60000
     and #spawns==spawnsBeforeMidnight+1,'midnight clock did not auto-spawn the actual Tyrant')
 assert(reloaded.endEvent('boss','admin'))
-print('PASS: Tyrant binding, configurable Beijing UTC+8 HH:MM (including midnight), live auto-spawn, 200-tile HUD, validation and restart cleanup')
+-- A cancelled/unloaded Boss must never spawn after its original event expiry.
+now=now+1000
+assert(reloaded.startEvent('boss',{x=9300,y=9300,z=0,name='Unloaded'},nil,true))
+local abandoned=store.active.boss
+assert(abandoned and abandoned.phase=='pending')
+local beforeExpiry=#spawns
+now=abandoned.expires
+addSquare(9300,9300,0)
+Events.LoadChunk.Fire({wx=930,wy=930})
+assert(not store.active.boss and #spawns==beforeExpiry,
+    'expired pending Boss must clear the event and never appear belatedly')
+print('PASS: Tyrant adapter, Beijing clock, pending map/HUD/megaphone before chunk load, immediate exactly-once spawn, fixed expiry')
 print('PASS: any bag-content transfer or pickup ends only matching marker, item-ID swap, no-touch, legacy upgrade, unloaded tile, restart, all previous scenarios')
 '''.replace('__SHARED__',str(MOD/'media/lua/shared')).replace('__SERVER__',str(MOD/'media/lua/server')).replace('__CLIENT__',str(MOD/'media/lua/client')))
 finally:
