@@ -425,115 +425,158 @@ local function retryBossCleanup(now)
         end
     end
 end
--- Rank prize ladder: 1st=1400/12, 10th=500/3, 11th+=400/2.
--- Server only uses true HP; the HUD uses x50. Threshold stays fixed
--- at 1,000 displayed damage even if an admin changes Boss max HP.
-local BOSS_REWARD_ITEM = "WinterHomeGrowth.ClassifiedBlueprintDossier"
+-- World Boss: rank 1..5 = 9/8/7/6/5 recipe pages; 6..10=4;
+-- 11..20=3; 21+=2. Winter Coins are unchanged.
 local function bossPrizeForRank(rank)
-    rank = integer(rank) or 11
-    return math.max(400, 1500 - rank * 100), math.max(2, 13 - rank)
+    rank=math.max(1, integer(rank) or 21)
+    local pages=rank<=5 and (10-rank) or (rank<=10 and 4 or (rank<=20 and 3 or 2))
+    return math.max(400, 1500-rank*100), pages
 end
--- One persistent settlement record per character; a partial payout cannot
--- re-credit the completed currency component. Unknown mutations need review.
-local function payBossPrize(player, record, claim)
-    if claim.status ~= "pending" or not record or not record.id then return end
-    local market = YeseMarketServer
-    if not market or type(market.AddCoins) ~= "function"
-        or type(market.PlayerData) ~= "function"
-        or type(market.CoinRoom) ~= "function"
-        or type(market.PlayerKey) ~= "function" then return end
-    local keyOK, account = pcall(market.PlayerKey, player)
-    if not keyOK or type(account) ~= "string" or account == "" then return end
-    local invOK, inventory = pcall(function() return player:getInventory() end)
-    if not invOK or not inventory or type(sendAddItemToContainer) ~= "function" then return end
-    local mgr = (ScriptManager and ScriptManager.instance)
-        or (getScriptManager and getScriptManager())
-    local scriptOK, scriptItem = pcall(function()
-        if mgr and mgr.getItem then return mgr:getItem(BOSS_REWARD_ITEM) end
-        if mgr and mgr.FindItem then return mgr:FindItem(BOSS_REWARD_ITEM) end
-    end)
-    if not scriptOK or not scriptItem then return end
-    if claim.coinState == "attempting" or claim.itemState == "attempting" then
-        claim.status = "review"
+
+local function gunsmithService()
+    local service=WHG_R1Service
+    if not service then
+        local ok,loaded=pcall(require,"WHG_R1Service")
+        if ok then service=loaded end
+    end
+    if type(service)=="table" and type(service.grantRecipePages)=="function"
+        and type(service.account)=="function" then return service end
+end
+
+local function sendPrizeReceipt(player,record,claim)
+    deliver(player,"BossReward",{id=record.id,rank=claim.rank,coins=claim.coins,
+        pages=claim.pages,trial=record.kind=="bossRewardTrial"})
+end
+
+-- The modal is a RECEIPT. Both balances change only on this authoritative server.
+-- Stable Gunsmith receipts make recipePages delivery idempotent across reconnects.
+local function payBossPrize(player,record,claim)
+    if claim.status~="pending" or not record or not record.id then return end
+    local market=YeseMarketServer
+    if not market or type(market.AddCoins)~="function"
+        or type(market.PlayerData)~="function" or type(market.CoinRoom)~="function"
+        or type(market.PlayerKey)~="function" then return end
+    local keyOK,account=pcall(market.PlayerKey,player)
+    if not keyOK or type(account)~="string" or account=="" then return end
+    local growth=gunsmithService()
+    if not growth then return end
+
+    -- Old (unpaid) settlement records may still mention physical dossiers.
+    -- Convert only when physical delivery has never been attempted.
+    if claim.pages==nil and claim.materials~=nil then
+        if claim.itemState~=nil then
+            claim.status="review"
+            log("BOSS_REWARD_REVIEW legacy-item event="..record.id.." account="..account)
+            return
+        end
+        local _,pages=bossPrizeForRank(claim.rank)
+        claim.pages,claim.materials=pages,nil
+    end
+    if type(claim.pages)~="number" or claim.pages<1 then return end
+    local receipt="WHWE:boss:"..record.id..":"..account..":recipePages"
+    local function growthAccount()
+        local ok,gs=pcall(growth.account,player)
+        if not ok or type(gs)~="table" then return nil end
+        gs.rewardReceipts=type(gs.rewardReceipts)=="table" and gs.rewardReceipts or {}
+        return gs
+    end
+    local gs=growthAccount()
+    if not gs then return end
+    if claim.coinState=="attempting" then
+        claim.status="review"
         return
     end
-    if claim.coinState ~= "done" then
-        local balanceOK, before, room = pcall(function()
-            return integer(market.PlayerData(player).coins), market.CoinRoom(player)
+    if claim.pageState=="attempting" then
+        if gs.rewardReceipts[receipt]==true then claim.pageState="done"
+        else
+            claim.status="review"
+            log("BOSS_REWARD_REVIEW pages event="..record.id.." account="..account)
+            return
+        end
+    end
+    if claim.coinState~="done" then
+        local ok,before,room=pcall(function()
+            return integer(market.PlayerData(player).coins),market.CoinRoom(player)
         end)
-        if not balanceOK or not before or type(room) ~= "number"
-            or room < claim.coins then return end
-        claim.coinState = "attempting"
-        local creditOK = pcall(market.AddCoins, player, claim.coins)
-        local afterOK, after = pcall(function()
-            return integer(market.PlayerData(player).coins)
-        end)
-        if afterOK and after == before + claim.coins then
-            claim.coinState = "done"
-            if type(market.RecordPlayerFlow) == "function" then
-                pcall(market.RecordPlayerFlow, player, "in",
+        if not ok or not before or type(room)~="number" or room<claim.coins then return end
+        claim.coinState="attempting"
+        local credited=pcall(market.AddCoins,player,claim.coins)
+        local afterOK,after=pcall(function()return integer(market.PlayerData(player).coins)end)
+        if afterOK and after==before+claim.coins then
+            claim.coinState="done"
+            if type(market.RecordPlayerFlow)=="function" then
+                pcall(market.RecordPlayerFlow,player,"in",
                     record.kind=="bossRewardTrial" and "world_boss_reward_trial" or "world_boss",
-                    record.id, 1, claim.coins, {label="World Boss rank "..claim.rank})
+                    record.id,1,claim.coins,{label="World Boss rank "..claim.rank})
             end
-            if type(market.SendPlayerState) == "function" then
-                pcall(market.SendPlayerState, player)
+            if type(market.SendPlayerState)=="function" then
+                pcall(market.SendPlayerState,player)
             end
-        elseif afterOK and after == before then
-            claim.coinState = nil -- proven unchanged; safe on next player request
+        elseif afterOK and after==before then
+            claim.coinState=nil
             return
         else
-            claim.status = "review"
-            log("BOSS_REWARD_REVIEW event="..record.id.." account="..account
-                .." phase=coins api="..tostring(creditOK))
+            claim.status="review"
+            log("BOSS_REWARD_REVIEW coins event="..record.id..
+                " account="..account.." api="..tostring(credited))
             return
         end
     end
-    if claim.itemState ~= "done" then
-        claim.itemState = "attempting"
-        local added = {}
-        local ok, err = pcall(function()
-            for _ = 1, claim.materials do
-                local item = inventory:AddItem(BOSS_REWARD_ITEM)
-                if not item then error("AddItem failed") end
-                added[#added+1] = item
-            end
-            for _, item in ipairs(added) do sendAddItemToContainer(inventory, item) end
-        end)
-        if not ok then
-            local reverted = true
-            for _, item in ipairs(added) do
-                local rollbackOK = pcall(function()
-                    if sendRemoveItemFromContainer then
-                        sendRemoveItemFromContainer(inventory, item)
-                    end
-                    inventory:Remove(item)
-                end)
-                if not rollbackOK then reverted = false end
-            end
-            claim.itemState = reverted and nil or "attempting"
-            if not reverted then claim.status = "review" end
-            log("BOSS_REWARD_ITEM_ERROR event="..record.id.." account="..account
-                .." reason="..tostring(err).." rollback="..tostring(reverted))
+
+    if claim.pageState~="done" then
+        claim.pageState="attempting"
+        local ok,result=pcall(growth.grantRecipePages,player,claim.pages,receipt)
+        local checked=growthAccount()
+        if checked and checked.rewardReceipts[receipt]==true then
+            claim.pageState="done"
+        elseif ok and result==false and checked then
+            claim.pageState=nil -- confirmed not credited; retry on next request
+            return
+        else
+            claim.status="review"
+            log("BOSS_REWARD_REVIEW pages event="..record.id..
+                " account="..account.." api="..tostring(ok))
             return
         end
-        claim.itemState = "done"
     end
-    claim.status = "paid"
-    deliver(player, "BossReward", {id=record.id, coins=claim.coins, materials=claim.materials})
-    log("BOSS_REWARD_PAID event="..record.id.." account="..account
-        .." rank="..claim.rank.." coins="..claim.coins.." materials="..claim.materials)
+    claim.status="paid"
+    claim.popupConfirmed=false
+    sendPrizeReceipt(player,record,claim)
+    log("BOSS_REWARD_PAID event="..record.id.." account="..account..
+        " rank="..claim.rank.." coins="..claim.coins.." pages="..claim.pages)
 end
--- Only Boss death and existing player Request; no extra scanning/timer.
+
 local function payPendingBossPrizes(player)
-    local key = playerKey(player)
+    local key=playerKey(player)
     if not key then return end
-    for _, record in ipairs(state.bossHistory) do
-        local claim = record.settlement and record.settlement[key]
-        if claim and claim.status == "pending" then
-            payBossPrize(player, record, claim)
+    for _,record in ipairs(state.bossHistory) do
+        local claim=record.settlement and record.settlement[key]
+        if claim then
+            if claim.status=="pending" then payBossPrize(player,record,claim)
+            elseif claim.status=="paid" and claim.pages and claim.popupConfirmed~=true then
+                -- Reconnect sends the same receipt until Confirm, never another grant.
+                sendPrizeReceipt(player,record,claim)
+            end
         end
     end
 end
+
+local function acknowledgeBossPrize(player,args)
+    local key=playerKey(player)
+    if not key or type(args)~="table" or type(args.id)~="string" then return false end
+    for _,record in ipairs(state.bossHistory) do
+        if record.id==args.id then
+            local claim=record.settlement and record.settlement[key]
+            if claim and claim.status=="paid" and claim.pages then
+                claim.popupConfirmed=true
+                return true
+            end
+            return false
+        end
+    end
+    return false
+end
+
 function S.endEvent(kind, reason)
     if not prepare() then return false, "storage_unavailable" end
     local e = state.active[kind]
@@ -557,15 +600,15 @@ function S.endEvent(kind, reason)
                         claim.status="below_minimum"
                     elseif e.rewardTrial then
                         -- BEGIN TEMP_REWARD_TRIAL: real rewards, no formal daily claim
-                        local coins,materials=bossPrizeForRank(row.rank)
-                        claim.status,claim.coins,claim.materials="pending",coins,materials
+                        local coins,pages=bossPrizeForRank(row.rank)
+                        claim.status,claim.coins,claim.pages="pending",coins,pages
                         claim.trial=true
                         -- END TEMP_REWARD_TRIAL
                     elseif (integer(state.bossRewardDays[key]) or -1)>=day then
                         claim.status="daily_limit"
                     else
-                        local coins,materials=bossPrizeForRank(row.rank)
-                        claim.status,claim.coins,claim.materials="pending",coins,materials
+                        local coins,pages=bossPrizeForRank(row.rank)
+                        claim.status,claim.coins,claim.pages="pending",coins,pages
                         claim.day=day
                         state.bossRewardDays[key]=day
                     end
@@ -1032,6 +1075,7 @@ end
 function S.adminAction(player, command, args, localDirect)
     if not prepare() then return false, "storage_unavailable" end
     if command == "Request" then payPendingBossPrizes(player); sendState(player); return true end
+    if command == "AckBossReward" then return acknowledgeBossPrize(player,args) end
     if not isAdmin(player, localDirect) then return false, "permission_denied" end
     bindTyrant()
     if command == "AdminRequest" then sendAdminState(player); return true end
