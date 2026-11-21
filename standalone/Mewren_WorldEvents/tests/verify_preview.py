@@ -650,12 +650,16 @@ assert(rendered:find('IGUI_WHWE_BossHUD_Rank 12',1,true))
 assert(rendered:find('IGUI_WHWE_BossHUD_HideAt 21:30',1,true))
 near=false
 hud.tick();assert(not hudPanel)
-hud.reward({coins=400,materials=2})
-hud.tick();assert(hudPanel and hudPanel.toast and not hudPanel.board)
-assert(hudPanel.toast.detail:find('IGUI_WHWE_BossHUD_PublicRewardDetail',1,true))
+local shownReceipt
+package.preload['WHWE_RewardPopup']=function()
+    return {show=function(data) shownReceipt=data end,reset=function()end}
+end
+hud.reward({id=scheduled.id,rank=12,coins=400,pages=3})
+assert(shownReceipt and shownReceipt.coins==400 and shownReceipt.pages==3)
+hud.tick();assert(not hudPanel,'currency payout should show modal, not a transient toast')
 near=true
 clientTime=clientTime+6000
-hud.tick();assert(hudPanel and hudPanel.board and not hudPanel.toast)
+hud.tick();assert(hudPanel and hudPanel.board)
 clientTime=1000+finalBoard.expires-finalBoard.serverNow
 hud.tick();assert(not hudPanel)
 hud.reset()
@@ -815,8 +819,8 @@ assert(privateRank.rows[2].damage==21 and privateRank.rows[2].name=='Outsider')
 assert(privateRank.minRewardDamage==20)
 assert(not Private.adminAction(adminP,'PreviewPrivateBossSettlement',{},false))
 assert(not Private.adminAction(adminP,'PayoutPrivateBossTest',{},false))
--- The real test uses exactly the same market & Growth inventory APIs as public prizes.
-local trialBank, trialItems={},{}
+-- The reward trial uses the same Gunsmith receipt API on a fresh Core account.
+local trialBank={}
 YeseMarketServer={
     PlayerKey=function(p)return 'character:'..p:getUsername()end,
     PlayerData=function(p)
@@ -833,21 +837,9 @@ YeseMarketServer={
     RecordPlayerFlow=function()end,
     SendPlayerState=function()end,
 }
-for _,p in ipairs({adminP,alice,outsider}) do
-    local inv={items={}}
-    function inv:AddItem(full)
-        assert(full=='WinterHomeGrowth.ClassifiedBlueprintDossier')
-        local item={fullType=full}
-        self.items[#self.items+1]=item
-        return item
-    end
-    function inv:Remove(item)
-        for index=#self.items,1,-1 do
-            if self.items[index]==item then table.remove(self.items,index) end
-        end
-    end
-    function p:getInventory()return inv end
-    trialItems[p:getUsername()]=inv.items
+local function trialPages(name)
+    local data=trialBank[name]
+    return data and data.winterHomeGunsmith and data.winterHomeGunsmith.recipePages or 0
 end
 local officialDays={}
 for key,value in pairs(store.bossRewardDays) do officialDays[key]=value end
@@ -855,11 +847,11 @@ assert(death(privateEvent.id,privateEvent.externalId,now))
 assert(not store.active.bossRewardTrial and #notices==noticesBefore)
 assert(store.lastBossRewardTrialResult.id==privateEvent.id
     and store.lastBossRewardTrialResult.expires==pEnd)
-assert(trialBank.alice.coins==1400 and #trialItems.alice==12,
-    'real rank #1 test prize not credited')
-assert(trialBank.outsider.coins==1300 and #trialItems.outsider==11,
-    'unlisted player must receive the real rank #2 prize')
-assert(not trialBank['test-admin'] and #trialItems['test-admin']==0,
+assert(trialBank.alice.coins==1400 and trialPages('alice')==9,
+    'rank 1 test must credit both currencies')
+assert(trialBank.outsider.coins==1300 and trialPages('outsider')==8,
+    'rank 2 test must credit both currencies')
+assert(not trialBank['test-admin'] and trialPages('test-admin')==0,
     '10 true HP below 1,000 displayed damage must not pay')
 assert(store.bossHistory[#store.bossHistory].settlement.alice.status=='paid')
 assert(store.bossHistory[#store.bossHistory].settlement['test-admin'].status=='below_minimum')
@@ -869,9 +861,9 @@ local paidCount=0
 for _,packet in ipairs(packets) do
     if packet.command=='BossReward' and packet.args.id==privateEvent.id then
         if packet.who==alice then
-            assert(packet.args.coins==1400 and packet.args.materials==12)
+            assert(packet.args.coins==1400 and packet.args.pages==9 and packet.args.materials==nil)
         elseif packet.who==outsider then
-            assert(packet.args.coins==1300 and packet.args.materials==11)
+            assert(packet.args.coins==1300 and packet.args.pages==8 and packet.args.materials==nil)
         else
             error('ineligible reward recipient')
         end
@@ -880,7 +872,7 @@ for _,packet in ipairs(packets) do
 end
 assert(paidCount==2)
 assert(Private.adminAction(alice,'Request',{},false))
-assert(trialBank.alice.coins==1400 and #trialItems.alice==12,
+assert(trialBank.alice.coins==1400 and trialPages('alice')==9,
     'one trial must never pay twice after a client Request')
 -- A second real test session on the same day must pay AGAIN.
 assert(Private.adminAction(adminP,'StartBossRewardTrial',permitted,false))
@@ -889,8 +881,8 @@ if repeatTrial.phase=='pending' then Events.LoadChunk.Fire({wx=960,wy=960}) end
 assert(repeatTrial.phase=='spawned')
 assert(privateDamage(repeatTrial.id,repeatTrial.externalId,alice,35))
 assert(death(repeatTrial.id,repeatTrial.externalId,now))
-assert(trialBank.alice.coins==2800 and #trialItems.alice==24,
-    'independent repeated test must pay without consuming the daily official claim')
+assert(trialBank.alice.coins==2800 and trialPages('alice')==18,
+    'repeatable test must credit both currencies without public daily quota')
 assert(not store.bossRewardDays.alice)
 -- Other players can approach an active trial; they must not cancel it.
 now=now+1000
