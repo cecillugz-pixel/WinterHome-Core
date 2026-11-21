@@ -5,7 +5,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 base=root/'Contents/mods/Mewren_WorldEvents/42'
 lua=list((base/'media/lua').rglob('*.lua'))
-assert len(lua)==7, lua
+assert len(lua)==8, lua
 for f in lua:
     content=f.read_text(encoding='utf-8')
     assert not re.search(r'[\u3400-\u9fff]',content),f
@@ -58,10 +58,19 @@ assert 'boss.RegisterWorldBossDamageHandler,S.recordBossDamage' in s
 assert 'Events.OnTick.Add(tickBossScores)' in s and 'BOSS_HUD_UPDATE_MS = 5000' in s
 assert 'e.scores={totals={},top={},byPlayer={}}' in s and 'state.bossHistory' in s
 assert 'rewardTrial=e.rewardTrial == true' in s
-assert 'BOSS_REWARD_MIN_DAMAGE = 20' in s and 'WinterHomeGrowth.ClassifiedBlueprintDossier' in s
-assert 'math.max(400, 1500 - rank * 100)' in s and 'math.max(2, 13 - rank)' in s
+assert 'BOSS_REWARD_MIN_DAMAGE = 20' in s and 'WinterHomeGrowth.ClassifiedBlueprintDossier' not in s
+assert 'math.max(400, 1500-rank*100)' in s
+assert 'rank<=5 and (10-rank)' in s and 'rank<=10 and 4' in s and 'rank<=20 and 3 or 2' in s
 assert 'state.bossRewardDays[key]=day' in s and 'payPendingBossPrizes(player)' in s
-assert 'pcall(market.AddCoins, player, claim.coins)' in s
+assert 'pcall(market.AddCoins,player,claim.coins)' in s
+assert 'pcall(growth.grantRecipePages,player,claim.pages,receipt)' in s
+assert 'WHWE:boss:' in s and 'rewardReceipts[receipt]' in s
+assert 'AckBossReward' in s and 'popupConfirmed=true' in s
+assert 'sendAddItemToContainer' not in s and 'inventory:AddItem' not in s
+popup=(base/'media/lua/client/WHWE_RewardPopup.lua').read_text(encoding='utf-8')
+assert 'Journal_Coin.png' in popup and 'Symbols/pages.png' in popup
+assert 'AckBossReward' in popup and 'ISButton:new' in popup
+assert 'getTexture(entry.icon)' in popup and 'RewardPopup.show' in popup
 assert '(kind=="boss" or kind=="bossRewardTrial") and reason=="defeated"' in s
 assert 'local scores=e.scores' in s and 'and testBossScores or' not in s
 assert 'BossHUD_MinRewardDamage' in (base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
