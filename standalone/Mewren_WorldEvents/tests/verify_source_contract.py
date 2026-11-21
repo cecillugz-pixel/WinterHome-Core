@@ -57,7 +57,13 @@ assert 'boss.RegisterWorldBossDamageHandler,S.recordBossDamage' in s
 assert 'privateTest=e.privateTest == true' in s
 assert 'PRIVATE_SAFETY_RADIUS = 500' in s
 assert 'dryRun=true, paid=false' in s, 'Do not impersonate actual money or items'
-assert 'YeseMarketServer.AddMewCoins' not in s, 'Dry-run settlement may not mutate live balances'
+assert 'sendTestSettlement' in s and 'dryRun=true, paid=false' in s
+assert 'command == "PayoutPrivateBossTest"' in s
+assert 'pcall(market.AddMewCoins,p,1' in s, 'Explicit one-coin API only'
+assert 'state.testRewardDays[key]=day' in s, 'Account/day payout cap'
+assert 'ledger[key]={day=day,status="attempted",name=name}' in s,
+    'Attempt must be marked before external credit'
+assert 'if event and event.privateTest then return true end' in s, 'Public megaphone bypass'
 client=(base/'media/lua/client/WHWE_Client.lua').read_text(encoding='utf-8')
 assert 'command=="Started" or command=="Updated"' in client
 assert 'active[args.event.kind]=args.event' in client
