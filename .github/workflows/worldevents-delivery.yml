@@ -22,11 +22,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: Install Lua validation runtime
+        run: sudo apt-get update && sudo apt-get install -y liblua5.4-0
       - name: Validate and package independent Steam Workshop project
         shell: bash
         run: |
           set -euo pipefail
           python3 standalone/Mewren_WorldEvents/tests/verify_source_contract.py
+          python3 standalone/Mewren_WorldEvents/tests/verify_ui.py
+          python3 standalone/Mewren_WorldEvents/tests/verify_preview.py
+          python3 standalone/Mewren_WorldEvents/tests/verify_claim_markers.py
           python3 - <<'PY'
           from pathlib import Path
           import hashlib, zipfile
