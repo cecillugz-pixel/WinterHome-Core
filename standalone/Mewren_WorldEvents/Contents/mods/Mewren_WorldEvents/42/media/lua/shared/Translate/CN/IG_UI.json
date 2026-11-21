@@ -134,7 +134,7 @@
   "IGUI_WHWE_BossTabTest": "召唤与测试",
   "IGUI_WHWE_SelectedBossTabTest": "▶ 召唤与测试",
   "IGUI_WHWE_AirdropManualHint": "手动空投测试：独立使用空投地点和物资方案",
-  "IGUI_WHWE_BossAutoSchedule": "每日 20:30 自动开启",
+  "IGUI_WHWE_BossAutoSchedule": "启用每日定时活动",
   "IGUI_WHWE_BossLifetimeMinutes": "战斗时长（分钟）",
   "IGUI_WHWE_BossHudRadius": "HUD 范围（格）",
   "IGUI_WHWE_BossSaveSettings": "保存 Boss 设置",
