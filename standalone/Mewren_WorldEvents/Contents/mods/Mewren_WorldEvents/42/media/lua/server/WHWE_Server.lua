@@ -1068,7 +1068,7 @@ function S.tick()
             elseif active.phase == "pending" then
                 local placed = materialize(active)
                 if kind ~= "airdrop" and placed == false and active.phase == "pending" then
-                    S.endEvent("boss", "spawn_failed")
+                    S.endEvent(kind, "spawn_failed")
                 end
             end
         elseif kind == "airdrop" then
