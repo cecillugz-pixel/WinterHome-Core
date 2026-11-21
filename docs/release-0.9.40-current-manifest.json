@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "B42.22.2 safehouse respawn: remove duplicate WHSH:death and client death listener; keep native WithPlayer death option, eligible multi-safehouse choices, and vanilla spawn region reset; offline syntax and mock selection verified.",
+  "source_delivery": "Six permanent admin-granted titles; flat existing admin menu; shared plaque without rank pips; no gameplay bonus.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1499,8 +1499,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_HonorClient.lua",
-      "bytes": 10496,
-      "sha256": "2e9381a2cd1a21d5ab03af595c1c5a5e44dcff1c2e9148ba3ca6296e2c2e07ef"
+      "bytes": 10690,
+      "sha256": "d91d9af8a28d702e0f75741e4008f8152aa1f94ab2b93c289d6179e4564775b3"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_NativeHUDCleanup.lua",
@@ -1509,8 +1509,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHome/WH_Overhead.lua",
-      "bytes": 13512,
-      "sha256": "5b5ba6a300255f373eafdae4ef6ca3840bce1e8d257329d082e26fa3d4b88e54"
+      "bytes": 13727,
+      "sha256": "d53ef27e2bce290d8253a79f92fff0f362ee8510a231d475978ca3b8ac156f43"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua",
@@ -2304,8 +2304,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_ChatTitlesServer.lua",
-      "bytes": 3323,
-      "sha256": "3f73949e1612b037b04a75dba12fb31390034020c8141e2ccecce086a770da2d"
+      "bytes": 3528,
+      "sha256": "81be91906feb8022e0b2d184a38c4db75f833303660ffa0737a48e35918362dc"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
@@ -2319,8 +2319,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
-      "bytes": 20256,
-      "sha256": "a79e345ed938fc7ce1446469f9fa678db7165768ec032685bff22670b4e9e813"
+      "bytes": 20654,
+      "sha256": "7cc417882904f6da62969d2e7bb7d44250eb8cbbdee57509e57f99df2bbc81a0"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua",
@@ -2884,8 +2884,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 276300,
-      "sha256": "8e1d7cbacef2e63084863235fea036f2a8852a07d239325e9a80e37a926ec80b"
+      "bytes": 276561,
+      "sha256": "c1edb7d08423aea1da230bd52f1ffcf50cc06e4a4784bf9e0aae4207974aefba"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -2919,8 +2919,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 281809,
-      "sha256": "383cdb8e152672460fe628539ba2d9a2ee94b2d045be8e86194944db545daeb8"
+      "bytes": 282070,
+      "sha256": "fc236729d34a267ff5ab2f20e41c4c38a596013df16f52bc96ba87708ba1b756"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -2954,8 +2954,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 282095,
-      "sha256": "09b04de1b450052f99339c0d74026fcf1fb586c9d913c39ae2cc1911e7b883da"
+      "bytes": 282356,
+      "sha256": "3c18749715bf4a45f2bf24ee60ed0364a307bf107d044436415493e0f3b12913"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
@@ -2984,8 +2984,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHome/WH_TitleDefinitions.lua",
-      "bytes": 1007,
-      "sha256": "2775d6c17ac48f56189c470e4e662a103e3713257f91aaccc5cadf13aab82901"
+      "bytes": 1697,
+      "sha256": "19b3fded22061031608cdab8108e0d6901b237248810894c53c8820e37bf3306"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/bus_stop_bridge.lua",

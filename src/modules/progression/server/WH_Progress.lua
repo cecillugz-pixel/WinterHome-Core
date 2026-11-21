@@ -285,7 +285,7 @@ function W.publicHonorForId(id)
  local h=W.honorForId(id);if not h then return nil end
  local out={badges=h.badges,equipped={},titles={}}
  local key=h.equipped.title;local t=key and h.titles[key]
- if t and not t.revoked and t.claimed and t.rank<=3 then
+ if t and not t.revoked and t.claimed and (t.board=='special' or t.rank<=3) then
   out.equipped.title=key;out.titles[key]={board=t.board,rank=t.rank,claimed=true,expires=t.expires,name=t.name,color=t.color,enabled=t.enabled,bonus=t.bonus}
  end
  return out
@@ -297,7 +297,7 @@ function W.equip(player,key,category)
  local h=honors(id)
  if key=='' then return false,'invalid_request' end
  local t=h.titles[key]
- if not t or t.revoked or not t.claimed or t.rank>3 or t.expires<=now() then return false,'title_unavailable' end
+ if not t or t.revoked or not t.claimed or (t.board~='special' and t.rank>3) or t.expires<=now() then return false,'title_unavailable' end
  local definition=W.titleDefinition(t.board,t.rank)
  if not definition or not definition.enabled then return false,'title_unavailable' end
  if h.equipped.title==key then return true,'equipped' end
@@ -316,12 +316,12 @@ function W.adminTitles(player,username)
  if not id then return false,'target_not_found' end
  local h=W.honorForId(id);local rows={}
  for key,t in pairs(h.titles) do
-  if t.rank<=3 and not t.revoked then rows[#rows+1]={key=key,name=t.name,board=t.board,rank=t.rank,equipped=h.equipped.title==key} end
+  if (t.board=='special' or t.rank<=3) and not t.revoked then rows[#rows+1]={key=key,name=t.name,board=t.board,rank=t.rank,equipped=h.equipped.title==key} end
  end
  table.sort(rows,function(a,b)return a.key<b.key end)
  local catalog={}
- for _,board in ipairs({'kills','survival','guild'})do
-  for rank=1,3 do
+ for _,board in ipairs({'kills','survival','guild','special'})do
+  for rank=1,(board=='special' and #require('WinterHome/WH_TitleDefinitions').special or 3) do
    local d=W.titleDefinition(board,rank)
    if d then
     local owned=false
@@ -335,8 +335,9 @@ end
 function W.grantTitle(player,username,board,rank)
  if not W.isTitleAdmin(player) then return false,'admin_required' end
  if type(username)~='string' or #username==0 or #username>128
-  or (board~='kills' and board~='survival' and board~='guild')
-  or type(rank)~='number' or rank~=math.floor(rank) or rank<1 or rank>3 then return false,'invalid_request' end
+  or (board~='kills' and board~='survival' and board~='guild' and board~='special')
+  or type(rank)~='number' or rank~=math.floor(rank) or rank<1
+  or rank>(board=='special' and #require('WinterHome/WH_TitleDefinitions').special or 3) then return false,'invalid_request' end
  local id=W.accountForName(username)
  if not id then return false,'target_not_found' end
  local d=W.titleDefinition(board,rank)
@@ -346,9 +347,10 @@ function W.grantTitle(player,username,board,rank)
   if t.board==board and t.rank==rank and t.claimed and not t.revoked and t.expires>now() then return true,'title_already_added',key end
  end
  -- Separate from weekly entitlements: no badges, ranking receipt, currency or
- -- auto-equip. Use the same end-of-week expiry as current weekly titles.
- local key='admin:'..tostring(W.week())..':'..board..':'..tostring(rank)
- h.titles[key]={board=board,rank=rank,hasTitle=true,claimed=true,expires=W.ends(W.week()),adminGrant={by=player:getUsername(),at=now()}}
+ -- auto-equip. Ranking titles keep weekly expiry; specials are permanent.
+ local special=board=='special'
+ local key=special and ('admin:special:'..tostring(rank)) or ('admin:'..tostring(W.week())..':'..board..':'..tostring(rank))
+ h.titles[key]={board=board,rank=rank,hasTitle=true,claimed=true,expires=special and 253402300799 or W.ends(W.week()),adminGrant={by=player:getUsername(),at=now()}}
  Store.save('honor_'..id,h)
  return true,'title_added',key
 end
@@ -358,7 +360,7 @@ function W.removeTitle(player,username,key)
  local id=W.accountForName(username)
  if not id then return false,'target_not_found' end
  local h=honors(id);local t=h.titles[key]
- if not t or t.rank>3 or t.expires<=now() then return false,'title_unavailable' end
+ if not t or (t.board~='special' and t.rank>3) or t.expires<=now() then return false,'title_unavailable' end
  if t.revoked then return true,'title_already_removed' end
  -- Keep the entitlement/payment receipt so revocation never reissues currency.
  -- Its tombstone also prevents an unclaimed title returning through claimAll.

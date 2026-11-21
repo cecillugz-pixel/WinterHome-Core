@@ -17,7 +17,7 @@ function H.serverNow()
  return H.serverTime and H.serverTime+math.max(0,(getTimestampMs()-H.receivedAt)/1000) or getTimestamp()
 end
 function H.available(t)
- return t and not t.revoked and t.enabled~=false and t.rank<=3 and t.claimed and t.expires>H.serverNow()
+ return t and not t.revoked and t.enabled~=false and (t.board=='special' or t.rank<=3) and t.claimed and t.expires>H.serverNow()
 end
 function H.equipped(h)
  h=h or H.honor
@@ -34,6 +34,11 @@ local rankTextColors={
 }
 function H.titleColor(t)
  if not t then return nil end
+ if t.board=='special' then
+  local defs=H.chatDefinitions.special
+  local item=defs and defs[t.rank]
+  return t.color or (item and item.color) or {r=1,g=1,b=1,a=1}
+ end
  local rank=tonumber(t.rank)
  if not rank and type(t.labelKey)=='string' then
   rank=tonumber(t.labelKey:match('(%d+)$'))

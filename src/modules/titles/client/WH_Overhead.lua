@@ -81,6 +81,7 @@ local function parseBoardAndRank(t)
         board = board or b
         rank = rank or tonumber(n)
     end
+    if board=='special' then return 'special',3 end
     if not FAMILIES[board] then board = 'survival' end
     rank = tonumber(rank) or 3
     rank = math.max(1, math.min(3, math.floor(rank)))
@@ -107,7 +108,8 @@ local function rebuild()
                     local board, rank = parseBoardAndRank(t)
                     -- Keep the user-approved rarity palette and plaque geometry.
                     local c = t.color or {}
-                    local color = TITLE_RANK_COLORS[rank] or {
+                    local special = t.board == 'special'
+                    local color = (special and (t.color or (definition and definition.color))) or TITLE_RANK_COLORS[rank] or {
                         r = type(c.r) == 'number' and c.r or 0.90,
                         g = type(c.g) == 'number' and c.g or 0.75,
                         b = type(c.b) == 'number' and c.b or 0.47,
@@ -117,7 +119,7 @@ local function rebuild()
                     }, ':')
                     local old = previous[username]
                     local rec = old and old.key == key and old or {
-                        key = key, label = label, board = board, rank = rank,
+                        key = key, label = label, board = board, rank = rank, special = special,
                         color = color, width = math.max(1, tm:MeasureStringX(FONT, label)),
                         height = fontHeight,
                     }
@@ -228,7 +230,7 @@ local function plaque(r, centerX, top, rec, nowMs)
 
     -- Rank pips stay at the central lower edge: 3 / 2 / 1.
     -- No crests, side icons, ticks or floating lines outside the plate.
-    local marks = 4 - rec.rank
+    local marks = rec.special and 0 or (4 - rec.rank)
     for i = 1, marks do
         local mx = centerX - (marks - 1) * 4 + (i - 1) * 8
         r:renderRect(mx - 2, bottom - 5, 5, 4, 0, 0, 0, 0.34)

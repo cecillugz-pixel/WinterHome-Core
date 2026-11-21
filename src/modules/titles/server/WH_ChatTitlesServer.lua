@@ -20,7 +20,7 @@ end
 local function public(h)
  local key=h and h.equipped and h.equipped.title
  local t=key and h.titles and h.titles[key]
- if t and not t.revoked and t.claimed and t.rank<=3 and t.expires>getTimestamp() then
+ if t and not t.revoked and t.claimed and (t.board=='special' or t.rank<=3) and t.expires>getTimestamp() then
   -- Definitions (name/enabled) are sent separately. A config edit updates all
   -- clients without walking players or reading/copying every honor ledger.
   return {board=t.board,rank=t.rank,expiresAt=t.expires}
@@ -32,6 +32,10 @@ local function definitions(config)
  for board,rows in pairs(config or require('WinterHome/WH_TitleDefinitions').defaults) do
   result[board]={}
   for rank,d in ipairs(rows) do result[board][rank]={name=d.name,enabled=d.enabled} end
+ end
+ result.special={}
+ for rank,item in ipairs(require('WinterHome/WH_TitleDefinitions').special) do
+  result.special[rank]={name=item.name,enabled=item.enabled,color=item.color}
  end
  return result
 end
