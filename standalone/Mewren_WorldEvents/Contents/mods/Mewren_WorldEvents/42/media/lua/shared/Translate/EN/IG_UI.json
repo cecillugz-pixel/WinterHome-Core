@@ -177,5 +177,14 @@
   "IGUI_WHWE_Reason_too_many_testers": "Private test supports at most 8 participants",
   "IGUI_WHWE_Reason_tester_not_online": "One or more listed usernames are not online",
   "IGUI_WHWE_Reason_public_boss_soon": "Public Boss starts in under 30 minutes; test cannot begin",
-  "IGUI_WHWE_Reason_test_settlement_preview": "Dry-run results sent to testers; no real reward was issued"
+  "IGUI_WHWE_Reason_test_settlement_preview": "Dry-run results sent to testers; no real reward was issued",
+  "IGUI_WHWE_BossPrivatePayout": "Pay 1 MewCoin (test)",
+  "IGUI_WHWE_BossPrivatePayHint": "After defeat: admin-only actual 1-coin payment to damaging testers, once/account/day; failures never auto-retry",
+  "IGUI_WHWE_BossHUD_PrivatePaidDetail": "Private test payment credited: 1 MewCoin",
+  "IGUI_WHWE_Reason_test_not_settled": "Defeat the private Tyrant before requesting an actual payment test",
+  "IGUI_WHWE_Reason_test_bank_unavailable": "MewCoin wallet unavailable; no payout attempted",
+  "IGUI_WHWE_Reason_no_test_scores": "No online tester with positive effective damage; nothing paid",
+  "IGUI_WHWE_Reason_test_payout_review": "Some payout attempts need manual ledger review; retries are blocked",
+  "IGUI_WHWE_Reason_test_payout_limit": "These accounts have already used today's real-payment smoke test",
+  "IGUI_WHWE_Reason_test_payout_done": "Real 1-MewCoin test payment credited to eligible participants only"
 }
