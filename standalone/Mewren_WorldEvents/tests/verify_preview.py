@@ -465,6 +465,10 @@ for i=1,12 do
     players[#players+1]=p
     assert(World.recordBossDamage(scheduled.id,scheduled.externalId,p,130-i))
 end
+local under={getUsername=function()return 'under'end,
+    getDisplayName=function()return 'Under Threshold'end}
+players[#players+1]=under
+assert(World.recordBossDamage(scheduled.id,scheduled.externalId,under,19))
 assert(not World.recordBossDamage(scheduled.id,'wrong-pid',contestants[12],1000))
 assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],-1))
 assert(not World.adminAction(admin,'RecordBossDamage',{eventId=scheduled.id,damage=10000},false))
@@ -531,6 +535,10 @@ for _,p in ipairs(contestants) do
     function p:getInventory()return inv end
     inventoryItems[p:getUsername()]=inv.items
 end
+-- Simulate an eligible player dropping offline just before settlement.
+for i=#players,1,-1 do
+    if players[i]==contestants[11] then table.remove(players,i) end
+end
 assert(death(scheduled.id,scheduled.externalId,now))
 assert(not store.active.boss and #removals==0)
 local finalBoard=ownBoard()
@@ -543,7 +551,11 @@ assert(store.bossHistory[#store.bossHistory].settlement.char12.status=='paid')
 assert(bank.char1.coins==1400 and #inventoryItems.char1==12)
 assert(bank.char2.coins==1300 and #inventoryItems.char2==11)
 assert(bank.char10.coins==500 and #inventoryItems.char10==3)
-assert(bank.char11.coins==400 and #inventoryItems.char11==2)
+assert(bank.char11==nil and #inventoryItems.char11==0,'offline player must stay pending')
+assert(store.bossHistory[#store.bossHistory].settlement.under.status=='below_minimum')
+assert(bank.under==nil and not store.bossRewardDays.under)
+assert(World.adminAction(contestants[11],'Request',{},false))
+assert(bank.char11.coins==400 and #inventoryItems.char11==2,'offline login must claim once')
 assert(bank.char12.coins==400 and #inventoryItems.char12==2)
 assert(finalBoard.minRewardDamage==20 and store.bossRewardDays.char1)
 assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],400))
