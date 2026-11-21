@@ -119,11 +119,17 @@ function HUD.move(data)
 end
 
 function HUD.reward(data)
-    local detail=data.detail
-    if (type(detail)~="string" or detail=="")
-        and tonumber(data.coins) and tonumber(data.materials) then
-        detail=tr("BossHUD_PublicRewardDetail", tostring(data.coins), tostring(data.materials))
+    -- Real currency awards are shown in an acknowledged two-currency modal,
+    -- not a transient single-line toast. Legacy explicit notices stay intact.
+    if data and type(data.id)=="string"
+        and tonumber(data.coins) and tonumber(data.pages) then
+        local ok,popup=pcall(require,"WHWE_RewardPopup")
+        if ok and popup and type(popup.show)=="function" then
+            popup.show(data)
+            return
+        end
     end
+    local detail=data and data.detail
     if type(detail) == "string" and detail ~= "" then
         reward = {detail=detail, expires=getTimestampMs()+8000}
     end
@@ -136,6 +142,8 @@ end
 function HUD.reset()
     snapshot, reward, clockOffset, lastServerNow = nil, nil, nil, nil
     removePanel()
+    local ok,popup=pcall(require,"WHWE_RewardPopup")
+    if ok and popup and popup.reset then popup.reset() end
 end
 
 function HUD.tick()

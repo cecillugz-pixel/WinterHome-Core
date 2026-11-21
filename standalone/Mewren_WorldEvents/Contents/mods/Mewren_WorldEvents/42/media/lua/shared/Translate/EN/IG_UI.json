@@ -171,5 +171,12 @@
   "IGUI_WHWE_Reason_public_boss_soon": "Public Boss starts in under 30 minutes; test cannot begin",
   "IGUI_WHWE_BossPrivatePayHint": "No megaphone. Rewards need 1,000 displayed damage; repeat tests do not use daily claims.",
   "IGUI_WHWE_BossHUD_MinRewardDamage": "Minimum damage for rewards: %1",
-  "IGUI_WHWE_BossHUD_PublicRewardDetail": "Winter Coins ×%1, Classified Dossiers ×%2"
+  "IGUI_WHWE_BossHUD_PublicRewardDetail": "Winter Coins ×%1, Recipe Pages ×%2",
+  "IGUI_WHWE_BossPopupTitle": "World Boss Rewards",
+  "IGUI_WHWE_BossPopupRank": "Damage rank: #%1",
+  "IGUI_WHWE_BossPopupTrialRank": "Reward Trial · Rank #%1",
+  "IGUI_WHWE_BossPopupCoins": "Winter Coins",
+  "IGUI_WHWE_BossPopupPages": "Recipe Pages",
+  "IGUI_WHWE_BossPopupCredited": "Rewards credited · confirm to close",
+  "IGUI_WHWE_BossPopupConfirm": "Confirm"
 }

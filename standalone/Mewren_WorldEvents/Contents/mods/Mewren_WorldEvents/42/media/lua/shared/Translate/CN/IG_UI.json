@@ -171,5 +171,12 @@
   "IGUI_WHWE_Reason_public_boss_soon": "正式 Boss 活动将在30分钟内开始，禁止发起私测",
   "IGUI_WHWE_BossPrivatePayHint": "不发小喇叭公告；伤害达到1,000即可领奖；重复测试不占正式每日次数。",
   "IGUI_WHWE_BossHUD_MinRewardDamage": "领取奖励最低伤害：%1",
-  "IGUI_WHWE_BossHUD_PublicRewardDetail": "冬日币 ×%1，保密级配方资料 ×%2"
+  "IGUI_WHWE_BossHUD_PublicRewardDetail": "冬日币 ×%1，配方残页 ×%2",
+  "IGUI_WHWE_BossPopupTitle": "世界首领讨伐奖励",
+  "IGUI_WHWE_BossPopupRank": "伤害排名：第%1名",
+  "IGUI_WHWE_BossPopupTrialRank": "奖励测试 · 伤害排名：第%1名",
+  "IGUI_WHWE_BossPopupCoins": "冬日币",
+  "IGUI_WHWE_BossPopupPages": "配方残页",
+  "IGUI_WHWE_BossPopupCredited": "奖励已到账，点击确认关闭",
+  "IGUI_WHWE_BossPopupConfirm": "确 认"
 }
