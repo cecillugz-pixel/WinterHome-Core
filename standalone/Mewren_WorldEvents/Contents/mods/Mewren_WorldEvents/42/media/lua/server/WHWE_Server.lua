@@ -862,7 +862,8 @@ function S.onChunkLoaded(chunk)
             end
         end
     end
-endif Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(prepare) end
+end
+if Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(prepare) end
 if Events.OnServerStarted then Events.OnServerStarted.Add(function()
     if not prepare() then return end
     bindTyrant()
