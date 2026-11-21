@@ -129,11 +129,13 @@ function M.onServerCommand(module,command,args)
         e.bossX,e.bossY,e.bossZ=args.x,args.y,args.z
         if bossHud then bossHud.move(args) end
         redraw(kind)
-    elseif command=="BossHud" or command=="BossReward" or command=="BossTestSettlement" then
+    elseif command=="BossHud" or command=="BossReward" or command=="BossTestSettlement"
+        or command=="BossTestPayout" then
         if not bossHud and (args.id or args.eventId or command=="BossReward") then bossHud=require "WHWE_BossHUD" end
         if bossHud then
             if command=="BossHud" then bossHud.receive(args)
             elseif command=="BossTestSettlement" then bossHud.testSettlement(args)
+            elseif command=="BossTestPayout" then bossHud.testPayout(args)
             else bossHud.reward(args) end
         end
     elseif command=="AdminState" then
