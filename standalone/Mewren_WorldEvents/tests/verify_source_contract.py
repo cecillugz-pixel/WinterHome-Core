@@ -61,13 +61,13 @@ assert 'BOSS_REWARD_MIN_DAMAGE = 20' in s and 'WinterHomeGrowth.ClassifiedBluepr
 assert 'math.max(400, 1500 - rank * 100)' in s and 'math.max(2, 13 - rank)' in s
 assert 'state.bossRewardDays[key]=day' in s and 'payPendingBossPrizes(player)' in s
 assert 'pcall(market.AddCoins, player, claim.coins)' in s
-assert 'if kind=="boss" and reason=="defeated" then eachPlayer(payPendingBossPrizes) end' in s
+assert '(kind=="boss" or kind=="bossRewardTrial") and reason=="defeated"' in s
 assert 'local scores=e.scores' in s and 'and testBossScores or' not in s
 assert 'BossHUD_MinRewardDamage' in (base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
 
-assert 'PRIVATE_SAFETY_RADIUS = 500' in s
-assert 'dryRun=true, paid=false' in s, 'Do not impersonate actual money or items'
-assert 'sendTestSettlement' in s and 'dryRun=true, paid=false' in s
+assert 'REWARD_TRIAL_SAFETY_RADIUS = 500' in s
+assert 'sendTestSettlement' not in s, 'Old dry-run settlement should be removed'
+assert 'PayoutPrivateBossTest' not in s, 'Old manual one-coin payout should be removed'
 assert 'command == "StartBossRewardTrial"' in s
 assert 'StartBossRewardTrial' in s and 'StopBossRewardTrial' in s
 assert 'TEMP_REWARD_TRIAL' in s and 'bossRewardTrial' in s
