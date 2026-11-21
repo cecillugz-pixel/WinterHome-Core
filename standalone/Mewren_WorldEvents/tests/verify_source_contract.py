@@ -46,10 +46,10 @@ assert 'snapshot.hudRadius' in (base/'media/lua/client/WHWE_BossHUD.lua').read_t
 assert 'e.phase == "pending" or e.phase == "spawned"' in s
 assert 'pushBossHud(now,e.privateTest and e or nil)' in s, 'pending event HUD must start immediately for participants only'
 assert 'for _,kind in ipairs(KINDS) do' in s[s.index('function S.onChunkLoaded(chunk)'):], 'Boss must react to target chunk loading'
-assert 'if kind~="airdrop" and placed==false' in s[s.index('function S.onChunkLoaded(chunk)'):],
-    'Both public and private Boss must respond to chunk-loaded spawn failures'
-assert 'if event and event.privateTest then return true end' in s,
-    'Private Boss must never call global megaphone'
+assert ('if kind~="airdrop" and placed==false' in s[s.index('function S.onChunkLoaded(chunk)'):]), (
+    'Both public and private Boss must respond to chunk-loaded spawn failures')
+assert 'if event and event.privateTest then return true end' in s, (
+    'Private Boss must never call global megaphone')
 assert 'eventMessage(e,"Started", {event=serialize(e)})' in s
 assert 'eventMessage(e,"Ended", {event=serialize(e)' in s
 assert 'if isParticipant(e,p) then deliver(p, command, payload) end' in s
