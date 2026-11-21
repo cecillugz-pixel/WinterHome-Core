@@ -14,59 +14,54 @@ end
 function MapSpawnSelect:getSpawnRegions()
     if not isClient() or getCore():isChallenge() then return original(self) end
     local regions={}
-    -- Do not let the vanilla safehouse/fixed-point priority hide other regions.
+    -- Keep ordinary regions selectable instead of letting vanilla safehouse priority hide them.
     append(regions, SpawnRegionMgr.getSpawnRegions())
     append(regions, self:getFixedSpawnRegion())
 
     if not S.engine() then
-        -- Vanilla safehouse eligibility and spawn point; no custom Java required.
         append(regions, self:getSafehouseSpawnRegion())
-    else
-        -- Preserve the existing optional engine bridge for extra safehouses/death.
+    elseif getServerOptions():getBoolean('SafehouseAllowRespawn') then
+        -- Only add eligible safehouses. CoopMapSpawnSelect already supplies the
+        -- vanilla "WithPlayer" death-position choice; never duplicate it here.
         local user=getClientUsername()
-        local function add(name,key,x,y,z)
-            regions[#regions+1]={name=name,key=key,points={unemployed={{posX=x,posY=y,posZ=z or 0}}}}
-        end
-        local death=SafeHouse.whGetDeath(user)
-        if death and death~='' then
-            local x,y,z=death:match('^(-?%d+),(-?%d+),(-?%d+)$')
-            if x then add(L.text('DeathSpawn'),'WHSH:death',tonumber(x),tonumber(y),tonumber(z)) end
-        end
         local houses=SafeHouse.getSafehouseList()
         for i=0,houses:size()-1 do
             local h=houses:get(i)
             if (h:getOwner()==user or h:getPlayers():contains(user))
                 and h:isRespawnInSafehouse(user)
                 and SafeHouse.whCanRespawn(user,h:getX(),h:getY(),h:getW(),h:getH()) then
-                add(L.text(h:getOwner()==user and 'OwnedSpawn' or 'JoinedSpawn',h:getTitle()),
-                    'WHSH:area:'..h:getX()..':'..h:getY()..':'..h:getW()..':'..h:getH(),
-                    h:getX()+math.floor(h:getW()/2),h:getY()+math.floor(h:getH()/2),0)
+                local x=h:getX()+math.floor(h:getW()/2)
+                local y=h:getY()+math.floor(h:getH()/2)
+                regions[#regions+1]={
+                    name=L.text(h:getOwner()==user and 'OwnedSpawn' or 'JoinedSpawn',h:getTitle()),
+                    key='WHSH:area:'..h:getX()..':'..h:getY()..':'..h:getW()..':'..h:getH(),
+                    points={unemployed={{posX=x,posY=y,posZ=0}}}
+                }
             end
         end
     end
     return #regions>0 and regions or original(self)
 end
 
--- MapSpawnSelect uses the region name; keep the existing bridge-specific key.
+-- Vanilla CoopMapSpawnSelect:clickNext already uses selectedRegion.key or name.
+-- Only ordinary MapSpawnSelect needs this bridge for custom safehouse keys;
+-- vanilla regions keep the original spawn-selection path and its own reset.
 local clickNext=MapSpawnSelect.clickNext
 function MapSpawnSelect:clickNext()
     clickNext(self)
-    if isClient() and S.engine() and self.selectedRegion and self.selectedRegion.key then
-        setSpawnRegion(self.selectedRegion.key)
+    local selected=self.selectedRegion
+    if isClient() and S.engine() and selected and selected.key
+        and selected.key:sub(1,10)=='WHSH:area:' then
+        setSpawnRegion(selected.key)
     end
 end
 
--- Do not override CoopMapSpawnSelect.fillList: vanilla appends respawn-with-self
--- (death location) and respawn-with-other-player options after MapSpawnSelect.
 local defaultRegion=MapSpawnSelect.useDefaultSpawnRegion
 function MapSpawnSelect:useDefaultSpawnRegion()
-    local r=defaultRegion(self)
-    if isClient() and S.engine() and r and r.key then setSpawnRegion(r.key) end
-    return r
-end
-
-Events.OnPlayerDeath.Add(function(p)
-    if p and S.engine() then
-        SafeHouse.whSetDeath(p:getUsername(),math.floor(p:getX()),math.floor(p:getY()),math.floor(p:getZ()))
+    local selected=defaultRegion(self)
+    if isClient() and S.engine() and selected and selected.key
+        and selected.key:sub(1,10)=='WHSH:area:' then
+        setSpawnRegion(selected.key)
     end
-end)
+    return selected
+end
