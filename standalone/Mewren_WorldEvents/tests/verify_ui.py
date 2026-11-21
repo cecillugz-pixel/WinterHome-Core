@@ -105,7 +105,7 @@ local presets={{id='preset_1',name='Default',loot={{item='Base.Bandage',count=3}
  {id='preset_2',name='Medical',loot={{item='Base.Hammer',count=2}}}}
 ui:updateFromServer({enabled=false,intervalMinutes=120,lifetimeMinutes=30,
  points={{name='a',x=10,y=20,z=0}},presets=presets,
- bossEnabled=false,bossLifetimeMinutes=15,bossHudRadius=100,
+ bossEnabled=false,bossLifetimeMinutes=15,bossHudRadius=200,bossStartTime='20:30',
  bossPoints={{name='BossArena',x=900,y=901,z=0}},bossAdapterReady=true,
  bagItem='Base.Bag_DuffelBag',nextAt=200000,serverNow=100000})
 assert(#ui.pointsList.items==1 and #ui.presetList.items==2 and #ui.testPresetList.items==2)
@@ -173,10 +173,14 @@ ui:onStop();assert(commands[#commands].cmd=='StopEvent' and commands[#commands].
 ui:onBossTab();assert(ui.page=='bossSites' and ui.section=='boss')
 assert(ui.sitesTab.visible==false and ui.bossSitesTab.visible==true)
 assert(#ui.bossPointsList.items==1 and #ui.bossTestPointList.items==1)
-ui:onBossToggle();ui.bossLifetime:setText('22');ui.bossRadius:setText('240')
+assert(ui.bossTime:getText()=='20:30' and ui.bossRadius:getText()=='200',
+  'server Beijing time / default HUD range must be visible')
+ui:onBossToggle();ui.bossTime:setText('21:15')
+ui.bossLifetime:setText('22');ui.bossRadius:setText('240')
 ui:onSaveBoss()
 assert(commands[#commands].cmd=='SaveBossSettings' and commands[#commands].args.lifetimeMinutes=='22'
-    and commands[#commands].args.hudRadius=='240' and commands[#commands].args.enabled)
+    and commands[#commands].args.hudRadius=='240'
+    and commands[#commands].args.startTime=='21:15' and commands[#commands].args.enabled)
 ui.bossX:setText('801');ui.bossY:setText('802');ui.bossZ:setText('0')
 ui:onAddBossPoint()
 assert(commands[#commands].cmd=='AddBossPoint' and commands[#commands].args.x=='801')
