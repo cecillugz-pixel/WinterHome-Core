@@ -8,8 +8,7 @@ local S = WHWE_Server
 if S.loaded then return S end
 S.loaded = true
 local state, bossSpawner, bossCleanup, tyrantAdapter
-local BOSS_START_MINUTE = 20 * 60 + 30
-local BOSS_NOTICE_MINUTE = 20 * 60 + 20
+local BOSS_WARNING_LEAD_MINUTES = 10
 local BOSS_HUD_UPDATE_MS = 5000
 local bossScores, bossHudNextAt
 local bossPositionReader, bossPositionNextAt, trackedTyrant
@@ -23,6 +22,18 @@ local function nowMs() return getTimestampMs() end
 local function integer(value)
     local n = tonumber(value)
     if n and n == n and n ~= math.huge and n ~= -math.huge then return math.floor(n) end
+end
+-- Beijing (UTC+8) wall-clock settings; do not base this on the server timezone.
+local function parseBossStartTime(value)
+    if type(value) ~= "string" then return nil end
+    local hh, mm = value:match("^(%d%d):(%d%d)$")
+    hh, mm = tonumber(hh), tonumber(mm)
+    if not hh or not mm or hh > 23 or mm > 59 then return nil end
+    return hh * 60 + mm
+end
+local function formatBossStartTime(minutes)
+    minutes = integer(minutes) or 1230
+    return string.format("%02d:%02d", math.floor(minutes / 60), minutes % 60)
 end
 local function copyRows(rows, fields)
     local result = {}
@@ -111,9 +122,10 @@ local function publicNotice(event, action, reason)
     elseif reason=="expired" then suffix="Expired"
     else suffix="Stopped" end
     local params = {}
-    if event.kind ~= "airdrop" then
-        -- Only Boss events retain the prior area/coordinate parameters.
-        -- Airdrop notices deliberately contain no internal map coordinates.
+    if event.kind == "boss" and action == "warning" then
+        params={formatBossStartTime(state.settings.boss.startMinute)}
+    elseif event.kind ~= "airdrop" then
+        -- Boss location notices carry coordinates; airdrops never disclose them.
         local x,y,z=tonumber(event.x) or 0,tonumber(event.y) or 0,tonumber(event.z) or 0
         local place=type(event.name)=="string" and event.name or ""
         if place=="" or place=="Admin" or place=="Site" or place==event.kind then
@@ -167,7 +179,11 @@ local function prepare()
     local b = state.settings.boss
     b.enabled = b.enabled == true
     b.lifetimeMinutes = math.min(120, math.max(1, integer(b.lifetimeMinutes) or 15))
-    b.hudRadius = math.min(1000, math.max(10, integer(b.hudRadius) or 100))
+    -- v0.2.16 had a 100-tile default; migrate that legacy value to 200 once.
+    -- Preserve other radii previously chosen by administrators.
+    if b.startMinute == nil and integer(b.hudRadius) == 100 then b.hudRadius = 200 end
+    b.hudRadius = math.min(1000, math.max(10, integer(b.hudRadius) or C.boss.hudRadius or 200))
+    b.startMinute = math.min(1439, math.max(0, integer(b.startMinute) or C.boss.startMinute or 1230))
     b.points = type(b.points) == "table" and b.points or copyPoints(C.boss.points)
     state.seq = integer(state.seq) or 0
     state.revision = integer(state.revision) or 0
@@ -237,6 +253,7 @@ local function adminPayload()
         points=copyPoints(state.points), bossPoints=copyPoints(state.settings.boss.points), presets=copyPresets(state.settings.airdrop.presets),
         bossEnabled=state.settings.boss.enabled, bossLifetimeMinutes=state.settings.boss.lifetimeMinutes,
         bossHudRadius=state.settings.boss.hudRadius,
+        bossStartTime=formatBossStartTime(state.settings.boss.startMinute),
         bagItem=state.settings.airdrop.bagItem,
         nextAt=state.nextAt.airdrop, serverNow=nowMs(),
         airdrop=serialize(state.active.airdrop), boss=serialize(state.active.boss),
@@ -554,21 +571,29 @@ local function tickBossPosition()
     broadcast("BossPosition", {id=e.id, x=x, y=y, z=z})
 end
 local function tickBossSchedule(now)
-    if not state.settings.boss.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
+    local b = state.settings.boss
+    if not b.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
     local localMs = now + UTC8_MS
     local minute = math.floor((localMs % DAY_MS) / 60000)
-    local slot = localMs - (localMs % DAY_MS) - UTC8_MS + BOSS_START_MINUTE * 60000
-    if minute == BOSS_NOTICE_MINUTE and state.lastBossNotice ~= slot then
-        if publicNotice({kind="boss"}, "warning") then state.lastBossNotice = slot end
-    elseif minute == BOSS_START_MINUTE and state.lastBossSlot ~= slot then
+    local localMidnightUtc = localMs - (localMs % DAY_MS) - UTC8_MS
+    local startMinute = b.startMinute
+    local noticeMinute = (startMinute - BOSS_WARNING_LEAD_MINUTES + 1440) % 1440
+    local slot = localMidnightUtc + startMinute * 60000
+    if minute == noticeMinute then
+        -- A 00:05 Boss needs its 23:55 warning on the PREVIOUS Beijing date.
+        local warnedSlot = noticeMinute > startMinute and (slot + DAY_MS) or slot
+        if state.lastBossNotice ~= warnedSlot then
+            if publicNotice({kind="boss"}, "warning") then state.lastBossNotice = warnedSlot end
+        end
+    elseif minute == startMinute and state.lastBossSlot ~= slot then
+        -- One automatic start attempt per Beijing calendar day/time slot.
         state.lastBossSlot = slot
         if not state.active.boss then
             local ok, reason = S.startEvent("boss", nil, nil, false, nil, slot)
             if not ok then log("scheduled boss skipped: " .. tostring(reason)) end
         end
     end
-end
-local function validatePoint(args)
+endlocal function validatePoint(args)
     if type(args) ~= "table" then return nil end
     local x,y,z=integer(args.x),integer(args.y),integer(args.z or 0)
     if not x or not y or not z or math.abs(x)>100000 or math.abs(y)>100000 or z < -10 or z > 30 then return nil end
@@ -626,12 +651,15 @@ local function change(command, args, player)
     elseif command == "SaveBossSettings" then
         local lifetime=integer(args.lifetimeMinutes)
         local radius=integer(args.hudRadius)
+        local startMinute=parseBossStartTime(args.startTime)
         if not lifetime or lifetime < 1 or lifetime > 120 then return false, "invalid_boss_lifetime" end
         if not radius or radius < 10 or radius > 1000 then return false, "invalid_boss_radius" end
+        if not startMinute then return false, "invalid_boss_start_time" end
         local b=state.settings.boss
         b.enabled=args.enabled == true
         b.lifetimeMinutes=lifetime
         b.hudRadius=radius
+        b.startMinute=startMinute
         pushBossHud(nowMs())
         return true, "saved"
     elseif command == "AddBossPoint" then
