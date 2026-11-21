@@ -1,0 +1,88 @@
+name: Package and release WorldEvents Workshop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "standalone/Mewren_WorldEvents/**"
+      - ".github/workflows/worldevents-delivery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: worldevents-workshop-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Validate and package independent Steam Workshop project
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 standalone/Mewren_WorldEvents/tests/verify_source_contract.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, zipfile
+
+          root = Path("standalone/Mewren_WorldEvents")
+          mod = root / "Contents/mods/Mewren_WorldEvents/42"
+          meta = (mod / "mod.info").read_text(encoding="utf-8")
+          info = (root / "workshop.txt").read_text(encoding="utf-8")
+          assert "modversion=0.2.16" in meta, "Package version is not 0.2.16"
+          assert "id=Mewren_WorldEvents" in meta
+          assert "id=3838722894" in info
+          assert (root/"preview.png").read_bytes() == (mod/"poster.png").read_bytes()
+          files = [root/"workshop.txt", root/"preview.png"]
+          files += sorted(p for p in (root/"Contents").rglob("*") if p.is_file())
+          assert len(files) == 13, [(p.relative_to(root)).as_posix() for p in files]
+          dist = Path("dist/worldevents")
+          dist.mkdir(parents=True, exist_ok=True)
+          name = "Mewren_WorldEvents_v0.2.16_Workshop.zip"
+          archive = dist / name
+          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for p in files:
+                  z.write(p, arcname=p.relative_to(root).as_posix())
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None, "Corrupt ZIP entry"
+              assert len(z.namelist()) == len(files)
+              assert {"workshop.txt","preview.png",
+                      "Contents/mods/Mewren_WorldEvents/42/mod.info",
+                      "Contents/mods/Mewren_WorldEvents/42/poster.png"} <= set(z.namelist())
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (dist / "SHA256SUMS.txt").write_text(f"{digest}  {name}\n",encoding="utf-8")
+          (dist / "release-notes.md").write_text(
+              "Mewren_WorldEvents v0.2.16 — Steam Workshop full delivery package.\n\n"
+              "- Workshop ID: 3838722894; Mod ID: Mewren_WorldEvents.\n"
+              "- Independent airdrop and World Boss administrative panels, settings and points.\n"
+              "- Includes original preview.png, poster.png and complete Contents directory.\n"
+              "- World Boss damage subscription and reward delivery not yet integrated; multiplayer in-game verification pending.\n\n"
+              f"SHA-256: {digest}\n",encoding="utf-8"
+          )
+          print(f"WORKSHOP_ZIP={archive} FILES={len(files)} SIZE={archive.stat().st_size} SHA256={digest}")
+          PY
+      - name: Publish downloadable release ZIP (GitHub Releases storage, not Actions artifacts)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="mewren-worldevents-v0.2.16"
+          DIST="dist/worldevents"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG exists; do not silently overwrite a previously delivered package." >&2
+            exit 1
+          fi
+          gh release create "$TAG" \
+            "$DIST/Mewren_WorldEvents_v0.2.16_Workshop.zip" \
+            "$DIST/SHA256SUMS.txt" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Mewren WorldEvents v0.2.16 · Steam Workshop delivery" \
+            --notes-file "$DIST/release-notes.md"
