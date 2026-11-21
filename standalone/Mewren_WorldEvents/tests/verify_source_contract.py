@@ -29,6 +29,12 @@ assert 'Airdrop.contentsSignature' in s and 'Airdrop.matchesLoot' in s
 assert 'checkAirdropClaimed()' in s
 assert 'SaveBossSettings' in s and 'AddBossPoint' in s and 'RemoveBossPoint' in s
 assert 'state.settings.boss.points' in s and 'state.settings.airdrop' in s
+assert 'parseBossStartTime' in s and 'startMinute = b.startMinute' in s
+assert 'BOSS_START_MINUTE' not in s and 'BOSS_NOTICE_MINUTE' not in s
+assert 'bossStartTime=formatBossStartTime(state.settings.boss.startMinute)' in s
+assert 'local warnedSlot = noticeMinute > startMinute and (slot + DAY_MS) or slot' in s
+assert 'startTime=self.bossTime:getText()' in (base/'media/lua/client/WHWE_AdminUI.lua').read_text(encoding='utf-8')
+assert 'hudRadius = 200' in (base/'media/lua/shared/WHWE_Config.lua').read_text(encoding='utf-8')
 assert 'pointPool(kind)' in s and 'state.settings.boss.enabled' in s
 ui=(base/'media/lua/client/WHWE_AdminUI.lua').read_text(encoding='utf-8')
 assert 'self.pages={sites={},loot={},test={},bossSites={},bossTest={}}' in ui
