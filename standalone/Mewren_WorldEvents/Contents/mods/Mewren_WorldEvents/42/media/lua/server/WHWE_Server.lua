@@ -16,7 +16,10 @@ local BOSS_POSITION_INTERVAL_MS = 10000
 local DAY_MS, UTC8_MS = 86400000, 28800000
 local CLEANUP_RETRY_MS, CLEANUP_WINDOW_MS = 60000, 900000
 local retryLog = {}
-local KINDS = {"airdrop", "boss"}
+local KINDS = {"airdrop", "boss", "bossTest"}
+local PRIVATE_SAFETY_RADIUS = 500 -- A physical Tyrant is never client-instanced.
+local PRIVATE_MAX_TESTERS = 8
+local testBossScores
 local function log(msg) print("[MewrenWorldEvents] " .. tostring(msg)) end
 local function nowMs() return getTimestampMs() end
 local function integer(value)
@@ -67,13 +70,17 @@ local function pickPreset(id)
     return pool[index]
 end
 local function minuteMs(n) return math.max(1, integer(n) or 1) * 60000 end
-local function specs(kind) return kind == "airdrop" and state.settings.airdrop or (kind == "boss" and state.settings.boss or nil) end
+local function specs(kind)
+    if kind=="airdrop" then return state.settings.airdrop end
+    if kind=="boss" or kind=="bossTest" then return state.settings.boss end
+end
 local function serialize(e)
     if not e then return nil end
     return {id=e.id, kind=e.kind, name=e.name, x=e.x, y=e.y, z=e.z,
         phase=e.phase, spawnError=e.spawnError, starts=e.starts, expires=e.expires,
         presetId=e.presetId, presetName=e.presetName,
-        bossX=e.bossX, bossY=e.bossY, bossZ=e.bossZ}
+        bossX=e.bossX, bossY=e.bossY, bossZ=e.bossZ,
+        privateTest=e.privateTest == true}
 end
 local function deliver(player, command, args)
     if isServer and isServer() then
@@ -101,6 +108,7 @@ end
 -- Deliberately no direct MMORPGChat dependency or second announcement packet.
 local missingMegaphoneLogged=false
 local function publicNotice(event, action, reason)
+    if event and event.privateTest then return true end -- Never invoke global megaphone.
     local speaker=MewrenMegaphoneServer
     if not speaker then
         local ok=pcall(require,"MewrenMegaphone_Server")
@@ -197,31 +205,81 @@ local function playerKey(player)
     local key = player and player.getUsername and player:getUsername()
     return type(key) == "string" and key ~= "" and key or nil
 end
-local function bossHudEvent(now)
-    local e = state.active.boss
-    if e and (e.phase == "pending" or e.phase == "spawned") and now < e.expires then return e, false end
+local function isParticipant(e, player)
+    return e and e.privateTest and type(e.participants)=="table"
+        and e.participants[playerKey(player)] == true
+end
+local function eventMessage(e, command, payload)
+    if e and e.privateTest then
+        eachPlayer(function(p)
+            if isParticipant(e,p) then deliver(p, command, payload) end
+        end)
+    else
+        broadcast(command, payload)
+    end
+end
+-- Never invite outsiders into a live private Boss encounter. This protects
+-- nearby players from uninvited contact, but cannot provide world instancing.
+local function outsiderNearby(e)
+    if not e or not e.privateTest then return false end
+    local close = false
+    eachPlayer(function(p)
+        if not close and p and not isParticipant(e,p) and p.getX and p.getY then
+            local ok,x,y=pcall(function()return p:getX(),p:getY() end)
+            if ok and type(x)=="number" and type(y)=="number" then
+                local dx,dy=x-(e.bossX or e.x),y-(e.bossY or e.y)
+                if dx*dx+dy*dy <= PRIVATE_SAFETY_RADIUS*PRIVATE_SAFETY_RADIUS then
+                    close=true
+                end
+            end
+        end
+    end)
+    return close
+end
+local function nextPublicBossMinutes(now)
+    local b=state.settings.boss
+    if not b.enabled then return nil end
+    local current=(now+UTC8_MS)%DAY_MS
+    local left=(b.startMinute*60000-current+DAY_MS)%DAY_MS
+    return left/60000
+end
+local function bossHudEvent(now, player)
+    local e = state.active.bossTest
+    if e and isParticipant(e,player)
+        and (e.phase == "pending" or e.phase == "spawned") and now < e.expires then
+        return e,false
+    end
+    local result=state.lastBossTestResult
+    if result and isParticipant(result,player) and now < result.expires then return result,true end
+    e = state.active.boss
+    if e and (e.phase == "pending" or e.phase == "spawned") and now < e.expires then return e,false end
     e = state.lastBossResult
-    if e and now < e.expires then return e, true end
+    if e and now < e.expires then return e,true end
 end
 local function sendBossHud(player, now)
-    local e, finished = bossHudEvent(now)
+    local e, finished = bossHudEvent(now, player)
     if not e then
         deliver(player, "BossHud", {serverNow=now})
         return
     end
-    local scores = finished and e.scores or bossScores
+    local scores = finished and e.scores or (e.privateTest and testBossScores or bossScores)
     local key = playerKey(player)
     deliver(player, "BossHud", {
         id=e.id, x=e.bossX or e.x, y=e.bossY or e.y, starts=e.starts, phase=e.phase,
         expires=e.expires, serverNow=now, finished=finished,
         hasScores=scores ~= nil and #scores.top > 0,
         hudRadius=state.settings.boss.hudRadius,
+        privateTest=e.privateTest == true,
         rows=scores and scores.top or {},
         selfScore=scores and key and scores.byPlayer[key] or nil,
     })
 end
-local function pushBossHud(now)
-    eachPlayer(function(player) sendBossHud(player, now) end)
+local function pushBossHud(now, privateEvent)
+    eachPlayer(function(player)
+        if not privateEvent or isParticipant(privateEvent,player) then
+            sendBossHud(player, now)
+        end
+    end)
 end
 local function rankBossScores(scores)
     local ordered = {}
@@ -242,7 +300,10 @@ end
 local function sendState(player)
     local rows = {}
     for _, kind in ipairs(KINDS) do
-        if state.active[kind] then rows[#rows + 1] = serialize(state.active[kind]) end
+        local e=state.active[kind]
+        if e and (not e.privateTest or isParticipant(e,player)) then
+            rows[#rows + 1] = serialize(e)
+        end
     end
     deliver(player, "State", {active=rows})
     sendBossHud(player, nowMs())
@@ -258,6 +319,9 @@ local function adminPayload()
         bagItem=state.settings.airdrop.bagItem,
         nextAt=state.nextAt.airdrop, serverNow=nowMs(),
         airdrop=serialize(state.active.airdrop), boss=serialize(state.active.boss),
+        bossTest=serialize(state.active.bossTest),
+        bossTestParticipants=state.active.bossTest and state.active.bossTest.participantNames or {},
+        bossTestSafetyRadius=PRIVATE_SAFETY_RADIUS,
         revision=state.revision, bossAdapterReady=bossSpawner ~= nil, eventKinds=copyRows({{kind="airdrop",ready=true},{kind="boss",ready=bossSpawner~=nil}}, {"kind","ready"})}
 end
 local function sendAdminState(player)
@@ -267,7 +331,7 @@ local function pointKey(p)
     return tostring(p.x) .. ":" .. tostring(p.y) .. ":" .. tostring(p.z)
 end
 local function pointPool(kind)
-    if kind == "boss" then return state.settings.boss.points end
+    if kind == "boss" or kind == "bossTest" then return state.settings.boss.points end
     return state.points
 end
 local function pickPoint(kind)
