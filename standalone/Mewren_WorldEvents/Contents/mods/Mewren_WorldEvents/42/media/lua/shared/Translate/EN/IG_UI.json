@@ -102,7 +102,7 @@
   "IGUI_WHWE_BossHUD_Mine": "My damage %1",
   "IGUI_WHWE_BossHUD_Rank": "Rank %1",
   "IGUI_WHWE_BossHUD_Reward": "Reward delivered · %1",
-  "IGUI_WHWE_BroadcastBossWarning": "[World Boss] The Tyrant event begins at 20:30 Beijing time. Get ready.",
+  "IGUI_WHWE_BroadcastBossWarning": "[World Boss] The Tyrant event begins at %1 Beijing time. Get ready.",
   "IGUI_WHWE_BroadcastBossRally": "[World Boss] Rally at %1 (coordinates %2). The Tyrant has yet to appear.",
   "IGUI_WHWE_BroadcastBossStarted": "[Threat Alert] A high-threat infected was spotted at %1 (coordinates %2). Check your map and proceed carefully.",
   "IGUI_WHWE_BroadcastBossClaimed": "[Threat Alert] The high-threat infected at %1 has been defeated. The warning marker is removed.",
@@ -139,7 +139,7 @@
   "IGUI_WHWE_BossHudRadius": "HUD radius (tiles)",
   "IGUI_WHWE_BossSaveSettings": "Save Boss Settings",
   "IGUI_WHWE_BossPoolHeader": "World Boss arenas (separate from airdrop locations)",
-  "IGUI_WHWE_BossScheduleHint": "Notice at 20:20, battle at 20:30 Beijing time; manual spawn works with auto OFF",
+  "IGUI_WHWE_BossScheduleHint": "Daily at the saved Beijing clock time, notice 10 min before; manual spawning still works with auto OFF",
   "IGUI_WHWE_BossManualHint": "Manual World Boss test (independent of automatic schedule)",
   "IGUI_WHWE_BossAdapterStatus": "Tyrant adapter:",
   "IGUI_WHWE_BossAdapterReady": "Connected; ready to attempt spawn",
@@ -152,5 +152,7 @@
   "IGUI_WHWE_Reason_invalid_boss_lifetime": "Battle duration must be 1-120 minutes",
   "IGUI_WHWE_Reason_invalid_boss_radius": "HUD radius must be 10-1000 tiles",
   "IGUI_WHWE_Reason_point_added": "Location added",
-  "IGUI_WHWE_Reason_point_removed": "Location removed"
+  "IGUI_WHWE_Reason_point_removed": "Location removed",
+  "IGUI_WHWE_BossStartTime": "Start (Beijing HH:MM)",
+  "IGUI_WHWE_Reason_invalid_boss_start_time": "Enter a valid Beijing HH:MM clock time, for example 20:30"
 }
