@@ -44,6 +44,8 @@ assert(p.entries.Alice and p.entries.Alt and not p.entries.Bob,'snapshot include
 assert(p.definitions.kills[1].name=='King' and p.definitions.kills[1].bonus==nil,'public definitions only')
 local cachedReads=reads;S.snapshot(a);assert(reads==cachedReads,'bootstrap reuses published public records, no ledger reads')
 local before=rosters
+-- Reproduce a live Kahlua runtime without global next.
+local originalNext=next;next=nil
 list={alt,b}
 honors.a.titles.one.rank=2;S.changed('a',honors.a,a)
 local delta=broadcasts[#broadcasts]
@@ -52,6 +54,12 @@ assert(rosters==before+1,'roster traversed only by actual change')
 list={a,alt,b}
 honors.a.titles.one.revoked={};S.changed('a',honors.a)
 assert(broadcasts[#broadcasts].entries.Alice==false,'revocation clears public state')
+honors.a.titles.two={board='survival',rank=3,claimed=true,expires=200}
+honors.a.equipped.title='two';S.changed('a',honors.a,a)
+assert(broadcasts[#broadcasts].entries.Alice.board=='survival' and broadcasts[#broadcasts].entries.Alt.board=='survival','re-equip notifies actor and aliases')
+honors.a.equipped={};S.changed('a',honors.a,a)
+assert(broadcasts[#broadcasts].entries.Alice==false and broadcasts[#broadcasts].entries.Alt==false,'unequip broadcasts tombstones')
+honors.a.equipped.title='one';next=originalNext
 local oldReads,oldRosters=reads,rosters
 S.configChanged({kills={{name='New',enabled=false}}})
 assert(reads==oldReads and rosters==oldRosters,'config broadcast needs no player/ledger traversal')

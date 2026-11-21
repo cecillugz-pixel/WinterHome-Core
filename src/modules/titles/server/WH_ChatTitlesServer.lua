@@ -51,8 +51,9 @@ function S.changed(id,h,actor)
  -- the existing honor account; never accept a client-provided account ID.
  local entries={}
  local title=public(h)
+ local hasEntries=false
  local function update(player,name)
-  joined[player]={id=id,name=name,title=title};entries[name]=title
+  joined[player]={id=id,name=name,title=title};entries[name]=title;hasEntries=true
  end
  if actor then update(actor,actor:getUsername()) end
  local online=getOnlinePlayers and getOnlinePlayers()
@@ -68,7 +69,7 @@ function S.changed(id,h,actor)
   local p=getSpecificPlayer(0)
   if p and p~=actor and W.accountForName(p:getUsername())==id then update(p,p:getUsername()) end
  end
- if next(entries) then publish({entries=entries}) end
+ if hasEntries then publish({entries=entries}) end
 end
 function S.snapshot(viewer)
  local entries={}

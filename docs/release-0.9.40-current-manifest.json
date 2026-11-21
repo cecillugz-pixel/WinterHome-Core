@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "Request the initial title snapshot after the player receives an online ID, retry until acknowledged within the login window, and refresh equipped titles from the authoritative reply and broadcast.",
+  "source_delivery": "Fix B42.22.2 title-change broadcast: use event-local hasEntries instead of unavailable global next(entries); preserve event-driven cache updates and test revoke/re-equip under Kahlua-compatible conditions.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2304,8 +2304,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_ChatTitlesServer.lua",
-      "bytes": 3286,
-      "sha256": "94e80cab113e367945d82815531716f1fc0211c6e1cdfaa1d19373123ef73522"
+      "bytes": 3323,
+      "sha256": "3f73949e1612b037b04a75dba12fb31390034020c8141e2ccecce086a770da2d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
