@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "Six permanent admin-granted titles; flat existing admin menu; shared plaque without rank pips; no gameplay bonus.",
+  "source_delivery": "2026-11-22: VCM retains original access icons with warm tint, reuses legend as three union filters, and renames faction-facing labels to guild; existing native-backed guild permissions and vehicle data preserved.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -6639,8 +6639,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserManagerMain.lua",
-      "bytes": 42467,
-      "sha256": "c66975158231dbbf4815a386401330e0ec7b95cad157867fad7052c85a7747af"
+      "bytes": 45355,
+      "sha256": "fa9507c26cba5b820611f0b70a1c18d400444137209256294b42fb85fc192ae7"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserPermissionPanel.lua",
@@ -6764,8 +6764,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 11553,
-      "sha256": "3c35756ed829f91a774acfa2da8c66b7570e170ddc63d50406bb78badcd76dbb"
+      "bytes": 11397,
+      "sha256": "36bdee70df3c8f71a50aa67a69447f0ad66dbba3e76cc723a2cd94cf93e21223"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/Tooltip.json",
@@ -6779,8 +6779,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 11395,
-      "sha256": "a94cedb53f7a61e8d35b590a0c570d41dca7dc9b10aa1bd82e0e25b5262c8464"
+      "bytes": 11218,
+      "sha256": "dc673bf5769d202b1f8e739c5123a9b5ca8a719aaf26daa32251f6fc18ba746e"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/EN/Tooltip.json",
@@ -6794,8 +6794,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/IT/IG_UI.json",
-      "bytes": 8488,
-      "sha256": "11719d3fd2ca526801c2aa8099151a1b4610fd95e21b3e95602700771a298609"
+      "bytes": 8421,
+      "sha256": "333d3e6786b2f2f0edb6a4b27debe40b3079f5837b3c87cf0a0752b5de63a022"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/IT/Sandbox.json",
@@ -6814,8 +6814,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/PTBR/IG_UI.json",
-      "bytes": 8678,
-      "sha256": "6af8a86caee934925cdf2656d4d827f2af97ba2f200c617d99ae6fb90c44c591"
+      "bytes": 8618,
+      "sha256": "81ed154d959428af17ae1d200bc736a67361fa8f27e49d859d372f7112277a06"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/PTBR/Sandbox.json",
