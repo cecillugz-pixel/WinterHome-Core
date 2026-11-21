@@ -4,26 +4,23 @@ require "VCMStorage/Cursor"
 
 local padTop = WHSkin.headerInset()
 
--- Reuse the existing icons. Tints follow WinterHome's warm-gold/ivory/bronze UI;
--- the underlying faction field is intentionally unchanged for save compatibility.
+-- Reuse the original PNG silhouettes recolored to WinterHome gold/ivory/bronze.
+-- The underlying faction field is unchanged for native-backed guild/save compatibility.
 local ACCESS_ICONS = {
     {
         field = "personal",
         texture = getTexture("media/ui/vcm_personal.png"),
-        label = "IGUI_VCM_User_Manager_tabButton_Personal",
-        tint = { r = 1.00, g = 0.78, b = 0.43 }
+        label = "IGUI_VCM_User_Manager_tabButton_Personal"
     },
     {
         field = "safehouse",
         texture = getTexture("media/ui/vcm_safehouse.png"),
-        label = "IGUI_VCM_User_Manager_tabButton_Safehouse",
-        tint = { r = 0.94, g = 0.84, b = 0.69 }
+        label = "IGUI_VCM_User_Manager_tabButton_Safehouse"
     },
     {
         field = "faction",
         texture = getTexture("media/ui/vcm_factions.png"),
-        label = "IGUI_VCM_User_Manager_tabButton_Faction",
-        tint = { r = 0.83, g = 0.67, b = 0.47 }
+        label = "IGUI_VCM_User_Manager_tabButton_Faction"
     }
 }
 
@@ -479,10 +476,9 @@ function VCM.UI.UserManagerMain:drawVehicleRow(y, item, alt)
     for index, icon in ipairs(ACCESS_ICONS) do
         local active = item.access and item.access[icon.field] == true
         local alpha = active and 1 or 0.38
-        local tint = icon.tint
         if icon.texture then
             self:drawTextureScaled(icon.texture, iconX + (index - 1) * (iconSize + iconGap), iconY,
-                iconSize, iconSize, alpha, tint.r, tint.g, tint.b)
+                iconSize, iconSize, alpha, 1, 1, 1)
         end
     end
     self:drawRect(2,y+self.itemheight-1,self.width-4,1,.28,.52,.46,.34)
@@ -818,10 +814,9 @@ function VCM.UI.UserManagerMain:render()
         local contentWidth = legendIconSize + textGap + textWidth
         local iconX = cellX + math.max(0, (legendWidth - contentWidth) / 2)
         local active = self.accessFilters and self.accessFilters[icon.field] == true
-        local tint = icon.tint
         if icon.texture then
             self:drawTextureScaled(icon.texture, iconX, legendIconY, legendIconSize, legendIconSize,
-                active and 1 or 0.72, tint.r, tint.g, tint.b)
+                active and 1 or 0.72, 1, 1, 1)
         end
         pixelText(self, text, iconX + legendIconSize + textGap,
             l.legendY + math.max(1, math.floor((l.legendHeight - textSize(UIFont.Small, scale)) / 2)),
