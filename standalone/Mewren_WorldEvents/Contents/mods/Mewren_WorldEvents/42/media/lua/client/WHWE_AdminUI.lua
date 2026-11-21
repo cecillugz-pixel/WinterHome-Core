@@ -60,8 +60,10 @@ local function pageList(self,page,x,y,w,h)
 end
 function U:createChildren()
     ISCollapsableWindow.createChildren(self)
-    self.pages={sites={},loot={},test={}}
-    self.page="sites";self.selectedKind="airdrop";self.testPresetMode="random"
+    -- Primary event navigation is genuinely separate. Only the airdrop owns loot.
+    self.pages={sites={},loot={},test={},bossSites={},bossTest={}}
+    self.page="sites";self.section="airdrop";self.lastAirdropPage="sites"
+    self.lastBossPage="bossSites";self.testPresetMode="random"
     local k=self.uiScale or 1
     local function a(v) return math.floor(v*k+0.5) end
     local function b(page,x,y,w,h,key,fn)
@@ -74,12 +76,16 @@ function U:createChildren()
         return pageList(self,page,a(x),a(y),a(w),a(h))
     end
 
-    -- Tab bar and feedback live above all page content.
-    self.sitesTab=b(nil,24,46,228,39,"TabSites",U.onSitesTab)
-    self.lootTab=b(nil,266,46,228,39,"TabLoot",U.onLootTab)
-    self.testTab=b(nil,508,46,228,39,"TabTest",U.onTestTab)
+    -- Level 1: Airdrop / World Boss. Level 2: features belonging to that event.
+    self.airdropTab=b(nil,24,42,338,41,"SectionAirdrop",U.onAirdropTab)
+    self.bossTab=b(nil,376,42,338,41,"SectionBoss",U.onBossTab)
+    self.sitesTab=b(nil,24,96,220,35,"TabSites",U.onSitesTab)
+    self.lootTab=b(nil,258,96,220,35,"TabLoot",U.onLootTab)
+    self.testTab=b(nil,492,96,220,35,"TabTest",U.onTestTab)
+    self.bossSitesTab=b(nil,24,96,268,35,"BossTabSites",U.onBossSitesTab)
+    self.bossTestTab=b(nil,306,96,268,35,"BossTabTest",U.onBossTestTab)
 
-    -- Page 1: schedule and fixed coordinate pool.
+    -- Airdrop / scheduling & point pool (existing saved data and commands).
     self.toggle=b("sites",24,198,172,38,"Disabled",U.onToggle)
     self.interval=e("sites",220,198,135,38,"120")
     self.lifetime=e("sites",404,198,135,38,"30")
@@ -93,7 +99,7 @@ function U:createChildren()
     self.addHere=b("sites",272,722,230,40,"AddCurrent",U.onAddCurrent)
     self.removePoint=b("sites",520,722,230,40,"RemovePoint",U.onRemovePoint)
 
-    -- Page 2: left = named plans; right = their fixed contents.
+    -- Airdrop / independent loot presets.
     self.presetList=l("loot",24,188,325,373)
     self.lootList=l("loot",377,188,719,373)
     self.lootList:setOnMouseDownFunction(self,U.onLootRowSelected)
@@ -102,7 +108,6 @@ function U:createChildren()
     self.createPreset=b("loot",24,678,104,40,"CreatePreset",U.onCreatePreset)
     self.renamePreset=b("loot",141,678,104,40,"RenamePreset",U.onRenamePreset)
     self.removePreset=b("loot",258,678,103,40,"RemovePreset",U.onRemovePreset)
-
     self.itemId=e("loot",377,611,475,39,"")
     self.pickItem=b("loot",870,611,226,39,"ChooseLootItem",U.onChooseLootItem)
     self.count=e("loot",377,694,106,39,"1")
@@ -112,9 +117,7 @@ function U:createChildren()
     self.pickBag=b("loot",790,786,142,39,"ChooseBagItem",U.onChooseBagItem)
     self.saveBag=b("loot",946,786,150,39,"SaveBag",U.onSave)
 
-    -- Page 3: administrator test tools, keeping Boss an adapter only.
-    self.kindAirdrop=b("test",24,190,230,39,"TypeAirdrop",U.onSelectAirdrop)
-    self.kindBoss=b("test",270,190,292,39,"TypeBoss",U.onSelectBoss)
+    -- Airdrop / manual test. Boss controls never appear on this page.
     self.testPointList=l("test",24,282,496,345)
     self.testPresetList=l("test",544,282,552,345)
     self.testMode=b("test",544,654,552,38,"TestRandomPreset",U.onTestMode)
@@ -124,21 +127,63 @@ function U:createChildren()
     self.stopEvent=b("test",24,777,270,39,"StopAirdrop",U.onStop)
     self.refresh=b("test",310,777,270,39,"Refresh",U.onRefresh)
 
-    self.enabled=false;self.status=tr("Waiting")
-    self:updateToggle();self:updateKind();self:showPage("sites")
+    -- World Boss / completely separate persisted settings & battle locations.
+    self.bossToggle=b("bossSites",24,198,172,38,"Disabled",U.onBossToggle)
+    self.bossLifetime=e("bossSites",220,198,135,38,"15")
+    self.bossRadius=e("bossSites",404,198,135,38,"100")
+    self.bossSave=b("bossSites",575,198,208,38,"BossSaveSettings",U.onSaveBoss)
+    self.bossPointsList=l("bossSites",24,281,1072,330)
+    self.bossX=e("bossSites",24,662,108,38,"")
+    self.bossY=e("bossSites",148,662,108,38,"")
+    self.bossZ=e("bossSites",272,662,93,38,"0")
+    self.bossPointName=e("bossSites",404,662,692,38,"")
+    self.bossAddPoint=b("bossSites",24,722,230,40,"AddPoint",U.onAddBossPoint)
+    self.bossAddHere=b("bossSites",272,722,230,40,"AddCurrent",U.onAddBossCurrent)
+    self.bossRemovePoint=b("bossSites",520,722,230,40,"RemovePoint",U.onRemoveBossPoint)
+
+    -- World Boss / manual spawn, selection, stop, real server-side status.
+    self.bossTestPointList=l("bossTest",24,282,1072,345)
+    self.bossForceHere=b("bossTest",24,717,335,39,"BossForceHere",U.onBossForceHere)
+    self.bossForceRandom=b("bossTest",372,717,335,39,"BossForceRandom",U.onBossForceRandom)
+    self.bossForceSelected=b("bossTest",720,717,376,39,"BossForceSelected",U.onBossForceSelected)
+    self.bossStop=b("bossTest",24,777,270,39,"BossStop",U.onBossStop)
+    self.bossRefresh=b("bossTest",310,777,270,39,"Refresh",U.onRefresh)
+
+    self.enabled=false;self.bossEnabled=false;self.status=tr("Waiting")
+    self:updateToggle();self:updateBossToggle();self:showPage("sites")
 end
+
 function U:showPage(page)
+    local section=(page=="bossSites" or page=="bossTest") and "boss" or "airdrop"
+    self.section=section
+    self.selectedKind=section
     self.page=page
+    if section=="boss" then self.lastBossPage=page else self.lastAirdropPage=page end
     for name,children in pairs(self.pages) do
         for _,child in ipairs(children) do child:setVisible(name==page) end
     end
+    for _,control in ipairs({self.sitesTab,self.lootTab,self.testTab}) do
+        control:setVisible(section=="airdrop")
+    end
+    for _,control in ipairs({self.bossSitesTab,self.bossTestTab}) do
+        control:setVisible(section=="boss")
+    end
+    self.airdropTab:setTitle(tr(section=="airdrop" and "SelectedSectionAirdrop" or "SectionAirdrop"))
+    self.bossTab:setTitle(tr(section=="boss" and "SelectedSectionBoss" or "SectionBoss"))
     self.sitesTab:setTitle(tr(page=="sites" and "SelectedSites" or "TabSites"))
     self.lootTab:setTitle(tr(page=="loot" and "SelectedLoot" or "TabLoot"))
     self.testTab:setTitle(tr(page=="test" and "SelectedTest" or "TabTest"))
+    self.bossSitesTab:setTitle(tr(page=="bossSites" and "SelectedBossTabSites" or "BossTabSites"))
+    self.bossTestTab:setTitle(tr(page=="bossTest" and "SelectedBossTabTest" or "BossTabTest"))
 end
+function U:onAirdropTab() self:showPage(self.lastAirdropPage or "sites") end
+function U:onBossTab() self:showPage(self.lastBossPage or "bossSites") end
 function U:onSitesTab() self:showPage("sites") end
 function U:onLootTab() self:showPage("loot") end
 function U:onTestTab() self:showPage("test") end
+function U:onBossSitesTab() self:showPage("bossSites") end
+function U:onBossTestTab() self:showPage("bossTest") end
+
 function U:render()
     ISCollapsableWindow.render(self)
     local k=self.uiScale or 1
@@ -146,13 +191,12 @@ function U:render()
     local function label(key,x,y)
         self:drawText(tr(key),a(x),a(y),.8,.85,.91,1,UIFont.Small)
     end
-    -- Text is always smaller than the control height; labels have their own row.
-    self:drawText(self.status or "",a(24),a(107),.56,.91,.65,1,UIFont.Small)
-    self:drawRect(a(24),a(140),a(1072),1,.55,.33,.42,.52)
+    self:drawText(self.status or "",a(24),a(144),.56,.91,.65,1,UIFont.Small)
+    self:drawRect(a(24),a(165),a(1072),1,.55,.33,.42,.52)
     if self.page=="sites" then
-        label("AutoSchedule",24,169)
-        label("IntervalMinutes",220,169)
-        label("LifetimeMinutes",404,169)
+        label("AutoSchedule",24,175)
+        label("IntervalMinutes",220,175)
+        label("LifetimeMinutes",404,175)
         label("PoolHeader",24,253)
         label("Coordinates",24,634)
         label("PointName",404,634)
@@ -164,52 +208,70 @@ function U:render()
         end
     elseif self.page=="loot" then
         self:syncSelectedPreset()
-        label("PresetsHeader",24,160)
-        label("LootHeader",377,160)
+        label("PresetsHeader",24,174)
+        label("LootHeader",377,174)
         label("PresetName",24,583)
         label("ItemID",377,583)
         label("Quantity",377,665)
         label("BagItemID",377,756)
         label("ChooseItemHint",24,750)
     elseif self.page=="test" then
-        label("ManualEvent",24,162)
+        label("AirdropManualHint",24,200)
         label("PoolHeader",24,254)
         label("TestPresetHeader",544,254)
         label("TestLocationHint",24,659)
-        local event
-        if self.data then
-            if self.selectedKind=="boss" then event=self.data.boss else event=self.data.airdrop end
-        end
-        local phase=event and tr(event.phase=="spawned" and "PhaseSpawned" or "PhasePending") or "-"
-        self:drawText(tr("Active")..": "..(event and (event.name.." ("..phase..")") or "-"),a(605),a(788),.7,.8,.92,1,UIFont.Small)
-        if event and event.spawnError then
-            self:drawText(tr("SpawnError")..": "..tostring(event.spawnError):sub(1,80),a(605),a(817),1,.55,.5,1,UIFont.Small)
-        end
+        self:drawActiveEvent(self.data and self.data.airdrop)
+    elseif self.page=="bossSites" then
+        label("BossAutoSchedule",24,175)
+        label("BossLifetimeMinutes",220,175)
+        label("BossHudRadius",404,175)
+        label("BossPoolHeader",24,253)
+        label("Coordinates",24,634)
+        label("PointName",404,634)
+        label("BossScheduleHint",24,795)
+    elseif self.page=="bossTest" then
+        label("BossManualHint",24,200)
+        label("BossPoolHeader",24,254)
+        label("BossAdapterStatus",24,652)
+        label(self.data and self.data.bossAdapterReady and "BossAdapterReady" or "Reason_no_boss_adapter",210,652)
+        label("BossTestLocationHint",24,680)
+        self:drawActiveEvent(self.data and self.data.boss)
+    end
+end
+function U:drawActiveEvent(event)
+    local k=self.uiScale or 1
+    local function a(v) return math.floor(v*k+0.5) end
+    local phase=event and tr(event.phase=="spawned" and "PhaseSpawned" or "PhasePending") or "-"
+    self:drawText(tr("Active")..": "..(event and (tostring(event.name).." ("..phase..")") or "-"),
+        a(605),a(792),.7,.8,.92,1,UIFont.Small)
+    if event and event.spawnError then
+        self:drawText(tr("SpawnError")..": "..tostring(event.spawnError):sub(1,80),
+            a(605),a(817),1,.55,.5,1,UIFont.Small)
     end
 end
 function U:updateToggle()
     if self.toggle then self.toggle:setTitle(tr(self.enabled and "Enabled" or "Disabled")) end
 end
-function U:updateKind()
-    if self.kindAirdrop then self.kindAirdrop:setTitle(tr(self.selectedKind=="airdrop" and "SelectedAirdrop" or "TypeAirdrop")) end
-    if self.kindBoss then self.kindBoss:setTitle(tr(self.selectedKind=="boss" and "SelectedBoss" or "TypeBoss")) end
+function U:updateBossToggle()
+    if self.bossToggle then self.bossToggle:setTitle(tr(self.bossEnabled and "Enabled" or "Disabled")) end
 end
 function U:updateTestPoints()
     if not self.testPointList then return end
     self.testPointList:clear()
-    local data=self.data or {}
-    local points
-    if self.selectedKind=="boss" then points=data.bossPoints else points=data.points end
-    for i,point in ipairs(points or {}) do
-        local text=tostring(i)..". "..tostring(point.name).." ["..point.x..","..point.y..","..point.z.."]"
-        self.testPointList:addItem(text,point)
+    for i,point in ipairs(self.data and self.data.points or {}) do
+        self.testPointList:addItem(tostring(i)..". "..tostring(point.name).." ["..point.x..","..point.y..","..point.z.."]",point)
     end
 end
-function U:onSelectAirdrop() self.selectedKind="airdrop";self:updateKind();self:updateTestPoints() end
-function U:onSelectBoss()
-    self.selectedKind="boss";self:updateKind();self:updateTestPoints()
-    if not (self.data and self.data.bossAdapterReady) then self.status=tr("Reason_no_boss_adapter") end
+function U:updateBossTestPoints()
+    if not self.bossTestPointList then return end
+    self.bossTestPointList:clear()
+    for i,point in ipairs(self.data and self.data.bossPoints or {}) do
+        self.bossTestPointList:addItem(tostring(i)..". "..tostring(point.name).." ["..point.x..","..point.y..","..point.z.."]",point)
+    end
 end
+-- Compatibility with earlier UI/test callers; navigation still keeps two event types isolated.
+function U:onSelectBoss() self:showPage("bossTest") end
+function U:onSelectAirdrop() self:showPage("test") end
 function U:updateTestMode()
     self.testMode:setTitle(tr(self.testPresetMode=="random" and "TestRandomPreset" or "TestSelectedPreset"))
 end
@@ -293,6 +355,17 @@ function U:updateFromServer(data)
     self.interval:setText(tostring(data.intervalMinutes or 120))
     self.lifetime:setText(tostring(data.lifetimeMinutes or 30))
     self:setNamedItemField("bag",data.bagItem or "Base.Bag_DuffelBag")
+
+    self.bossEnabled=data.bossEnabled==true
+    self:updateBossToggle()
+    self.bossLifetime:setText(tostring(data.bossLifetimeMinutes or 15))
+    self.bossRadius:setText(tostring(data.bossHudRadius or 100))
+    self.bossPointsList:clear()
+    for i,p in ipairs(data.bossPoints or {}) do
+        self.bossPointsList:addItem(tostring(i)..". "..tostring(p.name).." ["..p.x..","..p.y..","..p.z.."]",p)
+    end
+    self:updateBossTestPoints()
+
     local oldId=self.displayedPresetId
     local currentIndex=selectedIndex(self.presetList)
     if currentIndex and self.dataBefore and self.dataBefore.presets then
@@ -303,8 +376,7 @@ function U:updateFromServer(data)
     self.selectNewest=nil
     self.pointsList:clear()
     for i,p in ipairs(data.points or {}) do
-        local text=tostring(i)..". "..tostring(p.name).." ["..p.x..","..p.y..","..p.z.."]"
-        self.pointsList:addItem(text,p)
+        self.pointsList:addItem(tostring(i)..". "..tostring(p.name).." ["..p.x..","..p.y..","..p.z.."]",p)
     end
     self:updateTestPoints()
     self.presetList:clear();self.testPresetList:clear()
@@ -325,9 +397,29 @@ function U:updateFromServer(data)
 end
 function U:feedback(info)
     if not info.ok then self.selectNewest=nil end
-    self.status=tr(info.ok and "Ok" or "Failed")..": "..tr("Reason_"..tostring(info.reason or "unknown"))
+    local key="Reason_"..tostring(info.reason or "unknown")
+    if info.ok and info.kind=="boss" and info.command=="ForceEvent" and info.reason=="spawned" then key="BossSpawned" end
+    self.status=tr(info.ok and "Ok" or "Failed")..": "..tr(key)
 end
 function U:onToggle() self.enabled=not self.enabled;self:updateToggle() end
+function U:onBossToggle() self.bossEnabled=not self.bossEnabled;self:updateBossToggle() end
+function U:onSaveBoss()
+    send("SaveBossSettings",{enabled=self.bossEnabled,lifetimeMinutes=self.bossLifetime:getText(),
+        hudRadius=self.bossRadius:getText()})
+end
+function U:onAddBossPoint()
+    send("AddBossPoint",{x=self.bossX:getText(),y=self.bossY:getText(),z=self.bossZ:getText(),
+        name=self.bossPointName:getText()})
+end
+function U:onAddBossCurrent()
+    local p=WHWE_Client and WHWE_Client.player and WHWE_Client.player()
+    if p then send("AddBossPoint",{x=p:getX(),y=p:getY(),z=p:getZ(),
+        name=self.bossPointName:getText()}) end
+end
+function U:onRemoveBossPoint()
+    local i=selectedIndex(self.bossPointsList)
+    if i then send("RemoveBossPoint",{index=i}) else self.status=tr("Reason_invalid_selection") end
+end
 function U:onSave()
     send("SaveSettings",{enabled=self.enabled,intervalMinutes=self.interval:getText(),
         lifetimeMinutes=self.lifetime:getText(),bagItem=self:resolvedItemField("bag")})
@@ -369,13 +461,15 @@ function U:onRemoveLoot()
     else self.status=tr("Reason_invalid_selection") end
 end
 function U:manualArgs(mode)
-    local args={kind=self.selectedKind,mode=mode}
+    local kind=self.section=="boss" and "boss" or "airdrop"
+    local args={kind=kind,mode=mode}
     if mode=="selected" then
-        local i=selectedIndex(self.testPointList)
+        local list=kind=="boss" and self.bossTestPointList or self.testPointList
+        local i=selectedIndex(list)
         if not i then self.status=tr("Reason_invalid_selection");return nil end
         args.index=i
     end
-    if self.selectedKind=="airdrop" and self.testPresetMode=="selected" then
+    if kind=="airdrop" and self.testPresetMode=="selected" then
         local i=selectedIndex(self.testPresetList)
         local p=i and self.data and self.data.presets and self.data.presets[i]
         if not p then self.status=tr("Reason_invalid_selection");return nil end
@@ -383,10 +477,26 @@ function U:manualArgs(mode)
     end
     return args
 end
-function U:onForceHere() local args=self:manualArgs("here");if args then send("ForceEvent",args) end end
-function U:onForceRandom() local args=self:manualArgs("random");if args then send("ForceEvent",args) end end
-function U:onForceSelected() local args=self:manualArgs("selected");if args then send("ForceEvent",args) end end
-function U:onStop() send("StopEvent",{kind=self.selectedKind}) end
+function U:onForceHere()
+    local args=self:manualArgs("here");if args then send("ForceEvent",args) end
+end
+function U:onForceRandom()
+    local args=self:manualArgs("random");if args then send("ForceEvent",args) end
+end
+function U:onForceSelected()
+    local args=self:manualArgs("selected");if args then send("ForceEvent",args) end
+end
+function U:onStop() send("StopEvent",{kind="airdrop"}) end
+function U:onBossForceHere()
+    local args=self:manualArgs("here");if args then send("ForceEvent",args) end
+end
+function U:onBossForceRandom()
+    local args=self:manualArgs("random");if args then send("ForceEvent",args) end
+end
+function U:onBossForceSelected()
+    local args=self:manualArgs("selected");if args then send("ForceEvent",args) end
+end
+function U:onBossStop() send("StopEvent",{kind="boss"}) end
 function U:onRefresh() send("AdminRequest",{}) end
 function U:close()
     if self.itemPicker then self.itemPicker:close() end
