@@ -154,5 +154,7 @@
   "IGUI_WHWE_Reason_point_added": "坐标已添加",
   "IGUI_WHWE_Reason_point_removed": "选中坐标已删除",
   "IGUI_WHWE_BossStartTime": "开始时间（北京 HH:MM）",
-  "IGUI_WHWE_Reason_invalid_boss_start_time": "时间格式错误，请输入北京时间 HH:MM（例如 20:30）"
+  "IGUI_WHWE_Reason_invalid_boss_start_time": "时间格式错误，请输入北京时间 HH:MM（例如 20:30）",
+  "IGUI_WHWE_BossHUD_Pending": "等待现身",
+  "IGUI_WHWE_BossHUD_AwaitingArrival": "活动已开始，等待战场加载"
 }
