@@ -716,24 +716,21 @@ assert(Private.adminAction(adminP,'SaveBossSettings',{
     enabled=false,startTime='20:30',lifetimeMinutes=15,hudRadius=200},false))
 assert(Private.adminAction(adminP,'AddBossPoint',{x=9600,y=9600,z=0,name='PrivateArena'},false))
 local eventPackets, noticesBefore=#packets,#notices
-local permitted={mode='selected',index=2,testers='alice'}
-local denied,why=Private.adminAction(adminP,'StartBossRewardTrial',{
-    mode='selected',index=2,testers='alice,unknown_user'},false)
-assert(not denied and why=='tester_not_online')
-denied,why=Private.adminAction(outsider,'StartBossRewardTrial',permitted,false)
-assert(not denied and why=='permission_denied')
-outsiderX,outsiderY=9650,9650
-denied,why=Private.adminAction(adminP,'StartBossRewardTrial',permitted,false)
-assert(not denied and why=='spectator_nearby' and not store.active.bossRewardTrial)
-outsiderX,outsiderY=12000,12000
+local permitted={mode='selected',index=2}
+local denied,why=Private.adminAction(outsider,'StartBossRewardTrial',permitted,false)
+assert(not denied and why=='permission_denied','only admins start tests')
+-- Unlisted players can stand right beside the arena; there is no roster
+-- and no 500-tile 'spectator nearby' rejection.
+outsiderX,outsiderY=9602,9602
 assert(Private.adminAction(adminP,'StartBossRewardTrial',permitted,false))
 local privateEvent=assert(store.active.bossRewardTrial)
 assert(privateEvent.rewardTrial and privateEvent.phase=='pending')
+assert(privateEvent.participants==nil and privateEvent.participantNames==nil)
 assert(#notices==noticesBefore and not store.active.boss,
-    'private start must not send a megaphone or occupy the public event slot')
+    'reward trial must not call the megaphone or occupy the official Boss event')
 local startedFor,receivedHUD={},{}
-for i=eventPackets+1,#packets do
-    local packet=packets[i]
+for n=eventPackets+1,#packets do
+    local packet=packets[n]
     if packet.command=='Started' and packet.args.event
        and packet.args.event.id==privateEvent.id then
         startedFor[packet.who:getUsername()]=true
@@ -741,40 +738,26 @@ for i=eventPackets+1,#packets do
         receivedHUD[packet.who:getUsername()]=packet.args
     end
 end
-assert(startedFor['test-admin'] and startedFor.alice and not startedFor.outsider)
-assert(receivedHUD['test-admin'] and receivedHUD.alice and not receivedHUD.outsider)
-assert(receivedHUD.alice.rewardTrial and receivedHUD.alice.phase=='pending'
-    and receivedHUD.alice.expires==privateEvent.expires)
--- Late participant reconnects: the server filters the snapshot by exact username.
-local rejoin={getUsername=function()return 'alice'end,getAccessLevel=function()return 'none'end}
+assert(startedFor['test-admin'] and startedFor.alice and startedFor.outsider,
+    'all players must see trial event map/arrow status, not a roster')
+assert(receivedHUD['test-admin'] and receivedHUD.alice and receivedHUD.outsider,
+    'all players must receive trial HUD snapshots')
+assert(receivedHUD.outsider.rewardTrial and receivedHUD.outsider.phase=='pending')
+-- A player joining late must also receive the world event and HUD.
+local rejoin={getUsername=function()return 'newcomer'end,getAccessLevel=function()return 'none'end}
 assert(Private.adminAction(rejoin,'Request',{},false))
 local latestState,latestHUD
-for i=#packets,1,-1 do
-    local p=packets[i]
-    if p.who==rejoin and p.command=='State' then latestState=p.args end
-    if p.who==rejoin and p.command=='BossHud' then latestHUD=p.args end
+for n=#packets,1,-1 do
+    local packet=packets[n]
+    if packet.who==rejoin and packet.command=='State' then latestState=packet.args end
+    if packet.who==rejoin and packet.command=='BossHud' then latestHUD=packet.args end
 end
 assert(latestHUD and latestHUD.id==privateEvent.id)
-local hasPrivate=false
-for _,e in ipairs(latestState.active) do
-    if e.id==privateEvent.id then hasPrivate=true end
+local hasTrial=false
+for _,eventState in ipairs(latestState.active) do
+    if eventState.id==privateEvent.id then hasTrial=true end
 end
-assert(hasPrivate)
-assert(Private.adminAction(outsider,'Request',{},false))
-for i=eventPackets+1,#packets do
-    local p=packets[i]
-    if p.who==outsider then
-        if p.command=='State' then
-            for _,e in ipairs(p.args.active) do assert(e.id~=privateEvent.id) end
-        elseif p.command=='BossHud' then
-            assert(p.args.id~=privateEvent.id)
-        else
-            assert(p.command~='Started' and p.command~='Updated' and p.command~='Ended'
-                and p.command~='BossTestSettlement' and p.command~='BossTestPayout',
-                'private event command leaked to nonparticipant')
-        end
-    end
-end
+assert(hasTrial,'late joiner needs no explicit roster')
 addSquare(9600,9600,0)
 Events.LoadChunk.Fire({wx=960,wy=960})
 assert(privateEvent.phase=='spawned' and privateEvent.externalId
@@ -785,7 +768,7 @@ assert(#spawns==countSpawn,'duplicate Tyrant from repeated private chunk loaded'
 local pEnd=privateEvent.expires
 assert(privateDamage(privateEvent.id,privateEvent.externalId,alice,35))
 assert(privateDamage(privateEvent.id,privateEvent.externalId,adminP,10))
-assert(not privateDamage(privateEvent.id,privateEvent.externalId,outsider,100000))
+assert(privateDamage(privateEvent.id,privateEvent.externalId,outsider,21))
 -- Real, repeatable rank-prize trial with no daily-claim consumption.
 now=now+6000
 Private.tick()
@@ -800,7 +783,7 @@ for n=#packets,1,-1 do
     end
 end
 assert(privateRank and privateRank.selfScore.rank==1 and privateRank.selfScore.damage==35)
-assert(privateRank.rows[2].damage==10)
+assert(privateRank.rows[2].damage==21 and privateRank.rows[2].name=='Outsider')
 assert(privateRank.minRewardDamage==20)
 assert(not Private.adminAction(adminP,'PreviewPrivateBossSettlement',{},false))
 assert(not Private.adminAction(adminP,'PayoutPrivateBossTest',{},false))
@@ -822,7 +805,7 @@ YeseMarketServer={
     RecordPlayerFlow=function()end,
     SendPlayerState=function()end,
 }
-for _,p in ipairs({adminP,alice}) do
+for _,p in ipairs({adminP,alice,outsider}) do
     local inv={items={}}
     function inv:AddItem(full)
         assert(full=='WinterHomeGrowth.ClassifiedBlueprintDossier')
@@ -846,20 +829,28 @@ assert(store.lastBossRewardTrialResult.id==privateEvent.id
     and store.lastBossRewardTrialResult.expires==pEnd)
 assert(trialBank.alice.coins==1400 and #trialItems.alice==12,
     'real rank #1 test prize not credited')
+assert(trialBank.outsider.coins==1300 and #trialItems.outsider==11,
+    'unlisted player must receive the real rank #2 prize')
 assert(not trialBank['test-admin'] and #trialItems['test-admin']==0,
     '10 true HP below 1,000 displayed damage must not pay')
 assert(store.bossHistory[#store.bossHistory].settlement.alice.status=='paid')
 assert(store.bossHistory[#store.bossHistory].settlement['test-admin'].status=='below_minimum')
-assert(not store.bossRewardDays.alice and not store.bossRewardDays['test-admin'])
+assert(not store.bossRewardDays.alice and not store.bossRewardDays.outsider and not store.bossRewardDays['test-admin'])
 for key,value in pairs(officialDays) do assert(store.bossRewardDays[key]==value) end
 local paidCount=0
 for _,packet in ipairs(packets) do
     if packet.command=='BossReward' and packet.args.id==privateEvent.id then
-        assert(packet.who==alice and packet.args.coins==1400 and packet.args.materials==12)
+        if packet.who==alice then
+            assert(packet.args.coins==1400 and packet.args.materials==12)
+        elseif packet.who==outsider then
+            assert(packet.args.coins==1300 and packet.args.materials==11)
+        else
+            error('ineligible reward recipient')
+        end
         paidCount=paidCount+1
     end
 end
-assert(paidCount==1)
+assert(paidCount==2)
 assert(Private.adminAction(alice,'Request',{},false))
 assert(trialBank.alice.coins==1400 and #trialItems.alice==12,
     'one trial must never pay twice after a client Request')
@@ -873,14 +864,16 @@ assert(death(repeatTrial.id,repeatTrial.externalId,now))
 assert(trialBank.alice.coins==2800 and #trialItems.alice==24,
     'independent repeated test must pay without consuming the daily official claim')
 assert(not store.bossRewardDays.alice)
--- Outside-player guard stops a spawned test without announcing it server-wide.
+-- Other players can approach an active trial; they must not cancel it.
 now=now+1000
 assert(Private.adminAction(adminP,'StartBossRewardTrial',permitted,false))
-local guarded=assert(store.active.bossRewardTrial)
-assert(guarded.phase=='spawned')
+local another=assert(store.active.bossRewardTrial)
+assert(another.phase=='spawned')
 outsiderX,outsiderY=9605,9605
 Events.OnTick.Fire()
-assert(not store.active.bossRewardTrial and #notices==noticesBefore)
+assert(store.active.bossRewardTrial==another and #notices==noticesBefore)
+assert(Private.adminAction(adminP,'StopBossRewardTrial',{},false))
+assert(not store.active.bossRewardTrial)
 outsiderX,outsiderY=12000,12000
 -- The public automatic Boss has absolute priority as its clock slot approaches.
 local currentMinute=math.floor(((now+28800000)%day)/60000)
@@ -890,7 +883,7 @@ assert(Private.adminAction(adminP,'SaveBossSettings',{enabled=true,
     startTime=slotText,lifetimeMinutes=15,hudRadius=200},false))
 denied,why=Private.adminAction(adminP,'StartBossRewardTrial',permitted,false)
 assert(not denied and why=='public_boss_soon')
-print('PASS: isolated repeatable REAL boss-prize trials, no official daily claim, minimum-damage filter, rank, notices, proximity')
+print('PASS: open-participation REAL boss reward trials, global map/HUD, unlisted player payout, no megaphone or daily-claim use')
 print('PASS: Tyrant adapter, Beijing clock, pending map/HUD/megaphone before chunk load, immediate exactly-once spawn, fixed expiry')
 print('PASS: any bag-content transfer or pickup ends only matching marker, item-ID swap, no-touch, legacy upgrade, unloaded tile, restart, all previous scenarios')
 '''.replace('__SHARED__',str(MOD/'media/lua/shared')).replace('__SERVER__',str(MOD/'media/lua/server')).replace('__CLIENT__',str(MOD/'media/lua/client')))
