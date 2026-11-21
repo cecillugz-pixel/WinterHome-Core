@@ -20,9 +20,10 @@ WHWE_Config = WHWE_Config or {
     },
     boss = {
         enabled = false,
-        hudRadius = 100,
+        hudRadius = 200,
         points = {}, -- Boss arenas only; choose a clear spawn tile.
-        lifetimeMinutes = 15, -- Beijing time: 20:20 notice, 20:30 start.
+        lifetimeMinutes = 15,
+        startMinute = 20 * 60 + 30, -- Beijing UTC+8 time, HH:MM configurable in admin UI.
     },
 }
 return WHWE_Config
