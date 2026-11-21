@@ -214,6 +214,8 @@ assert(commands[#commands].cmd=='StartPrivateBossTest'
   and commands[#commands].args.mode=='selected' and commands[#commands].args.index==1)
 ui:onPrivatePreview()
 assert(commands[#commands].cmd=='PreviewPrivateBossSettlement')
+ui:onPrivatePayout()
+assert(commands[#commands].cmd=='PayoutPrivateBossTest' and commands[#commands].args.kind==nil)
 ui:onPrivateStop()
 assert(commands[#commands].cmd=='StopPrivateBossTest')
 ui:onSelectAirdrop();assert(ui.selectedKind=='airdrop' and ui.page=='test')
