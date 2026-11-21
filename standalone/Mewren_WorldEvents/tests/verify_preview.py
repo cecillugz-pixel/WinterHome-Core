@@ -102,10 +102,13 @@ local C=require 'WHWE_Config'
 -- Simulate a saved v0.2.4 configuration; legacy fixed loot migrates to one preset.
 ModData.store[C.saveKey]={settings={airdrop={enabled=false,intervalMinutes=120,lifetimeMinutes=30,
     bagItem='Base.Bag_DuffelBag',loot={{item='Base.Bandage',count=6}}}}}
+ModData.store[C.saveKey].settings.boss={enabled=false,lifetimeMinutes=15,hudRadius=100,points={}}
 local Server=require 'WHWE_Server'
 Server.tick()
 local store=ModData.store[C.saveKey]
 assert(store and #store.settings.airdrop.presets==1)
+assert(store.settings.boss.hudRadius==200 and store.settings.boss.startMinute==1230,
+    'legacy 100 tile Boss default must migrate to 200 and preserve 20:30 Beijing start')
 local firstId=store.settings.airdrop.presets[1].id
 assert(store.settings.airdrop.presets[1].loot[1].count==6,'migration lost old loot')
 local admin={getAccessLevel=function()return 'admin'end,getX=function()return 200.5 end,getY=function()return 300.5 end,getZ=function()return 0 end,getCurrentSquare=function()return cell:getGridSquare(200,300,0) end}
@@ -329,7 +332,7 @@ WHWE_Server=nil;package.loaded['WHWE_Server']=nil
 Events.OnServerStarted=event()
 Events.OnTick=event()
 local World=require 'WHWE_Server'
-local death, spawns, removals, notices = nil, {}, {}, {}
+local death, spawns, removals, notices, noticeArgs = nil, {}, {}, {}, {}
 local failSpawn, canRemove = false, false
 local bossX, positionReads = 8000, 0
 RE2TyrantBoss={
@@ -352,12 +355,13 @@ RE2TyrantBoss={
         return canRemove,'boss-not-loaded'
     end,
 }
-MewrenMegaphoneServer={BroadcastLocalizedSystem=function(key)
+MewrenMegaphoneServer={BroadcastLocalizedSystem=function(key,params)
     notices[#notices+1]=key
+    noticeArgs[#noticeArgs+1]=params
     return true
 end}
 local midnight, day = 864000000-28800000, 86400000
-local warningAt, startAt = (20*60+20)*60000, (20*60+30)*60000
+local warningAt, startAt = (21*60+5)*60000, (21*60+15)*60000
 now=midnight+warningAt
 World.tick();assert(#notices==0 and type(death)=='function','automatic Boss must default off')
 assert(store.settings.boss and store.settings.boss.enabled==false)
@@ -366,11 +370,21 @@ assert(#store.settings.boss.points==1 and store.settings.boss.points[1].name=='T
 assert(#store.points==10,'Boss arenas must not change airdrop coordinates')
 assert(not World.adminAction(user,'AddBossPoint',{x=999,y=999,z=0,name='Unauthorized'},false))
 assert(not World.adminAction(admin,'AddBossPoint',{x=8000,y=8001,z=0,name='Duplicate'},false))
-assert(not World.adminAction(admin,'SaveBossSettings',{enabled=true,lifetimeMinutes=0,hudRadius=100},false))
-assert(World.adminAction(admin,'SaveBossSettings',{enabled=true,lifetimeMinutes=15,hudRadius=100},false))
-assert(store.settings.boss.enabled and store.settings.boss.lifetimeMinutes==15)
+assert(not World.adminAction(admin,'SaveBossSettings',{enabled=true,startTime='21:15',lifetimeMinutes=0,hudRadius=200},false))
+for _,badTime in ipairs({'21:60','24:00','9:15','21:15:00','21:15 ','-1:00',''}) do
+    local ok,reason=World.adminAction(admin,'SaveBossSettings',{
+        enabled=true,startTime=badTime,lifetimeMinutes=15,hudRadius=200},false)
+    assert(not ok and reason=='invalid_boss_start_time', 'invalid Beijing clock accepted: '..badTime)
+end
+assert(store.settings.boss.startMinute==1230 and store.settings.boss.enabled==false,
+    'failed save must not mutate Boss settings')
+assert(World.adminAction(admin,'SaveBossSettings',{
+    enabled=true,startTime='21:15',lifetimeMinutes=15,hudRadius=200},false))
+assert(store.settings.boss.enabled and store.settings.boss.lifetimeMinutes==15
+    and store.settings.boss.hudRadius==200 and store.settings.boss.startMinute==1275)
 World.tick();World.tick()
 assert(#notices==1 and notices[1]=='IGUI_WHWE_BroadcastBossWarning')
+assert(noticeArgs[1] and noticeArgs[1][1]=='21:15','warning must announce the configured Beijing time')
 now=midnight+startAt+1000
 World.tick()
 local scheduled=store.active.boss
@@ -418,7 +432,7 @@ now=now+5000
 World.tick()
 local liveBoard=assert(lastFor(contestants[12],'BossHud'))
 assert(#liveBoard.rows==10 and liveBoard.rows[10].rank==10 and liveBoard.rows[11]==nil)
-assert(liveBoard.hudRadius==100)
+assert(liveBoard.hudRadius==200)
 assert(liveBoard.selfScore.rank==12 and liveBoard.selfScore.damage==118)
 assert(liveBoard.rows[1].key==nil and liveBoard.selfScore.key==nil)
 assert(not World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
@@ -476,7 +490,7 @@ hudPanel:prerender()
 local rendered=table.concat(drawn,'|')
 assert(rendered:find('Player 10',1,true) and not rendered:find('Player 11',1,true))
 assert(rendered:find('IGUI_WHWE_BossHUD_Rank 12',1,true))
-assert(rendered:find('IGUI_WHWE_BossHUD_HideAt 20:45',1,true))
+assert(rendered:find('IGUI_WHWE_BossHUD_HideAt 21:30',1,true))
 near=false
 hud.tick();assert(not hudPanel)
 hud.reward({detail='coins +300'})
@@ -515,7 +529,23 @@ require 'WHWE_Server'
 Events.OnServerStarted.Fire()
 assert(not store.active.boss and removals[#removals]==persisted.id)
 assert(notices[#notices]=='IGUI_WHWE_BroadcastBossStopped')
-print('PASS: Tyrant binding, UTC+8 slots, ready/pending notices, exact death identity, bounded cleanup retry and restart cancellation')
+-- A start shortly after midnight must warn on the previous Beijing calendar day.
+local reloaded=require 'WHWE_Server'
+assert(reloaded.adminAction(admin,'SaveBossSettings',{
+    enabled=true,startTime='00:05',lifetimeMinutes=15,hudRadius=200},false))
+local spawnsBeforeMidnight=#spawns
+now=midnight+day+(23*60+55)*60000
+reloaded.tick()
+assert(notices[#notices]=='IGUI_WHWE_BroadcastBossWarning'
+    and noticeArgs[#noticeArgs][1]=='00:05','midnight-crossing warning must use next day start')
+assert(#spawns==spawnsBeforeMidnight,'warning must not spawn Boss')
+now=midnight+2*day+5*60000+1000
+reloaded.tick()
+assert(store.active.boss and store.active.boss.phase=='spawned'
+    and store.active.boss.starts==midnight+2*day+5*60000
+    and #spawns==spawnsBeforeMidnight+1,'midnight clock did not auto-spawn the actual Tyrant')
+assert(reloaded.endEvent('boss','admin'))
+print('PASS: Tyrant binding, configurable Beijing UTC+8 HH:MM (including midnight), live auto-spawn, 200-tile HUD, validation and restart cleanup')
 print('PASS: any bag-content transfer or pickup ends only matching marker, item-ID swap, no-touch, legacy upgrade, unloaded tile, restart, all previous scenarios')
 '''.replace('__SHARED__',str(MOD/'media/lua/shared')).replace('__SERVER__',str(MOD/'media/lua/server')).replace('__CLIENT__',str(MOD/'media/lua/client')))
 finally:
