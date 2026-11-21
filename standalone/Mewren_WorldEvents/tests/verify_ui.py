@@ -172,7 +172,8 @@ ui:onStop();assert(commands[#commands].cmd=='StopEvent' and commands[#commands].
 -- World Boss is a distinct top-level section, not a subtype of airdrop tests.
 ui:onBossTab();assert(ui.page=='bossSites' and ui.section=='boss')
 assert(ui.sitesTab.visible==false and ui.bossSitesTab.visible==true)
-assert(#ui.bossPointsList.items==1 and #ui.bossTestPointList.items==1)
+assert(#ui.bossPointsList.items==1 and #ui.bossTestPointList.items==1
+  and #ui.privateBossPointsList.items==1)
 assert(ui.bossTime:getText()=='20:30' and ui.bossRadius:getText()=='200',
   'server Beijing time / default HUD range must be visible')
 ui:onBossToggle();ui.bossTime:setText('21:15')
@@ -199,8 +200,24 @@ ui.bossTestPointList.selected=1;ui:onBossForceSelected()
 assert(commands[#commands].args.kind=='boss' and commands[#commands].args.mode=='selected'
     and commands[#commands].args.index==1)
 ui:onBossStop();assert(commands[#commands].cmd=='StopEvent' and commands[#commands].args.kind=='boss')
+-- Private rehearsal is a third, independent tab with no reuse of the public summon action.
+ui:onBossPrivateTab();assert(ui.page=='bossPrivate' and ui.section=='boss')
+assert(ui.bossPrivateTab.visible==true and ui.bossTestTab.visible==true)
+ui.privateTestNames:setText('alice,bob')
+ui:onPrivateHere()
+assert(commands[#commands].cmd=='StartPrivateBossTest' and commands[#commands].args.mode=='here'
+  and commands[#commands].args.testers=='alice,bob' and commands[#commands].args.kind==nil)
+ui:onPrivateRandom()
+assert(commands[#commands].cmd=='StartPrivateBossTest' and commands[#commands].args.mode=='random')
+ui.privateBossPointsList.selected=1;ui:onPrivateSelected()
+assert(commands[#commands].cmd=='StartPrivateBossTest'
+  and commands[#commands].args.mode=='selected' and commands[#commands].args.index==1)
+ui:onPrivatePreview()
+assert(commands[#commands].cmd=='PreviewPrivateBossSettlement')
+ui:onPrivateStop()
+assert(commands[#commands].cmd=='StopPrivateBossTest')
 ui:onSelectAirdrop();assert(ui.selectedKind=='airdrop' and ui.page=='test')
-assert(ui.bossTestTab.visible==false and ui.sitesTab.visible==true)
+assert(ui.bossTestTab.visible==false and ui.bossPrivateTab.visible==false and ui.sitesTab.visible==true)
 ui:onRefresh();assert(commands[#commands].cmd=='AdminRequest')
 ui:onSitesTab();assert(ui.page=='sites')
 print('PASS: localized in-game names, hidden stable fullType, Chinese and ID search, presets, bags, vanilla UI controls')
