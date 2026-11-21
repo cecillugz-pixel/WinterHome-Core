@@ -203,10 +203,9 @@ ui:onBossStop();assert(commands[#commands].cmd=='StopEvent' and commands[#comman
 -- Private rehearsal is a third, independent tab with no reuse of the public summon action.
 ui:onBossPrivateTab();assert(ui.page=='bossPrivate' and ui.section=='boss')
 assert(ui.bossPrivateTab.visible==true and ui.bossTestTab.visible==true)
-ui.privateTestNames:setText('alice,bob')
 ui:onPrivateHere()
 assert(commands[#commands].cmd=='StartBossRewardTrial' and commands[#commands].args.mode=='here'
-  and commands[#commands].args.testers=='alice,bob' and commands[#commands].args.kind==nil)
+  and commands[#commands].args.testers==nil and commands[#commands].args.kind==nil)
 ui:onPrivateRandom()
 assert(commands[#commands].cmd=='StartBossRewardTrial' and commands[#commands].args.mode=='random')
 ui.privateBossPointsList.selected=1;ui:onPrivateSelected()

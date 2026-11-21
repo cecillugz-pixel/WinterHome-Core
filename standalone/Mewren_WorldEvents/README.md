@@ -2,7 +2,7 @@
 
 这是独立 Steam 创意工坊模组 **Mewren_WorldEvents** 的完整源码工程，不是 WinterHome-Core 主模组的一部分。
 
-- 版本：**v0.2.22**
+- 版本：**v0.2.23**
 - Workshop ID：**3838722894**
 - Mod ID：**Mewren_WorldEvents**
 - 游戏目标：Project Zomboid B42.22.x（正式联机仍需实机验证）
@@ -23,15 +23,15 @@
 
 `WHWE_Server.recordBossDamage(eventId, pid, player, effectiveDamage)` 只接收可信的服务端有效伤害。尚未接通分区感染伤害来源时，HUD 显示等待数据。`WHWE_Server.notifyBossReward(player, eventId, detail)` 供奖励系统在发放成功后发送个人提示。正式公开 Boss 击败后按角色账号（在线游戏用户名）自动结算：第1名1400冬日币/12份保密级配方资料，每递减一名减少100币/1份，第10名500币/3份，第11名及以后统一400币/2份；最低有效伤害服务端20点（HUD显示1000点），不达标不发。每角色账号按北京时间活动开始日期每天最多领一次；场次记录留在服务器存档，在线玩家现场领取，离线玩家重连发送现有Request时补领。冬日币使用 `YeseMarketServer.AddCoins`（不是喵喵币接口），材料 ID `WinterHomeGrowth.ClassifiedBlueprintDossier`。若成长模组未加载，保持待发状态，不伪造道具、不先发币。临时奖励测试真实发奖但不占每日限领；超时、取消、重启不发奖励。管理员手动召唤的**公开** Boss 也适用正式奖励和每日限领，纯测试请使用「奖励测试（临时）」。测试服还需验证多人场景中的实际显示和同步。
 
-## 临时奖励测试（v0.2.22，验收后删除）
+## 临时奖励测试（v0.2.23，验收后删除）
 
-管理员进入「世界 Boss → 奖励测试（临时）」；填写在线测试玩家的**游戏用户名**（自动包含管理员，最多8人），选择当前位置、随机战场或指定战场，启动独立 `bossRewardTrial` 活动。**没有全服小喇叭公告**，只有测试名单收到地图指引、伤害排行榜与结算通知；与正式场复用真实服务端有效伤害，HUD每5秒更新，显示伤害为后台实际伤害×50。
+管理员进入「世界 Boss → 奖励测试（临时）」，直接选择「当前位置」「随机战场」或「指定战场」启动，**无需测试名单和人数限制**。测试使用独立 `bossRewardTrial` 场次，所有在线玩家均可获得地图标记、方向箭头及活动状态；任何玩家可以参与实际战斗，进入 Boss 周围默认200格后显示伤害排行 HUD，每5秒更新。**不发全服小喇叭的预告、开场或结束公告**。全服地图状态同步和小喇叭是不同功能。
 
-击败测试暴君后，达到**1,000显示伤害（20后台真实HP）**的玩家立刻按正式梯度**真实得到**冬日币和 `WinterHomeGrowth.ClassifiedBlueprintDossier`：第一名1400币/12份，第十名500币/3份，第十一名及以后400币/2份。**每场每人只能领取一次，但可以同一天反复创建新测试场次；完全不写入/占用正式活动 `bossRewardDays`。** 离线玩家下次登录通过现有 `Request` 领取，仍使用共享 `bossHistory` 记录防重复。超时、管理员结束、服务端重启不发。
+击败测试暴君后，累计真实伤害达到20 HP（HUD显示1,000）的玩家立即按正式排名梯度**真实发放**冬日币及 `WinterHomeGrowth.ClassifiedBlueprintDossier`：第一名1400币/12份，第十名500币/3份，第十一名及以后400币/2份。每场每人只发一次；测试可反复开启，**不读取或写入正式 `bossRewardDays`**；掉线通过现有登录请求补领。超时、管理员取消、重启不发奖。
 
-测试模式保留共享世界的暴君实体，无法让非名单玩家看不见它；500格内非测试玩家靠近时阻止或终止，正式活动前30分钟不允许开始测试。**重复测试会重复产生真实经济资产**，务必在受控测试环境使用。若不希望参加玩家获得真实资产，应勿启动本模式。
+测试不再包含名单过滤、八人上限和500格外人接近保护。暴君仍是共享世界的真实实体，路过玩家也可能获得真实奖励，请在受控环境使用。正式活动前30分钟不允许新开测试，以避免占用正式 Boss 实体槽位。
 
-验收完成后的删除边界：在服务端及客户端搜索 `bossRewardTrial`、`StartBossRewardTrial`、`StopBossRewardTrial`、`TEMP_REWARD_TRIAL`，清理测试事件、测试名单、测试按钮和翻译；保留正式 `boss` 排行、`payBossPrize`、`payPendingBossPrizes` 和 `bossRewardDays`。测试部分没有自己的伤害计算、排行榜算法和经济接口。
+验收后移除 `bossRewardTrial`、`StartBossRewardTrial`、`StopBossRewardTrial`、`TEMP_REWARD_TRIAL` 及临时测试管理员页面/翻译；保留正式 `boss` 排行、`payBossPrize`、`payPendingBossPrizes` 和 `bossRewardDays`。
 
 ## 发布与维护
 

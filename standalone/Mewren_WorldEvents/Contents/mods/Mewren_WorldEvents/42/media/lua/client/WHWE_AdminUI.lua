@@ -151,9 +151,8 @@ function U:createChildren()
     self.bossStop=b("bossTest",24,777,270,39,"BossStop",U.onBossStop)
     self.bossRefresh=b("bossTest",310,777,270,39,"Refresh",U.onRefresh)
 
-    -- BEGIN TEMP_REWARD_TRIAL: participant-only Boss reward tests; no public announcements.
-    self.privateTestNames=e("bossPrivate",24,210,770,38,"")
-    self.privateBossPointsList=l("bossPrivate",24,330,1072,285)
+    -- BEGIN TEMP_REWARD_TRIAL: admin-only start, any player may participate.
+    self.privateBossPointsList=l("bossPrivate",24,310,1072,305)
     self.privateHere=b("bossPrivate",24,682,335,40,"BossPrivateHere",U.onPrivateHere)
     self.privateRandom=b("bossPrivate",372,682,335,40,"BossPrivateRandom",U.onPrivateRandom)
     self.privateSelected=b("bossPrivate",720,682,376,40,"BossPrivateSelected",U.onPrivateSelected)
@@ -252,11 +251,10 @@ function U:render()
         label("BossTestLocationHint",24,680)
         self:drawActiveEvent(self.data and self.data.boss)
     elseif self.page=="bossPrivate" then
-        label("BossPrivateRoster",24,179)
-        label("BossPrivateHint",24,255)
-        label("BossPrivatePayHint",24,275)
-        label("BossPrivatePool",24,305)
-        label("BossPrivateSafety",24,630)
+        label("BossPrivateHint",24,180)
+        label("BossPrivatePayHint",24,205)
+        label("BossPrivatePool",24,282)
+        label("BossPrivateSafety",24,640)
         self:drawActiveEvent(self.data and self.data.bossRewardTrial)
     end
 end
@@ -524,7 +522,7 @@ function U:onBossForceSelected()
 end
 function U:onBossStop() send("StopEvent",{kind="boss"}) end
 function U:privateArgs(mode)
-    local args={mode=mode,testers=self.privateTestNames:getText()}
+    local args={mode=mode}
     if mode=="selected" then
         local i=selectedIndex(self.privateBossPointsList)
         if not i then self.status=tr("Reason_invalid_selection");return nil end
