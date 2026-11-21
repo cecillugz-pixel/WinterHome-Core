@@ -794,20 +794,8 @@ local function bindTyrant()
         if not ok or not accepted then log("Tyrant damage handler unavailable") end
     end
     S.registerBossAdapter(function(e, square, atAdmin)
-        if atAdmin and not square:isFree(true) then
-            local cell, adjacent = getCell(), nil
-            -- Cardinal neighbours only. Keep the test on the player's side of walls and doors.
-            for _, offset in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
-                local candidate = cell:getGridSquare(e.x + offset[1], e.y + offset[2], e.z)
-                if candidate and candidate:isFree(true) and not square:isBlockedTo(candidate) then
-                    adjacent = candidate
-                    break
-                end
-            end
-            if not adjacent then return false, "square-blocked" end
-            square = adjacent
-        end
-        local zombie, pid = boss.SpawnWorldBoss(square:getX(), square:getY(), square:getZ(), e.id)
+        local exactTestPoint = atAdmin or e.kind == "bossRewardTrial"
+        local zombie, pid = boss.SpawnWorldBoss(square:getX(), square:getY(), square:getZ(), e.id, exactTestPoint)
         if not zombie then return false, pid end
         trackedTyrant = zombie
         return true, pid, square

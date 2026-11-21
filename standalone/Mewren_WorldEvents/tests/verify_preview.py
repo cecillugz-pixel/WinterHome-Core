@@ -341,8 +341,8 @@ local failSpawn, canRemove = false, false
 local bossX, positionReads = 8000, 0
 RE2TyrantBoss={
     RegisterWorldBossDeathHandler=function(handler) death=handler;return true end,
-    SpawnWorldBoss=function(x,y,z,id)
-        spawns[#spawns+1]={x=x,y=y,z=z,id=id}
+    SpawnWorldBoss=function(x,y,z,id,exact)
+        spawns[#spawns+1]={x=x,y=y,z=z,id=id,exact=exact}
         if failSpawn then return nil,'tyrant-outfit-unavailable' end
         return {
             isDead=function() return false end,
@@ -904,13 +904,11 @@ local slotText=string.format('%02d:%02d',math.floor(futureMinute/60),futureMinut
 assert(Private.adminAction(adminP,'SaveBossSettings',{enabled=true,
     startTime=slotText,lifetimeMinutes=15,hudRadius=200},false))
 local occupied=addSquare(9600,9600,0)
-occupied.occupied=true
-local wallSide=addSquare(9601,9600,0)
-wallSide.blocked=true
-local openSide=addSquare(9599,9600,0)
+function occupied:isFree() error("the test entry must not check for occupancy") end
 assert(Private.adminAction(adminP,'StartBossRewardTrial',{mode='here'},false))
-local nearby=assert(store.active.bossRewardTrial)
-assert(nearby.phase=='spawned' and nearby.x==openSide.x and nearby.y==openSide.y)
+local exact=assert(store.active.bossRewardTrial)
+assert(exact.phase=='spawned' and exact.x==occupied.x and exact.y==occupied.y)
+assert(spawns[#spawns].exact==true)
 local localNow=now+28800000
 local minuteStart=localNow-localNow%60000
 now=minuteStart+15*60000-28800000
