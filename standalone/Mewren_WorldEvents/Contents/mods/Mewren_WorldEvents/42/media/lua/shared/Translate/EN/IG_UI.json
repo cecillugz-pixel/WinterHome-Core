@@ -154,5 +154,7 @@
   "IGUI_WHWE_Reason_point_added": "Location added",
   "IGUI_WHWE_Reason_point_removed": "Location removed",
   "IGUI_WHWE_BossStartTime": "Start (Beijing HH:MM)",
-  "IGUI_WHWE_Reason_invalid_boss_start_time": "Enter a valid Beijing HH:MM clock time, for example 20:30"
+  "IGUI_WHWE_Reason_invalid_boss_start_time": "Enter a valid Beijing HH:MM clock time, for example 20:30",
+  "IGUI_WHWE_BossHUD_Pending": "Awaiting spawn",
+  "IGUI_WHWE_BossHUD_AwaitingArrival": "Event active; waiting for arena"
 }
