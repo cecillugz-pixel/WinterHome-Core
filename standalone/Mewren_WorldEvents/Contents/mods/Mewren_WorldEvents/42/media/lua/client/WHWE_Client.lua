@@ -140,6 +140,7 @@ function M.onServerCommand(module,command,args)
     elseif command=="Feedback" then
         if WHWE_AdminUI and WHWE_AdminUI.instance then WHWE_AdminUI.instance:feedback(args) end
         notice(args.ok and "Ok" or "Failed")
+        if not args.ok then print("[MewrenWorldEvents] reason=" .. tostring(args.reason)) end
     end
 end
 local function requestState()

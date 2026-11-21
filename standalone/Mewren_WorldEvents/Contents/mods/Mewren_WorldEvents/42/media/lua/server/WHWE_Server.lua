@@ -205,13 +205,6 @@ local function playerKey(player)
     local key = player and player.getUsername and player:getUsername()
     return type(key) == "string" and key ~= "" and key or nil
 end
-local function nextPublicBossMinutes(now)
-    local b=state.settings.boss
-    if not b.enabled then return nil end
-    local current=(now+UTC8_MS)%DAY_MS
-    local left=(b.startMinute*60000-current+DAY_MS)%DAY_MS
-    return left/60000
-end
 local function bossHudEvent(now, player)
     local e=state.active.bossRewardTrial
     if e and (e.phase == "pending" or e.phase == "spawned")
@@ -323,11 +316,11 @@ local function materialize(e, preferredSquare, suppressUpdate)
     local square = squareAt(e, preferredSquare)
     if not square then return nil, "square_unloaded" end
     if e.kind ~= "airdrop" and not bossSpawner then return false, "no_boss_adapter" end
-    local ok, result, reason
+    local ok, result, reason, spawnSquare
     if e.kind == "airdrop" then
         ok, result, reason = pcall(Airdrop.spawn, e, square)
     else
-        ok, result, reason = pcall(bossSpawner, serialize(e), square)
+        ok, result, reason, spawnSquare = pcall(bossSpawner, serialize(e), square, preferredSquare ~= nil)
     end
     if not ok or not result then
         local detail = tostring(ok and (reason or "unknown") or result)
@@ -347,6 +340,7 @@ local function materialize(e, preferredSquare, suppressUpdate)
         e.x, e.y, e.z = square:getX(), square:getY(), square:getZ()
     elseif type(reason) == "string" then
         e.externalId = reason
+        if spawnSquare then e.x, e.y, e.z = spawnSquare:getX(), spawnSquare:getY(), spawnSquare:getZ() end
         if bossPositionReader then bossPositionNextAt = nowMs() + BOSS_POSITION_INTERVAL_MS end
     end
     e.phase = "spawned"
@@ -710,7 +704,7 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
         pushBossHud(now)
     end
     publicNotice(e,"start")
-    log("started " .. kind .. " " .. e.id .. " at " .. x .. "," .. y .. "," .. z .. " (" .. e.phase .. ")")
+    log("started " .. kind .. " " .. e.id .. " at " .. e.x .. "," .. e.y .. "," .. e.z .. " (" .. e.phase .. ")")
     return true, e.phase
 end
 -- Trusted server input only: callers pass validated, post-hit effective damage.
@@ -798,11 +792,24 @@ local function bindTyrant()
         local ok,accepted=pcall(boss.RegisterWorldBossDamageHandler,S.recordBossDamage)
         if not ok or not accepted then log("Tyrant damage handler unavailable") end
     end
-    S.registerBossAdapter(function(e)
-        local zombie, pid = boss.SpawnWorldBoss(e.x, e.y, e.z, e.id)
+    S.registerBossAdapter(function(e, square, atAdmin)
+        if atAdmin and not square:isFree(true) then
+            local cell, adjacent = getCell(), nil
+            -- Cardinal neighbours only. Keep the test on the player's side of walls and doors.
+            for _, offset in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
+                local candidate = cell:getGridSquare(e.x + offset[1], e.y + offset[2], e.z)
+                if candidate and candidate:isFree(true) and not square:isBlockedTo(candidate) then
+                    adjacent = candidate
+                    break
+                end
+            end
+            if not adjacent then return false, "square-blocked" end
+            square = adjacent
+        end
+        local zombie, pid = boss.SpawnWorldBoss(square:getX(), square:getY(), square:getZ(), e.id)
         if not zombie then return false, pid end
         trackedTyrant = zombie
-        return true, pid
+        return true, pid, square
     end, function(e, pid) return boss.RemoveWorldBoss(e.id, pid) end, function(id, pid)
         local zombie = trackedTyrant
         if not zombie or zombie:isDead() or not zombie:getCurrentSquare() then return end
@@ -834,11 +841,6 @@ local function tickBossPosition()
 end
 local function tickBossSchedule(now)
     local b = state.settings.boss
-    local untilPublic=nextPublicBossMinutes(now)
-    if b.enabled and untilPublic and untilPublic<=30 and state.active.bossRewardTrial then
-        -- Real scheduled activity always takes priority over a private rehearsal.
-        S.endEvent("bossRewardTrial","public_schedule_priority")
-    end
     if not b.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
     local localMs = now + UTC8_MS
     local minute = math.floor((localMs % DAY_MS) / 60000)
@@ -855,6 +857,9 @@ local function tickBossSchedule(now)
     elseif minute == startMinute and state.lastBossSlot ~= slot then
         -- One automatic start attempt per Beijing calendar day/time slot.
         state.lastBossSlot = slot
+        if state.active.bossRewardTrial then
+            S.endEvent("bossRewardTrial", "public_schedule_priority")
+        end
         if not state.active.boss then
             local ok, reason = S.startEvent("boss", nil, nil, false, nil, slot)
             if not ok then log("scheduled boss skipped: " .. tostring(reason)) end
@@ -1009,8 +1014,6 @@ local function change(command, args, player)
     -- BEGIN TEMP_REWARD_TRIAL: removable admin-only real payout test.
     elseif command == "StartBossRewardTrial" then
         if state.active.boss or state.active.bossRewardTrial then return false,"boss_slot_busy" end
-        local remain=nextPublicBossMinutes(nowMs())
-        if remain and remain <= 30 then return false,"public_boss_soon" end
         local point,preferred
         if args.mode=="here" then
             preferred=player and player.getCurrentSquare and player:getCurrentSquare() or nil
@@ -1084,6 +1087,9 @@ function S.adminAction(player, command, args, localDirect)
         state.revision = state.revision + 1
         sendAdminState(player)
         -- New persistent coordinates/loot become authoritative for the next event.
+    end
+    if not ok and (command == "StartBossRewardTrial" or (command == "ForceEvent" and args and args.kind == "boss")) then
+        log("admin boss start rejected " .. tostring(args and args.mode) .. ": " .. tostring(result))
     end
     local feedbackReason = ok and "ok" or result
     if ok and command == "ForceEvent" then

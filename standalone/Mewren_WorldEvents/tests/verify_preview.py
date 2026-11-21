@@ -60,6 +60,8 @@ function addSquare(x,y,z)
   function sq:getX()return self.x end
   function sq:getY()return self.y end
   function sq:getZ()return self.z end
+  function sq:isFree()return not self.occupied end
+  function sq:isBlockedTo(other)return other.blocked == true end
   function sq:getWorldObjects()return arr(self.world)end
   function sq:AddWorldInventoryItem(item,xoff,yoff,zoff,forced)
     assert(item.getItemContainer and item:getItemContainer(),'must use a real backpack')
@@ -895,14 +897,25 @@ assert(store.active.bossRewardTrial==another and #notices==noticesBefore)
 assert(Private.adminAction(adminP,'StopBossRewardTrial',{},false))
 assert(not store.active.bossRewardTrial)
 outsiderX,outsiderY=12000,12000
--- The public automatic Boss has absolute priority as its clock slot approaches.
+-- A rehearsal may start before the official slot, which takes priority at its start.
 local currentMinute=math.floor(((now+28800000)%day)/60000)
 local futureMinute=(currentMinute+15)%1440
 local slotText=string.format('%02d:%02d',math.floor(futureMinute/60),futureMinute%60)
 assert(Private.adminAction(adminP,'SaveBossSettings',{enabled=true,
     startTime=slotText,lifetimeMinutes=15,hudRadius=200},false))
-denied,why=Private.adminAction(adminP,'StartBossRewardTrial',permitted,false)
-assert(not denied and why=='public_boss_soon')
+local occupied=addSquare(9600,9600,0)
+occupied.occupied=true
+local wallSide=addSquare(9601,9600,0)
+wallSide.blocked=true
+local openSide=addSquare(9599,9600,0)
+assert(Private.adminAction(adminP,'StartBossRewardTrial',{mode='here'},false))
+local nearby=assert(store.active.bossRewardTrial)
+assert(nearby.phase=='spawned' and nearby.x==openSide.x and nearby.y==openSide.y)
+local localNow=now+28800000
+local minuteStart=localNow-localNow%60000
+now=minuteStart+15*60000-28800000
+Private.tick()
+assert(not store.active.bossRewardTrial and store.active.boss, 'scheduled boss preempts rehearsal at the slot')
 print('PASS: open-participation REAL boss reward trials, global map/HUD, unlisted player payout, no megaphone or daily-claim use')
 print('PASS: Tyrant adapter, Beijing clock, pending map/HUD/megaphone before chunk load, immediate exactly-once spawn, fixed expiry')
 print('PASS: any bag-content transfer or pickup ends only matching marker, item-ID swap, no-touch, legacy upgrade, unloaded tile, restart, all previous scenarios')

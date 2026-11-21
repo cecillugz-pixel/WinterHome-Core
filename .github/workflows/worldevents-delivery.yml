@@ -41,7 +41,7 @@ jobs:
           mod = root / "Contents/mods/Mewren_WorldEvents/42"
           meta = (mod / "mod.info").read_text(encoding="utf-8")
           info = (root / "workshop.txt").read_text(encoding="utf-8")
-          assert "modversion=0.2.24" in meta, "Package version is not 0.2.24"
+          assert "modversion=0.2.25" in meta, "Package version is not 0.2.25"
           assert "id=Mewren_WorldEvents" in meta
           assert "id=3838722894" in info
           assert (root/"preview.png").read_bytes() == (mod/"poster.png").read_bytes()
@@ -50,7 +50,7 @@ jobs:
           assert len(files) == 14, [(p.relative_to(root)).as_posix() for p in files]
           dist = Path("dist/worldevents")
           dist.mkdir(parents=True, exist_ok=True)
-          name = "Mewren_WorldEvents_v0.2.24_Workshop.zip"
+          name = "Mewren_WorldEvents_v0.2.25_Workshop.zip"
           archive = dist / name
           with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
               for p in files:
@@ -64,7 +64,7 @@ jobs:
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           (dist / "SHA256SUMS.txt").write_text(f"{digest}  {name}\n",encoding="utf-8")
           (dist / "release-notes.md").write_text(
-              "Mewren_WorldEvents v0.2.24 — Steam Workshop full delivery package.\n\n"
+              "Mewren_WorldEvents v0.2.25 — Steam Workshop full delivery package.\n\n"
               "- Workshop ID: 3838722894; Mod ID: Mewren_WorldEvents.\n"
               "- Independent airdrop and World Boss administrative panels, settings and points.\n"
               "- Boss schedule is Beijing HH:MM with 10-minute warning; HUD defaults to 200 tiles.\n"
@@ -73,7 +73,7 @@ jobs:
               "- Temporary reward trial: global marker/arrow, nearby ranking HUD, real rank payouts; no megaphone or daily claim.\n"
               "- Real effective-damage handler and payout use the same code path as public Boss.\n"
               "- Physical Tyrant remains in the shared world; all players can participate in reward trials.\n"
-              "- Rank payouts are Winter Coins plus Gunsmith recipePages (1st: 1400/9; 21st+: 400/2).\n"
+              "- Rank payouts are Winter Coins plus Gunsmith recipePages (1st: 1400/9; 11th+: 400/3).\n"
               "- Dual-icon receipt popup requires confirmation, without duplicate wallet credit.\n"
               "- Open participation in repeatable trial does not use formal daily reward limits; multiplayer verification pending.\n\n"
               f"SHA-256: {digest}\n",encoding="utf-8"
@@ -86,21 +86,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="mewren-worldevents-v0.2.24"
+          TAG="mewren-worldevents-v0.2.25"
           DIST="dist/worldevents"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # Rebuild this same version after a correction; keep only one delivery link.
             gh release upload "$TAG" \
-              "$DIST/Mewren_WorldEvents_v0.2.24_Workshop.zip" \
+              "$DIST/Mewren_WorldEvents_v0.2.25_Workshop.zip" \
               "$DIST/SHA256SUMS.txt" \
               --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$DIST/release-notes.md"
           else
             gh release create "$TAG" \
-              "$DIST/Mewren_WorldEvents_v0.2.24_Workshop.zip" \
+              "$DIST/Mewren_WorldEvents_v0.2.25_Workshop.zip" \
               "$DIST/SHA256SUMS.txt" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "Mewren WorldEvents v0.2.24 · Steam Workshop delivery" \
+              --title "Mewren WorldEvents v0.2.25 · Steam Workshop delivery" \
               --notes-file "$DIST/release-notes.md"
           fi
