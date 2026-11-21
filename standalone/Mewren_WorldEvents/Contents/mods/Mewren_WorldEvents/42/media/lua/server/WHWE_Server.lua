@@ -358,7 +358,8 @@ local function materialize(e, preferredSquare, suppressUpdate)
     if not e or e.phase ~= "pending" then return false, "not_pending" end
     local square = squareAt(e, preferredSquare)
     if not square then return nil, "square_unloaded" end
-    if e.kind == "boss" and not bossSpawner then return false, "no_boss_adapter" end
+    if e.kind ~= "airdrop" and not bossSpawner then return false, "no_boss_adapter" end
+    if e.privateTest and outsiderNearby(e) then return false, "spectator_nearby" end
     local ok, result, reason
     if e.kind == "airdrop" then
         ok, result, reason = pcall(Airdrop.spawn, e, square)
@@ -387,9 +388,9 @@ local function materialize(e, preferredSquare, suppressUpdate)
     end
     e.phase = "spawned"
     if not suppressUpdate then
-        broadcast("Updated", {event=serialize(e)})
-        if e.kind == "boss" then
-            pushBossHud(nowMs())
+        eventMessage(e,"Updated", {event=serialize(e)})
+        if e.kind ~= "airdrop" then
+            pushBossHud(nowMs(),e.privateTest and e or nil)
             publicNotice(e, "start")
         end
     end
@@ -461,6 +462,25 @@ local function retryBossCleanup(now)
         end
     end
 end
+local function sendTestSettlement(e, scores)
+    -- A dry-run receipt, NEVER a grant, wallet mutation or item delivery.
+    -- The real prize ladder remains unset until an administrator approves it.
+    if not e or not e.privateTest then return end
+    local byPlayer=scores and scores.byPlayer or {}
+    eachPlayer(function(p)
+        if isParticipant(e,p) then
+            local own=byPlayer[playerKey(p)]
+            deliver(p,"BossTestSettlement",{
+                eventId=e.id, rank=own and own.rank or 0,
+                damage=own and own.damage or 0, participants=scores and #scores.top or 0,
+                dryRun=true, paid=false
+            })
+        end
+    end)
+    log("PRIVATE_BOSS_TEST_SETTLED id="..e.id
+        .." participants="..tostring(#(e.participantNames or {}))
+        .." paid=false")
+end
 function S.endEvent(kind, reason)
     if not prepare() then return false, "storage_unavailable" end
     local e = state.active[kind]
@@ -469,17 +489,25 @@ function S.endEvent(kind, reason)
     -- Ending a session ONLY removes the marker/event state; it never reclaims loot.
     state.active[kind] = nil
     retryLog[e.id] = nil
-    if kind == "boss" then
+    if kind == "boss" or kind == "bossTest" then
+        local scores=e.privateTest and testBossScores or bossScores
         if reason == "defeated" then
-            if bossScores then
-                rankBossScores(bossScores)
-                e.scores = {top=bossScores.top, byPlayer=bossScores.byPlayer}
+            if scores then
+                rankBossScores(scores)
+                e.scores = {top=scores.top, byPlayer=scores.byPlayer}
             end
-            state.lastBossResult = e
+            if e.privateTest then state.lastBossTestResult=e
+            else state.lastBossResult=e end
         end
-        bossScores, bossHudNextAt, bossPositionNextAt, trackedTyrant = nil, nil, nil, nil
+        if e.privateTest then
+            testBossScores=nil
+        else
+            bossScores=nil
+        end
+        bossHudNextAt, bossPositionNextAt, trackedTyrant = nil, nil, nil
     end
-    if kind == "boss" and reason ~= "defeated" and type(e.externalId) == "string" then
+    if (kind == "boss" or kind=="bossTest") and reason ~= "defeated"
+        and type(e.externalId) == "string" then
         local now = nowMs()
         local ticket = {event=serialize(e), pid=e.externalId,
             nextAt=now+CLEANUP_RETRY_MS, untilAt=now+CLEANUP_WINDOW_MS}
@@ -490,18 +518,25 @@ function S.endEvent(kind, reason)
     if kind == "airdrop" and spec and (integer(state.nextAt[kind]) or 0) <= nowMs() then
         state.nextAt[kind] = nowMs() + minuteMs(spec.intervalMinutes)
     end
-    broadcast("Ended", {event=serialize(e),reason=reason or "ended"})
-    if kind == "boss" then pushBossHud(nowMs()) end
+    eventMessage(e,"Ended", {event=serialize(e),reason=reason or "ended"})
+    if kind == "boss" or kind=="bossTest" then
+        pushBossHud(nowMs(),e.privateTest and e or nil)
+        if e.privateTest and reason=="defeated" then sendTestSettlement(e,e.scores) end
+    end
     publicNotice(e,"end",reason)
     log("ended " .. e.id .. " " .. tostring(reason))
     return true, "ended"
 end
-function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, scheduledAt)
+function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, scheduledAt, privateRoster)
     if not prepare() or not C.enabled then return false, "disabled" end
     local spec = specs(kind)
     if not spec then return false, "unknown_kind" end
     if state.active[kind] then return false, "already_active" end
-    if kind == "boss" and not bossSpawner then return false, "no_boss_adapter" end
+    if (kind=="boss" or kind=="bossTest")
+        and (state.active.boss or state.active.bossTest) then return false,"boss_slot_busy" end
+    if kind == "bossTest" and (not manual or type(privateRoster)~="table"
+        or type(privateRoster.participants)~="table") then return false,"invalid_test_roster" end
+    if (kind=="boss" or kind=="bossTest") and not bossSpawner then return false, "no_boss_adapter" end
     -- Freeze this event's chosen loot at start; later admin edits affect only new events.
     local chosenPreset = nil
     if kind == "airdrop" then
@@ -519,6 +554,12 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     local e = {id=tostring(now) .. "_" .. tostring(state.seq), kind=kind,
         x=x, y=y, z=z, name=type(point.name) == "string" and point.name or kind,
         starts=scheduledAt or now, expires=expires, phase="pending"}
+    if kind=="bossTest" then
+        e.privateTest=true
+        e.participants=privateRoster.participants
+        e.participantNames=privateRoster.names
+        if outsiderNearby(e) then return false,"spectator_nearby" end
+    end
     if kind == "airdrop" then
         e.presetId = chosenPreset.id
         e.presetName = chosenPreset.name
@@ -532,17 +573,18 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     -- Try before announcing: at an administrator's loaded square a failed
     -- entity must NOT produce a successful-looking location arrow.
     local placed, placeReason = materialize(e, preferredSquare, true)
-    if not placed and ((manual and preferredSquare) or (kind == "boss" and placed == false)) then
+    if not placed and ((manual and preferredSquare) or (kind ~= "airdrop" and placed == false)) then
         state.active[kind] = nil
         retryLog[e.id] = nil
         log("event start rejected " .. e.id .. ": " .. tostring(placeReason))
         return false, placeReason or "spawn_exception"
     end
     if kind == "airdrop" and not manual then state.nextAt[kind] = now + minuteMs(spec.intervalMinutes) end
-    broadcast("Started", {event=serialize(e)})
-    -- The clock and proximity HUD start with the event, even when its
-    -- target grid square is not yet loaded and the entity is still pending.
-    if kind == "boss" then pushBossHud(now) end
+    eventMessage(e,"Started", {event=serialize(e)})
+    -- Private sessions never send updates or HUD to public clients.
+    if kind == "boss" or kind=="bossTest" then
+        pushBossHud(now,e.privateTest and e or nil)
+    end
     publicNotice(e,"start")
     log("started " .. kind .. " " .. e.id .. " at " .. x .. "," .. y .. "," .. z .. " (" .. e.phase .. ")")
     return true, e.phase
@@ -550,17 +592,23 @@ end
 -- Trusted server input only: callers pass validated, post-hit effective damage.
 function S.recordBossDamage(eventId, pid, player, damage)
     if not prepare() then return false end
-    local e, key = state.active.boss, playerKey(player)
-    local now = nowMs()
-    if not e or e.phase ~= "spawned" or e.id ~= eventId or type(pid) ~= "string" or e.externalId ~= pid
-        or not key or now >= e.expires or type(damage) ~= "number"
+    local e=state.active.boss
+    if not e or e.id~=eventId then e=state.active.bossTest end
+    local key=playerKey(player)
+    local now=nowMs()
+    if not e or e.phase ~= "spawned" or e.id ~= eventId
+        or type(pid) ~= "string" or e.externalId ~= pid
+        or not key or (e.privateTest and not isParticipant(e,player))
+        or now >= e.expires or type(damage) ~= "number"
         or damage ~= damage or damage <= 0 or damage == math.huge then return false end
-    bossScores = bossScores or {totals={}, top={}, byPlayer={}}
-    local old = bossScores.totals[key]
+    local scores=e.privateTest and testBossScores or bossScores
+    scores = scores or {totals={}, top={}, byPlayer={}}
+    if e.privateTest then testBossScores=scores else bossScores=scores end
+    local old = scores.totals[key]
     local total = (old and old.damage or 0) + damage
     if total == math.huge then return false end
     local name = player.getDisplayName and player:getDisplayName()
-    bossScores.totals[key] = {name=type(name) == "string" and name ~= "" and name or key, damage=total}
+    scores.totals[key] = {name=type(name) == "string" and name ~= "" and name or key, damage=total}
     if not bossHudNextAt then bossHudNextAt = now + BOSS_HUD_UPDATE_MS end
     return true
 end
@@ -588,13 +636,14 @@ function S.bossDefeated(id, pid, deadAtMs)
         state.bossCleanup[id] = nil
         return false
     end
-    local e = state.active.boss
+    local e=state.active.boss
+    if not e or e.id~=id then e=state.active.bossTest end
     if not e or e.id ~= id or e.phase ~= "spawned" then return false end
     if (tyrantAdapter or pid ~= nil) and e.externalId ~= pid then return false end
     local at = integer(deadAtMs) or nowMs()
-    if at >= e.expires then return S.endEvent("boss", "expired") end
+    if at >= e.expires then return S.endEvent(e.kind, "expired") end
     if at < e.starts then return false end
-    return S.endEvent("boss", "defeated")
+    return S.endEvent(e.kind, "defeated")
 end
 local function bindTyrant()
     if bossSpawner then return end
@@ -603,6 +652,11 @@ local function bindTyrant()
         or type(boss.RemoveWorldBoss) ~= "function"
         or type(boss.RegisterWorldBossDeathHandler) ~= "function" then return end
     if not boss.RegisterWorldBossDeathHandler(S.bossDefeated) then return end
+    -- Effective applied damage (after health-pool clamping), never client claims.
+    if type(boss.RegisterWorldBossDamageHandler)=="function" then
+        local ok,accepted=pcall(boss.RegisterWorldBossDamageHandler,S.recordBossDamage)
+        if not ok or not accepted then log("Tyrant damage handler unavailable") end
+    end
     S.registerBossAdapter(function(e)
         local zombie, pid = boss.SpawnWorldBoss(e.x, e.y, e.z, e.id)
         if not zombie then return false, pid end
@@ -623,7 +677,7 @@ local function tickBossPosition()
     if not bossPositionNextAt then return end
     local now = nowMs()
     if now < bossPositionNextAt then return end
-    local e = state.active.boss
+    local e=state.active.boss or state.active.bossTest
     if not e or e.phase ~= "spawned" or now >= e.expires then
         bossPositionNextAt = nil
         return
@@ -635,7 +689,7 @@ local function tickBossPosition()
     if not x or not y or not z then return end
     if x == (e.bossX or e.x) and y == (e.bossY or e.y) and z == (e.bossZ or e.z) then return end
     e.bossX, e.bossY, e.bossZ = x, y, z
-    broadcast("BossPosition", {id=e.id, x=x, y=y, z=z})
+    eventMessage(e,"BossPosition", {id=e.id, x=x, y=y, z=z, kind=e.kind})
 end
 local function tickBossSchedule(now)
     local b = state.settings.boss
