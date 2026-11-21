@@ -10,7 +10,6 @@ S.loaded = true
 local state, bossSpawner, bossCleanup, tyrantAdapter
 local BOSS_START_MINUTE = 20 * 60 + 30
 local BOSS_NOTICE_MINUTE = 20 * 60 + 20
-local BOSS_END_MINUTE = 20 * 60 + 45
 local BOSS_HUD_UPDATE_MS = 5000
 local bossScores, bossHudNextAt
 local bossPositionReader, bossPositionNextAt, trackedTyrant
@@ -57,7 +56,7 @@ local function pickPreset(id)
     return pool[index]
 end
 local function minuteMs(n) return math.max(1, integer(n) or 1) * 60000 end
-local function specs(kind) return kind == "airdrop" and state.settings.airdrop or (kind == "boss" and C.boss or nil) end
+local function specs(kind) return kind == "airdrop" and state.settings.airdrop or (kind == "boss" and state.settings.boss or nil) end
 local function serialize(e)
     if not e then return nil end
     return {id=e.id, kind=e.kind, name=e.name, x=e.x, y=e.y, z=e.z,
@@ -158,6 +157,18 @@ local function prepare()
     a.intervalMinutes = math.max(1, integer(a.intervalMinutes) or 120)
     a.lifetimeMinutes = math.max(1, integer(a.lifetimeMinutes) or 30)
     state.points = type(state.points) == "table" and state.points or copyPoints(C.points)
+    -- Separate, persistent Boss configuration. Never share the airdrop point pool.
+    if type(state.settings.boss) ~= "table" then
+        state.settings.boss = {enabled=C.boss.enabled == true,
+            lifetimeMinutes=C.boss.lifetimeMinutes,
+            hudRadius=C.boss.hudRadius,
+            points=copyPoints(C.boss.points)}
+    end
+    local b = state.settings.boss
+    b.enabled = b.enabled == true
+    b.lifetimeMinutes = math.min(120, math.max(1, integer(b.lifetimeMinutes) or 15))
+    b.hudRadius = math.min(1000, math.max(10, integer(b.hudRadius) or 100))
+    b.points = type(b.points) == "table" and b.points or copyPoints(C.boss.points)
     state.seq = integer(state.seq) or 0
     state.revision = integer(state.revision) or 0
     if not integer(state.nextAt.airdrop) then
@@ -187,6 +198,7 @@ local function sendBossHud(player, now)
     deliver(player, "BossHud", {
         id=e.id, x=e.bossX or e.x, y=e.bossY or e.y, expires=e.expires, serverNow=now, finished=finished,
         hasScores=scores ~= nil and #scores.top > 0,
+        hudRadius=state.settings.boss.hudRadius,
         rows=scores and scores.top or {},
         selfScore=scores and key and scores.byPlayer[key] or nil,
     })
@@ -222,7 +234,9 @@ local function adminPayload()
     return {enabled=state.settings.airdrop.enabled,
         intervalMinutes=state.settings.airdrop.intervalMinutes,
         lifetimeMinutes=state.settings.airdrop.lifetimeMinutes,
-        points=copyPoints(state.points), bossPoints=copyPoints(C.boss.points), presets=copyPresets(state.settings.airdrop.presets),
+        points=copyPoints(state.points), bossPoints=copyPoints(state.settings.boss.points), presets=copyPresets(state.settings.airdrop.presets),
+        bossEnabled=state.settings.boss.enabled, bossLifetimeMinutes=state.settings.boss.lifetimeMinutes,
+        bossHudRadius=state.settings.boss.hudRadius,
         bagItem=state.settings.airdrop.bagItem,
         nextAt=state.nextAt.airdrop, serverNow=nowMs(),
         airdrop=serialize(state.active.airdrop), boss=serialize(state.active.boss),
@@ -235,7 +249,7 @@ local function pointKey(p)
     return tostring(p.x) .. ":" .. tostring(p.y) .. ":" .. tostring(p.z)
 end
 local function pointPool(kind)
-    if kind == "boss" then return C.boss.points or {} end
+    if kind == "boss" then return state.settings.boss.points end
     return state.points
 end
 local function pickPoint(kind)
@@ -419,7 +433,7 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     state.seq = state.seq + 1
     local now = nowMs()
     local expires = now + minuteMs(spec.lifetimeMinutes)
-    if scheduledAt then expires = scheduledAt + (BOSS_END_MINUTE - BOSS_START_MINUTE) * 60000 end
+    if scheduledAt then expires = scheduledAt + minuteMs(spec.lifetimeMinutes) end
     local e = {id=tostring(now) .. "_" .. tostring(state.seq), kind=kind,
         x=x, y=y, z=z, name=type(point.name) == "string" and point.name or kind,
         starts=scheduledAt or now, expires=expires, phase="pending"}
@@ -540,7 +554,7 @@ local function tickBossPosition()
     broadcast("BossPosition", {id=e.id, x=x, y=y, z=z})
 end
 local function tickBossSchedule(now)
-    if not C.boss.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
+    if not state.settings.boss.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
     local localMs = now + UTC8_MS
     local minute = math.floor((localMs % DAY_MS) / 60000)
     local slot = localMs - (localMs % DAY_MS) - UTC8_MS + BOSS_START_MINUTE * 60000
@@ -609,6 +623,32 @@ local function change(command, args, player)
         s.intervalMinutes=interval; s.lifetimeMinutes=lifetime; s.bagItem=bagItem
         if changedInterval or (s.enabled and not wasEnabled) then state.nextAt.airdrop=nowMs()+minuteMs(interval) end
         return true, "saved"
+    elseif command == "SaveBossSettings" then
+        local lifetime=integer(args.lifetimeMinutes)
+        local radius=integer(args.hudRadius)
+        if not lifetime or lifetime < 1 or lifetime > 120 then return false, "invalid_boss_lifetime" end
+        if not radius or radius < 10 or radius > 1000 then return false, "invalid_boss_radius" end
+        local b=state.settings.boss
+        b.enabled=args.enabled == true
+        b.lifetimeMinutes=lifetime
+        b.hudRadius=radius
+        pushBossHud(nowMs())
+        return true, "saved"
+    elseif command == "AddBossPoint" then
+        local p=validatePoint(args)
+        if not p then return false, "invalid_point" end
+        local pool=state.settings.boss.points
+        for _,existing in ipairs(pool) do
+            if pointKey(existing)==pointKey(p) then return false, "duplicate_point" end
+        end
+        pool[#pool+1]=p
+        return true, "point_added"
+    elseif command == "RemoveBossPoint" then
+        local pool=state.settings.boss.points
+        local i=integer(args.index)
+        if not i or i < 1 or i > #pool then return false, "invalid_selection" end
+        table.remove(pool,i)
+        return true, "point_removed"
     elseif command == "AddPoint" then
         local p=validatePoint(args)
         if not p then return false, "invalid_point" end
@@ -723,7 +763,7 @@ function S.adminAction(player, command, args, localDirect)
     end
     local feedbackReason = ok and "ok" or result
     if ok and command == "ForceEvent" then feedbackReason = result end
-    deliver(player, "Feedback", {ok=ok, reason=feedbackReason, command=command})
+    deliver(player, "Feedback", {ok=ok, reason=feedbackReason, command=command, kind=args and args.kind})
     return ok, result
 end
 local function onClientCommand(module, command, player, args)
