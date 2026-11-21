@@ -1,12 +1,12 @@
 version=1
 id=3838722894
 title=冬日之家·公共事件系统 [B42]
-description=冬日之家公共事件系统 v0.2.15（测试版）。
-description=v0.2.15：物品选择与物资清单优先显示游戏内本地化名称，后台仍使用原注册 ID。
+description=冬日之家公共事件系统 v0.2.16（测试版）。
+description=v0.2.16：管理界面分为空投和世界 Boss 两套独立页面，分别保存坐标、定时设置和手动触发；Boss 战场可在游戏内新增和删除。
 description=支持固定地点随机空投、现实时间周期、地图标记、全服事件状态及管理员管理面板。
 description=可在游戏内配置多套固定物资方案，每次空投随机抽取一套；支持管理员手动触发。
 description=空投使用原版可拿走的放置式背包；背包内物品被取走或放入、或整个背包被拿走后，全服地图标记与方向箭头自动消失。
-description=Boss生成接口已预留，伤害排行未开发；目标Build 42.22.x，联机仍需实测。
+description=世界 Boss 支持管理员现场召唤、随机或选定战场召唤、结束活动及排行 HUD 框架；有效伤害回调与正式奖励仍待联调；目标Build 42.22.x。
 tags=Build 42;Multiplayer
 visibility=private
 
