@@ -134,7 +134,7 @@
   "IGUI_WHWE_BossTabTest": "Spawn & Test",
   "IGUI_WHWE_SelectedBossTabTest": "> Spawn & Test",
   "IGUI_WHWE_AirdropManualHint": "Manual airdrop: uses only airdrop sites and loot presets",
-  "IGUI_WHWE_BossAutoSchedule": "Daily automatic start at 20:30 (UTC+8)",
+  "IGUI_WHWE_BossAutoSchedule": "Enable daily schedule",
   "IGUI_WHWE_BossLifetimeMinutes": "Battle duration (min)",
   "IGUI_WHWE_BossHudRadius": "HUD radius (tiles)",
   "IGUI_WHWE_BossSaveSettings": "Save Boss Settings",
