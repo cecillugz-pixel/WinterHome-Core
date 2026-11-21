@@ -611,6 +611,174 @@ addSquare(9300,9300,0)
 Events.LoadChunk.Fire({wx=930,wy=930})
 assert(not store.active.boss and #spawns==beforeExpiry,
     'expired pending Boss must clear the event and never appear belatedly')
+-- Integrated PRIVATE Boss rehearsal, built on the same real Tyrant adapter.
+local privateDamage
+RE2TyrantBoss.RegisterWorldBossDamageHandler=function(handler) privateDamage=handler;return true end
+WHWE_Server=nil;package.loaded['WHWE_Server']=nil
+Events.OnServerStarted=event()
+Events.LoadChunk=event()
+Events.OnTick=event()
+local Private=require 'WHWE_Server'
+Events.OnServerStarted.Fire()
+assert(type(privateDamage)=='function','effective-damage hook must be registered')
+local adminP={getAccessLevel=function() return 'admin' end,
+    getUsername=function()return 'test-admin'end,getDisplayName=function()return 'Tester Admin'end,
+    getX=function()return 9600 end,getY=function()return 9600 end,getZ=function()return 0 end,
+    getCurrentSquare=function()return cell:getGridSquare(9600,9600,0)end}
+local alice={getAccessLevel=function()return 'none'end,getUsername=function()return 'alice'end,
+    getDisplayName=function()return 'Alice'end,
+    getX=function()return 9601 end,getY=function()return 9601 end}
+local outsiderX,outsiderY=12000,12000
+local outsider={getAccessLevel=function()return 'none'end,getUsername=function()return 'outsider'end,
+    getDisplayName=function()return 'Outsider'end,
+    getX=function()return outsiderX end,getY=function()return outsiderY end}
+for i=#players,1,-1 do players[i]=nil end
+players[1],players[2],players[3]=adminP,alice,outsider
+assert(Private.adminAction(adminP,'SaveBossSettings',{
+    enabled=false,startTime='20:30',lifetimeMinutes=15,hudRadius=200},false))
+assert(Private.adminAction(adminP,'AddBossPoint',{x=9600,y=9600,z=0,name='PrivateArena'},false))
+local eventPackets, noticesBefore=#packets,#notices
+local permitted={mode='selected',index=2,testers='alice'}
+local denied,why=Private.adminAction(adminP,'StartPrivateBossTest',{
+    mode='selected',index=2,testers='alice,unknown_user'},false)
+assert(not denied and why=='tester_not_online')
+denied,why=Private.adminAction(outsider,'StartPrivateBossTest',permitted,false)
+assert(not denied and why=='permission_denied')
+outsiderX,outsiderY=9650,9650
+denied,why=Private.adminAction(adminP,'StartPrivateBossTest',permitted,false)
+assert(not denied and why=='spectator_nearby' and not store.active.bossTest)
+outsiderX,outsiderY=12000,12000
+assert(Private.adminAction(adminP,'StartPrivateBossTest',permitted,false))
+local privateEvent=assert(store.active.bossTest)
+assert(privateEvent.privateTest and privateEvent.phase=='pending')
+assert(#notices==noticesBefore and not store.active.boss,
+    'private start must not send a megaphone or occupy the public event slot')
+local startedFor,receivedHUD={},{}
+for i=eventPackets+1,#packets do
+    local packet=packets[i]
+    if packet.command=='Started' and packet.args.event
+       and packet.args.event.id==privateEvent.id then
+        startedFor[packet.who:getUsername()]=true
+    elseif packet.command=='BossHud' and packet.args.id==privateEvent.id then
+        receivedHUD[packet.who:getUsername()]=packet.args
+    end
+end
+assert(startedFor['test-admin'] and startedFor.alice and not startedFor.outsider)
+assert(receivedHUD['test-admin'] and receivedHUD.alice and not receivedHUD.outsider)
+assert(receivedHUD.alice.privateTest and receivedHUD.alice.phase=='pending'
+    and receivedHUD.alice.expires==privateEvent.expires)
+-- Late participant reconnects: the server filters the snapshot by exact username.
+local rejoin={getUsername=function()return 'alice'end,getAccessLevel=function()return 'none'end}
+assert(Private.adminAction(rejoin,'Request',{},false))
+local latestState,latestHUD
+for i=#packets,1,-1 do
+    local p=packets[i]
+    if p.who==rejoin and p.command=='State' then latestState=p.args end
+    if p.who==rejoin and p.command=='BossHud' then latestHUD=p.args end
+end
+assert(latestHUD and latestHUD.id==privateEvent.id)
+local hasPrivate=false
+for _,e in ipairs(latestState.active) do
+    if e.id==privateEvent.id then hasPrivate=true end
+end
+assert(hasPrivate)
+assert(Private.adminAction(outsider,'Request',{},false))
+for i=eventPackets+1,#packets do
+    local p=packets[i]
+    if p.who==outsider then
+        if p.command=='State' then
+            for _,e in ipairs(p.args.active) do assert(e.id~=privateEvent.id) end
+        elseif p.command=='BossHud' then
+            assert(p.args.id~=privateEvent.id)
+        else
+            assert(p.command~='Started' and p.command~='Updated' and p.command~='Ended'
+                and p.command~='BossTestSettlement' and p.command~='BossTestPayout',
+                'private event command leaked to nonparticipant')
+        end
+    end
+end
+addSquare(9600,9600,0)
+Events.LoadChunk.Fire({wx=960,wy=960})
+assert(privateEvent.phase=='spawned' and privateEvent.externalId
+    and spawns[#spawns].id==privateEvent.id)
+local countSpawn=#spawns
+Events.LoadChunk.Fire({wx=960,wy=960})
+assert(#spawns==countSpawn,'duplicate Tyrant from repeated private chunk loaded')
+local pEnd=privateEvent.expires
+assert(privateDamage(privateEvent.id,privateEvent.externalId,alice,35))
+assert(privateDamage(privateEvent.id,privateEvent.externalId,adminP,10))
+assert(not privateDamage(privateEvent.id,privateEvent.externalId,outsider,100000))
+assert(not Private.adminAction(adminP,'PayoutPrivateBossTest',{},false))
+now=now+6000
+Private.tick()
+assert(#notices==noticesBefore)
+local privateRank
+for i=#packets,1,-1 do
+    local p=packets[i]
+    if p.who==alice and p.command=='BossHud' and p.args.id==privateEvent.id then
+        privateRank=p.args
+        break
+    end
+end
+assert(privateRank and privateRank.selfScore.rank==1 and privateRank.selfScore.damage==35)
+assert(privateRank.rows[2].damage==10)
+assert(Private.adminAction(adminP,'PreviewPrivateBossSettlement',{},false))
+local dryRunTo={}
+for i=eventPackets+1,#packets do
+    local p=packets[i]
+    if p.command=='BossTestSettlement' then
+        assert(p.args.dryRun==true and p.args.paid==false)
+        dryRunTo[p.who:getUsername()]=p.args
+    end
+end
+assert(dryRunTo.alice and dryRunTo['test-admin'] and not dryRunTo.outsider)
+assert(death(privateEvent.id,privateEvent.externalId,now))
+assert(not store.active.bossTest and #notices==noticesBefore)
+assert(store.lastBossTestResult.id==privateEvent.id and store.lastBossTestResult.expires==pEnd)
+-- This is an explicit optional REAL wallet smoke test, never automatic on kill.
+local credits={}
+YeseMarketServer={
+    PlayerKey=function(p)return 'character:'..p:getUsername()end,
+    AddMewCoins=function(p,amount,reason,operator)
+        assert(amount==1 and reason:find('worldboss_private_test_',1,true)
+            and operator=='MewrenWorldEvents')
+        local name=p:getUsername()
+        credits[name]=(credits[name] or 0)+amount
+        return true,credits[name]
+    end
+}
+assert(Private.adminAction(adminP,'PayoutPrivateBossTest',{},false))
+assert(credits.alice==1 and credits['test-admin']==1 and not credits.outsider)
+assert(not Private.adminAction(adminP,'PayoutPrivateBossTest',{},false))
+assert(credits.alice==1 and credits['test-admin']==1,'a second payout must not credit again')
+assert(not Private.adminAction(outsider,'PayoutPrivateBossTest',{},false))
+local credited={}
+for i=eventPackets+1,#packets do
+    local p=packets[i]
+    if p.command=='BossTestPayout' then
+        assert(p.args.paid and p.args.amount==1 and p.args.eventId==privateEvent.id)
+        credited[p.who:getUsername()]=true
+    end
+end
+assert(credited.alice and credited['test-admin'] and not credited.outsider)
+-- Outside-player guard stops a spawned test without announcing it server-wide.
+now=now+1000
+assert(Private.adminAction(adminP,'StartPrivateBossTest',permitted,false))
+local guarded=assert(store.active.bossTest)
+assert(guarded.phase=='spawned')
+outsiderX,outsiderY=9605,9605
+Events.OnTick.Fire()
+assert(not store.active.bossTest and #notices==noticesBefore)
+outsiderX,outsiderY=12000,12000
+-- The public automatic Boss has absolute priority as its clock slot approaches.
+local currentMinute=math.floor(((now+28800000)%day)/60000)
+local futureMinute=(currentMinute+15)%1440
+local slotText=string.format('%02d:%02d',math.floor(futureMinute/60),futureMinute%60)
+assert(Private.adminAction(adminP,'SaveBossSettings',{enabled=true,
+    startTime=slotText,lifetimeMinutes=15,hudRadius=200},false))
+denied,why=Private.adminAction(adminP,'StartPrivateBossTest',permitted,false)
+assert(not denied and why=='public_boss_soon')
+print('PASS: PRIVATE Boss roster filtering, zero public notices/markers, late join, effective scores, no fake payouts, one-coin daily cap, proximity guard, formal schedule priority')
 print('PASS: Tyrant adapter, Beijing clock, pending map/HUD/megaphone before chunk load, immediate exactly-once spawn, fixed expiry')
 print('PASS: any bag-content transfer or pickup ends only matching marker, item-ID swap, no-touch, legacy upgrade, unloaded tile, restart, all previous scenarios')
 '''.replace('__SHARED__',str(MOD/'media/lua/shared')).replace('__SERVER__',str(MOD/'media/lua/server')).replace('__CLIENT__',str(MOD/'media/lua/client')))
