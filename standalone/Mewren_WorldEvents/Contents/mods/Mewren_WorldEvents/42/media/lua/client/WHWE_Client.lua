@@ -100,6 +100,37 @@ local function redraw(onlyKind)
     if map then applyMap(map, onlyKind) end
     updateArrows(onlyKind)
 end
+local theme, previousMusic, nextMusicCheck
+local function stopTheme()
+    if not theme then return end
+    local sound = getSoundManager()
+    sound:stopUISound(theme)
+    if sound:getMusicVolume() == 0 then sound:setMusicVolume(previousMusic) end
+    theme, previousMusic = nil, nil
+end
+local function updateTheme()
+    local event = active.boss or active.bossRewardTrial
+    local player = event and M.player()
+    if not player or player:isDead() then stopTheme();return end
+    local radius = event.musicRadius or 200
+    local dx, dy = player:getX() - event.x, player:getY() - event.y
+    if dx*dx + dy*dy > radius*radius then stopTheme();return end
+    if theme then return end
+    local sound = getSoundManager()
+    local volume = sound:getMusicVolume()
+    if volume <= 0 then return end
+    local instance = sound:playUISound("RE2Tyrant_Theme")
+    if not instance or instance == 0 then return end
+    theme, previousMusic = instance, volume
+    sound:setMusicVolume(0)
+end
+local function tickTheme()
+    if not active.boss and not active.bossRewardTrial and not theme then return end
+    local now = getTimestampMs()
+    if nextMusicCheck and now < nextMusicCheck then return end
+    nextMusicCheck = now + 500
+    updateTheme()
+end
 function M.onServerCommand(module,command,args)
     if module~=C.module or type(args)~="table" then return end
     if command=="State" then
@@ -108,6 +139,7 @@ function M.onServerCommand(module,command,args)
             if colors[e.kind] then active[e.kind]=e end
         end
         redraw()
+        if not active.boss and not active.bossRewardTrial then stopTheme() end
     elseif (command=="Started" or command=="Updated") and args.event then
         active[args.event.kind]=args.event
         local ui=WHWE_AdminUI and WHWE_AdminUI.instance
@@ -116,6 +148,7 @@ function M.onServerCommand(module,command,args)
     elseif command=="Ended" and args.event then
         local k=args.event.kind
         if active[k] and active[k].id==args.event.id then
+            if k=="boss" or k=="bossRewardTrial" then stopTheme() end
             active[k]=nil;removeMarker(k);updateArrows()
         end
         local ui=WHWE_AdminUI and WHWE_AdminUI.instance
@@ -171,6 +204,11 @@ local function installMapHook()
     end
     M.mapHookInstalled=true
 end
+if Events.OnTick then Events.OnTick.Add(tickTheme) end
+if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(function()
+    if theme then stopTheme() end
+    active = {}
+end) end
 if Events.OnServerCommand then Events.OnServerCommand.Add(M.onServerCommand) end
 if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function() requestState() end) end
 if Events.OnGameStart then Events.OnGameStart.Add(function() installMapHook();requestState() end) end

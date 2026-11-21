@@ -78,6 +78,7 @@ local function serialize(e)
         phase=e.phase, spawnError=e.spawnError, starts=e.starts, expires=e.expires,
         presetId=e.presetId, presetName=e.presetName,
         bossX=e.bossX, bossY=e.bossY, bossZ=e.bossZ,
+        musicRadius=(e.kind=="boss" or e.kind=="bossRewardTrial") and state.settings.boss.hudRadius or nil,
         rewardTrial=e.rewardTrial == true}
 end
 local function deliver(player, command, args)
