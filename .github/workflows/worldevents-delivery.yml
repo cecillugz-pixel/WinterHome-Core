@@ -31,6 +31,7 @@ jobs:
           python3 standalone/Mewren_WorldEvents/tests/verify_source_contract.py
           python3 standalone/Mewren_WorldEvents/tests/verify_ui.py
           python3 standalone/Mewren_WorldEvents/tests/verify_preview.py
+          python3 standalone/Mewren_WorldEvents/tests/verify_reward_popup.py
           python3 standalone/Mewren_WorldEvents/tests/verify_claim_markers.py
           python3 - <<'PY'
           from pathlib import Path
@@ -46,7 +47,7 @@ jobs:
           assert (root/"preview.png").read_bytes() == (mod/"poster.png").read_bytes()
           files = [root/"workshop.txt", root/"preview.png"]
           files += sorted(p for p in (root/"Contents").rglob("*") if p.is_file())
-          assert len(files) == 13, [(p.relative_to(root)).as_posix() for p in files]
+          assert len(files) == 14, [(p.relative_to(root)).as_posix() for p in files]
           dist = Path("dist/worldevents")
           dist.mkdir(parents=True, exist_ok=True)
           name = "Mewren_WorldEvents_v0.2.24_Workshop.zip"
@@ -71,8 +72,10 @@ jobs:
               "- Includes original preview.png, poster.png and complete Contents directory.\n"
               "- Temporary reward trial: global marker/arrow, nearby ranking HUD, real rank payouts; no megaphone or daily claim.\n"
               "- Real effective-damage handler and payout use the same code path as public Boss.\n"
-              "- Physical Tyrant is shared-world; 500-tile proximity safety checks, not guaranteed instancing.\n"
-              "- Official prizes and repeatable open-participation no-announcement reward trials; trial rewards are real without consuming official daily claims; multiplayer verification pending.\n\n"
+              "- Physical Tyrant remains in the shared world; all players can participate in reward trials.\n"
+              "- Rank payouts are Winter Coins plus Gunsmith recipePages (1st: 1400/9; 21st+: 400/2).\n"
+              "- Dual-icon receipt popup requires confirmation, without duplicate wallet credit.\n"
+              "- Open participation in repeatable trial does not use formal daily reward limits; multiplayer verification pending.\n\n"
               f"SHA-256: {digest}\n",encoding="utf-8"
           )
           print(f"WORKSHOP_ZIP={archive} FILES={len(files)} SIZE={archive.stat().st_size} SHA256={digest}")
