@@ -359,9 +359,16 @@ end}
 local midnight, day = 864000000-28800000, 86400000
 local warningAt, startAt = (20*60+20)*60000, (20*60+30)*60000
 now=midnight+warningAt
-C.boss.points={{x=8000,y=8001,z=0,name='Tyrant Arena'}}
 World.tick();assert(#notices==0 and type(death)=='function','automatic Boss must default off')
-C.boss.enabled=true
+assert(store.settings.boss and store.settings.boss.enabled==false)
+assert(World.adminAction(admin,'AddBossPoint',{x=8000,y=8001,z=0,name='Tyrant Arena'},false))
+assert(#store.settings.boss.points==1 and store.settings.boss.points[1].name=='Tyrant Arena')
+assert(#store.points==10,'Boss arenas must not change airdrop coordinates')
+assert(not World.adminAction(user,'AddBossPoint',{x=999,y=999,z=0,name='Unauthorized'},false))
+assert(not World.adminAction(admin,'AddBossPoint',{x=8000,y=8001,z=0,name='Duplicate'},false))
+assert(not World.adminAction(admin,'SaveBossSettings',{enabled=true,lifetimeMinutes=0,hudRadius=100},false))
+assert(World.adminAction(admin,'SaveBossSettings',{enabled=true,lifetimeMinutes=15,hudRadius=100},false))
+assert(store.settings.boss.enabled and store.settings.boss.lifetimeMinutes==15)
 World.tick();World.tick()
 assert(#notices==1 and notices[1]=='IGUI_WHWE_BroadcastBossWarning')
 now=midnight+startAt+1000
@@ -411,6 +418,7 @@ now=now+5000
 World.tick()
 local liveBoard=assert(lastFor(contestants[12],'BossHud'))
 assert(#liveBoard.rows==10 and liveBoard.rows[10].rank==10 and liveBoard.rows[11]==nil)
+assert(liveBoard.hudRadius==100)
 assert(liveBoard.selfScore.rank==12 and liveBoard.selfScore.damage==118)
 assert(liveBoard.rows[1].key==nil and liveBoard.selfScore.key==nil)
 assert(not World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
