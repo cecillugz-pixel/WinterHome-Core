@@ -60,7 +60,8 @@ assert 'e.scores={totals={},top={},byPlayer={}}' in s and 'state.bossHistory' in
 assert 'rewardTrial=e.rewardTrial == true' in s
 assert 'BOSS_REWARD_MIN_DAMAGE = 20' in s and 'WinterHomeGrowth.ClassifiedBlueprintDossier' not in s
 assert 'math.max(400, 1500-rank*100)' in s
-assert 'rank<=5 and (10-rank)' in s and 'rank<=10 and 4' in s and 'rank<=20 and 3 or 2' in s
+assert 'rank<=5 and (10-rank) or (rank<=10 and 4 or 3)' in s
+assert 'rank<=20' not in s, 'All players ranked 11+ must receive exactly 3 recipe pages'
 assert 'state.bossRewardDays[key]=day' in s and 'payPendingBossPrizes(player)' in s
 assert 'pcall(market.AddCoins,player,claim.coins)' in s
 assert 'pcall(growth.grantRecipePages,player,claim.pages,receipt)' in s
