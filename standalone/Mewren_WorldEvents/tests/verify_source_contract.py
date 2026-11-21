@@ -44,11 +44,11 @@ assert 'function U:onBossForceHere()' in ui and 'function U:onBossStop()' in ui
 assert 'self.kindBoss=' not in ui, 'Boss controls must not be hidden under Airdrop test tabs'
 assert 'snapshot.hudRadius' in (base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
 assert 'e.phase == "pending" or e.phase == "spawned"' in s
-assert 'pushBossHud(now,e.privateTest and e or nil)' in s, 'pending event HUD must start immediately for participants only'
+assert 'pushBossHud(now,e.rewardTrial and e or nil)' in s, 'pending event HUD must start immediately for participants only'
 assert 'for _,kind in ipairs(KINDS) do' in s[s.index('function S.onChunkLoaded(chunk)'):], 'Boss must react to target chunk loading'
 assert ('if kind~="airdrop" and placed==false' in s[s.index('function S.onChunkLoaded(chunk)'):]), (
     'Both public and private Boss must respond to chunk-loaded spawn failures')
-assert 'if event and event.privateTest then return true end' in s, (
+assert 'if event and event.rewardTrial then return true end' in s, (
     'Private Boss must never call global megaphone')
 assert 'eventMessage(e,"Started", {event=serialize(e)})' in s
 assert 'eventMessage(e,"Ended", {event=serialize(e)' in s
@@ -68,12 +68,12 @@ assert 'BossHUD_MinRewardDamage' in (base/'media/lua/client/WHWE_BossHUD.lua').r
 assert 'PRIVATE_SAFETY_RADIUS = 500' in s
 assert 'dryRun=true, paid=false' in s, 'Do not impersonate actual money or items'
 assert 'sendTestSettlement' in s and 'dryRun=true, paid=false' in s
-assert 'command == "PayoutPrivateBossTest"' in s
+assert 'command == "StartBossRewardTrial"' in s
 assert 'StartBossRewardTrial' in s and 'StopBossRewardTrial' in s
 assert 'TEMP_REWARD_TRIAL' in s and 'bossRewardTrial' in s
 assert 'claim.trial=true' in s and 'state.bossRewardDays[key]=day' in s
 assert 'AddMewCoins' not in s and 'PayoutPrivateBossTest' not in s
-assert 'if event and event.privateTest then return true end' in s, 'Public megaphone bypass'
+assert 'if event and event.rewardTrial then return true end' in s, 'Public megaphone bypass'
 client=(base/'media/lua/client/WHWE_Client.lua').read_text(encoding='utf-8')
 assert 'command=="Started" or command=="Updated"' in client
 assert 'active[args.event.kind]=args.event' in client
