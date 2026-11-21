@@ -37,14 +37,27 @@ assert 'startTime=self.bossTime:getText()' in (base/'media/lua/client/WHWE_Admin
 assert 'hudRadius = 200' in (base/'media/lua/shared/WHWE_Config.lua').read_text(encoding='utf-8')
 assert 'pointPool(kind)' in s and 'state.settings.boss.enabled' in s
 ui=(base/'media/lua/client/WHWE_AdminUI.lua').read_text(encoding='utf-8')
-assert 'self.pages={sites={},loot={},test={},bossSites={},bossTest={}}' in ui
+assert 'self.pages={sites={},loot={},test={},bossSites={},bossTest={},bossPrivate={}}' in ui
+assert 'StartPrivateBossTest' in ui and 'StopPrivateBossTest' in ui
+assert 'PreviewPrivateBossSettlement' in ui
 assert 'function U:onBossForceHere()' in ui and 'function U:onBossStop()' in ui
 assert 'self.kindBoss=' not in ui, 'Boss controls must not be hidden under Airdrop test tabs'
 assert 'snapshot.hudRadius' in (base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
 assert 'e.phase == "pending" or e.phase == "spawned"' in s
-assert 'if kind == "boss" then pushBossHud(now) end' in s, 'pending event HUD must start immediately'
+assert 'pushBossHud(now,e.privateTest and e or nil)' in s, 'pending event HUD must start immediately for participants only'
 assert 'for _,kind in ipairs(KINDS) do' in s[s.index('function S.onChunkLoaded(chunk)'):], 'Boss must react to target chunk loading'
-assert 'if kind=="boss" and placed==false' in s[s.index('function S.onChunkLoaded(chunk)'):]
+assert 'if kind~="airdrop" and placed==false' in s[s.index('function S.onChunkLoaded(chunk)'):],
+    'Both public and private Boss must respond to chunk-loaded spawn failures'
+assert 'if event and event.privateTest then return true end' in s,
+    'Private Boss must never call global megaphone'
+assert 'eventMessage(e,"Started", {event=serialize(e)})' in s
+assert 'eventMessage(e,"Ended", {event=serialize(e)' in s
+assert 'if isParticipant(e,p) then deliver(p, command, payload) end' in s
+assert 'boss.RegisterWorldBossDamageHandler,S.recordBossDamage' in s
+assert 'privateTest=e.privateTest == true' in s
+assert 'PRIVATE_SAFETY_RADIUS = 500' in s
+assert 'dryRun=true, paid=false' in s, 'Do not impersonate actual money or items'
+assert 'YeseMarketServer.AddMewCoins' not in s, 'Dry-run settlement may not mutate live balances'
 client=(base/'media/lua/client/WHWE_Client.lua').read_text(encoding='utf-8')
 assert 'command=="Started" or command=="Updated"' in client
 assert 'active[args.event.kind]=args.event' in client
