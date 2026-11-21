@@ -61,7 +61,7 @@ end
 function U:createChildren()
     ISCollapsableWindow.createChildren(self)
     -- Primary event navigation is genuinely separate. Only the airdrop owns loot.
-    self.pages={sites={},loot={},test={},bossSites={},bossTest={}}
+    self.pages={sites={},loot={},test={},bossSites={},bossTest={},bossPrivate={}}
     self.page="sites";self.section="airdrop";self.lastAirdropPage="sites"
     self.lastBossPage="bossSites";self.testPresetMode="random"
     local k=self.uiScale or 1
@@ -84,6 +84,7 @@ function U:createChildren()
     self.testTab=b(nil,492,96,220,35,"TabTest",U.onTestTab)
     self.bossSitesTab=b(nil,24,96,268,35,"BossTabSites",U.onBossSitesTab)
     self.bossTestTab=b(nil,306,96,268,35,"BossTabTest",U.onBossTestTab)
+    self.bossPrivateTab=b(nil,588,96,268,35,"BossTabPrivate",U.onBossPrivateTab)
 
     -- Airdrop / scheduling & point pool (existing saved data and commands).
     self.toggle=b("sites",24,198,172,38,"Disabled",U.onToggle)
@@ -150,12 +151,22 @@ function U:createChildren()
     self.bossStop=b("bossTest",24,777,270,39,"BossStop",U.onBossStop)
     self.bossRefresh=b("bossTest",310,777,270,39,"Refresh",U.onRefresh)
 
+    -- World Boss / isolated participant-only rehearsal. No public announcements.
+    self.privateTestNames=e("bossPrivate",24,210,770,38,"")
+    self.privateBossPointsList=l("bossPrivate",24,305,1072,310)
+    self.privateHere=b("bossPrivate",24,682,335,40,"BossPrivateHere",U.onPrivateHere)
+    self.privateRandom=b("bossPrivate",372,682,335,40,"BossPrivateRandom",U.onPrivateRandom)
+    self.privateSelected=b("bossPrivate",720,682,376,40,"BossPrivateSelected",U.onPrivateSelected)
+    self.privateStop=b("bossPrivate",24,753,280,40,"BossPrivateStop",U.onPrivateStop)
+    self.privatePreview=b("bossPrivate",320,753,370,40,"BossPrivatePreview",U.onPrivatePreview)
+    self.privateRefresh=b("bossPrivate",712,753,180,40,"Refresh",U.onRefresh)
+
     self.enabled=false;self.bossEnabled=false;self.status=tr("Waiting")
     self:updateToggle();self:updateBossToggle();self:showPage("sites")
 end
 
 function U:showPage(page)
-    local section=(page=="bossSites" or page=="bossTest") and "boss" or "airdrop"
+    local section=(page=="bossSites" or page=="bossTest" or page=="bossPrivate") and "boss" or "airdrop"
     self.section=section
     self.selectedKind=section
     self.page=page
@@ -166,7 +177,7 @@ function U:showPage(page)
     for _,control in ipairs({self.sitesTab,self.lootTab,self.testTab}) do
         control:setVisible(section=="airdrop")
     end
-    for _,control in ipairs({self.bossSitesTab,self.bossTestTab}) do
+    for _,control in ipairs({self.bossSitesTab,self.bossTestTab,self.bossPrivateTab}) do
         control:setVisible(section=="boss")
     end
     self.airdropTab:setTitle(tr(section=="airdrop" and "SelectedSectionAirdrop" or "SectionAirdrop"))
@@ -176,6 +187,7 @@ function U:showPage(page)
     self.testTab:setTitle(tr(page=="test" and "SelectedTest" or "TabTest"))
     self.bossSitesTab:setTitle(tr(page=="bossSites" and "SelectedBossTabSites" or "BossTabSites"))
     self.bossTestTab:setTitle(tr(page=="bossTest" and "SelectedBossTabTest" or "BossTabTest"))
+    self.bossPrivateTab:setTitle(tr(page=="bossPrivate" and "SelectedBossTabPrivate" or "BossTabPrivate"))
 end
 function U:onAirdropTab() self:showPage(self.lastAirdropPage or "sites") end
 function U:onBossTab() self:showPage(self.lastBossPage or "bossSites") end
@@ -184,6 +196,7 @@ function U:onLootTab() self:showPage("loot") end
 function U:onTestTab() self:showPage("test") end
 function U:onBossSitesTab() self:showPage("bossSites") end
 function U:onBossTestTab() self:showPage("bossTest") end
+function U:onBossPrivateTab() self:showPage("bossPrivate") end
 
 function U:render()
     ISCollapsableWindow.render(self)
@@ -238,6 +251,12 @@ function U:render()
         label(self.data and self.data.bossAdapterReady and "BossAdapterReady" or "Reason_no_boss_adapter",210,652)
         label("BossTestLocationHint",24,680)
         self:drawActiveEvent(self.data and self.data.boss)
+    elseif self.page=="bossPrivate" then
+        label("BossPrivateRoster",24,179)
+        label("BossPrivateHint",24,255)
+        label("BossPrivatePool",24,280)
+        label("BossPrivateSafety",24,630)
+        self:drawActiveEvent(self.data and self.data.bossTest)
     end
 end
 function U:drawActiveEvent(event)
@@ -267,8 +286,11 @@ end
 function U:updateBossTestPoints()
     if not self.bossTestPointList then return end
     self.bossTestPointList:clear()
+    if self.privateBossPointsList then self.privateBossPointsList:clear() end
     for i,point in ipairs(self.data and self.data.bossPoints or {}) do
-        self.bossTestPointList:addItem(tostring(i)..". "..tostring(point.name).." ["..point.x..","..point.y..","..point.z.."]",point)
+        local label=tostring(i)..". "..tostring(point.name).." ["..point.x..","..point.y..","..point.z.."]"
+        self.bossTestPointList:addItem(label,point)
+        if self.privateBossPointsList then self.privateBossPointsList:addItem(label,point) end
     end
 end
 -- Compatibility with earlier UI/test callers; navigation still keeps two event types isolated.
@@ -500,6 +522,26 @@ function U:onBossForceSelected()
     local args=self:manualArgs("selected");if args then send("ForceEvent",args) end
 end
 function U:onBossStop() send("StopEvent",{kind="boss"}) end
+function U:privateArgs(mode)
+    local args={mode=mode,testers=self.privateTestNames:getText()}
+    if mode=="selected" then
+        local i=selectedIndex(self.privateBossPointsList)
+        if not i then self.status=tr("Reason_invalid_selection");return nil end
+        args.index=i
+    end
+    return args
+end
+function U:onPrivateHere()
+    local args=self:privateArgs("here");if args then send("StartPrivateBossTest",args) end
+end
+function U:onPrivateRandom()
+    local args=self:privateArgs("random");if args then send("StartPrivateBossTest",args) end
+end
+function U:onPrivateSelected()
+    local args=self:privateArgs("selected");if args then send("StartPrivateBossTest",args) end
+end
+function U:onPrivateStop() send("StopPrivateBossTest",{}) end
+function U:onPrivatePreview() send("PreviewPrivateBossSettlement",{}) end
 function U:onRefresh() send("AdminRequest",{}) end
 function U:close()
     if self.itemPicker then self.itemPicker:close() end
