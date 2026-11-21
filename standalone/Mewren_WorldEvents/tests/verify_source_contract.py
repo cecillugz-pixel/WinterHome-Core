@@ -27,6 +27,14 @@ assert 'OnObjectAboutToBeRemoved.Add(S.onObjectAboutToBeRemoved)' in s
 assert 'Airdrop.find(square,e.id)' in s
 assert 'Airdrop.contentsSignature' in s and 'Airdrop.matchesLoot' in s
 assert 'checkAirdropClaimed()' in s
+assert 'SaveBossSettings' in s and 'AddBossPoint' in s and 'RemoveBossPoint' in s
+assert 'state.settings.boss.points' in s and 'state.settings.airdrop' in s
+assert 'pointPool(kind)' in s and 'state.settings.boss.enabled' in s
+ui=(base/'media/lua/client/WHWE_AdminUI.lua').read_text(encoding='utf-8')
+assert 'self.pages={sites={},loot={},test={},bossSites={},bossTest={}}' in ui
+assert 'function U:onBossForceHere()' in ui and 'function U:onBossStop()' in ui
+assert 'self.kindBoss=' not in ui, 'Boss controls must not be hidden under Airdrop test tabs'
+assert 'snapshot.hudRadius' in (base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
 assert 'instanceItem(bagId)' in next(p.read_text(encoding='utf-8') for p in lua if p.name=='WHWE_Airdrop.lua')
 assert 'not item:match("^[^%.%s]+%.[^%.%s]+$")' in s, 'hyphenated modded IDs must pass format check'
 assert (base/'media/lua/client/WHWE_ItemPicker.lua').exists(), 'item selector missing'
