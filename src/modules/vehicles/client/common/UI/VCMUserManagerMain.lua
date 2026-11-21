@@ -4,21 +4,26 @@ require "VCMStorage/Cursor"
 
 local padTop = WHSkin.headerInset()
 
+-- Reuse the existing icons. Tints follow WinterHome's warm-gold/ivory/bronze UI;
+-- the underlying faction field is intentionally unchanged for save compatibility.
 local ACCESS_ICONS = {
     {
         field = "personal",
         texture = getTexture("media/ui/vcm_personal.png"),
-        label = "IGUI_VCM_User_Manager_tabButton_Personal"
+        label = "IGUI_VCM_User_Manager_tabButton_Personal",
+        tint = { r = 1.00, g = 0.78, b = 0.43 }
     },
     {
         field = "safehouse",
         texture = getTexture("media/ui/vcm_safehouse.png"),
-        label = "IGUI_VCM_User_Manager_tabButton_Safehouse"
+        label = "IGUI_VCM_User_Manager_tabButton_Safehouse",
+        tint = { r = 0.94, g = 0.84, b = 0.69 }
     },
     {
         field = "faction",
         texture = getTexture("media/ui/vcm_factions.png"),
-        label = "IGUI_VCM_User_Manager_tabButton_Faction"
+        label = "IGUI_VCM_User_Manager_tabButton_Faction",
+        tint = { r = 0.83, g = 0.67, b = 0.47 }
     }
 }
 
@@ -473,14 +478,34 @@ function VCM.UI.UserManagerMain:drawVehicleRow(y, item, alt)
 
     for index, icon in ipairs(ACCESS_ICONS) do
         local active = item.access and item.access[icon.field] == true
-        local alpha = active and 1 or 0.72
-        local color = active and 1 or 0.85
+        local alpha = active and 1 or 0.38
+        local tint = icon.tint
         if icon.texture then
-            self:drawTextureScaled(icon.texture, iconX + (index - 1) * (iconSize + iconGap), iconY, iconSize, iconSize, alpha, color, color, color)
+            self:drawTextureScaled(icon.texture, iconX + (index - 1) * (iconSize + iconGap), iconY,
+                iconSize, iconSize, alpha, tint.r, tint.g, tint.b)
         end
     end
     self:drawRect(2,y+self.itemheight-1,self.width-4,1,.28,.52,.46,.34)
     return y + self.itemheight
+end
+
+-- No selected icon means "all"; otherwise match the union of the lit icons.
+-- One vehicle may belong to several categories (e.g. owned and shared).
+function VCM.UI.UserManagerMain:matchesAccessFilter(access)
+    local filters = self.accessFilters or {}
+    if not filters.personal and not filters.safehouse and not filters.faction then return true end
+    return (filters.personal and access.personal)
+        or (filters.safehouse and access.safehouse)
+        or (filters.faction and access.faction)
+        or false
+end
+
+function VCM.UI.UserManagerMain:onAccessFilterClick(button)
+    local field = button and button.internal
+    if not field or not self.accessFilters or self.accessFilters[field] == nil then return end
+    self.accessFilters[field] = not self.accessFilters[field]
+    if getSoundManager() then getSoundManager():playUISound("UISelectListItem") end
+    self:updateListVehicles()
 end
 
 function VCM.UI.UserManagerMain:updateListVehicles(preferredVehicleID)
@@ -491,10 +516,12 @@ function VCM.UI.UserManagerMain:updateListVehicles(preferredVehicleID)
     local entries = collectVehicleEntries()
     local selectedIndex = 0
     for _, entry in ipairs(entries) do
-        self.listVehicles:addItem(getVehicleDisplayName(entry.record), entry.vehicleID)
-        local listItem = self.listVehicles.items[#self.listVehicles.items]
-        if listItem then listItem.access = entry.access end
-        if entry.vehicleID == preferredVehicleID then selectedIndex = #self.listVehicles.items end
+        if self:matchesAccessFilter(entry.access) then
+            self.listVehicles:addItem(getVehicleDisplayName(entry.record), entry.vehicleID)
+            local listItem = self.listVehicles.items[#self.listVehicles.items]
+            if listItem then listItem.access = entry.access end
+            if entry.vehicleID == preferredVehicleID then selectedIndex = #self.listVehicles.items end
+        end
     end
 
     self.emptyList = #self.listVehicles.items == 0
@@ -537,6 +564,7 @@ function VCM.UI.UserManagerMain:createChildren()
     local bodyHeight = self.height - bodyY - footerHeight - margin
     local listWidth = math.floor(460 * scale)
     local headerHeight = math.floor(42 * scale)
+    self.accessFilters = self.accessFilters or { personal = false, safehouse = false, faction = false }
     self.layout = {
         margin = margin,
         gap = gap,
@@ -551,6 +579,24 @@ function VCM.UI.UserManagerMain:createChildren()
         detailWidth = self.width - margin * 2 - listWidth - gap,
         scale = scale
     }
+
+    -- The existing three legend cells become click targets; no extra row is added.
+    -- The buttons are transparent: their selected frames are drawn by WHSkin.segment.
+    self.filterButtons = {}
+    local legendWidth = (self.width - margin * 2 - gap * 2) / #ACCESS_ICONS
+    for index, icon in ipairs(ACCESS_ICONS) do
+        local x = margin + (index - 1) * (legendWidth + gap)
+        local button = ISButton:new(x, contentTop, legendWidth, legendHeight, "",
+            self, VCM.UI.UserManagerMain.onAccessFilterClick)
+        button.internal = icon.field
+        button:initialise()
+        button:instantiate()
+        button:setDisplayBackground(false)
+        button:setTooltip(getText(icon.label) .. " - " .. getText("IGUI_VCM_User_Manager_FilterHint"))
+        button.joypadParent = self
+        self:addChild(button)
+        self.filterButtons[index] = button
+    end
 
     local quotaAreaHeight = math.floor(104 * scale)
     self.listVehicles = ISScrollingListBox:new(self.layout.listX + 1, bodyY + headerHeight, listWidth - 2, bodyHeight - headerHeight - quotaAreaHeight)
@@ -745,8 +791,9 @@ function VCM.UI.UserManagerMain:prerender()
     end
     local l = self.layout
     local segW=(self.width-l.margin*2-l.gap*2)/3
-    for i=0,2 do
-        WHSkin.segment(self,l.margin+i*(segW+l.gap),l.legendY,segW,l.legendHeight,false)
+    for i, icon in ipairs(ACCESS_ICONS) do
+        WHSkin.segment(self,l.margin+(i-1)*(segW+l.gap),l.legendY,
+            segW,l.legendHeight,self.accessFilters and self.accessFilters[icon.field] == true)
     end
     WHSkin.surface(self,l.listX,l.bodyY,l.listWidth,l.bodyHeight)
     WHSkin.surface(self,l.detailX,l.bodyY,l.detailWidth,l.headerHeight+l.previewHeight)
@@ -770,10 +817,16 @@ function VCM.UI.UserManagerMain:render()
         local textWidth = measureText(UIFont.Small, text)
         local contentWidth = legendIconSize + textGap + textWidth
         local iconX = cellX + math.max(0, (legendWidth - contentWidth) / 2)
+        local active = self.accessFilters and self.accessFilters[icon.field] == true
+        local tint = icon.tint
         if icon.texture then
-            self:drawTextureScaled(icon.texture, iconX, legendIconY, legendIconSize, legendIconSize, 1, 1, 1, 1)
+            self:drawTextureScaled(icon.texture, iconX, legendIconY, legendIconSize, legendIconSize,
+                active and 1 or 0.72, tint.r, tint.g, tint.b)
         end
-        pixelText(self, text, iconX + legendIconSize + textGap, l.legendY + math.max(1, math.floor((l.legendHeight - textSize(UIFont.Small, scale)) / 2)), 0.78, 0.74, 0.67, 1, UIFont.Small)
+        pixelText(self, text, iconX + legendIconSize + textGap,
+            l.legendY + math.max(1, math.floor((l.legendHeight - textSize(UIFont.Small, scale)) / 2)),
+            active and 0.97 or 0.73, active and 0.80 or 0.70,
+            active and 0.54 or 0.63, 1, UIFont.Small)
     end
 
     local sectionY = l.bodyY + math.max(2, (l.headerHeight - fontHeight) / 2)
@@ -802,7 +855,11 @@ function VCM.UI.UserManagerMain:render()
     end
 
     if self.emptyList then
-        drawCentered(self, getText("IGUI_VCM_User_Manager_listVehicles_NoVehicle"), l.listX, l.bodyY + l.headerHeight + math.floor(22 * scale), l.listWidth, UIFont.NewSmall, 0.62, 0.62, 0.62, 1)
+        local filters = self.accessFilters or {}
+        local isFiltered = filters.personal or filters.safehouse or filters.faction
+        local emptyKey = isFiltered and "IGUI_VCM_User_Manager_FilterEmpty"
+            or "IGUI_VCM_User_Manager_listVehicles_NoVehicle"
+        drawCentered(self, getText(emptyKey), l.listX, l.bodyY + l.headerHeight + math.floor(22 * scale), l.listWidth, UIFont.NewSmall, 0.62, 0.62, 0.62, 1)
     end
 
     if self.previewUnavailable then
