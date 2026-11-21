@@ -252,10 +252,10 @@ local function bossHudEvent(now, player)
     -- The live public event must always take precedence over a past test result.
     e=state.active.boss
     if e and now<e.expires then return e,false end
-    e=state.lastBossResult
-    if e and now<e.expires then return e,true end
     local result=state.lastBossTestResult
     if result and isParticipant(result,player) and now<result.expires then return result,true end
+    e=state.lastBossResult
+    if e and now<e.expires then return e,true end
 end
 local function sendBossHud(player, now)
     local e, finished = bossHudEvent(now, player)
