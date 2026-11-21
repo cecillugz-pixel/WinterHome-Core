@@ -136,7 +136,7 @@ function HUD.tick()
     local board
     if snapshot and player then
         local dx, dy = player:getX() - snapshot.x, player:getY() - snapshot.y
-        local radius = C.boss.hudRadius or 100
+        local radius = snapshot.hudRadius or C.boss.hudRadius or 100
         if dx * dx + dy * dy <= radius * radius then board = snapshot end
     end
     if not player or (not board and not reward) then removePanel(); return end
