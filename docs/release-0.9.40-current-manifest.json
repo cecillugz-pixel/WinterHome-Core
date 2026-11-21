@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "2026-11-22: original VCM PNG shapes recolored from blue to WinterHome gold/ivory/bronze; three clickable union filters; faction-facing text renamed to guild; no vehicle data changes.",
+  "source_delivery": "Six permanent admin-granted titles (no rank pips), updated vehicle access filters, and byte-exact reconciliation of 1472 mapped Workshop files including pre-existing UI icon assets.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -6639,8 +6639,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserManagerMain.lua",
-      "bytes": 45121,
-      "sha256": "830c495286f108d97b5c9a0c2d51cdba89d946a961184f3d26268f2bce794afa"
+      "bytes": 45355,
+      "sha256": "fa9507c26cba5b820611f0b70a1c18d400444137209256294b42fb85fc192ae7"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserPermissionPanel.lua",
@@ -7339,18 +7339,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/ui/vcm_factions.png",
-      "bytes": 65737,
-      "sha256": "2d39f889a076b4777e69abd5d658b319bebc7527d5b9ce2ac7ee7d026a9de91c"
+      "bytes": 7471,
+      "sha256": "1e1b5c66f03c48d3b4c6785dc4a5c6388494da22e2c55adff7bbebc7d74b583e"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/ui/vcm_personal.png",
-      "bytes": 65737,
-      "sha256": "20d0b48f596e445ed3d5678b22336d572edf83330d7353746fbb7d687603d88e"
+      "bytes": 9066,
+      "sha256": "5d04608291334011b8a78629f398db96ca2ad4099560e633b22a63726a33e336"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/ui/vcm_safehouse.png",
-      "bytes": 65737,
-      "sha256": "d2b787210ed1840f4ce1a10ae789bb2a630a5fd27769a38f95036b9e5fcbcc31"
+      "bytes": 7001,
+      "sha256": "842f0cd3b3ab28f5c79c2bf407dc02c57e0dcbeb8a3df9e68812fc2d197195de"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/preview.png",
