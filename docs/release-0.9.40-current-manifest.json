@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "Fix B42.22.2 title-change broadcast: use event-local hasEntries instead of unavailable global next(entries); preserve event-driven cache updates and test revoke/re-equip under Kahlua-compatible conditions.",
+  "source_delivery": "B42.22.2 safehouse respawn: remove duplicate WHSH:death and client death listener; keep native WithPlayer death option, eligible multi-safehouse choices, and vanilla spawn region reset; offline syntax and mock selection verified.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1219,8 +1219,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Spawn.lua",
-      "bytes": 3081,
-      "sha256": "75479e5974d1528c6025f0a13750a2db012428b93c8320acbad82080a24917af"
+      "bytes": 2846,
+      "sha256": "b225a6f481f9ad9d281f210d6e94389234475a403b91702bd6bfaca9e09fb715"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Window.lua",
