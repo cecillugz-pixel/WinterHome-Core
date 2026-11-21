@@ -693,6 +693,11 @@ local function tickBossPosition()
 end
 local function tickBossSchedule(now)
     local b = state.settings.boss
+    local untilPublic=nextPublicBossMinutes(now)
+    if b.enabled and untilPublic and untilPublic<=30 and state.active.bossTest then
+        -- Real scheduled activity always takes priority over a private rehearsal.
+        S.endEvent("bossTest","public_schedule_priority")
+    end
     if not b.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
     local localMs = now + UTC8_MS
     local minute = math.floor((localMs % DAY_MS) / 60000)
@@ -752,6 +757,34 @@ local function isAdmin(player, singlePlayerDirect)
     if not player or not player.getAccessLevel then return false end
     local ok, level = pcall(player.getAccessLevel, player)
     return ok and tostring(level or ""):lower() == "admin"
+end
+-- The UI identifies participants by their exact online game usernames.
+-- The issuing administrator is enrolled automatically; no global invite.
+local function privateRoster(player, names)
+    local owner=playerKey(player)
+    if not owner then return nil,"player_unavailable" end
+    if type(names)~="string" or #names>600 then return nil,"invalid_test_roster" end
+    local requested,display={[owner]=true},{owner}
+    for raw in (names:gsub("，","," )..","):gmatch("([^,]*),") do
+        local name=raw:match("^%s*(.-)%s*$")
+        if name~="" then
+            if #name>80 or name:find("[%c]") then return nil,"invalid_test_roster" end
+            if not requested[name] then
+                requested[name]=true
+                display[#display+1]=name
+            end
+        end
+    end
+    if #display>PRIVATE_MAX_TESTERS then return nil,"too_many_testers" end
+    local online={[owner]=true}
+    eachPlayer(function(p)
+        local name=playerKey(p)
+        if name then online[name]=true end
+    end)
+    for name in pairs(requested) do
+        if not online[name] then return nil,"tester_not_online" end
+    end
+    return {participants=requested,names=display}
 end
 local function change(command, args, player)
     args = type(args) == "table" and args or {}
@@ -858,6 +891,38 @@ local function change(command, args, player)
         if not i or i < 1 or i > #preset.loot then return false, "invalid_selection" end
         table.remove(preset.loot,i)
         return true, "loot_removed"
+    elseif command == "StartPrivateBossTest" then
+        if state.active.boss or state.active.bossTest then return false,"boss_slot_busy" end
+        local remain=nextPublicBossMinutes(nowMs())
+        if remain and remain <= 30 then return false,"public_boss_soon" end
+        local roster,why=privateRoster(player,args.testers or "")
+        if not roster then return false,why end
+        local point,preferred
+        if args.mode=="here" then
+            preferred=player and player.getCurrentSquare and player:getCurrentSquare() or nil
+            if not preferred or not preferred.getX then return false,"square_unloaded" end
+            point={x=preferred:getX(),y=preferred:getY(),z=preferred:getZ(),name="Private Test"}
+        elseif args.mode=="selected" then
+            local index=integer(args.index)
+            local points=pointPool("bossTest")
+            if not index or index<1 or index>#points then return false,"invalid_selection" end
+            point=points[index]
+        elseif args.mode=="random" then
+            point=pickPoint("bossTest")
+            if not point then return false,"no_points_configured" end
+        else
+            return false,"invalid_mode"
+        end
+        return S.startEvent("bossTest",point,nil,true,preferred,nil,roster)
+    elseif command == "StopPrivateBossTest" then
+        return S.endEvent("bossTest","admin")
+    elseif command == "PreviewPrivateBossSettlement" then
+        local e=state.active.bossTest or state.lastBossTestResult
+        if not e then return false,"no_active" end
+        local scores=state.active.bossTest and testBossScores or e.scores
+        if scores then rankBossScores(scores) end
+        sendTestSettlement(e,scores)
+        return true,"test_settlement_preview"
     elseif command == "ForceEvent" then
         -- One administrator entry point for every known event kind. The Boss
         -- remains an external adapter and never instantiates a placeholder zombie.
@@ -927,22 +992,25 @@ function S.tick()
     retryBossCleanup(now)
     if state.lastBossResult and now >= state.lastBossResult.expires then state.lastBossResult = nil end
     if bossHudNextAt and now >= bossHudNextAt then
-        bossHudNextAt = nil
-        local e = state.active.boss
-        if e and e.phase == "spawned" and now < e.expires then
-            rankBossScores(bossScores)
-            pushBossHud(now)
+        bossHudNextAt=nil
+        local e=state.active.boss or state.active.bossTest
+        local scores=e and (e.privateTest and testBossScores or bossScores)
+        if e and scores and e.phase=="spawned" and now<e.expires then
+            rankBossScores(scores)
+            pushBossHud(now,e.privateTest and e or nil)
         end
     end
     for _, kind in ipairs(KINDS) do
         local active=state.active[kind]
         if active then
-            if kind == "airdrop" and active.phase == "spawned" and S.checkAirdropClaimed() then
+            if active.privateTest and outsiderNearby(active) then
+                S.endEvent(kind,"spectator_nearby")
+            elseif kind == "airdrop" and active.phase == "spawned" and S.checkAirdropClaimed() then
                 -- Claim already broadcast an Ended packet to everyone.
             elseif now >= (integer(active.expires) or now) then S.endEvent(kind, "expired")
             elseif active.phase == "pending" then
                 local placed = materialize(active)
-                if kind == "boss" and placed == false and active.phase == "pending" then
+                if kind ~= "airdrop" and placed == false and active.phase == "pending" then
                     S.endEvent("boss", "spawn_failed")
                 end
             end
@@ -974,22 +1042,35 @@ function S.onChunkLoaded(chunk)
                 S.endEvent(kind,"expired")
             else
                 local placed=materialize(active)
-                if kind=="boss" and placed==false and active.phase=="pending" then
+                if kind~="airdrop" and placed==false and active.phase=="pending" then
                     S.endEvent("boss","spawn_failed")
                 end
             end
         end
     end
 end
+local privateSafetyNextAt=0
+local function tickPrivateSafety()
+    local e=state and state.active.bossTest
+    if not e then return end
+    local now=nowMs()
+    if now<privateSafetyNextAt then return end
+    privateSafetyNextAt=now+1000 -- checks only while private test is active
+    if outsiderNearby(e) then S.endEvent("bossTest","spectator_nearby") end
+end
 if Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(prepare) end
 if Events.OnServerStarted then Events.OnServerStarted.Add(function()
     if not prepare() then return end
     bindTyrant()
     if state.active.boss then S.endEvent("boss", "restart") end
+    if state.active.bossTest then S.endEvent("bossTest", "restart") end
     S.tick()
 end) end
 if Events.EveryOneMinute then Events.EveryOneMinute.Add(S.tick) end
-if Events.OnTick then Events.OnTick.Add(tickBossPosition) end
+if Events.OnTick then
+    Events.OnTick.Add(tickBossPosition)
+    Events.OnTick.Add(tickPrivateSafety)
+end
 if Events.LoadChunk then Events.LoadChunk.Add(S.onChunkLoaded) end
 if Events.OnObjectAboutToBeRemoved then Events.OnObjectAboutToBeRemoved.Add(S.onObjectAboutToBeRemoved) end
 if Events.OnClientCommand then Events.OnClientCommand.Add(onClientCommand) end
