@@ -115,6 +115,11 @@ function HUD.testSettlement(data)
     local detail=tr("BossHUD_TestSettlementDetail",rank,string.format("%.2f",damage))
     reward={detail=detail,dryRun=true,expires=getTimestampMs()+12000}
 end
+function HUD.testPayout(data)
+    if data.paid~=true or tonumber(data.amount)~=1 then return end
+    reward={detail=tr("BossHUD_PrivatePaidDetail"),dryRun=false,
+        expires=getTimestampMs()+12000}
+end
 function HUD.move(data)
     if snapshot and not snapshot.finished and snapshot.id == data.id then
         snapshot.x, snapshot.y = data.x, data.y
