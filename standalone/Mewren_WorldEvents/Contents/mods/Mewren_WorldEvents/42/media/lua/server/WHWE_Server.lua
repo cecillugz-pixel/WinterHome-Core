@@ -199,7 +199,7 @@ local function playerKey(player)
 end
 local function bossHudEvent(now)
     local e = state.active.boss
-    if e and e.phase == "spawned" and now < e.expires then return e, false end
+    if e and (e.phase == "pending" or e.phase == "spawned") and now < e.expires then return e, false end
     e = state.lastBossResult
     if e and now < e.expires then return e, true end
 end
@@ -212,7 +212,8 @@ local function sendBossHud(player, now)
     local scores = finished and e.scores or bossScores
     local key = playerKey(player)
     deliver(player, "BossHud", {
-        id=e.id, x=e.bossX or e.x, y=e.bossY or e.y, expires=e.expires, serverNow=now, finished=finished,
+        id=e.id, x=e.bossX or e.x, y=e.bossY or e.y, starts=e.starts, phase=e.phase,
+        expires=e.expires, serverNow=now, finished=finished,
         hasScores=scores ~= nil and #scores.top > 0,
         hudRadius=state.settings.boss.hudRadius,
         rows=scores and scores.top or {},
@@ -475,7 +476,9 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     end
     if kind == "airdrop" and not manual then state.nextAt[kind] = now + minuteMs(spec.intervalMinutes) end
     broadcast("Started", {event=serialize(e)})
-    if kind == "boss" and placed then pushBossHud(now) end
+    -- The clock and proximity HUD start with the event, even when its
+    -- target grid square is not yet loaded and the entity is still pending.
+    if kind == "boss" then pushBossHud(now) end
     publicNotice(e,"start")
     log("started " .. kind .. " " .. e.id .. " at " .. x .. "," .. y .. "," .. z .. " (" .. e.phase .. ")")
     return true, e.phase
@@ -841,18 +844,25 @@ end
 -- Event-only chunk callback. Never scans or deletes previous event rewards.
 function S.onChunkLoaded(chunk)
     if not state or not chunk then return end
-    local active=state.active.airdrop
-    if not active or active.phase ~= "pending" then return end
     local wx,wy=tonumber(chunk.wx),tonumber(chunk.wy)
     if not wx or not wy then return end
-    if math.floor(active.x/10) ~= wx or math.floor(active.y/10) ~= wy then return end
-    if nowMs() >= (integer(active.expires) or 0) then
-        S.endEvent("airdrop", "expired")
-    else
-        materialize(active)
+    -- Like airdrops, a Boss event becomes active before the target is loaded.
+    -- On arrival, materialize only the single matching pending event; no map scan.
+    for _,kind in ipairs(KINDS) do
+        local active=state.active[kind]
+        if active and active.phase=="pending"
+            and math.floor(active.x/10)==wx and math.floor(active.y/10)==wy then
+            if nowMs() >= (integer(active.expires) or 0) then
+                S.endEvent(kind,"expired")
+            else
+                local placed=materialize(active)
+                if kind=="boss" and placed==false and active.phase=="pending" then
+                    S.endEvent("boss","spawn_failed")
+                end
+            end
+        end
     end
-end
-if Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(prepare) end
+endif Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(prepare) end
 if Events.OnServerStarted then Events.OnServerStarted.Add(function()
     if not prepare() then return end
     bindTyrant()
