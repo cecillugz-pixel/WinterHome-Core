@@ -17,9 +17,9 @@ local BOSS_POSITION_INTERVAL_MS = 10000
 local DAY_MS, UTC8_MS = 86400000, 28800000
 local CLEANUP_RETRY_MS, CLEANUP_WINDOW_MS = 60000, 900000
 local retryLog = {}
-local KINDS = {"airdrop", "boss", "bossTest"}
-local PRIVATE_SAFETY_RADIUS = 500 -- A physical Tyrant is never client-instanced.
-local PRIVATE_MAX_TESTERS = 8
+local KINDS = {"airdrop", "boss", "bossRewardTrial"}
+local REWARD_TRIAL_SAFETY_RADIUS = 500 -- A physical Tyrant is never client-instanced.
+local REWARD_TRIAL_MAX_TESTERS = 8
 local function log(msg) print("[MewrenWorldEvents] " .. tostring(msg)) end
 local function nowMs() return getTimestampMs() end
 local function integer(value)
@@ -72,7 +72,7 @@ end
 local function minuteMs(n) return math.max(1, integer(n) or 1) * 60000 end
 local function specs(kind)
     if kind=="airdrop" then return state.settings.airdrop end
-    if kind=="boss" or kind=="bossTest" then return state.settings.boss end
+    if kind=="boss" or kind=="bossRewardTrial" then return state.settings.boss end
 end
 local function serialize(e)
     if not e then return nil end
@@ -80,7 +80,7 @@ local function serialize(e)
         phase=e.phase, spawnError=e.spawnError, starts=e.starts, expires=e.expires,
         presetId=e.presetId, presetName=e.presetName,
         bossX=e.bossX, bossY=e.bossY, bossZ=e.bossZ,
-        privateTest=e.privateTest == true}
+        rewardTrial=e.rewardTrial == true}
 end
 local function deliver(player, command, args)
     if isServer and isServer() then
@@ -108,7 +108,7 @@ end
 -- Deliberately no direct MMORPGChat dependency or second announcement packet.
 local missingMegaphoneLogged=false
 local function publicNotice(event, action, reason)
-    if event and event.privateTest then return true end -- Never invoke global megaphone.
+    if event and event.rewardTrial then return true end -- Never invoke global megaphone.
     local speaker=MewrenMegaphoneServer
     if not speaker then
         local ok=pcall(require,"MewrenMegaphone_Server")
@@ -199,9 +199,6 @@ local function prepare()
         state.nextAt.airdrop = nowMs() + minuteMs(a.intervalMinutes)
     end
     state.bossCleanup = type(state.bossCleanup) == "table" and state.bossCleanup or {}
-    state.testRewardLedger=type(state.testRewardLedger)=="table" and state.testRewardLedger or {}
-    state.testRewardOrder=type(state.testRewardOrder)=="table" and state.testRewardOrder or {}
-    state.testRewardDays=type(state.testRewardDays)=="table" and state.testRewardDays or {}
     state.bossHistory=type(state.bossHistory)=="table" and state.bossHistory or {}
     state.bossRewardDays=type(state.bossRewardDays)=="table" and state.bossRewardDays or {}
     return state
@@ -211,11 +208,11 @@ local function playerKey(player)
     return type(key) == "string" and key ~= "" and key or nil
 end
 local function isParticipant(e, player)
-    return e and e.privateTest and type(e.participants)=="table"
+    return e and e.rewardTrial and type(e.participants)=="table"
         and e.participants[playerKey(player)] == true
 end
 local function eventMessage(e, command, payload)
-    if e and e.privateTest then
+    if e and e.rewardTrial then
         eachPlayer(function(p)
             if isParticipant(e,p) then deliver(p, command, payload) end
         end)
@@ -226,14 +223,14 @@ end
 -- Never invite outsiders into a live private Boss encounter. This protects
 -- nearby players from uninvited contact, but cannot provide world instancing.
 local function outsiderNearby(e)
-    if not e or not e.privateTest then return false end
+    if not e or not e.rewardTrial then return false end
     local close = false
     eachPlayer(function(p)
         if not close and p and not isParticipant(e,p) and p.getX and p.getY then
             local ok,x,y=pcall(function()return p:getX(),p:getY() end)
             if ok and type(x)=="number" and type(y)=="number" then
                 local dx,dy=x-(e.bossX or e.x),y-(e.bossY or e.y)
-                if dx*dx+dy*dy <= PRIVATE_SAFETY_RADIUS*PRIVATE_SAFETY_RADIUS then
+                if dx*dx+dy*dy <= REWARD_TRIAL_SAFETY_RADIUS*REWARD_TRIAL_SAFETY_RADIUS then
                     close=true
                 end
             end
@@ -249,7 +246,7 @@ local function nextPublicBossMinutes(now)
     return left/60000
 end
 local function bossHudEvent(now, player)
-    local e=state.active.bossTest
+    local e=state.active.bossRewardTrial
     if e and isParticipant(e,player)
         and (e.phase == "pending" or e.phase == "spawned")
         and now<e.expires then return e,false end
@@ -257,7 +254,7 @@ local function bossHudEvent(now, player)
     e=state.active.boss
     if e and (e.phase == "pending" or e.phase == "spawned")
         and now<e.expires then return e,false end
-    local result=state.lastBossTestResult
+    local result=state.lastBossRewardTrialResult
     if result and isParticipant(result,player) and now<result.expires then return result,true end
     e=state.lastBossResult
     if e and now<e.expires then return e,true end
@@ -275,7 +272,7 @@ local function sendBossHud(player, now)
         expires=e.expires, serverNow=now, finished=finished,
         hasScores=scores ~= nil and #scores.top > 0,
         hudRadius=state.settings.boss.hudRadius,
-        privateTest=e.privateTest == true,
+        rewardTrial=e.rewardTrial == true,
         minRewardDamage=BOSS_REWARD_MIN_DAMAGE,
         rows=scores and scores.top or {},
         selfScore=scores and key and scores.byPlayer[key] or nil,
@@ -308,7 +305,7 @@ local function sendState(player)
     local rows = {}
     for _, kind in ipairs(KINDS) do
         local e=state.active[kind]
-        if e and (not e.privateTest or isParticipant(e,player)) then
+        if e and (not e.rewardTrial or isParticipant(e,player)) then
             rows[#rows + 1] = serialize(e)
         end
     end
@@ -326,9 +323,9 @@ local function adminPayload()
         bagItem=state.settings.airdrop.bagItem,
         nextAt=state.nextAt.airdrop, serverNow=nowMs(),
         airdrop=serialize(state.active.airdrop), boss=serialize(state.active.boss),
-        bossTest=serialize(state.active.bossTest),
-        bossTestParticipants=state.active.bossTest and state.active.bossTest.participantNames or {},
-        bossTestSafetyRadius=PRIVATE_SAFETY_RADIUS,
+        bossRewardTrial=serialize(state.active.bossRewardTrial),
+        bossRewardTrialParticipants=state.active.bossRewardTrial and state.active.bossRewardTrial.participantNames or {},
+        bossRewardTrialSafetyRadius=REWARD_TRIAL_SAFETY_RADIUS,
         revision=state.revision, bossAdapterReady=bossSpawner ~= nil, eventKinds=copyRows({{kind="airdrop",ready=true},{kind="boss",ready=bossSpawner~=nil}}, {"kind","ready"})}
 end
 local function sendAdminState(player)
@@ -338,7 +335,7 @@ local function pointKey(p)
     return tostring(p.x) .. ":" .. tostring(p.y) .. ":" .. tostring(p.z)
 end
 local function pointPool(kind)
-    if kind == "boss" or kind == "bossTest" then return state.settings.boss.points end
+    if kind == "boss" or kind == "bossRewardTrial" then return state.settings.boss.points end
     return state.points
 end
 local function pickPoint(kind)
@@ -366,7 +363,7 @@ local function materialize(e, preferredSquare, suppressUpdate)
     local square = squareAt(e, preferredSquare)
     if not square then return nil, "square_unloaded" end
     if e.kind ~= "airdrop" and not bossSpawner then return false, "no_boss_adapter" end
-    if e.privateTest and outsiderNearby(e) then return false, "spectator_nearby" end
+    if e.rewardTrial and outsiderNearby(e) then return false, "spectator_nearby" end
     local ok, result, reason
     if e.kind == "airdrop" then
         ok, result, reason = pcall(Airdrop.spawn, e, square)
@@ -397,7 +394,7 @@ local function materialize(e, preferredSquare, suppressUpdate)
     if not suppressUpdate then
         eventMessage(e,"Updated", {event=serialize(e)})
         if e.kind ~= "airdrop" then
-            pushBossHud(nowMs(),e.privateTest and e or nil)
+            pushBossHud(nowMs(),e.rewardTrial and e or nil)
             publicNotice(e, "start")
         end
     end
@@ -469,26 +466,6 @@ local function retryBossCleanup(now)
         end
     end
 end
-local function sendTestSettlement(e, scores)
-    -- A dry-run receipt, NEVER a grant, wallet mutation or item delivery.
-    -- Private rehearsals NEVER issue the official ranked rewards.
-    if not e or not e.privateTest then return end
-    local byPlayer=scores and scores.byPlayer or {}
-    eachPlayer(function(p)
-        if isParticipant(e,p) then
-            local own=byPlayer[playerKey(p)]
-            deliver(p,"BossTestSettlement",{
-                eventId=e.id, rank=own and own.rank or 0,
-                damage=own and own.damage or 0, participants=scores and #scores.top or 0,
-                dryRun=true, paid=false
-            })
-        end
-    end)
-    log("PRIVATE_BOSS_TEST_SETTLED id="..e.id
-        .." participants="..tostring(#(e.participantNames or {}))
-        .." paid=false")
-end
-
 -- Rank prize ladder: 1st=1400/12, 10th=500/3, 11th+=400/2.
 -- Server only uses true HP; the HUD uses x50. Threshold stays fixed
 -- at 1,000 displayed damage even if an admin changes Boss max HP.
@@ -535,7 +512,8 @@ local function payBossPrize(player, record, claim)
         if afterOK and after == before + claim.coins then
             claim.coinState = "done"
             if type(market.RecordPlayerFlow) == "function" then
-                pcall(market.RecordPlayerFlow, player, "in", "world_boss",
+                pcall(market.RecordPlayerFlow, player, "in",
+                    record.kind=="bossRewardTrial" and "world_boss_reward_trial" or "world_boss",
                     record.id, 1, claim.coins, {label="World Boss rank "..claim.rank})
             end
             if type(market.SendPlayerState) == "function" then
@@ -605,7 +583,7 @@ function S.endEvent(kind, reason)
     -- Ending a session ONLY removes the marker/event state; it never reclaims loot.
     state.active[kind] = nil
     retryLog[e.id] = nil
-    if kind == "boss" or kind == "bossTest" then
+    if kind == "boss" or kind == "bossRewardTrial" then
         local scores=e.scores
         if scores then rankBossScores(scores) end
         e.endedAt=nowMs()
@@ -616,10 +594,14 @@ function S.endEvent(kind, reason)
             for key,row in pairs(scores.byPlayer) do
                 if row.damage>0 then
                     local claim={damage=row.damage,rank=row.rank}
-                    if e.privateTest then
-                        claim.status="dry_run"
-                    elseif row.damage<BOSS_REWARD_MIN_DAMAGE then
+                    if row.damage<BOSS_REWARD_MIN_DAMAGE then
                         claim.status="below_minimum"
+                    elseif e.rewardTrial then
+                        -- BEGIN TEMP_REWARD_TRIAL: real rewards, no formal daily claim
+                        local coins,materials=bossPrizeForRank(row.rank)
+                        claim.status,claim.coins,claim.materials="pending",coins,materials
+                        claim.trial=true
+                        -- END TEMP_REWARD_TRIAL
                     elseif (integer(state.bossRewardDays[key]) or -1)>=day then
                         claim.status="daily_limit"
                     else
@@ -631,7 +613,7 @@ function S.endEvent(kind, reason)
                     e.settlement[key]=claim
                 end
             end
-            if e.privateTest then state.lastBossTestResult=e
+            if e.rewardTrial then state.lastBossRewardTrialResult=e
             else state.lastBossResult=e end
         end
         -- One bounded persistent result per session. No second damage ledger.
@@ -639,10 +621,12 @@ function S.endEvent(kind, reason)
             id=e.id,kind=e.kind,pid=e.externalId,reason=e.endReason,
             endedAt=e.endedAt,scores=scores,settlement=e.settlement}
         if #state.bossHistory>32 then table.remove(state.bossHistory,1) end
-        if kind=="boss" and reason=="defeated" then eachPlayer(payPendingBossPrizes) end
+        if (kind=="boss" or kind=="bossRewardTrial") and reason=="defeated" then
+            eachPlayer(payPendingBossPrizes)
+        end
         bossHudNextAt, bossPositionNextAt, trackedTyrant = nil, nil, nil
     end
-    if (kind == "boss" or kind=="bossTest") and reason ~= "defeated"
+    if (kind == "boss" or kind=="bossRewardTrial") and reason ~= "defeated"
         and type(e.externalId) == "string" then
         local now = nowMs()
         local ticket = {event=serialize(e), pid=e.externalId,
@@ -655,24 +639,24 @@ function S.endEvent(kind, reason)
         state.nextAt[kind] = nowMs() + minuteMs(spec.intervalMinutes)
     end
     eventMessage(e,"Ended", {event=serialize(e),reason=reason or "ended"})
-    if kind == "boss" or kind=="bossTest" then
-        pushBossHud(nowMs(),e.privateTest and e or nil)
-        if e.privateTest and reason=="defeated" then sendTestSettlement(e,e.scores) end
+    if kind == "boss" or kind=="bossRewardTrial" then
+        pushBossHud(nowMs(),e.rewardTrial and e or nil)
+
     end
     publicNotice(e,"end",reason)
     log("ended " .. e.id .. " " .. tostring(reason))
     return true, "ended"
 end
-function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, scheduledAt, privateRoster)
+function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, scheduledAt, rewardTrialRoster)
     if not prepare() or not C.enabled then return false, "disabled" end
     local spec = specs(kind)
     if not spec then return false, "unknown_kind" end
     if state.active[kind] then return false, "already_active" end
-    if (kind=="boss" or kind=="bossTest")
-        and (state.active.boss or state.active.bossTest) then return false,"boss_slot_busy" end
-    if kind == "bossTest" and (not manual or type(privateRoster)~="table"
-        or type(privateRoster.participants)~="table") then return false,"invalid_test_roster" end
-    if (kind=="boss" or kind=="bossTest") and not bossSpawner then return false, "no_boss_adapter" end
+    if (kind=="boss" or kind=="bossRewardTrial")
+        and (state.active.boss or state.active.bossRewardTrial) then return false,"boss_slot_busy" end
+    if kind == "bossRewardTrial" and (not manual or type(rewardTrialRoster)~="table"
+        or type(rewardTrialRoster.participants)~="table") then return false,"invalid_test_roster" end
+    if (kind=="boss" or kind=="bossRewardTrial") and not bossSpawner then return false, "no_boss_adapter" end
     -- Freeze this event's chosen loot at start; later admin edits affect only new events.
     local chosenPreset = nil
     if kind == "airdrop" then
@@ -687,19 +671,21 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     local now = nowMs()
     local expires = now + minuteMs(spec.lifetimeMinutes)
     if scheduledAt then expires = scheduledAt + minuteMs(spec.lifetimeMinutes) end
+    -- BEGIN TEMP_REWARD_TRIAL: unique event type; no public megaphone or daily quota.
     local e = {id=tostring(now) .. "_" .. tostring(state.seq), kind=kind,
         x=x, y=y, z=z, name=type(point.name) == "string" and point.name or kind,
         starts=scheduledAt or now, expires=expires, phase="pending"}
-    if kind=="boss" or kind=="bossTest" then
+    if kind=="boss" or kind=="bossRewardTrial" then
         e.scores={totals={},top={},byPlayer={}}
     end
-    if kind=="bossTest" then
-        state.lastBossTestResult=nil
-        e.privateTest=true
-        e.participants=privateRoster.participants
-        e.participantNames=privateRoster.names
+    if kind=="bossRewardTrial" then
+        state.lastBossRewardTrialResult=nil
+        e.rewardTrial=true
+        e.participants=rewardTrialRoster.participants
+        e.participantNames=rewardTrialRoster.names
         if outsiderNearby(e) then return false,"spectator_nearby" end
     end
+    -- END TEMP_REWARD_TRIAL
     if kind == "airdrop" then
         e.presetId = chosenPreset.id
         e.presetName = chosenPreset.name
@@ -722,8 +708,8 @@ function S.startEvent(kind, override, forcedPresetId, manual, preferredSquare, s
     if kind == "airdrop" and not manual then state.nextAt[kind] = now + minuteMs(spec.intervalMinutes) end
     eventMessage(e,"Started", {event=serialize(e)})
     -- Private sessions never send updates or HUD to public clients.
-    if kind == "boss" or kind=="bossTest" then
-        pushBossHud(now,e.privateTest and e or nil)
+    if kind == "boss" or kind=="bossRewardTrial" then
+        pushBossHud(now,e.rewardTrial and e or nil)
     end
     publicNotice(e,"start")
     log("started " .. kind .. " " .. e.id .. " at " .. x .. "," .. y .. "," .. z .. " (" .. e.phase .. ")")
@@ -733,12 +719,12 @@ end
 function S.recordBossDamage(eventId, pid, player, damage)
     if not prepare() then return false end
     local e=state.active.boss
-    if not e or e.id~=eventId then e=state.active.bossTest end
+    if not e or e.id~=eventId then e=state.active.bossRewardTrial end
     local key=playerKey(player)
     local now=nowMs()
     if not e or e.phase ~= "spawned" or e.id ~= eventId
         or type(pid) ~= "string" or e.externalId ~= pid
-        or not key or (e.privateTest and not isParticipant(e,player))
+        or not key or (e.rewardTrial and not isParticipant(e,player))
         or now >= e.expires or type(damage) ~= "number"
         or damage ~= damage or damage <= 0 or damage == math.huge then return false end
     -- The active event itself is Global ModData; accepted damage survives server saves.
@@ -760,14 +746,14 @@ local function tickBossScores()
     if not bossHudNextAt then return end
     local now=nowMs()
     if now<bossHudNextAt then return end
-    local e=state and (state.active.boss or state.active.bossTest)
+    local e=state and (state.active.boss or state.active.bossRewardTrial)
     if not e or e.phase~="spawned" or now>=e.expires then
         bossHudNextAt=nil
         return
     end
     bossHudNextAt=now+BOSS_HUD_UPDATE_MS
     if e.scores then rankBossScores(e.scores) end
-    pushBossHud(now,e.privateTest and e or nil)
+    pushBossHud(now,e.rewardTrial and e or nil)
 end
 -- Call only after the reward backend confirms delivery to this character.
 function S.notifyBossReward(player, eventId, detail)
@@ -794,7 +780,7 @@ function S.bossDefeated(id, pid, deadAtMs)
         return false
     end
     local e=state.active.boss
-    if not e or e.id~=id then e=state.active.bossTest end
+    if not e or e.id~=id then e=state.active.bossRewardTrial end
     if not e or e.id ~= id or e.phase ~= "spawned" then return false end
     if (tyrantAdapter or pid ~= nil) and e.externalId ~= pid then return false end
     local at = integer(deadAtMs) or nowMs()
@@ -834,7 +820,7 @@ local function tickBossPosition()
     if not bossPositionNextAt then return end
     local now = nowMs()
     if now < bossPositionNextAt then return end
-    local e=state.active.boss or state.active.bossTest
+    local e=state.active.boss or state.active.bossRewardTrial
     if not e or e.phase ~= "spawned" or now >= e.expires then
         bossPositionNextAt = nil
         return
@@ -851,9 +837,9 @@ end
 local function tickBossSchedule(now)
     local b = state.settings.boss
     local untilPublic=nextPublicBossMinutes(now)
-    if b.enabled and untilPublic and untilPublic<=30 and state.active.bossTest then
+    if b.enabled and untilPublic and untilPublic<=30 and state.active.bossRewardTrial then
         -- Real scheduled activity always takes priority over a private rehearsal.
-        S.endEvent("bossTest","public_schedule_priority")
+        S.endEvent("bossRewardTrial","public_schedule_priority")
     end
     if not b.enabled or not bossSpawner or #pointPool("boss") == 0 then return end
     local localMs = now + UTC8_MS
@@ -917,7 +903,7 @@ local function isAdmin(player, singlePlayerDirect)
 end
 -- The UI identifies participants by their exact online game usernames.
 -- The issuing administrator is enrolled automatically; no global invite.
-local function privateRoster(player, names)
+local function rewardTrialRoster(player, names)
     local owner=playerKey(player)
     if not owner then return nil,"player_unavailable" end
     if type(names)~="string" or #names>600 then return nil,"invalid_test_roster" end
@@ -932,7 +918,7 @@ local function privateRoster(player, names)
             end
         end
     end
-    if #display>PRIVATE_MAX_TESTERS then return nil,"too_many_testers" end
+    if #display>REWARD_TRIAL_MAX_TESTERS then return nil,"too_many_testers" end
     local online={[owner]=true}
     eachPlayer(function(p)
         local name=playerKey(p)
@@ -1048,98 +1034,33 @@ local function change(command, args, player)
         if not i or i < 1 or i > #preset.loot then return false, "invalid_selection" end
         table.remove(preset.loot,i)
         return true, "loot_removed"
-    elseif command == "StartPrivateBossTest" then
-        if state.active.boss or state.active.bossTest then return false,"boss_slot_busy" end
+    -- BEGIN TEMP_REWARD_TRIAL: removable admin-only real payout test.
+    elseif command == "StartBossRewardTrial" then
+        if state.active.boss or state.active.bossRewardTrial then return false,"boss_slot_busy" end
         local remain=nextPublicBossMinutes(nowMs())
         if remain and remain <= 30 then return false,"public_boss_soon" end
-        local roster,why=privateRoster(player,args.testers or "")
+        local roster,why=rewardTrialRoster(player,args.testers or "")
         if not roster then return false,why end
         local point,preferred
         if args.mode=="here" then
             preferred=player and player.getCurrentSquare and player:getCurrentSquare() or nil
             if not preferred or not preferred.getX then return false,"square_unloaded" end
-            point={x=preferred:getX(),y=preferred:getY(),z=preferred:getZ(),name="Private Test"}
+            point={x=preferred:getX(),y=preferred:getY(),z=preferred:getZ(),name="Reward Trial"}
         elseif args.mode=="selected" then
             local index=integer(args.index)
-            local points=pointPool("bossTest")
+            local points=pointPool("bossRewardTrial")
             if not index or index<1 or index>#points then return false,"invalid_selection" end
             point=points[index]
         elseif args.mode=="random" then
-            point=pickPoint("bossTest")
+            point=pickPoint("bossRewardTrial")
             if not point then return false,"no_points_configured" end
         else
             return false,"invalid_mode"
         end
-        return S.startEvent("bossTest",point,nil,true,preferred,nil,roster)
-    elseif command == "StopPrivateBossTest" then
-        return S.endEvent("bossTest","admin")
-    elseif command == "PreviewPrivateBossSettlement" then
-        local e=state.active.bossTest or state.lastBossTestResult
-        if not e then return false,"no_active" end
-        local scores=e.scores
-        if scores then rankBossScores(scores) end
-        sendTestSettlement(e,scores)
-        return true,"test_settlement_preview"
-    elseif command == "PayoutPrivateBossTest" then
-        -- EXPLICIT administrator-only one-coin real-wallet smoke test.
-        -- Never invoked by kill/death/timer paths and NEVER used for official awards.
-        local e=state.lastBossTestResult
-        if not e or not e.privateTest or not e.scores or nowMs()>=e.expires then
-            return false,"test_not_settled"
-        end
-        local market=YeseMarketServer
-        if not market or type(market.AddMewCoins)~="function"
-            or type(market.PlayerKey)~="function" then return false,"test_bank_unavailable" end
-        local day=math.floor((nowMs()+UTC8_MS)/DAY_MS)
-        local ledger=state.testRewardLedger[e.id]
-        if type(ledger)~="table" then
-            ledger={}
-            state.testRewardLedger[e.id]=ledger
-            state.testRewardOrder[#state.testRewardOrder+1]=e.id
-            while #state.testRewardOrder>64 do
-                local older=table.remove(state.testRewardOrder,1)
-                state.testRewardLedger[older]=nil
-            end
-        end
-        local paid,already,failed,eligible=0,0,0,0
-        eachPlayer(function(p)
-            local name=playerKey(p)
-            local score=name and e.scores.byPlayer and e.scores.byPlayer[name]
-            if isParticipant(e,p) and score and score.damage>0 then
-                eligible=eligible+1
-                local keyOk,key=pcall(market.PlayerKey,p)
-                if not keyOk or type(key)~="string" or key=="" then
-                    failed=failed+1
-                elseif state.testRewardDays[key]==day or ledger[key] then
-                    already=already+1
-                else
-                    -- Conservatively mark an attempt BEFORE the external mutation.
-                    -- An exception after credit is never retried automatically.
-                    ledger[key]={day=day,status="attempted",name=name}
-                    state.testRewardDays[key]=day
-                    local apiOk,ok,balance,why=pcall(market.AddMewCoins,p,1,
-                        "worldboss_private_test_"..e.id,"MewrenWorldEvents")
-                    if apiOk and ok==true then
-                        ledger[key].status="paid"
-                        ledger[key].balance=balance
-                        paid=paid+1
-                        deliver(p,"BossTestPayout",{eventId=e.id,paid=true,amount=1,
-                            balance=balance})
-                    else
-                        ledger[key].status="review"
-                        failed=failed+1
-                        log("PRIVATE_BOSS_TEST_PAYOUT_REVIEW event="..e.id..
-                            " account="..tostring(key).." reason="..tostring(why or balance))
-                    end
-                end
-            end
-        end)
-        log("PRIVATE_BOSS_TEST_PAYOUT event="..e.id.." paid="..paid
-            .." duplicate="..already.." review="..failed.." eligible="..eligible)
-        if eligible==0 then return false,"no_test_scores" end
-        if failed>0 then return false,"test_payout_review" end
-        if paid==0 then return false,"test_payout_limit" end
-        return true,"test_payout_done"
+        return S.startEvent("bossRewardTrial",point,nil,true,preferred,nil,roster)
+    elseif command == "StopBossRewardTrial" then
+        return S.endEvent("bossRewardTrial","admin")
+    -- END TEMP_REWARD_TRIAL
     elseif command == "ForceEvent" then
         -- One administrator entry point for every known event kind. The Boss
         -- remains an external adapter and never instantiates a placeholder zombie.
@@ -1194,7 +1115,7 @@ function S.adminAction(player, command, args, localDirect)
         -- New persistent coordinates/loot become authoritative for the next event.
     end
     local feedbackReason = ok and "ok" or result
-    if ok and (command == "ForceEvent" or command=="PayoutPrivateBossTest") then
+    if ok and command == "ForceEvent" then
         feedbackReason=result
     end
     deliver(player, "Feedback", {ok=ok, reason=feedbackReason, command=command, kind=args and args.kind})
@@ -1214,7 +1135,7 @@ function S.tick()
     for _, kind in ipairs(KINDS) do
         local active=state.active[kind]
         if active then
-            if active.privateTest and outsiderNearby(active) then
+            if active.rewardTrial and outsiderNearby(active) then
                 S.endEvent(kind,"spectator_nearby")
             elseif kind == "airdrop" and active.phase == "spawned" and S.checkAirdropClaimed() then
                 -- Claim already broadcast an Ended packet to everyone.
@@ -1254,7 +1175,7 @@ function S.onChunkLoaded(chunk)
             else
                 local placed=materialize(active)
                 if kind~="airdrop" and placed==false and active.phase=="pending" then
-                    S.endEvent("boss","spawn_failed")
+                    S.endEvent(kind,"spawn_failed")
                 end
             end
         end
@@ -1262,19 +1183,19 @@ function S.onChunkLoaded(chunk)
 end
 local privateSafetyNextAt=0
 local function tickPrivateSafety()
-    local e=state and state.active.bossTest
+    local e=state and state.active.bossRewardTrial
     if not e then return end
     local now=nowMs()
     if now<privateSafetyNextAt then return end
     privateSafetyNextAt=now+1000 -- checks only while private test is active
-    if outsiderNearby(e) then S.endEvent("bossTest","spectator_nearby") end
+    if outsiderNearby(e) then S.endEvent("bossRewardTrial","spectator_nearby") end
 end
 if Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(prepare) end
 if Events.OnServerStarted then Events.OnServerStarted.Add(function()
     if not prepare() then return end
     bindTyrant()
     if state.active.boss then S.endEvent("boss", "restart") end
-    if state.active.bossTest then S.endEvent("bossTest", "restart") end
+    if state.active.bossRewardTrial then S.endEvent("bossRewardTrial", "restart") end
     S.tick()
 end) end
 if Events.EveryOneMinute then Events.EveryOneMinute.Add(S.tick) end
