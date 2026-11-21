@@ -331,6 +331,8 @@ assert(Again.bossDefeated(bossId)==true)
 WHWE_Server=nil;package.loaded['WHWE_Server']=nil
 Events.OnServerStarted=event()
 Events.OnTick=event()
+-- A fresh simulated server boot must not retain old Lua event callbacks.
+Events.LoadChunk=event()
 local World=require 'WHWE_Server'
 local death, spawns, removals, notices, noticeArgs = nil, {}, {}, {}, {}
 local failSpawn, canRemove = false, false
