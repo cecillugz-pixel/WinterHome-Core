@@ -579,6 +579,7 @@ assert(World.adminAction(admin,'ForceEvent',{kind='boss',mode='selected',index=1
 local persisted=store.active.boss
 WHWE_Server=nil;package.loaded['WHWE_Server']=nil
 Events.OnServerStarted=event()
+Events.LoadChunk=event()
 require 'WHWE_Server'
 Events.OnServerStarted.Fire()
 assert(not store.active.boss and removals[#removals]==persisted.id)
