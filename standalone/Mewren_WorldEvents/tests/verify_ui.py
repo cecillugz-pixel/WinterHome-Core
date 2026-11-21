@@ -105,6 +105,8 @@ local presets={{id='preset_1',name='Default',loot={{item='Base.Bandage',count=3}
  {id='preset_2',name='Medical',loot={{item='Base.Hammer',count=2}}}}
 ui:updateFromServer({enabled=false,intervalMinutes=120,lifetimeMinutes=30,
  points={{name='a',x=10,y=20,z=0}},presets=presets,
+ bossEnabled=false,bossLifetimeMinutes=15,bossHudRadius=100,
+ bossPoints={{name='BossArena',x=900,y=901,z=0}},bossAdapterReady=true,
  bagItem='Base.Bag_DuffelBag',nextAt=200000,serverNow=100000})
 assert(#ui.pointsList.items==1 and #ui.presetList.items==2 and #ui.testPresetList.items==2)
 assert(#ui.lootList.items==1 and ui.lootList.items[1].text=='1. 绷带 x3')
@@ -167,9 +169,34 @@ assert(commands[#commands].cmd=='ForceEvent' and commands[#commands].args.mode==
 ui.testPointList.selected=1;ui:onForceSelected()
 assert(commands[#commands].cmd=='ForceEvent' and commands[#commands].args.mode=='selected' and commands[#commands].args.index==1)
 ui:onStop();assert(commands[#commands].cmd=='StopEvent' and commands[#commands].args.kind=='airdrop')
-ui:onSelectBoss();assert(ui.selectedKind=='boss')
-ui:onForceHere();assert(commands[#commands].args.kind=='boss' and commands[#commands].args.presetId==nil)
-ui:onSelectAirdrop();assert(ui.selectedKind=='airdrop')
+-- World Boss is a distinct top-level section, not a subtype of airdrop tests.
+ui:onBossTab();assert(ui.page=='bossSites' and ui.section=='boss')
+assert(ui.sitesTab.visible==false and ui.bossSitesTab.visible==true)
+assert(#ui.bossPointsList.items==1 and #ui.bossTestPointList.items==1)
+ui:onBossToggle();ui.bossLifetime:setText('22');ui.bossRadius:setText('240')
+ui:onSaveBoss()
+assert(commands[#commands].cmd=='SaveBossSettings' and commands[#commands].args.lifetimeMinutes=='22'
+    and commands[#commands].args.hudRadius=='240' and commands[#commands].args.enabled)
+ui.bossX:setText('801');ui.bossY:setText('802');ui.bossZ:setText('0')
+ui:onAddBossPoint()
+assert(commands[#commands].cmd=='AddBossPoint' and commands[#commands].args.x=='801')
+ui:onAddBossCurrent()
+assert(commands[#commands].cmd=='AddBossPoint' and commands[#commands].args.x==100)
+ui.bossPointsList.selected=1;ui:onRemoveBossPoint()
+assert(commands[#commands].cmd=='RemoveBossPoint' and commands[#commands].args.index==1)
+ui:onBossTestTab();assert(ui.page=='bossTest')
+assert(ui.testTab.visible==false and ui.bossTestTab.visible==true)
+ui:onBossForceHere()
+assert(commands[#commands].cmd=='ForceEvent' and commands[#commands].args.kind=='boss'
+    and commands[#commands].args.mode=='here' and commands[#commands].args.presetId==nil)
+ui:onBossForceRandom()
+assert(commands[#commands].args.kind=='boss' and commands[#commands].args.mode=='random')
+ui.bossTestPointList.selected=1;ui:onBossForceSelected()
+assert(commands[#commands].args.kind=='boss' and commands[#commands].args.mode=='selected'
+    and commands[#commands].args.index==1)
+ui:onBossStop();assert(commands[#commands].cmd=='StopEvent' and commands[#commands].args.kind=='boss')
+ui:onSelectAirdrop();assert(ui.selectedKind=='airdrop' and ui.page=='test')
+assert(ui.bossTestTab.visible==false and ui.sitesTab.visible==true)
 ui:onRefresh();assert(commands[#commands].cmd=='AdminRequest')
 ui:onSitesTab();assert(ui.page=='sites')
 print('PASS: localized in-game names, hidden stable fullType, Chinese and ID search, presets, bags, vanilla UI controls')
