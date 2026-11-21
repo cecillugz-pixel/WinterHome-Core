@@ -62,7 +62,8 @@ function Panel:prerender()
         self:drawRect(10, y - 2, w - 20, 1, 0.55, 0.43, 0.42, 0.40)
     end
     left(tr("BossHUD_Title"), 10, 0.95)
-    right(tr(data.finished and "BossHUD_Defeated" or "BossHUD_Running"), 0.90)
+    right(tr(data.finished and "BossHUD_Defeated" or
+        (data.phase=="pending" and "BossHUD_Pending" or "BossHUD_Running")), 0.90)
     y = y + line + 2
     left(tr("BossHUD_HideAt", scheduledTime(data.expires)), 10, 0.75)
     if not data.finished then
@@ -84,7 +85,8 @@ function Panel:prerender()
             y = y + line
         end
     else
-        left(tr("BossHUD_Waiting"), 10, 0.75)
+        left(fit(tr(data.phase=="pending" and "BossHUD_AwaitingArrival" or "BossHUD_Waiting"),
+            font, w-20), 10, 0.75)
         y = y + line
     end
     y = y + 3
@@ -136,7 +138,7 @@ function HUD.tick()
     local board
     if snapshot and player then
         local dx, dy = player:getX() - snapshot.x, player:getY() - snapshot.y
-        local radius = snapshot.hudRadius or C.boss.hudRadius or 100
+        local radius = snapshot.hudRadius or C.boss.hudRadius or 200
         if dx * dx + dy * dy <= radius * radius then board = snapshot end
     end
     if not player or (not board and not reward) then removePanel(); return end
