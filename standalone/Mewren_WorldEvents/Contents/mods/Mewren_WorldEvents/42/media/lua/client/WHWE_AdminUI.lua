@@ -151,16 +151,15 @@ function U:createChildren()
     self.bossStop=b("bossTest",24,777,270,39,"BossStop",U.onBossStop)
     self.bossRefresh=b("bossTest",310,777,270,39,"Refresh",U.onRefresh)
 
-    -- World Boss / isolated participant-only rehearsal. No public announcements.
+    -- BEGIN TEMP_REWARD_TRIAL: participant-only Boss reward tests; no public announcements.
     self.privateTestNames=e("bossPrivate",24,210,770,38,"")
     self.privateBossPointsList=l("bossPrivate",24,330,1072,285)
     self.privateHere=b("bossPrivate",24,682,335,40,"BossPrivateHere",U.onPrivateHere)
     self.privateRandom=b("bossPrivate",372,682,335,40,"BossPrivateRandom",U.onPrivateRandom)
     self.privateSelected=b("bossPrivate",720,682,376,40,"BossPrivateSelected",U.onPrivateSelected)
     self.privateStop=b("bossPrivate",24,753,280,40,"BossPrivateStop",U.onPrivateStop)
-    self.privatePreview=b("bossPrivate",320,753,370,40,"BossPrivatePreview",U.onPrivatePreview)
-    self.privateRefresh=b("bossPrivate",712,753,155,40,"Refresh",U.onRefresh)
-    self.privatePayout=b("bossPrivate",881,753,215,40,"BossPrivatePayout",U.onPrivatePayout)
+    self.privateRefresh=b("bossPrivate",320,753,280,40,"Refresh",U.onRefresh)
+    -- END TEMP_REWARD_TRIAL
 
     self.enabled=false;self.bossEnabled=false;self.status=tr("Waiting")
     self:updateToggle();self:updateBossToggle();self:showPage("sites")
@@ -258,7 +257,7 @@ function U:render()
         label("BossPrivatePayHint",24,275)
         label("BossPrivatePool",24,305)
         label("BossPrivateSafety",24,630)
-        self:drawActiveEvent(self.data and self.data.bossTest)
+        self:drawActiveEvent(self.data and self.data.bossRewardTrial)
     end
 end
 function U:drawActiveEvent(event)
@@ -534,17 +533,15 @@ function U:privateArgs(mode)
     return args
 end
 function U:onPrivateHere()
-    local args=self:privateArgs("here");if args then send("StartPrivateBossTest",args) end
+    local args=self:privateArgs("here");if args then send("StartBossRewardTrial",args) end
 end
 function U:onPrivateRandom()
-    local args=self:privateArgs("random");if args then send("StartPrivateBossTest",args) end
+    local args=self:privateArgs("random");if args then send("StartBossRewardTrial",args) end
 end
 function U:onPrivateSelected()
-    local args=self:privateArgs("selected");if args then send("StartPrivateBossTest",args) end
+    local args=self:privateArgs("selected");if args then send("StartBossRewardTrial",args) end
 end
-function U:onPrivateStop() send("StopPrivateBossTest",{}) end
-function U:onPrivatePreview() send("PreviewPrivateBossSettlement",{}) end
-function U:onPrivatePayout() send("PayoutPrivateBossTest",{}) end
+function U:onPrivateStop() send("StopBossRewardTrial",{}) end
 function U:onRefresh() send("AdminRequest",{}) end
 function U:close()
     if self.itemPicker then self.itemPicker:close() end

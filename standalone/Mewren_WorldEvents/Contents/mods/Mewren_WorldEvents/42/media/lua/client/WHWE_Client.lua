@@ -6,7 +6,7 @@ if M.loaded then return M end
 M.loaded=true
 local active,markers,arrows={},{},{}
 local mapAPI, bossHud
-local colors={airdrop={0.16,0.8,1},boss={1,0.22,0.18},bossTest={0.78,0.40,1}}
+local colors={airdrop={0.16,0.8,1},boss={1,0.22,0.18},bossRewardTrial={0.78,0.40,1}}
 function M.player(index)
     return (getSpecificPlayer and getSpecificPlayer(index or 0)) or (getPlayer and getPlayer())
 end
@@ -62,11 +62,11 @@ end
 local function applyMap(map, onlyKind)
     if not map or not map.mapAPI or not map.mapAPI.getMarkersAPI then return end
     if mapAPI and mapAPI~=map.mapAPI then
-        for _,kind in ipairs({"airdrop","boss","bossTest"}) do removeMarker(kind) end
+        for _,kind in ipairs({"airdrop","boss","bossRewardTrial"}) do removeMarker(kind) end
         onlyKind=nil
     end
     mapAPI=map.mapAPI
-    for _,kind in ipairs(onlyKind and {onlyKind} or {"airdrop","boss","bossTest"}) do
+    for _,kind in ipairs(onlyKind and {onlyKind} or {"airdrop","boss","bossRewardTrial"}) do
         if markers[kind] then removeMarker(kind) end
         local e=active[kind]
         if e then
@@ -82,7 +82,7 @@ local function applyMap(map, onlyKind)
     end
 end
 local function updateArrows(onlyKind)
-    for _,kind in ipairs(onlyKind and {onlyKind} or {"airdrop","boss","bossTest"}) do
+    for _,kind in ipairs(onlyKind and {onlyKind} or {"airdrop","boss","bossRewardTrial"}) do
         if arrows[kind] then pcall(function() arrows[kind]:remove() end);arrows[kind]=nil end
         local e=active[kind]
         local p=M.player()
@@ -123,19 +123,16 @@ function M.onServerCommand(module,command,args)
             ui.data[k]=nil
         end
     elseif command=="BossPosition" then
-        local kind=args.kind=="bossTest" and "bossTest" or "boss"
+        local kind=args.kind=="bossRewardTrial" and "bossRewardTrial" or "boss"
         local e=active[kind]
         if not e or e.id~=args.id then return end
         e.bossX,e.bossY,e.bossZ=args.x,args.y,args.z
         if bossHud then bossHud.move(args) end
         redraw(kind)
-    elseif command=="BossHud" or command=="BossReward" or command=="BossTestSettlement"
-        or command=="BossTestPayout" then
+    elseif command=="BossHud" or command=="BossReward" then
         if not bossHud and (args.id or args.eventId or command=="BossReward") then bossHud=require "WHWE_BossHUD" end
         if bossHud then
             if command=="BossHud" then bossHud.receive(args)
-            elseif command=="BossTestSettlement" then bossHud.testSettlement(args)
-            elseif command=="BossTestPayout" then bossHud.testPayout(args)
             else bossHud.reward(args) end
         end
     elseif command=="AdminState" then

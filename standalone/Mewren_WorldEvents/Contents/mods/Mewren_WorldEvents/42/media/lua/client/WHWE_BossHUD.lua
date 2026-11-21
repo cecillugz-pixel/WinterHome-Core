@@ -64,7 +64,7 @@ function Panel:prerender()
     local function separator()
         self:drawRect(10, y - 2, w - 20, 1, 0.55, 0.43, 0.42, 0.40)
     end
-    left(tr(data.privateTest and "BossHUD_TestTitle" or "BossHUD_Title"), 10, 0.95)
+    left(tr(data.rewardTrial and "BossHUD_TestTitle" or "BossHUD_Title"), 10, 0.95)
     right(tr(data.finished and "BossHUD_Defeated" or
         (data.phase=="pending" and "BossHUD_Pending" or "BossHUD_Running")), 0.90)
     y = y + line + 2
@@ -100,10 +100,8 @@ function Panel:prerender()
         0.98, 0.91, 0.76, 1, font)
     self:drawTextRight(own and tr("BossHUD_Rank", tostring(own.rank)) or "-", w - 10, y,
         0.98, 0.91, 0.76, 1, font)
-    if not data.privateTest then
-        y = y + line + 2
-        left(tr("BossHUD_MinRewardDamage", damageText(data.minRewardDamage or 20)), 10, 0.75)
-    end
+    y = y + line + 2
+    left(tr("BossHUD_MinRewardDamage", damageText(data.minRewardDamage or 20)), 10, 0.75)
 end
 
 function HUD.receive(data)
@@ -114,18 +112,6 @@ function HUD.receive(data)
     snapshot = data.id and data or nil
 end
 
-function HUD.testSettlement(data)
-    if data.dryRun~=true or data.paid~=false then return end
-    local rank=tonumber(data.rank) or 0
-    local damage=tonumber(data.damage) or 0
-    local detail=tr("BossHUD_TestSettlementDetail",rank,string.format("%.0f",damage * 50))
-    reward={detail=detail,dryRun=true,expires=getTimestampMs()+12000}
-end
-function HUD.testPayout(data)
-    if data.paid~=true or tonumber(data.amount)~=1 then return end
-    reward={detail=tr("BossHUD_PrivatePaidDetail"),dryRun=false,
-        expires=getTimestampMs()+12000}
-end
 function HUD.move(data)
     if snapshot and not snapshot.finished and snapshot.id == data.id then
         snapshot.x, snapshot.y = data.x, data.y
@@ -172,7 +158,7 @@ function HUD.tick()
     local w = math.min(300, math.floor(sw * 0.30))
     local line = getTextManager():getFontHeight(UIFont.Small) + 2
     local rows = board and math.max(1, math.min(10, #(board.rows or {}))) or 0
-    local boardHeight = board and ((rows + 4) * line + 19 + (board.privateTest and 0 or line + 2)) or 0
+    local boardHeight = board and ((rows + 4) * line + 19 + (line + 2)) or 0
     local toastHeight = reward and (line + (board and 16 or 10)) or 0
     local h = boardHeight + toastHeight
     local x = sw - w - 16
