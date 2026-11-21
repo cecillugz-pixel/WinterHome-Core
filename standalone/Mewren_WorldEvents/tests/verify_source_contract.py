@@ -41,6 +41,15 @@ assert 'self.pages={sites={},loot={},test={},bossSites={},bossTest={}}' in ui
 assert 'function U:onBossForceHere()' in ui and 'function U:onBossStop()' in ui
 assert 'self.kindBoss=' not in ui, 'Boss controls must not be hidden under Airdrop test tabs'
 assert 'snapshot.hudRadius' in (base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
+assert 'e.phase == "pending" or e.phase == "spawned"' in s
+assert 'if kind == "boss" then pushBossHud(now) end' in s, 'pending event HUD must start immediately'
+assert 'for _,kind in ipairs(KINDS) do' in s[s.index('function S.onChunkLoaded(chunk)'):], 'Boss must react to target chunk loading'
+assert 'if kind=="boss" and placed==false' in s[s.index('function S.onChunkLoaded(chunk)'):]
+client=(base/'media/lua/client/WHWE_Client.lua').read_text(encoding='utf-8')
+assert 'command=="Started" or command=="Updated"' in client
+assert 'active[args.event.kind]=args.event' in client
+hud=(base/'media/lua/client/WHWE_BossHUD.lua').read_text(encoding='utf-8')
+assert 'BossHUD_Pending' in hud and 'BossHUD_AwaitingArrival' in hud
 assert 'instanceItem(bagId)' in next(p.read_text(encoding='utf-8') for p in lua if p.name=='WHWE_Airdrop.lua')
 assert 'not item:match("^[^%.%s]+%.[^%.%s]+$")' in s, 'hyphenated modded IDs must pass format check'
 assert (base/'media/lua/client/WHWE_ItemPicker.lua').exists(), 'item selector missing'
