@@ -458,7 +458,7 @@ local function lastFor(player, command)
     end
 end
 local contestants={}
-for i=1,12 do
+for i=1,22 do
     local id='char'..i
     local p={getUsername=function() return id end, getDisplayName=function() return 'Player '..i end}
     contestants[i]=p
@@ -500,8 +500,8 @@ assert(liveBoard.hudRadius==200)
 assert(liveBoard.selfScore.rank==12 and liveBoard.selfScore.damage==118)
 assert(liveBoard.rows[1].key==nil and liveBoard.selfScore.key==nil)
 assert(not World.notifyBossReward(contestants[12],scheduled.id,'coins +300'))
--- Native Winter Coin ledger and B42 item inventory stubs for real public rewards.
-local bank, inventoryItems = {}, {}
+-- Native Core coin balance and real Gunsmith recipePages receipt contract.
+local bank={}
 YeseMarketServer={
     PlayerKey=function(p)return 'account:'..p:getUsername()end,
     PlayerData=function(p)
@@ -517,23 +517,26 @@ YeseMarketServer={
     end,
     RecordPlayerFlow=function()end, SendPlayerState=function()end,
 }
-ScriptManager={instance={getItem=function(_,id)
-    if id=='WinterHomeGrowth.ClassifiedBlueprintDossier' then return {} end
-end}}
-sendAddItemToContainer=function()end
-for _,p in ipairs(contestants) do
-    local inv={items={}}
-    function inv:AddItem(id)
-        assert(id=='WinterHomeGrowth.ClassifiedBlueprintDossier')
-        local obj={fullType=id}
-        self.items[#self.items+1]=obj
-        return obj
-    end
-    function inv:Remove(obj)
-        for i=#self.items,1,-1 do if self.items[i]==obj then table.remove(self.items,i) end end
-    end
-    function p:getInventory()return inv end
-    inventoryItems[p:getUsername()]=inv.items
+WHG_R1Service={
+    account=function(p)
+        local data=YeseMarketServer.PlayerData(p)
+        data.winterHomeGunsmith=data.winterHomeGunsmith or
+            {recipePages=0,rewardReceipts={},revision=0}
+        return data.winterHomeGunsmith
+    end,
+    grantRecipePages=function(p,amount,receipt)
+        local gs=WHG_R1Service.account(p)
+        if gs.rewardReceipts[receipt] then return true end
+        gs.recipePages=gs.recipePages+amount
+        gs.rewardReceipts[receipt]=true
+        gs.revision=gs.revision+1
+        return true
+    end,
+}
+local function pagesOf(name)
+    local data=bank[name]
+    return data and data.winterHomeGunsmith
+        and data.winterHomeGunsmith.recipePages or 0
 end
 -- Simulate an eligible player dropping offline just before settlement.
 for i=#players,1,-1 do
@@ -548,22 +551,47 @@ assert(#finalBoard.rows==10 and finalBoard.selfScore.rank==12)
 assert(#store.bossHistory>0 and store.bossHistory[#store.bossHistory].reason=='defeated')
 assert(store.bossHistory[#store.bossHistory].settlement.char12.rank==12)
 assert(store.bossHistory[#store.bossHistory].settlement.char12.status=='paid')
-assert(bank.char1.coins==1400 and #inventoryItems.char1==12)
-assert(bank.char2.coins==1300 and #inventoryItems.char2==11)
-assert(bank.char10.coins==500 and #inventoryItems.char10==3)
-assert(bank.char11==nil and #inventoryItems.char11==0,'offline player must stay pending')
+assert(bank.char1.coins==1400 and pagesOf('char1')==9)
+assert(bank.char2.coins==1300 and pagesOf('char2')==8)
+assert(bank.char3.coins==1200 and pagesOf('char3')==7)
+assert(bank.char4.coins==1100 and pagesOf('char4')==6)
+assert(bank.char5.coins==1000 and pagesOf('char5')==5)
+assert(bank.char6.coins==900 and pagesOf('char6')==4)
+assert(bank.char10.coins==500 and pagesOf('char10')==4)
+assert(bank.char11==nil,'offline player must stay pending')
 assert(store.bossHistory[#store.bossHistory].settlement.under.status=='below_minimum')
 assert(bank.under==nil and not store.bossRewardDays.under)
 assert(World.adminAction(contestants[11],'Request',{},false))
-assert(bank.char11.coins==400 and #inventoryItems.char11==2,'offline login must claim once')
-assert(bank.char12.coins==400 and #inventoryItems.char12==2)
+assert(bank.char11.coins==400 and pagesOf('char11')==3,'offline delivery')
+assert(bank.char12.coins==400 and pagesOf('char12')==3)
+assert(bank.char20.coins==400 and pagesOf('char20')==3)
+assert(bank.char21.coins==400 and pagesOf('char21')==2)
+assert(bank.char22.coins==400 and pagesOf('char22')==2)
 assert(finalBoard.minRewardDamage==20 and store.bossRewardDays.char1)
 assert(not World.recordBossDamage(scheduled.id,scheduled.externalId,contestants[12],400))
-assert(lastFor(contestants[12],'BossReward').coins==400)
-assert(lastFor(contestants[12],'BossReward').materials==2)
+local receipt12=assert(lastFor(contestants[12],'BossReward'))
+assert(receipt12.coins==400 and receipt12.pages==3 and receipt12.rank==12)
+assert(receipt12.materials==nil)
+local account12=store.bossHistory[#store.bossHistory].settlement.char12
+assert(account12.popupConfirmed==false)
+assert(not World.adminAction(contestants[12],'AckBossReward',{id='fake'},false))
 assert(World.adminAction(contestants[12],'Request',{},false))
-assert(bank.char12.coins==400 and #inventoryItems.char12==2,'reconnect must not double-pay')
-
+assert(bank.char12.coins==400 and pagesOf('char12')==3,'resend does not double-credit')
+local receiptsBefore=0
+for _,packet in ipairs(packets) do
+    if packet.who==contestants[12] and packet.command=='BossReward'
+        and packet.args.id==scheduled.id then receiptsBefore=receiptsBefore+1 end
+end
+assert(receiptsBefore==2,'unconfirmed currency popup should be resent')
+assert(World.adminAction(contestants[12],'AckBossReward',{id=scheduled.id},false))
+assert(account12.popupConfirmed==true)
+assert(World.adminAction(contestants[12],'Request',{},false))
+local receiptsAfter=0
+for _,packet in ipairs(packets) do
+    if packet.who==contestants[12] and packet.command=='BossReward'
+        and packet.args.id==scheduled.id then receiptsAfter=receiptsAfter+1 end
+end
+assert(receiptsAfter==receiptsBefore,'confirmed popup must not be resent')
 -- Render the real panel using native-shaped test doubles and a skewed local clock.
 local drawn, hudPanel = {}, nil
 ISPanel={}
