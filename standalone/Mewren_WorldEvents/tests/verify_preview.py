@@ -473,9 +473,22 @@ local function ownBoard()
     return assert(lastFor(contestants[12],'BossHud'))
 end
 assert(not ownBoard().hasScores)
-now=now+5000
-World.tick()
+-- The wall-clock five-second leaderboard gate must work even without game-minute ticks.
+local hudBefore=0
+for _,packet in ipairs(packets) do
+    if packet.command=='BossHud' and packet.args.id==scheduled.id then hudBefore=hudBefore+1 end
+end
+now=now+4999
+Events.OnTick.Fire()
+local hudEarly=0
+for _,packet in ipairs(packets) do
+    if packet.command=='BossHud' and packet.args.id==scheduled.id then hudEarly=hudEarly+1 end
+end
+assert(hudEarly==hudBefore,'Boss rankings must not broadcast before five seconds')
+now=now+1
+Events.OnTick.Fire()
 local liveBoard=assert(lastFor(contestants[12],'BossHud'))
+assert(liveBoard.serverNow==now,'OnTick must refresh ranking at five seconds')
 assert(#liveBoard.rows==10 and liveBoard.rows[10].rank==10 and liveBoard.rows[11]==nil)
 assert(store.active.boss.scores.totals.char12.damage==118,'score must persist in active session')
 assert(liveBoard.rows[1].damage==129,'server must rank by true HP')
