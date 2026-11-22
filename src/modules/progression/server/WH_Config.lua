@@ -25,7 +25,7 @@ function S.reload(force)
   if not raw then return nil end
   local titleRaw=F.read('Titles/titles.json',false,true)
   local packRaw=F.read(PACK_FILE,false,true)
-  local signature='separate-weekly-activity-v1\n'..raw..'\n'..(titleRaw or '')..'\n'..(packRaw or '')
+  local signature='separate-weekly-activity-v2\n'..raw..'\n'..(titleRaw or '')..'\n'..(packRaw or '')
   if backup.signature==signature then S.error=nil;return nil end
   local cfg=J.decode(raw)
   assert(cfg.schemaVersion==1 and type(cfg.weeklyRewards)=='table','invalid progression config')
@@ -59,11 +59,20 @@ function S.reload(force)
   if titleDocument then assert(titleDocument.schemaVersion==1,'invalid title schema') end
   cfg.titles=titleDocument and titleDocument.titles or Titles.defaults
   assert(type(cfg.titles)=='table','invalid title definitions')
-  for _,board in ipairs({'kills','survival','guild'}) do
-   local rows=cfg.titles[board];assert(type(rows)=='table' and #rows==3,'three titles per board required')
+  -- Existing operator-managed Titles/titles.json is never overwritten by an update.
+  -- Old installations have no special group; take its names from the bundled JSON
+  -- instead of using getText() on the dedicated server (which can return the key).
+  if cfg.titles.special==nil then
+   local bundled=J.decode(assert(F.read('media/WinterHomeDefaults/Titles/titles.json',true),'missing bundled title defaults'))
+   assert(bundled.schemaVersion==1 and type(bundled.titles)=='table','invalid bundled title defaults')
+   cfg.titles.special=bundled.titles.special
+  end
+  for _,board in ipairs({'kills','survival','guild','special'}) do
+   local rows=cfg.titles[board]
+   assert(type(rows)=='table' and #rows==(board=='special' and 6 or 3),'invalid title group size')
    for _,t in ipairs(rows) do
     assert(type(t.name)=='string' and #t.name>0 and #t.name<=96 and not t.name:find('[%c<>]'),'invalid title name')
-    assert(type(t.enabled)=='boolean' and type(t.bonus)=='number' and t.bonus>=0 and t.bonus<=1,'invalid title properties')
+    assert(type(t.enabled)=='boolean' and type(t.bonus)=='number' and t.bonus>=0 and t.bonus<=1 and (board~='special' or t.bonus==0),'invalid title properties')
     assert(type(t.color)=='table','invalid title color')
     for _,channel in ipairs({'r','g','b'}) do local v=t.color[channel];assert(type(v)=='number' and v>=0 and v<=1,'invalid title color') end
    end
