@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "2026-11-22 Repair current source manifest for VCM permission filter and original icon recolors; no gameplay data change",
+  "source_delivery": "2026-11-23: Fix six permanent special titles by using configured Chinese names like weekly titles; preserve external titles.json and retain special colors, bonuses and grants",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -614,8 +614,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/Titles/titles.json",
-      "bytes": 1790,
-      "sha256": "ade72628132097482264997f6c19990851f3ae8f67a10c9ed685d304887d6f59"
+      "bytes": 2919,
+      "sha256": "0e0c79161743e7b6b93c88b8ebe727701c4f9a4a048057019c8d02b5405436bb"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/WinterHome/config.json",
@@ -2304,13 +2304,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_ChatTitlesServer.lua",
-      "bytes": 3528,
-      "sha256": "81be91906feb8022e0b2d184a38c4db75f833303660ffa0737a48e35918362dc"
+      "bytes": 3795,
+      "sha256": "f57ec62c4092c5896133f7e6c99351cdaa5550f1b2cbe88e05fa4a72bbaeece4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
-      "bytes": 4698,
-      "sha256": "12fd7c7e5c151eb100f9fe57e3009896afec9fd9e08a45def0890f4cc3548602"
+      "bytes": 5336,
+      "sha256": "f12175297c048931cbce6984a6a7cd3cba58a1b5b5408a670392caf6ad0a7b2b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Effects.lua",
@@ -2984,8 +2984,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHome/WH_TitleDefinitions.lua",
-      "bytes": 1697,
-      "sha256": "19b3fded22061031608cdab8108e0d6901b237248810894c53c8820e37bf3306"
+      "bytes": 1740,
+      "sha256": "6e2bbd9ba6483e598c2c1383c8ae7dcb27e49f6025ccc6c96f6056211dfe0232"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/bus_stop_bridge.lua",
