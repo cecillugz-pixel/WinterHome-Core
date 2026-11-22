@@ -1,7 +1,6 @@
 name: Mainline checks and Workshop build
+# GitHub Actions paused (manual-only); code updates do not start paid runners.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

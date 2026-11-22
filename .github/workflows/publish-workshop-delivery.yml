@@ -1,13 +1,6 @@
 name: Publish Workshop ZIP to GitHub Release
+# GitHub Actions paused (manual-only); code updates do not start paid runners.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/publish-workshop-delivery.yml'
-      - 'src/modules/titles/**'
-      - 'src/modules/progression/**'
-      - 'config/translations/42/shared/**'
-      - 'docs/release-*-current-manifest.json'
   workflow_dispatch:
 permissions:
   contents: write

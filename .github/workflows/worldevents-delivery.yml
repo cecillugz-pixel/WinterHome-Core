@@ -1,11 +1,7 @@
 name: Package and release WorldEvents Workshop
 
+# GitHub Actions paused (manual-only); code updates do not start paid runners.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "standalone/Mewren_WorldEvents/**"
-      - ".github/workflows/worldevents-delivery.yml"
   workflow_dispatch:
 
 permissions:
