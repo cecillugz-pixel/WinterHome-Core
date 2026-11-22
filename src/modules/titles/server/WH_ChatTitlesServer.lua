@@ -28,14 +28,23 @@ local function public(h)
  return false
 end
 local function definitions(config)
+ local titleDefs=require('WinterHome/WH_TitleDefinitions')
  local result={}
- for board,rows in pairs(config or require('WinterHome/WH_TitleDefinitions').defaults) do
+ for board,rows in pairs(config or titleDefs.defaults) do
   result[board]={}
-  for rank,d in ipairs(rows) do result[board][rank]={name=d.name,enabled=d.enabled} end
+  for rank,d in ipairs(rows) do
+   local entry={name=d.name,enabled=d.enabled}
+   if board=='special' then entry.color=d.color end
+   result[board][rank]=entry
+  end
  end
- result.special={}
- for rank,item in ipairs(require('WinterHome/WH_TitleDefinitions').special) do
-  result.special[rank]={name=item.name,enabled=item.enabled,color=item.color}
+ -- Standalone callers without a loaded configuration retain the old fallback;
+ -- the live server config always supplies bundled or operator-defined names.
+ if not result.special then
+  result.special={}
+  for rank,item in ipairs(titleDefs.special) do
+   result.special[rank]={name=item.name,enabled=item.enabled,color=item.color}
+  end
  end
  return result
 end
