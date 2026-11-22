@@ -10,7 +10,7 @@ D.special={
  {name=getText('IGUI_WH_title_special6'),enabled=true,bonus=0,color={r=0.67,g=0.55,b=0.91}},
 }
 function D.get(definitions,board,rank)
- local group=board=='special' and D.special or (definitions or D.defaults)[board]
+ local group=board=='special' and ((definitions and definitions.special) or D.special) or (definitions or D.defaults)[board]
  return group and group[rank]
 end
 return D
