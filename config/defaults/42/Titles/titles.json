@@ -96,6 +96,68 @@
         },
         "bonus": 0.03
       }
+    ],
+    "special": [
+      {
+        "name": "雷霆骚男",
+        "enabled": true,
+        "color": {
+          "r": 0.93,
+          "g": 0.4,
+          "b": 0.81
+        },
+        "bonus": 0
+      },
+      {
+        "name": "拉完了",
+        "enabled": true,
+        "color": {
+          "r": 0.64,
+          "g": 0.64,
+          "b": 0.64
+        },
+        "bonus": 0
+      },
+      {
+        "name": "不死老乔",
+        "enabled": true,
+        "color": {
+          "r": 0.89,
+          "g": 0.64,
+          "b": 0.28
+        },
+        "bonus": 0
+      },
+      {
+        "name": "核子可乐",
+        "enabled": true,
+        "color": {
+          "r": 0.89,
+          "g": 0.32,
+          "b": 0.32
+        },
+        "bonus": 0
+      },
+      {
+        "name": "疑似人类",
+        "enabled": true,
+        "color": {
+          "r": 0.45,
+          "g": 0.77,
+          "b": 0.67
+        },
+        "bonus": 0
+      },
+      {
+        "name": "回档仙人",
+        "enabled": true,
+        "color": {
+          "r": 0.67,
+          "g": 0.55,
+          "b": 0.91
+        },
+        "bonus": 0
+      }
     ]
   }
 }
