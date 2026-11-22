@@ -17,5 +17,6 @@ for language in ("CN", "CH", "EN"):
 assert "local marks = rec.special and 0 or (4 - rec.rank)" in overhead
 assert "expires=special and 253402300799 or W.ends(W.week())" in progress
 assert "t.board=='special' or t.rank<=3" in honor
-assert defs.count("bonus=0") == 6
+special_rows = defs.split("D.special={", 1)[1].split("\n}", 1)[0]
+assert special_rows.count("bonus=0,") == 6
 print("Six permanent administrator-granted title contracts passed")

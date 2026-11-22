@@ -5,6 +5,9 @@ ROOT = Path(__file__).resolve().parents[3]
 def load(path):
     return 'assert(load(' + repr((ROOT/path).read_text()) + '))()\n'
 
+def preload(path, module):
+    return "package.preload[" + repr(module) + "]=function()return assert(load(" + repr((ROOT/path).read_text()) + "))() end\n"
+
 def server():
     run_lua(r'''
 local now=100
@@ -32,7 +35,7 @@ sendServerCommand=function(module,command,args)
  assert(module=='WinterHomeProgress' and command=='chatTitles')
  broadcasts[#broadcasts+1]=args
 end
-''' + load('src/modules/titles/server/WH_ChatTitlesServer.lua') + r'''
+''' + "getText=function(key)return key end\n" + preload('src/modules/titles/shared/WH_TitleDefinitions.lua', 'WinterHome/WH_TitleDefinitions') + load('src/modules/titles/server/WH_ChatTitlesServer.lua') + r'''
 local S=WinterHomeChatTitlesServer
 S.join(a,'a');assert(#broadcasts==1 and broadcasts[1].entries.Alice.rank==1)
 local initialReads=reads
