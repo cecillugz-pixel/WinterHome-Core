@@ -14,6 +14,29 @@ function ReadOnly:new(editor) return MultiplayerZoneEditorMode.new(self,editor) 
 function ReadOnly:createChildren() end
 function ReadOnly:prerender() end
 function ReadOnly:renderResizer() end
+-- The native safehouse renderer assumes a fullscreen editor: it draws every
+-- rectangle and title without respecting an embedded map's viewport.
+function ReadOnly:render()
+    -- Orthographic map: calculate the world-space viewport only once per frame.
+    local api=self.mapAPI
+    local left,top=api:uiToWorldX(0,0),api:uiToWorldY(0,0)
+    local right,bottom=api:uiToWorldX(self.width,self.height),api:uiToWorldY(self.width,self.height)
+    local minX,maxX=math.min(left,right),math.max(left,right)
+    local minY,maxY=math.min(top,bottom),math.max(top,bottom)
+    -- Native UI clipping handles titles and outlines crossing the panel edge.
+    self:clampStencilRectToParent(0,0,self.width,self.height)
+    local houses=SafeHouse.getSafehouseList()
+    for i=0,houses:size()-1 do
+        local h=houses:get(i)
+        local x1,y1,x2,y2=h:getX(),h:getY(),h:getX2(),h:getY2()
+        if x2>=minX and x1<=maxX and y2>=minY and y1<=maxY then
+            self:renderRect(x1,y1,x2,y2,0,0,1,0.5)
+            self:drawText(h:getTitle(),api:worldToUIX(x1,y1)+4,
+                api:worldToUIY(x1,y1)+2,0,0,0,1,UIFont.Small)
+        end
+    end
+    self:clearStencilRect()
+end
 function ReadOnly:renderRect(x1,y1,x2,y2,r,g,b,a)
     local role=self.editor.categories[x1..':'..y1..':'..x2..':'..y2]
     if role=='owner' then return NativeMode.renderRect(self,x1,y1,x2,y2,1,0,0,a) end
@@ -31,11 +54,19 @@ local M=MewrenSafehouseMap
 function M:new(x,y,w,h)
     local o=Editor.new(self,x,y,w,h);o.categories={};o.dirty=true;return o
 end
+-- Reuse the vanilla colored building classifications instead of the admin
+-- editor's monochrome style (residential orange, service categories colored).
+function M:initDefaultStyle()
+    MapUtils.initDefaultStyleV1(self)
+end
 function M:createChildren()
     self.mode={Safehouse=ReadOnly:new(self)};self.currentMode='Safehouse'
     local mode=self.mode.Safehouse;mode:initialise();self:addChild(mode)
     -- Native editor data/style setup, camera and coordinate conversion.
-    self:initDataAndStyle();self:setHideUnvisitedAreas(false)
+    self:initDataAndStyle()
+    self.mapAPI:setBoolean('ImagePyramid',false)
+    self.mapAPI:setBoolean('Features',true)
+    self:setHideUnvisitedAreas(false)
     self:setShowPlayers(false);self:setShowRemotePlayers(false);self:setShowPlayerNames(false)
     self:setShowCellGrid(false);self:setShowTileGrid(false);self:setIsometric(false)
     self.mapAPI:setBoolean('Animals',false);self.mapAPI:resetView()

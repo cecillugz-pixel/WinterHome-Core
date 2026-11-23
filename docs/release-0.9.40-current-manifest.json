@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "2026-11-23: Fix six permanent special titles by using configured Chinese names like weekly titles; preserve external titles.json and retain special colors, bonuses and grants",
+  "source_delivery": "2026-11-23: Restore vanilla colored vector map for readonly safehouses; cull and stencil-clip embedded safehouse outlines and labels without new background work",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1214,8 +1214,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Map.lua",
-      "bytes": 4079,
-      "sha256": "3c7ab7d75f9298d3e894b69db96384dd838fccb48d90b83870d26c9333f04d2d"
+      "bytes": 5572,
+      "sha256": "f4cb5902b534dbb17eeaf9878b461d70b848fbf6066c5b42e09bb1068e3eec04"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Spawn.lua",
