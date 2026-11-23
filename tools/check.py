@@ -9,7 +9,6 @@ def checks(output=None):
     commands=[['-m','unittest','discover','-s','tests/architecture','-p','test_*.py']]
     commands += [[str(p.relative_to(ROOT))] for p in sorted((ROOT/'tests/modules').glob('*/test_*.py'))]
     commands += [['tools/audit.py'],['tools/phase2_audit.py']]
-    commands += [[str(p.relative_to(ROOT))] for p in sorted((ROOT/'standalone').glob('*/tests/verify_*.py'))]
     for cmd in commands:subprocess.run([sys.executable,*cmd],cwd=ROOT,check=True)
     # Recreate game output paths in a temporary directory for the original bonus
     # and vehicle tests; those tests must not pass by reading abandoned exports.

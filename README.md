@@ -6,6 +6,8 @@ Project Zomboid B42 · 源码版本 **0.9.36** · Workshop **3817841960** · Mod
 
 本轮新增日程入口和活动海报大厅，复用公告图像传输实现服务器热更新；保留黑金称号和现有HUD风格；找回技能页、公会兼容修复与已确认的市场功能删除；依据实际B42 JAR修复远程外观快照接口。**离线检查通过不等于游戏内验收。** 本轮没有自动更新Steam工坊或正式服务器。
 
+**仓库边界：** 公共事件模组（Mod ID `Mewren_WorldEvents`、Workshop ID `3838722894`）已独立维护于 [WinterHome-WorldEvents](https://github.com/cecillugz-pixel/WinterHome-WorldEvents)。Core 不再保存公共事件模组源码、测试、策划和专用打包工作流；活动中心可继续展示独立模组的活动信息，通用奖励/网络接口仍属 Core。
+
 ## 开发与构建
 
 先在最新main修改并审查变更；运行文件有变化时更新当前清单并审查其逐文件差异：
@@ -30,12 +32,11 @@ python tools/build.py
 | 路径 | 用途 |
 |---|---|
 | `src/modules/` | 公会、活动、任务、称号、个人面板、安全屋、市场、赌场、NPC、车辆等业务 |
-| `src/core/` | 公共事件、奖励、网络、UI及基础设施 |
+| `src/core/` | 通用事件分发、奖励、网络、UI及基础设施 |
 | `src/integrations/` | 外部适配和历史加载入口 |
 | `assets/` | 贴图、模型、声音、纹理包 |
 | `config/` | 工坊路径映射、内容、翻译、配置及服务端示例 |
 | `third_party/` | 第三方声明与保留组件 |
-| `standalone/` | 同一主线保存的独立工坊工程；不混入Core工坊加载路径 |
 | `tests/`、`tools/` | 回归检查、审计与唯一构建入口 |
 | `docs/` | 功能依据、调查记录、发布快照和部署说明 |
 
