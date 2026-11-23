@@ -21,12 +21,6 @@ jobs:
           python-version: '3.11'
       - name: Install required Lua parser and contract runtime
         run: sudo apt-get update && sudo apt-get install -y liblua5.4-0
-      - name: Verify standalone World Events UI and server contracts
-        run: |
-          python standalone/Mewren_WorldEvents/tests/verify_source_contract.py
-          python standalone/Mewren_WorldEvents/tests/verify_ui.py
-          python standalone/Mewren_WorldEvents/tests/verify_preview.py
-          python standalone/Mewren_WorldEvents/tests/verify_claim_markers.py
       - name: Run all gates and build exact source
         run: python tools/build.py
       - name: Read current release version

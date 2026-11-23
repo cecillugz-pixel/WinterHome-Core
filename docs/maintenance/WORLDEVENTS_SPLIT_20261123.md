@@ -7,3 +7,4 @@
 - **同步调整**：Core 的 `tools/check.py` 不再自动运行独立工程的测试；`README.md`、`AGENTS.md` 和架构文档明确仓库边界。
 - **保留的 Core 职责**：原有活动中心的世界 Boss/空投展示、宣传海报及 Core 通用事件/经济/奖励接口；旧发布清单与历史事实记录保留。它们并非 `Mewren_WorldEvents` 的重复运行实现。
 - **验收边界**：没有修改 Core 游戏运行 `src/` 或 `config/build/path-map.json`；此次为版本库源文件/维护工具清理。Steam 发布、完整 Core 构建及 B42 多人实服验证另行进行。
+- **CI 补清理**：通用 `.github/workflows/validate.yml` 中的四条 `standalone/Mewren_WorldEvents/tests/` 调用已移除；保留 Core 自身 `python tools/build.py` 入口及手动触发限制，避免 Core 删除旧工程后工作流失败。
