@@ -196,5 +196,7 @@
   "UI_MCP_BonusPartial": "部分来源暂不可用，稍后刷新",
   "UI_MCP_BonusXPScope": "适用于主动技能经验，不含力量和体能。",
   "UI_MCP_BonusPoints": "数值单位：百分点",
-  "UI_MCP_BonusMinutes": "剩余 %1 分钟"
+  "UI_MCP_BonusMinutes": "剩余 %1 分钟",
+  "UI_MCP_Weapons": "武器栏",
+  "UI_MCP_WeaponsUnrecorded": "暂无武器记录"
 }

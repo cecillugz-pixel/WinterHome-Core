@@ -6,6 +6,8 @@ local E = require "MewrenCharacterPanel/MCP_Equipment"
 local A = require "MewrenCharacterPanel/MCP_Actions"
 local T = require "MewrenCharacterPanel/MCP_Theme"
 local C = T.colors
+local WEAPON_COUNT=5
+local WEAPON_SLOT="attached_weapons"
 local glyphs={head="head",face="face",neck="neck",necklace="necklace",
     shoulder_l="shoulder",shoulder_r="shoulder",torso="torso",vest="vest",
     upperarm_l="upperarm",upperarm_r="upperarm",forearm_l="forearm",forearm_r="forearm",
@@ -54,10 +56,12 @@ function Popup:entryAt(x,y)
     return self.entries[row*self.columnCount+col+1]
 end
 function Popup:refreshItems()
-    local all=self.controller:entriesForSlot(self.slotId)
-    if #all<=1 then self:close();return end
+    local weapons=self.slotId==WEAPON_SLOT
+    local all=weapons and self.controller:weaponEntries() or self.controller:entriesForSlot(self.slotId)
+    local first=weapons and WEAPON_COUNT+1 or 2
+    if #all<first then self:close();return end
     self.entries={}
-    for i=2,#all do self.entries[#self.entries+1]=all[i] end
+    for i=first,#all do self.entries[#self.entries+1]=all[i] end
     local size=self.anchor and self.anchor.squareSize or self.controller.layout.size
     local screen=getCore()
     local pitch=size+3
@@ -72,6 +76,14 @@ end
 function Popup:placeAtAnchor()
     if not self.anchor then return end
     local screen=getCore()
+    if self.slotId==WEAPON_SLOT then
+        local x=self.anchor:getAbsoluteX()+(self.anchor.width-self.width)/2
+        local y=self.anchor:getAbsoluteY()-self.height-3
+        if y<4 then y=self.anchor:getAbsoluteY()+self.anchor.height+3 end
+        self:setX(math.max(4,math.min(x,screen:getScreenWidth()-self.width-4)))
+        self:setY(math.max(4,math.min(y,screen:getScreenHeight()-self.height-4)))
+        return
+    end
     local inwardLeft=E.byId[self.slotId].side=="right"
     local x=inwardLeft and self.anchor:getAbsoluteX()-self.width-3
         or self.anchor:getAbsoluteX()+self.anchor.width+3
@@ -113,6 +125,10 @@ function Popup:onMouseUp(x,y)
     if self.controller.owner.readOnly then return true end
     local entry=self:entryAt(x,y)
     local drag=ISMouseDrag and A.draggedItem(ISMouseDrag.dragging)
+    if self.slotId==WEAPON_SLOT then
+        if not drag and entry then self.controller:context(entry.item) end
+        return true
+    end
     if drag then
         if entry then self.controller:wear(drag,entry.targetSlot) end
         clearDrag()
@@ -206,6 +222,57 @@ function Cell:onRightMouseUp(x,y)
 end
 function Cell:onMouseMoveOutside() self.controller:hideTooltip(self) end
 
+-- Fixed five-cell readout of actual attached weapons. No slot assignment or drag actions.
+local WeaponBar=ISPanel:derive("MCPWeaponBar")
+function WeaponBar:new(x,y,w,size,controller)
+    local o=ISPanel.new(self,x,y,w,size+19)
+    o.controller=controller;o.squareSize=size;o.gap=4;o.background=false
+    o.startX=math.floor((w-(WEAPON_COUNT*size+(WEAPON_COUNT-1)*o.gap))/2)
+    return o
+end
+function WeaponBar:indexAt(x,y)
+    if y<18 or y>=18+self.squareSize then return nil end
+    local dx=x-self.startX
+    if dx<0 then return nil end
+    local pitch=self.squareSize+self.gap
+    local i=math.floor(dx/pitch)+1
+    if i<=WEAPON_COUNT and dx%pitch<self.squareSize then return i end
+end
+function WeaponBar:prerender()
+    local entries=self.controller:weaponEntries()
+    local known=self.controller.snapshot and self.controller.snapshot.weapons~=nil
+    local title=known and MCP.text("Weapons","Weapons") or MCP.text("WeaponsUnrecorded","Weapons: not recorded")
+    T.write(self,title,self.width/2,0,13,C.muted,"center")
+    local size=self.squareSize
+    local index=self:isMouseOver() and self:indexAt(self:getMouseX(),self:getMouseY()) or nil
+    for i=1,WEAPON_COUNT do
+        local x=self.startX+(i-1)*(size+self.gap)
+        local entry=entries[i]
+        square(self,x,18,size,entry~=nil)
+        if entry then fitted(self,entry.item,x+3,21,size-6) end
+        if i==WEAPON_COUNT and #entries>WEAPON_COUNT then
+            T.rect(self,x+size-23,18+size-15,22,14,C.shell,.94)
+            T.write(self,"+"..tostring(#entries-WEAPON_COUNT),x+size-2,18+size-14,11,C.action,"right")
+        end
+        if index==i then T.border(self,x,18,size,size,C.action,1) end
+    end
+    if index and entries[index] then self.controller:showTooltip(entries[index].item,self)
+    else self.controller:hideTooltip(self) end
+end
+function WeaponBar:onMouseDown() return true end
+function WeaponBar:onMouseUp(x,y)
+    if ISMouseDrag and ISMouseDrag.dragging then return true end
+    if self:indexAt(x,y)==WEAPON_COUNT then self.controller:openWeaponOverflow(self) end
+    return true
+end
+function WeaponBar:onRightMouseUp(x,y)
+    if self.controller.owner.readOnly then return true end
+    local entry=self.controller:weaponEntries()[self:indexAt(x,y) or 0]
+    if entry then self.controller:context(entry.item) end
+    return true
+end
+function WeaponBar:onMouseMoveOutside() self.controller:hideTooltip(self) end
+
 local Panel=ISPanel:derive("MCPEquipmentPanel")
 MCP.EquipmentPanel=Panel
 function Panel.computeLayout(width,height)
@@ -238,12 +305,17 @@ function Panel:createChildren()
     local layout=Panel.computeLayout(self.width,self.height)
     self.layout=layout
     self.avatarX=layout.left+layout.side+8;self.avatarY=78
-    self.avatarW=layout.avatarW;self.avatarH=self.height-self.avatarY-10
+    self.avatarW=layout.avatarW
+    local weaponSize=math.max(16,math.min(layout.size,math.floor((self.avatarW-16)/WEAPON_COUNT)))
+    local weaponY=self.height-weaponSize-29
+    self.avatarH=math.max(1,weaponY-self.avatarY-4)
     self.avatar=ISUI3DModel:new(self.avatarX,self.avatarY,self.avatarW,self.avatarH)
     self.avatar:initialise();self.avatar:instantiate();self:addChild(self.avatar)
     self.avatar:setState("idle");self.avatar:setDirection(IsoDirections.S)
     self.avatar:setIsometric(false);self.avatar:setDoRandomExtAnimations(false);self.avatar:setVisible(false)
     self.avatar:setZoom(-3);self.avatar:setYOffset(0)
+    self.weaponBar=WeaponBar:new(self.avatarX,weaponY,self.avatarW,weaponSize,self)
+    self.weaponBar:initialise();self.weaponBar:instantiate();self:addChild(self.weaponBar)
     for _,d in ipairs(E.definitions) do
         if d.row>0 and not d.parent then
             local start=d.side=="left" and layout.left or self.avatarX+self.avatarW+8
@@ -251,6 +323,19 @@ function Panel:createChildren()
             cell:initialise();cell:instantiate();self:addChild(cell);self.cells[d.id]=cell
         end
     end
+end
+function Panel:weaponEntries()
+    return self.weaponPresentation or {}
+end
+function Panel:openWeaponOverflow(anchor)
+    if #self:weaponEntries()<=WEAPON_COUNT then return end
+    self:hideTooltip()
+    if self.popup and self.popup:getIsVisible() and self.popup.slotId==WEAPON_SLOT then self.popup:close();return end
+    if not self.popup then
+        self.popup=Popup:new(self)
+        self.popup:initialise();self.popup:instantiate();self.popup:addToUIManager()
+    end
+    self.popup:open(WEAPON_SLOT,anchor)
 end
 function Panel:entriesForSlot(id)
     if self.presentation[id] then return self.presentation[id] end
@@ -328,9 +413,14 @@ function Panel:refresh(force)
     self.player=player
     local ok,snapshot=pcall(E.scan,player)
     if not ok then MCP.warnOnce("scan",snapshot);return end
+    local weaponChanged=not self.snapshot or self.snapshot.weaponSignature~=snapshot.weaponSignature or not self.weaponPresentation
+    if weaponChanged then
+        self.weaponPresentation={}
+        for _,item in ipairs(snapshot.weapons or {}) do self.weaponPresentation[#self.weaponPresentation+1]={item=item} end
+    end
     if force or not self.snapshot or self.snapshot.signature~=snapshot.signature or not self.modelReady then
         self.snapshot=snapshot;self.presentation={}
-        if self.popup and self.popup:getIsVisible() then self.popup:refreshItems() end
+        if self.popup and self.popup:getIsVisible() and self.popup.slotId~=WEAPON_SLOT then self.popup:refreshItems() end
         local modelOK,err=false,player.previewError
         if not self.owner.readOnly or player.previewDescriptor then
             modelOK,err=pcall(function()
@@ -341,6 +431,10 @@ function Panel:refresh(force)
         self.modelReady=modelOK;self.modelError=err;self.avatar:setVisible(modelOK)
         if not modelOK and err then MCP.warnOnce("avatar",err) end
     end
+    -- Weapon changes are deliberately outside the avatar/worn signature.
+    self.snapshot.weapons=snapshot.weapons
+    self.snapshot.weaponSignature=snapshot.weaponSignature
+    if weaponChanged and self.popup and self.popup:getIsVisible() and self.popup.slotId==WEAPON_SLOT then self.popup:refreshItems() end
 end
 function Panel:update()
     ISPanel.update(self)
@@ -373,6 +467,7 @@ function Panel:prerender()
 
 end
 function Panel:deactivate()
+    self.weaponPresentation=nil
     self:hideTooltip()
     if self.avatar and self.avatar.mouseDown then self.avatar:onMouseUpOutside(0,0) end
     if self.popup then self.popup:close() end

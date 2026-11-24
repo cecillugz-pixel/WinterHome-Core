@@ -81,7 +81,23 @@ function player:getHumanVisual()return human end
 function player:isFemale()return true end
 function player:getWornItems()return list({{getItem=function()return jacket end,getLocation=function()return 'Jacket'end}})end
 local D=assert(load([==[SOURCE]==]))()
+-- Native collection with weapons at arbitrary positions, non-weapons and duplicates.
+function instanceof(item,kind)return kind=='HandWeapon' and item.weapon==true end
+local gun=instanceItem('Base.Pistol');gun.weapon=true
+local blade=instanceItem('Base.Katana');blade.weapon=true
+local bottle=instanceItem('Base.WaterBottle')
+local attached={gun,bottle,blade,gun}
+function player:getAttachedItems()
+ return {size=function()return #attached end,getItemByIndex=function(_,i)return attached[i+1]end}
+end
+local weapons=D.attachedWeapons(player)
+assert(#weapons==2 and weapons[1]==gun and weapons[2]==blade)
+assert(D.attachedWeapons({})==nil,'unknown must not masquerade as empty')
 local data=assert(D.capture(player))
+assert(#data.weapons==2 and data.weapons[1].fullType=='Base.Pistol' and data.weapons[2].fullType=='Base.Katana')
+assert(D.preview(data):getAttachedItems():size()==2)
+local legacy=D.preview({});assert(legacy:getAttachedItems()==nil)
+attached={bottle};assert(#D.attachedWeapons(player)==0 and #D.capture(player).weapons==0)
 assert(data.human.schema==2 and data.human.values.HairModel=='Bob')
 local function primitive(t)
  for k,v in pairs(t)do
@@ -133,6 +149,10 @@ local avatar={setVisible=function(self,v)self.visible=v end,
 local p=setmetatable({owner={getSubject=function()return subject end},avatar=avatar,presentation={}},{__index=Panel})
 p:refresh(true);assert(not p.modelReady and not avatar.visible)
 fail=false;p:refresh(false);assert(p.modelReady and avatar.visible and calls==2,'retry unchanged equipment after bind failure')
+snapshot={signature='unchanged',weaponSignature='gun',weapons={{name='gun'}}}
+p:refresh(false);assert(calls==2 and #p:weaponEntries()==1,'weapon change must not rebind avatar')
+snapshot={signature='unchanged',weaponSignature='',weapons={}}
+p:refresh(false);assert(calls==2 and #p:weaponEntries()==0,'weapon removal must update readout')
 p.owner.readOnly=true;subject.previewError='missing snapshot';p:refresh(true)
 assert(not p.modelReady and p.modelError=='missing snapshot')
 subject.previewDescriptor='desc';p:refresh(false);assert(p.modelReady and avatar.visible)

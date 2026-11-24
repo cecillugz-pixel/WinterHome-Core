@@ -196,5 +196,7 @@
   "UI_MCP_BonusPartial": "Some sources unavailable; refreshing later",
   "UI_MCP_BonusXPScope": "Active skill XP only; excludes Strength and Fitness.",
   "UI_MCP_BonusPoints": "Unit: percentage points",
-  "UI_MCP_BonusMinutes": "%1 minutes remaining"
+  "UI_MCP_BonusMinutes": "%1 minutes remaining",
+  "UI_MCP_Weapons": "Weapons",
+  "UI_MCP_WeaponsUnrecorded": "Weapons not recorded"
 }

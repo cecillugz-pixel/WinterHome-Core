@@ -1,6 +1,7 @@
 -- Independent equipment data model. UI widgets never own or clone inventory items.
 local MCP = require "MewrenCharacterPanel/MCP_Core"
 local ClothingRules = require "MewrenCharacterPanel/MCP_ClothingRules"
+local D = require "MewrenCharacterPanel/MCP_ProfileData"
 local E = {}
 MCP.Equipment = E
 E.definitions, E.byId = {}, {}
@@ -305,6 +306,10 @@ function E.scan(player)
             return tostring(a.item)<tostring(b.item)
         end)
     end
+    result.weapons=D.attachedWeapons(player)
+    local weaponParts={}
+    for _,item in ipairs(result.weapons or {}) do weaponParts[#weaponParts+1]=tostring(item) end
+    result.weaponSignature=result.weapons and table.concat(weaponParts,"|") or nil
     result.signature=table.concat(result.signatureParts,"|")
     result.signatureParts=nil
     return result

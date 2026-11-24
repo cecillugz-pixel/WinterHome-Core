@@ -54,6 +54,22 @@ local function visualData(visual,isHuman)
     end
     return result
 end
+-- Read the native attached collection only; never scan inventory or infer slots.
+-- nil means unavailable (including historical profiles), {} means known empty.
+function D.attachedWeapons(player)
+    local attached=D.call(player,"getAttachedItems")
+    local count=D.call(attached,"size")
+    if type(count)~="number" then return nil end
+    local out,seen={},{}
+    for i=0,count-1 do
+        local item=D.call(attached,"getItemByIndex",i)
+        if item and not seen[item] and instanceof(item,"HandWeapon") then
+            seen[item]=true
+            out[#out+1]=item
+        end
+    end
+    return out
+end
 function D.favouriteWeapon(player)
  local md=D.call(player,'getModData') or {};local best,count=nil,0
  for key,value in pairs(md) do
@@ -100,6 +116,17 @@ function D.capture(player)
                 fullType=D.call(item,"getFullType"),name=D.call(item,"getName"),
                 condition=D.call(item,"getCondition"),wetness=D.call(item,"getWetness"),
                 visual=visualData(D.call(item,"getVisual"))} end
+        end
+    end
+    local weapons=D.attachedWeapons(player)
+    if weapons then
+        data.weapons={}
+        for _,item in ipairs(weapons) do
+            local fullType=D.call(item,"getFullType")
+            if type(fullType)=="string" then
+                data.weapons[#data.weapons+1]={fullType=fullType,name=D.call(item,"getName"),
+                    condition=D.call(item,"getCondition")}
+            end
         end
     end
     local human=D.call(player,"getHumanVisual")
@@ -199,7 +226,19 @@ function D.preview(data)
             end
         end
     end
+    local weapons
+    if type(data.weapons)=="table" then
+        weapons={}
+        for _,row in ipairs(data.weapons) do
+            local item=itemCopy(row)
+            if item then weapons[#weapons+1]=item end
+        end
+    end
     local subject={_mcpProfile=data,previewDescriptor=descriptor,previewError=previewError}
+    function subject:getAttachedItems()
+        if not weapons then return nil end
+        return {size=function() return #weapons end,getItemByIndex=function(_,i) return weapons[i+1] end}
+    end
     function subject:getUsername() return data.username end
     function subject:getPerkLevel(perk) local row=data.skills[tostring(D.call(perk,"getId") or perk)];return row and row.level or 0 end
     function subject:getXp() return {
