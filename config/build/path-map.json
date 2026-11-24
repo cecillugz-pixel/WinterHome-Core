@@ -4866,6 +4866,10 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_HUDEntry.lua"
     },
     {
+      "source": "src/modules/character/client/MCP_ItemLinksClient.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ItemLinksClient.lua"
+    },
+    {
       "source": "src/modules/character/client/MCP_LevelDigits.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_LevelDigits.lua"
     },
@@ -4902,12 +4906,20 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_BonusServer.lua"
     },
     {
+      "source": "src/modules/character/server/MCP_ItemLinksServer.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_ItemLinksServer.lua"
+    },
+    {
       "source": "src/modules/character/server/MCP_ProfileServer.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_ProfileServer.lua"
     },
     {
       "source": "src/modules/character/shared/MCP_Bonuses.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCharacterPanel/MCP_Bonuses.lua"
+    },
+    {
+      "source": "src/modules/character/shared/MCP_ItemLinks.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCharacterPanel/MCP_ItemLinks.lua"
     },
     {
       "source": "src/modules/character/shared/MCP_ProfileData.lua",

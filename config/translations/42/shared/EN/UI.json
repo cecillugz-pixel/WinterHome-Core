@@ -1,4 +1,7 @@
 {
+  "UI_MCP_ItemLinkShare": "Share in chat",
+  "UI_MCP_ItemLinkTooLong": "The item link exceeds the chat character limit.",
+  "UI_MCP_ItemLinkRecipient": "Enter a whisper recipient before inserting an item link.",
   "UI_NoticeBoardActivities_Unknown": "活动未配置，请联系管理员",
   "UI_NoticeBoardActivities_Loading": "正在读取活动状态……",
   "UI_NoticeBoardActivities_ServerUnavailable": "活动服务未响应，请检查服务器是否加载本模组",

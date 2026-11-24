@@ -1,4 +1,7 @@
 {
+  "UI_MCP_ItemLinkShare": "分享到聊天",
+  "UI_MCP_ItemLinkTooLong": "物品連結超過聊天字數上限。",
+  "UI_MCP_ItemLinkRecipient": "請先輸入私聊收件人，再插入物品連結。",
   "UI_MCP_Bonuses": "加成",
   "UI_MCP_BonusXP": "技能经验获取",
   "UI_MCP_BonusDamage": "攻击伤害",

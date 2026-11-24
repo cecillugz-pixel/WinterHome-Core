@@ -1,4 +1,7 @@
 {
+  "UI_MCP_ItemLinkShare": "分享到聊天",
+  "UI_MCP_ItemLinkTooLong": "物品链接超过聊天字数上限。",
+  "UI_MCP_ItemLinkRecipient": "请先输入私聊收件人，再插入物品链接。",
   "UI_NoticeBoardActivities_Unknown": "活动未配置，请联系管理员",
   "UI_NoticeBoardActivities_Loading": "正在读取活动状态……",
   "UI_NoticeBoardActivities_ServerUnavailable": "活动服务未响应，请检查服务器是否加载本模组",

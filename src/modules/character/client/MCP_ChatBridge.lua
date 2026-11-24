@@ -81,13 +81,15 @@ function B.layout(panel)
         end
         -- A clipped-away header (maxLines) must never borrow another name's
         -- geometry. The account always comes from the chat record, not its body.
-        local joined = table.concat(parts):gsub(":%s*$", ""):gsub("%s", "")
-        if last and joined == visible(run.username):gsub("%s", "") then
+        local joined = table.concat(parts)
+        if run.username then joined = joined:gsub(":%s*$", "") end
+        if last and joined:gsub("%s", "") == visible(run.label or run.username):gsub("%s", "") then
             for n = run.first, last do
                 local value = trimmed(panel.lines[n])
-                if n == last then value = value:gsub(":%s*$", "") end
+                if n == last and run.username then value = value:gsub(":%s*$", "") end
                 if value ~= "" then
-                    links[#links + 1] = {username = run.username,
+                    links[#links + 1] = {username = run.username, token = run.token,
+                        slot = run.slot, color = run.color,
                         x = xAt[n], y = panel.lineY[n] + panel.marginTop,
                         width = tm:MeasureStringX(fontAt[n], visible(value)),
                         height = tm:getFontHeight(fontAt[n])}
@@ -124,7 +126,7 @@ end
 
 local function press(window)
     local link = mouseHit(window)
-    if not link then return false end
+    if not link or not link.username then return false end
     window._mcpPressed = {username = link.username, x = getMouseX(), y = getMouseY()}
     window:setCapture(true)
     B.sync(window)
@@ -190,7 +192,17 @@ local function installWindow(mmo, window)
     panel.processCommand = function(self, command, x, y, imageHeight, lineHeight)
         local meta = self._mcpMarkers and self._mcpMarkers[command]
         if meta then
-            if meta.body then
+            if meta.token then
+                self._mcpItemRun = {token = meta.token, slot = meta.slot, label = meta.label,
+                    color = meta.color, first = self.currentLine}
+            elseif meta.itemEnd then
+                local item = self._mcpItemRun
+                if item then
+                    item.last = self.currentLine - 1
+                    self._mcpRuns[#self._mcpRuns + 1] = item
+                    self._mcpItemRun = nil
+                end
+            elseif meta.body then
                 if meta.username and self._mcpPreviousRGB and self._mcpLastRGB then
                     self._mcpRuns[#self._mcpRuns + 1] = {username = meta.username,
                         first = self._mcpPreviousRGB, last = self._mcpLastRGB - 1}
@@ -209,6 +221,7 @@ local function installWindow(mmo, window)
     end
     panel.paginate = function(self, ...)
         self._mcpRuns = {}
+        self._mcpItemRun = nil
         self._mcpPreviousRGB, self._mcpLastRGB = nil, nil
         local result = oldPaginate(self, ...)
         B.layout(self)
@@ -221,12 +234,15 @@ local function installWindow(mmo, window)
         for _, link in ipairs(self._mcpLinks or {}) do
             local y = link.y + link.height - 1
             if y + self:getYScroll() >= 0 and y + self:getYScroll() < self:getHeight() then
+                local r, g, b = 0.94, 0.69, 0.34
+                if link.color then r, g, b = link.color[1], link.color[2], link.color[3] end
                 self:drawRect(link.x, y, link.width, 1,
-                    (self.contentTransparency or 1) * (hover == link and 0.95 or 0.50), 0.94, 0.69, 0.34)
+                    (self.contentTransparency or 1) * (hover == link and 0.95 or 0.50), r, g, b)
             end
         end
         self:clearStencilRect()
         if self.doRepaintStencil then self:repaintStencilRect(0, 0, self:getWidth(), self:getHeight()) end
+        if WinterHomeItemLinksClient then WinterHomeItemLinksClient.hover(window, hover) end
         B.sync(window)
         return result
     end
@@ -253,6 +269,14 @@ local function installRebuild(mmo)
                 and option(mmo, "showAuthor", true) and record.author or nil
             markers[first], markers[last] = {body = true, username = name}, {}
             local body = record.bodyIsRichText and record.body or escaped(record.body)
+            if WinterHomeItemLinksClient then
+                body = WinterHomeItemLinksClient.body(record, body, escaped, function(id, slot, label, color)
+                    local stem = "MCPITEM" .. token .. ":" .. index .. ":" .. slot
+                    markers[stem] = {token = id, slot = slot, label = label, color = color}
+                    markers[stem .. "END"] = {itemEnd = true}
+                    return "<" .. stem .. ">", "<" .. stem .. "END>"
+                end)
+            end
             copy.body = "<" .. first .. ">" .. tostring(body or "") .. "<" .. last .. ">"
             copy.bodyIsRichText = true
             copies[index] = copy
@@ -278,8 +302,14 @@ function B.tick()
     end
     if mmo.window and mmo.window.messagePanel then
         installWindow(mmo, mmo.window)
+        if WinterHomeItemLinksClient and not mmo.window._whItemLinks then
+            WinterHomeItemLinksClient.install(mmo, mmo.window)
+        end
         if not mmo.window:getIsVisible() and mmo.window._mcpPressed then release(mmo.window, true) end
         B.sync(mmo.window)
+    end
+    if WinterHomeItemLinksClient and (not mmo.window or not mmo.window:getIsVisible()) then
+        WinterHomeItemLinksClient.hover(nil, nil)
     end
 end
 
