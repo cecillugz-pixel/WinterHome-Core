@@ -1,0 +1,316 @@
+{
+  "base": "9b7480bb10af1594f83690a8f9ca3678da14f0e8",
+  "poses": 54,
+  "binary_assets": [
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_ArmsCrossed.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_ArmsCrossed.fbx",
+      "sha256": "eb954c94e5c9dbf3881c7f889aab78affa46092aaf1a7269a9abb7b56ee70c8b",
+      "bytes": 703676,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_AtEase.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_AtEase.fbx",
+      "sha256": "a24b63760ef25c2fc39b51bb3bc3f94347aaae1e76e9544cca9ff51e0f6b873f",
+      "bytes": 364188,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_HandOnHip.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_HandOnHip.fbx",
+      "sha256": "b967d0cf6660c0b599cfeba0f2cab4581cf865daea741938880dc569024ddbd4",
+      "bytes": 700908,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_HandsAtWaist.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_HandsAtWaist.fbx",
+      "sha256": "434594150548de7ad4a614685512cc43b4c52578734e5a7373f45dde2f4bc5e4",
+      "bytes": 366140,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_HandsBehindBack.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_HandsBehindBack.fbx",
+      "sha256": "83f6a3bd3b6a2174b9646c4c7c755e58b5cd1137b4e6a21e4c45c69f962742ec",
+      "bytes": 367692,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_HandsInPockets.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_HandsInPockets.fbx",
+      "sha256": "0e6216226d3828250b73b086aacb027a4a6cc1051483809daf43b7c838284da1",
+      "bytes": 364188,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_CIA.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_CIA.fbx",
+      "sha256": "138a281292b4c9476ddb3e7d0ebfd12ea714e81fdd3194fd7226b37d408dd0b3",
+      "bytes": 369228,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_HandsOnHips.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_HandsOnHips.fbx",
+      "sha256": "13c9bae78251196f82473941252ddd701c84e5777c2a393d495a40bed46129ee",
+      "bytes": 462476,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_HoldArmFront.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_HoldArmFront.fbx",
+      "sha256": "a19b789c72be5b4e66a9f59f8d42db8911bde41b37f2759f79536cbaabfe3581",
+      "bytes": 380316,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_Kneel.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_Kneel.fbx",
+      "sha256": "7c8fd812a27450e59846a76ac799886acff2cf75ce5c99ed725b1250e31cbb26",
+      "bytes": 366748,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_LeanBack.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_LeanBack.fbx",
+      "sha256": "8a6ba204be9beb67ed76a14455d671a6c3ee7457761b09e4a856b98298e018ef",
+      "bytes": 361084,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_LeanForward.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_LeanForward.fbx",
+      "sha256": "3729e9a09db324c07bfb68aaafdb3bc60be262eb30eeb66506bc60f5758ad44f",
+      "bytes": 368044,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_LeanSide.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_LeanSide.fbx",
+      "sha256": "8b5470275dc321c81affe535d2d8135af6e707a0d820568658e98e7856e68ee2",
+      "bytes": 370332,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_LeanSide_r.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_LeanSide_r.fbx",
+      "sha256": "1dc90a3f3ab4e9edcc60b66126cdfef9f93bc27e40d156775df9a2658b483a06",
+      "bytes": 592492,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_LieOnBack.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_LieOnBack.fbx",
+      "sha256": "a04baed9d7b97412f53376d2797b65695c24fe07ef07090715e233b511fd9a99",
+      "bytes": 364012,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_LieOnFloor.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_LieOnFloor.fbx",
+      "sha256": "fba4f034b39a76a9bfc1a4716e74823ff99ac20dc81849089f7ac059eb2e27d3",
+      "bytes": 368412,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_LieOnSide.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_LieOnSide.fbx",
+      "sha256": "6f88ffc36d40ac929d38c7b81449f0071f380593f75b892f74fa9cf1c288efb6",
+      "bytes": 360956,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitChair1.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitChair1.fbx",
+      "sha256": "fc95d9481a172d879a48c507cb116901a3d2adbcd5355a062c181cf5050f2db2",
+      "bytes": 574972,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitChairPrim.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitChairPrim.fbx",
+      "sha256": "1b0a163e353b31adb28543b5c1fe9b7e0b856abeb87a21b6bfddaddad146af93",
+      "bytes": 593020,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitChairPrim2.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitChairPrim2.fbx",
+      "sha256": "d07efc5c0b0a45f11e766221559473046a1f35c975265b657ce29bb5aafaca0b",
+      "bytes": 593324,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitChairProper.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitChairProper.fbx",
+      "sha256": "e71f574c66eb8e4babca79e212ec4148bd5c0232eb91f0990ba6cc208ba3c8cf",
+      "bytes": 591004,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitChairProper2.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitChairProper2.fbx",
+      "sha256": "6dbf9ce92bb3cef28995641c128e5b6df7837ba1d008df06e76cdec4e3b0172a",
+      "bytes": 593356,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitChairSide.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitChairSide.fbx",
+      "sha256": "8bb7ec60d39ade89ce0bd5b8fdd6c8892644af1d79d0e2db4ddbb87e2a7bad4b",
+      "bytes": 598092,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitCrossedLegs.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitCrossedLegs.fbx",
+      "sha256": "fdee6445fa2216a1a1f64f7d75fc4380b3d19f663a88484b61f3798994147b1d",
+      "bytes": 365468,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitKneesUp.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitKneesUp.fbx",
+      "sha256": "78f669e56fec7a6ce57beb785f31fbf48dd692401af64625aead0a75d401915c",
+      "bytes": 364284,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitLounging.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitLounging.fbx",
+      "sha256": "9b319bcc7fdf247b90202c44dc48c547d78e89fa3e06c96b387ae30c2517db94",
+      "bytes": 361932,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitOnKnees.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitOnKnees.fbx",
+      "sha256": "7f1e52bf52674f9a3bf213d0a8a22582803a19111602d82186767c2a4c6dd073",
+      "bytes": 372556,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_SitSideways.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_SitSideways.fbx",
+      "sha256": "60a319ea97e0a8453e5dc12fc453132a849934edd1d31b26c4fd0eb6c893060c",
+      "bytes": 367068,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_Squat.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_Squat.fbx",
+      "sha256": "17f10a68c3d3659fbe3ff49ccd8ec4972e259321bda8f769d0f3c9bb507c88bd",
+      "bytes": 578700,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_Injured.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_Injured.fbx",
+      "sha256": "877713c970a80f67b7e059042b364b221374339d8963fc3f9979f1bb07616c40",
+      "bytes": 364316,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_FamilyGuy.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_FamilyGuy.fbx",
+      "sha256": "d1415754c0e0d35d416494f0982736d8913506ed252912c19bf8c7d6b12b5cc0",
+      "bytes": 355900,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_DoItToEm.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_DoItToEm.fbx",
+      "sha256": "f07d760db9855466b47fcec6d45941c94c5fd637a06fa799109bbc3ef3533389",
+      "bytes": 369036,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_JackO.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_JackO.fbx",
+      "sha256": "9c2681bc1511c95c7a7c589c3a59ed6871e382f7db7fb0069510de045e67577f",
+      "bytes": 1565308,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "FuusRoleplayPoses_B42/42/media/anims_X/Bob/BobRPA_DadTwerk.fbx",
+      "target": "assets/npc/42/anims_X/Bob/BobRPA_DadTwerk.fbx",
+      "sha256": "66d553b555a584219c95a325106e455e2df437a300abbdd156c6ab7ed29c5662",
+      "bytes": 358348,
+      "credit": "fuu.exe / B42 compatibility release"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/TTRP_FetalPosition.fbx",
+      "target": "assets/npc/42/anims_X/TTRP_FetalPosition.fbx",
+      "sha256": "a317c0650d6910dd1fa12da770f46f72591904f3d3eab660115cebb2d3c76279",
+      "bytes": 458284,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/TTRP_HoldPistol.fbx",
+      "target": "assets/npc/42/anims_X/TTRP_HoldPistol.fbx",
+      "sha256": "9293a40c844e4f5f84236a1fadfaed01e70cce5154ed15f23bd64ff564e023a8",
+      "bytes": 360252,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/TTRP_HoldRifle.fbx",
+      "target": "assets/npc/42/anims_X/TTRP_HoldRifle.fbx",
+      "sha256": "097db2afb079f68cd36bc92cfaa2a6266ddc6e6349f929456b549c0e9422d844",
+      "bytes": 367180,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/TTRP_Snowangel.fbx",
+      "target": "assets/npc/42/anims_X/TTRP_Snowangel.fbx",
+      "sha256": "2f4fc7703b85ba7bd23a423ade9bfd3678f15ba4b429e39c44fc7eb0af746167",
+      "bytes": 583420,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/Zombie_DeadToCrawl.X",
+      "target": "assets/npc/42/anims_X/Zombie_DeadToCrawl.X",
+      "sha256": "22db16f611b478436a563a29c4179d43730b511231d12fe062369ca882631a92",
+      "bytes": 288994,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/TTRP_Lying-Asleep.fbx",
+      "target": "assets/npc/42/anims_X/TTRP_Lying-Asleep.fbx",
+      "sha256": "e97847d4901f65a07efde0d52bf7518b2a993544d2c7474604e14300eb247610",
+      "bytes": 590652,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/TTRP_LyingInjured2.fbx",
+      "target": "assets/npc/42/anims_X/TTRP_LyingInjured2.fbx",
+      "sha256": "8c816c503d6e5be02fbd545e616633737836b8f25376662dc9f99ed5b143cc95",
+      "bytes": 377772,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/TTRP_Lying-Sleeping2.fbx",
+      "target": "assets/npc/42/anims_X/TTRP_Lying-Sleeping2.fbx",
+      "sha256": "d5e7dc478d23e65f70da66f3a4b88394f28a79a511151110b2fa41944c8973a5",
+      "bytes": 592988,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/TTRP_ClutchingToilet.fbx",
+      "target": "assets/npc/42/anims_X/TTRP_ClutchingToilet.fbx",
+      "sha256": "18a8cbcdab6d8f78187130a75b5f04cb425daf93c4ccb35c44babb00857fcdb7",
+      "bytes": 1147420,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    },
+    {
+      "source": "IZHumanMannequin/42/media/anims_X/Zombie_DeadAgainstWall.X",
+      "target": "assets/npc/42/anims_X/Zombie_DeadAgainstWall.X",
+      "sha256": "90b9f0d5c0dc8d6e08358e01f6937b6954341edf2f8932353a0c142eb39415ea",
+      "bytes": 183194,
+      "credit": "IZHumanMannequin / upstream animation creators"
+    }
+  ],
+  "added_nodes": 20,
+  "scripts": 540
+}

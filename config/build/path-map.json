@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "version": "0.9.42",
+  "version": "0.9.43",
   "baseline_commit": "ff1713b03ea9b47b318cad69918cf07fadd3cd97",
   "workshop_id": "3817841960",
   "mod_id": "Mewren_ActivityCenter",
@@ -58,12 +58,20 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_dead_front.xml"
     },
     {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_dead_wall.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_dead_wall.xml"
+    },
+    {
       "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_do_it_to_em.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_do_it_to_em.xml"
     },
     {
       "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_family_guy.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_family_guy.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_fetal.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_fetal.xml"
     },
     {
       "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hand_hip.xml",
@@ -94,6 +102,14 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hold_arm.xml"
     },
     {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hold_pistol.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hold_pistol.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hold_rifle.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hold_rifle.xml"
+    },
+    {
       "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_injured.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_injured.xml"
     },
@@ -106,6 +122,26 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_kneel.xml"
     },
     {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lay_back.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lay_back.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lay_back2.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lay_back2.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lay_side.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lay_side.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lay_stomach.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lay_stomach.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lay_stomach2.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lay_stomach2.xml"
+    },
+    {
       "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lean_back.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lean_back.xml"
     },
@@ -116,6 +152,10 @@
     {
       "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lean_left.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lean_left.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lean_low.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lean_low.xml"
     },
     {
       "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lean_right.xml",
@@ -214,12 +254,20 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_dead_front.xml"
     },
     {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_dead_wall.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_dead_wall.xml"
+    },
+    {
       "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_do_it_to_em.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_do_it_to_em.xml"
     },
     {
       "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_family_guy.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_family_guy.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_fetal.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_fetal.xml"
     },
     {
       "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hand_hip.xml",
@@ -250,6 +298,14 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hold_arm.xml"
     },
     {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hold_pistol.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hold_pistol.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hold_rifle.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hold_rifle.xml"
+    },
+    {
       "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_injured.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_injured.xml"
     },
@@ -262,6 +318,26 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_kneel.xml"
     },
     {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lay_back.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lay_back.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lay_back2.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lay_back2.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lay_side.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lay_side.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lay_stomach.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lay_stomach.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lay_stomach2.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lay_stomach2.xml"
+    },
+    {
       "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lean_back.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lean_back.xml"
     },
@@ -272,6 +348,10 @@
     {
       "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lean_left.xml",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lean_left.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lean_low.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lean_low.xml"
     },
     {
       "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lean_right.xml",
@@ -820,6 +900,182 @@
     {
       "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/actiongroups/MewrenCasino_keep_directory.txt"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_ArmsCrossed.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_ArmsCrossed.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_AtEase.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_AtEase.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_CIA.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_CIA.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_DadTwerk.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_DadTwerk.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_DoItToEm.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_DoItToEm.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_FamilyGuy.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_FamilyGuy.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_HandOnHip.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_HandOnHip.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_HandsAtWaist.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_HandsAtWaist.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_HandsBehindBack.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_HandsBehindBack.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_HandsInPockets.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_HandsInPockets.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_HandsOnHips.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_HandsOnHips.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_HoldArmFront.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_HoldArmFront.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_Injured.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_Injured.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_JackO.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_JackO.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_Kneel.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_Kneel.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_LeanBack.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_LeanBack.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_LeanForward.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_LeanForward.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_LeanSide.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_LeanSide.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_LeanSide_r.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_LeanSide_r.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_LieOnBack.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_LieOnBack.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_LieOnFloor.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_LieOnFloor.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_LieOnSide.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_LieOnSide.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitChair1.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitChair1.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitChairPrim.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitChairPrim.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitChairPrim2.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitChairPrim2.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitChairProper.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitChairProper.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitChairProper2.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitChairProper2.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitChairSide.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitChairSide.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitCrossedLegs.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitCrossedLegs.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitKneesUp.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitKneesUp.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitLounging.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitLounging.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitOnKnees.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitOnKnees.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_SitSideways.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_SitSideways.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Bob/BobRPA_Squat.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Bob/BobRPA_Squat.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/TTRP_ClutchingToilet.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/TTRP_ClutchingToilet.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/TTRP_FetalPosition.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/TTRP_FetalPosition.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/TTRP_HoldPistol.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/TTRP_HoldPistol.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/TTRP_HoldRifle.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/TTRP_HoldRifle.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/TTRP_Lying-Asleep.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/TTRP_Lying-Asleep.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/TTRP_Lying-Sleeping2.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/TTRP_Lying-Sleeping2.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/TTRP_LyingInjured2.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/TTRP_LyingInjured2.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/TTRP_Snowangel.fbx",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/TTRP_Snowangel.fbx"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Zombie_DeadAgainstWall.X",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Zombie_DeadAgainstWall.X"
+    },
+    {
+      "source": "assets/npc/42/anims_X/Zombie_DeadToCrawl.X",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/anims_X/Zombie_DeadToCrawl.X"
     },
     {
       "source": "assets/world/42/dsl_machines.tiles",

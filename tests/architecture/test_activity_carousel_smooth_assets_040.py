@@ -12,7 +12,7 @@ CODE=(ROOT/"src/modules/activity/client/MAC_Client.lua").read_text(encoding="utf
 class CarouselSmoothAssets(unittest.TestCase):
     def test_assets_resolve_from_packaging_map(self):
         mapping=json.loads((ROOT/"config/build/path-map.json").read_text(encoding="utf-8"))
-        self.assertEqual(mapping["version"],"0.9.40")
+        self.assertEqual(mapping["version"],(ROOT/"VERSION").read_text().strip())
         entries={e["source"]:e["output"] for e in mapping["entries"]}
         for name in ("CarouselChevron_Left","CarouselChevron_Right",
                      "CarouselIndicator_Active","CarouselIndicator_Idle"):

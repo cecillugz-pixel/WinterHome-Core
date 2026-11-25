@@ -484,6 +484,116 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Male01_fetal
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hold_pistol
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hold_rifle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lay_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lay_back2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lay_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lay_stomach
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lay_stomach2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lean_low
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_dead_wall
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_wall,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Male02
 	{
 		female = false,
@@ -965,6 +1075,116 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_fetal
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hold_pistol
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hold_rifle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lay_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lay_back2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lay_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lay_stomach
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lay_stomach2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lean_low
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_dead_wall
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_wall,
 		outfit = ,
 	}
 
@@ -1452,6 +1672,116 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Male03_fetal
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hold_pistol
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hold_rifle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lay_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lay_back2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lay_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lay_stomach
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lay_stomach2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lean_low
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_dead_wall
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_wall,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Male04
 	{
 		female = false,
@@ -1933,6 +2263,116 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_fetal
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hold_pistol
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hold_rifle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lay_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lay_back2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lay_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lay_stomach
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lay_stomach2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lean_low
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_dead_wall
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_wall,
 		outfit = ,
 	}
 
@@ -2420,6 +2860,116 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Male05_fetal
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hold_pistol
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hold_rifle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lay_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lay_back2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lay_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lay_stomach
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lay_stomach2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lean_low
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_dead_wall
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_wall,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Female01
 	{
 		female = true,
@@ -2901,6 +3451,116 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_fetal
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hold_pistol
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hold_rifle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lay_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lay_back2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lay_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lay_stomach
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lay_stomach2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lean_low
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_dead_wall
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_wall,
 		outfit = ,
 	}
 
@@ -3388,6 +4048,116 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Female02_fetal
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hold_pistol
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hold_rifle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lay_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lay_back2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lay_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lay_stomach
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lay_stomach2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lean_low
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_dead_wall
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_wall,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Female03
 	{
 		female = true,
@@ -3869,6 +4639,116 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_fetal
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hold_pistol
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hold_rifle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lay_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lay_back2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lay_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lay_stomach
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lay_stomach2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lean_low
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_dead_wall
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_wall,
 		outfit = ,
 	}
 
@@ -4356,6 +5236,116 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Female04_fetal
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hold_pistol
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hold_rifle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lay_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lay_back2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lay_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lay_stomach
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lay_stomach2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lean_low
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_dead_wall
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_wall,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Female05
 	{
 		female = true,
@@ -4837,6 +5827,116 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_fetal
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_fetal,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hold_pistol
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_pistol,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hold_rifle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_rifle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lay_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lay_back2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_back2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lay_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lay_stomach
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lay_stomach2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lay_stomach2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lean_low
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_low,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_dead_wall
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_wall,
 		outfit = ,
 	}
 
