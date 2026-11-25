@@ -25,8 +25,6 @@ local function receive(module,command,args)
         window.profileDetail=args.status~="error" and MCP.text("ProfileMissingDetail","") or nil
     end
     window.loadingProfile=false
-    window:refreshOverview()
-    window.equipment.needsRefresh=true
     window:selectPageById(window.current or "overview")
 end
 Events.OnServerCommand.Add(receive)

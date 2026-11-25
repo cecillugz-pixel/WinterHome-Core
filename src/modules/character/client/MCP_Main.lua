@@ -69,7 +69,7 @@ function Window:new(x,y,w,h)
     o.background = false
     o.current = "overview"
     o.overviewCache = {level="-",traits="-",profession=tr("UnknownProfession",getText("IGUI_WinterHome0844_c9ddb0d5465d"))}
-    o.frameCounter = 0
+    o.skillDirty=false;o.levelDirty=false;o.favouriteDirty=false
     return o
 end
 
@@ -151,7 +151,7 @@ function Window:createChildren()
     self.addTitle:initialise();self.addTitle:instantiate();pane:addChild(self.addTitle)
     Theme.button(self.addTitle,getText('IGUI_WH_addTitle'),false,true)
     self.addTitle:setVisible(false)
-    self:selectPageById("overview")
+    self:selectPageById("overview",true)
 end
 
 function Window:getSubject()
@@ -170,7 +170,8 @@ function Window:resetTarget(readOnly,username)
     self.overviewCache={level=0,traits=0,profession="-"}
     self.equipment:deactivate();self.equipment.snapshot=nil;self.equipment.presentation={}
     self.equipment.modelReady=false;self.equipment.avatar:setVisible(false)
-    self.equipment.needsRefresh=true
+    self.equipment.needsRefresh=false
+    self.skillDirty=false;self.levelDirty=false;self.favouriteDirty=false
     self.skills.groups={};self.skills.cards={};self.traits.rows={}
     self.traits.selectedId=nil;self.skills.scrollY=0;self.traits.scrollY=0
 end
@@ -180,36 +181,40 @@ function Window:refreshOverview()
     local _, level = Profile.skills(player)
     local traits = Profile.traits(player)
     local name,texture=Profile.profession(player)
-    self.overviewCache = {level=level,traits=#traits,profession=name,professionTexture=texture}
+    self.overviewCache = {level=level,traits=#traits,profession=name,professionTexture=texture,
+        favouriteWeapon=player._mcpProfile and player._mcpProfile.favouriteWeapon or ProfileData.favouriteWeapon(player)}
+    self.levelDirty=false;self.favouriteDirty=false
 end
 
 function Window:selectPage(button)
     self:selectPageById(button.internal)
 end
 
-function Window:selectPageById(page)
+function Window:selectPageById(page,layoutOnly)
     if page~="overview" then Native.hideTooltip(self.profilePane) end
     self.current = page
     local ready=not self.readOnly or self.viewPlayer~=nil
     self.equipment:setVisible((page == "overview") and ready)
-    if page == "overview" then self.equipment.needsRefresh = true
+    if page == "overview" and ready and not layoutOnly then
+        self.equipment:refreshNow(true)
     else self.equipment:deactivate() end
     self.profilePane:setVisible(page=='overview' and ready)
     self.bonusPane:setVisible(page=='overview' and ready)
     if page~='overview' then Native.hideTooltip(self.bonusPane) end
-    if page=='overview' and not self.readOnly then BonusClient.request() end
+    if page=='overview' and not self.readOnly and not layoutOnly then BonusClient.request() end
     self.skills:setVisible(page == "skills" and ready)
     self.traits:setVisible(page == "traits" and ready)
     for _,b in ipairs(self.tabs) do
         b.mcpActive=b.internal==page
     end
+    if not ready or layoutOnly then return end
     if page == "overview" then self:refreshOverview() end
     if page == "skills" then self:refreshSkills() end
     if page == "traits" then self:refreshTraits() end
 end
 
 function Window:refreshSkills()
-    self.skills:refresh(self:getSubject())
+    self.skills:refresh(self:getSubject());self.skillDirty=false
 end
 function Window:refreshTraits()
     self.traits:refresh(self:getSubject())
@@ -217,18 +222,52 @@ end
 
 function Window:update()
     ISPanel.update(self)
-    if self:getIsVisible() then
-        if self.current=="overview" and not self.readOnly then BonusClient.request() end
-        self.frameCounter = self.frameCounter + 1
-        if self.frameCounter >= 120 then
-            self.frameCounter = 0
-            if self.current == "overview" then self:refreshOverview()
-            elseif self.current == "skills" then self:refreshSkills()
-            elseif self.current == "traits" then self:refreshTraits() end
+    if not self:getIsVisible() or self.readOnly then return end
+    if self.current=="overview" then
+        if self.levelDirty then
+            local _,level=Profile.skills(self:getSubject())
+            self.overviewCache.level=level;self.levelDirty=false
         end
-    end
-
+        if self.favouriteDirty then
+            self.overviewCache.favouriteWeapon=ProfileData.favouriteWeapon(self:getSubject())
+            self.favouriteDirty=false
+        end
+        BonusClient.request()
+    elseif self.current=="skills" and self.skillDirty then self:refreshSkills() end
 end
+
+-- Multiple native changes in the same UI update are coalesced.
+local function localWindow(player)
+    local w=MCP.window
+    if w and w:getIsVisible() and not w.readOnly and player==playerNow() then return w end
+end
+local function xpChanged(player)
+    local w=localWindow(player)
+    if w and w.current=="skills" then w.skillDirty=true end
+end
+local function levelChanged(player)
+    local w=localWindow(player)
+    if not w then return end
+    if w.current=="skills" then w.skillDirty=true
+    elseif w.current=="overview" then w.levelDirty=true end
+end
+local function favouriteChanged(player)
+    local w=localWindow(player)
+    if w and w.current=="overview" then w.favouriteDirty=true end
+end
+if Events.AddXP then Events.AddXP.Add(xpChanged) end
+if Events.LevelPerk then Events.LevelPerk.Add(levelChanged) end
+if Events.OnWeaponHitCharacter then Events.OnWeaponHitCharacter.Add(favouriteChanged) end
+-- Trait mods lack a universal mutation callback. Only the displayed traits
+-- are refreshed on the existing game-minute event, never equipment.
+if Events.EveryOneMinute then Events.EveryOneMinute.Add(function()
+    local w=localWindow(playerNow())
+    if not w then return end
+    if w.current=="traits" then w:refreshTraits()
+    elseif w.current=="overview" then
+        w.overviewCache.traits=#Profile.traits(w:getSubject())
+    end
+end) end
 
 local function propertyRow(self, x, y, w, height, label, value, accent)
     local labelW=math.min(w*.38,138)
@@ -292,7 +331,7 @@ function Window:renderOverview(pane)
     local weight=try(function()return player:getNutrition():getWeight()end)
     local faction=not self.readOnly and try(function()return Faction.getPlayerFaction(player)end)
     local guild=self.readOnly and player._mcpProfile and player._mcpProfile.guild or faction and try(function()return faction:getName()end)
-    local weapon=self.readOnly and player._mcpProfile and player._mcpProfile.favouriteWeapon or ProfileData.favouriteWeapon(player)
+    local weapon=self.overviewCache.favouriteWeapon
     local rows={
       {tr('Account','ID'),username(player)},
       {tr('Guild',getText('IGUI_MewrenGuild_V021_7db8305de448')),guild or '-'},

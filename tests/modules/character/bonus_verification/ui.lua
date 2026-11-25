@@ -58,7 +58,7 @@ local Profile={skills=function()return {},207 end,traits=function()return {}end,
 package.loaded['MewrenCharacterPanel/MCP_Profile']=Profile
 local Page=UI:derive();function Page:refresh()end
 package.loaded['MewrenCharacterPanel/MCP_ProfilePages']={Skills=Page,Traits=Page}
-local Equipment=UI:derive();function Equipment:deactivate()end;function Equipment:dispose()end
+local Equipment=UI:derive();function Equipment:refreshNow()end;function Equipment:deactivate()end;function Equipment:dispose()end
 local oldNew=Equipment.new
 function Equipment:new(x,y,w,h,owner)local o=oldNew(self,x,y,w,h);o.owner=owner;o.avatar=UI:new(0,0,1,1);return o end
 core.EquipmentPanel=Equipment;package.loaded['MewrenCharacterPanel/MCP_EquipmentPanel']=Equipment

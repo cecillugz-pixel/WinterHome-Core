@@ -64,7 +64,6 @@ function A.wear(item,id,player)
             ISInventoryPaneContextMenu.onClothingItemExtra(item,option.extra,player)
         else ISInventoryPaneContextMenu.onWearItems({item},playerNum) end
     end
-    if MCP.invalidateEquipment then MCP.invalidateEquipment() end
     return true,"ActionQueued"
 end
 
@@ -74,7 +73,6 @@ function A.unequip(item,player)
     if E.isAppearanceOnly(E.itemLocation(item),item) then return false end
     -- One real item, one native queued action, even if two UI cells show it.
     ISInventoryPaneContextMenu.unequipItem(item,player:getPlayerNum())
-    if MCP.invalidateEquipment then MCP.invalidateEquipment() end
     return true
 end
 
