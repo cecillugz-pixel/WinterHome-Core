@@ -420,12 +420,13 @@ function Panel:refresh(force)
         for _,item in ipairs(snapshot.weapons or {}) do snapshot.weaponEntries[#snapshot.weaponEntries+1]={item=item} end
     else snapshot.weaponEntries=previous.weaponEntries end
     self.snapshot=snapshot
-    if wornChanged then self.presentation={} end
+    local appearanceChanged=wornChanged or (force and not weaponChanged)
+    if appearanceChanged then self.presentation={} end
     if self.popup and self.popup:getIsVisible() then
         if (self.popup.slotId==WEAPON_SLOT and weaponChanged) or
-           (self.popup.slotId~=WEAPON_SLOT and wornChanged) then self.popup:refreshItems() end
+           (self.popup.slotId~=WEAPON_SLOT and appearanceChanged) then self.popup:refreshItems() end
     end
-    if wornChanged or not self.modelReady or (force and not weaponChanged) then
+    if appearanceChanged or not self.modelReady then
         local modelOK,err=false,player.previewError
         if not self.owner.readOnly or player.previewDescriptor then
             modelOK,err=pcall(function()
@@ -438,14 +439,14 @@ function Panel:refresh(force)
     end
 end
 function Panel:refreshNow(force)
-    self.needsRefresh=false
+    self.needsRefresh=false;self.needsAppearance=false
     self:refresh(force)
 end
 function Panel:update()
     ISPanel.update(self)
     if not self:getIsVisible() or not self.owner:getIsVisible() then return end
     -- Coalesce native change events; idle frames never scan equipment.
-    if self.needsRefresh then self:refreshNow(true) end
+    if self.needsRefresh then self:refreshNow(self.needsAppearance) end
     if self.tooltipOwner and not self.tooltipOwner:isMouseOver() then self:hideTooltip() end
 end
 function Panel:prerender()
@@ -469,7 +470,7 @@ function Panel:prerender()
 
 end
 function Panel:deactivate()
-    self.needsRefresh=false
+    self.needsRefresh=false;self.needsAppearance=false
     self:hideTooltip()
     if self.avatar and self.avatar.mouseDown then self.avatar:onMouseUpOutside(0,0) end
     if self.popup then self.popup:close() end
@@ -479,20 +480,23 @@ function Panel:dispose()
     if self.popup then self.popup:removeFromUIManager();self.popup=nil end
     if self.tooltip then self.tooltip:removeFromUIManager();self.tooltip=nil end
 end
-function MCP.invalidateEquipment()
+function MCP.invalidateEquipment(appearance)
     local w=MCP.window
     if w and not w.readOnly and w.current=="overview" and w:getIsVisible() and w.equipment then
         w.equipment.needsRefresh=true
+        if appearance~=false then w.equipment.needsAppearance=true end
     end
 end
 local function onChanged(player)
-    if not MCP.window or not MCP.window.equipment then return end
-    if not player or player==getPlayer() then MCP.invalidateEquipment() end
+    if not player or player==getPlayer() then MCP.invalidateEquipment(true) end
+end
+local function onHandsChanged(player)
+    if player==getPlayer() then MCP.invalidateEquipment(false) end
 end
 if not MCP._equipmentEventsAdded then
     MCP._equipmentEventsAdded=true
     if Events.OnClothingUpdated then Events.OnClothingUpdated.Add(onChanged) end
-    if Events.OnEquipPrimary then Events.OnEquipPrimary.Add(onChanged) end
-    if Events.OnEquipSecondary then Events.OnEquipSecondary.Add(onChanged) end
+    if Events.OnEquipPrimary then Events.OnEquipPrimary.Add(onHandsChanged) end
+    if Events.OnEquipSecondary then Events.OnEquipSecondary.Add(onHandsChanged) end
 end
 return Panel

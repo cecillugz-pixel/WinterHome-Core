@@ -7,10 +7,10 @@ local function visible()
  local w=MCP.window
  return w and not w.readOnly and w.current=='overview' and w:getIsVisible()
 end
-function C.request()
+function C.request(defer)
  if not visible() then return end
  C.pending=true
- C.flush()
+ if not defer then C.flush() end
 end
 function C.flush()
  if not C.pending or not visible() then return end
@@ -41,6 +41,9 @@ local function receive(module,action,args)
   or args.requestId~=C.requestId or type(args.data)~='table' or args.data.schemaVersion~=1
   or type(args.data.capturedAt)~='number' or type(args.data.contributions)~='table' then return end
  window.bonusSnapshot=args.data;window.bonusReceivedAt=MCP.now();window.bonusOffline=false
+ for _,row in ipairs(args.data.contributions) do
+  if row.source=='guild' then C.guildName=row.sourceName;break end
+ end
 end
 Events.OnServerCommand.Add(receive)
 -- React to the existing membership broadcasts and actual guild-level changes.
@@ -49,14 +52,14 @@ Events.OnServerCommand.Add(function(module,action,args)
  local player=getPlayer and getPlayer();if not player then return end
  if action=='bonusChanged' then
   local faction=Faction and Faction.getPlayerFaction and Faction.getPlayerFaction(player)
-  if args.name==C.guildName or (faction and args.name==faction:getName()) then C.request() end
+  if args.name==C.guildName or (faction and args.name==faction:getName()) then C.request(true) end
  elseif action=='nativeFaction' then
   local name=player:getUsername()
   local member=not args.removed and args.owner==name
   if not member and not args.removed then
    for _,user in ipairs(args.members or {}) do if user==name then member=true;break end end
   end
-  if (member and args.name~=C.guildName) or (not member and args.name==C.guildName) then C.request() end
+  if (member and args.name~=C.guildName) or (not member and args.name==C.guildName) then C.request(true) end
  end
 end)
 function C.cancel()

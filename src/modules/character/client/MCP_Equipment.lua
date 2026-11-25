@@ -289,13 +289,13 @@ function E.scan(player)
         for i=0,worn:size()-1 do
             local w=worn:get(i)
             local item,location=w:getItem(),w:getLocation()
+            if item then result.signatureParts[#result.signatureParts+1]="w:"..tostring(item)..":"..tostring(location) end
             local r=record(item,location,"worn")
             if r then
                 if not r.isWorn then r.isWorn=true;result.wornCount=result.wornCount+1 end
                 local routes,unknown=E.classify(location,item)
                 if unknown and not r.unknown then r.unknown=true;result.unknownCount=result.unknownCount+1 end
                 for _,rs in ipairs(routes) do add(r,rs.slot,rs.priority) end
-                result.signatureParts[#result.signatureParts+1]="w:"..tostring(item)..":"..tostring(location)
             end
         end
     end

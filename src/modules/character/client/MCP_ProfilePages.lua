@@ -54,17 +54,17 @@ function Skills:refresh(player)
     self.subject=player
     if self.training then self.training:setVisible(player~=nil and player._mcpProfile==nil) end
     local groups,total=P.skills(player)
-    -- Only compare snapshots already collected by the existing panel refresh.
-    -- No extra polling, server traffic or perk-level callbacks are introduced.
+    -- Full rebuild only when entering the page or changing the subject.
     if self.lastSubject~=player then
         self.previousLevels=nil;self.recentLevels={};self.lastSubject=player
     end
-    local levels={}
+    local levels={};self.rowsById={}
     local now=getTimestampMs()
     for _,group in ipairs(groups) do
         for _,row in ipairs(group.rows) do
             local key=tostring(group.id)..":"..tostring(row.id)
             levels[key]=row.level
+            self.rowsById[row.id]={row=row,key=key}
             if self.previousLevels and self.previousLevels[key]~=nil
                 and row.level>self.previousLevels[key] and not (player and player._mcpProfile) then
                 self.recentLevels[key]=now+4700
@@ -74,6 +74,23 @@ function Skills:refresh(player)
     self.previousLevels=levels
     self.groups,self.total=groups,total
     self:layoutCards()
+end
+function Skills:refreshChanged(dirty)
+    local player=self.subject
+    if not player or not self.rowsById then return self:refresh(player) end
+    -- Unknown event IDs use the normal page refresh; known perks update in place.
+    for id in pairs(dirty) do
+        if not self.rowsById[id] then return self:refresh(player) end
+    end
+    local now=getTimestampMs()
+    for id in pairs(dirty) do
+        local entry=self.rowsById[id];local row=entry.row
+        local old=row.level
+        P.readSkill(player,row)
+        self.total=self.total+row.level-old
+        self.previousLevels[entry.key]=row.level
+        if row.level>old then self.recentLevels[entry.key]=now+4700 end
+    end
 end
 -- Preserve native group IDs and the existing stable three-column ordering.
 local skillPlacement={

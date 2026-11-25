@@ -69,7 +69,7 @@ function Window:new(x,y,w,h)
     o.background = false
     o.current = "overview"
     o.overviewCache = {level="-",traits="-",profession=tr("UnknownProfession",getText("IGUI_WinterHome0844_c9ddb0d5465d"))}
-    o.skillDirty=false;o.levelDirty=false;o.favouriteDirty=false
+    o.skillDirty=nil;o.levelDirty=false;o.favouriteDirty=false
     return o
 end
 
@@ -171,18 +171,18 @@ function Window:resetTarget(readOnly,username)
     self.equipment:deactivate();self.equipment.snapshot=nil;self.equipment.presentation={}
     self.equipment.modelReady=false;self.equipment.avatar:setVisible(false)
     self.equipment.needsRefresh=false
-    self.skillDirty=false;self.levelDirty=false;self.favouriteDirty=false
+    self.skillDirty=nil;self.levelDirty=false;self.favouriteDirty=false
     self.skills.groups={};self.skills.cards={};self.traits.rows={}
     self.traits.selectedId=nil;self.skills.scrollY=0;self.traits.scrollY=0
 end
 function Window:refreshOverview()
     local player = self:getSubject()
     if not player then return end
-    local _, level = Profile.skills(player)
-    local traits = Profile.traits(player)
+    local level = Profile.totalLevel(player)
+    local traits = Profile.traitCount(player)
     local name,texture=Profile.profession(player)
-    self.overviewCache = {level=level,traits=#traits,profession=name,professionTexture=texture,
-        favouriteWeapon=player._mcpProfile and player._mcpProfile.favouriteWeapon or ProfileData.favouriteWeapon(player)}
+    self.overviewCache = {level=level,traits=traits,profession=name,professionTexture=texture,
+        favouriteWeapon=self.readOnly and player._mcpProfile and player._mcpProfile.favouriteWeapon or ProfileData.favouriteWeapon(player)}
     self.levelDirty=false;self.favouriteDirty=false
 end
 
@@ -214,7 +214,7 @@ function Window:selectPageById(page,layoutOnly)
 end
 
 function Window:refreshSkills()
-    self.skills:refresh(self:getSubject());self.skillDirty=false
+    self.skills:refresh(self:getSubject());self.skillDirty=nil
 end
 function Window:refreshTraits()
     self.traits:refresh(self:getSubject())
@@ -225,15 +225,17 @@ function Window:update()
     if not self:getIsVisible() or self.readOnly then return end
     if self.current=="overview" then
         if self.levelDirty then
-            local _,level=Profile.skills(self:getSubject())
-            self.overviewCache.level=level;self.levelDirty=false
+            self.overviewCache.level=Profile.totalLevel(self:getSubject());self.levelDirty=false
         end
         if self.favouriteDirty then
             self.overviewCache.favouriteWeapon=ProfileData.favouriteWeapon(self:getSubject())
             self.favouriteDirty=false
         end
         BonusClient.flush()
-    elseif self.current=="skills" and self.skillDirty then self:refreshSkills() end
+    elseif self.current=="skills" and self.skillDirty then
+        local dirty=self.skillDirty;self.skillDirty=nil
+        self.skills:refreshChanged(dirty)
+    end
 end
 
 -- Multiple native changes in the same UI update are coalesced.
@@ -241,14 +243,18 @@ local function localWindow(player)
     local w=MCP.window
     if w and w:getIsVisible() and not w.readOnly and player==playerNow() then return w end
 end
-local function xpChanged(player)
-    local w=localWindow(player)
-    if w and w.current=="skills" then w.skillDirty=true end
+local function markSkill(w,perk)
+    w.skillDirty=w.skillDirty or {}
+    w.skillDirty[Profile.skillId(perk)]=true
 end
-local function levelChanged(player)
+local function xpChanged(player,perk)
+    local w=localWindow(player)
+    if w and w.current=="skills" then markSkill(w,perk) end
+end
+local function levelChanged(player,perk)
     local w=localWindow(player)
     if not w then return end
-    if w.current=="skills" then w.skillDirty=true
+    if w.current=="skills" then markSkill(w,perk)
     elseif w.current=="overview" then w.levelDirty=true end
 end
 local function favouriteChanged(player)
@@ -265,7 +271,7 @@ if Events.EveryOneMinute then Events.EveryOneMinute.Add(function()
     if not w then return end
     if w.current=="traits" then w:refreshTraits()
     elseif w.current=="overview" then
-        w.overviewCache.traits=#Profile.traits(w:getSubject())
+        w.overviewCache.traits=Profile.traitCount(w:getSubject())
     end
 end) end
 

@@ -159,7 +159,7 @@ function H.receive(module,command,args)
   H.titlesChanged()
   local p=getSpecificPlayer(0)
   local bonus=MewrenCharacterPanel and MewrenCharacterPanel.BonusClient
-  if bonus and p and (args.definitions or (args.entries and args.entries[p:getUsername()]~=nil)) then bonus.request() end
+  if bonus and p and (args.definitions or (args.entries and args.entries[p:getUsername()]~=nil)) then bonus.request(true) end
   return
  end
  if module=='WinterHomeProgress' and command=='adminTitles' then showAdminTitles(args);return end

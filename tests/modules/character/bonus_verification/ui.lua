@@ -54,11 +54,11 @@ MewrenCharacterPanel=core;package.loaded['MewrenCharacterPanel/MCP_Core']=core
 local Native={hideTooltip=function(p)if p then p.tip=nil end end,showTooltip=function(p,title,detail)p.tip={title,detail}end}
 package.loaded['MewrenCharacterPanel/MCP_NativeUI']=Native
 package.loaded['WinterHome/WH_HonorClient']={send=function()end,equipped=function()return nil end,isTitleAdmin=function()return false end,honor={badges={}}}
-local Profile={skills=function()return {},207 end,traits=function()return {}end,profession=function()return 'veteran' end}
+local Profile={skills=function()return {},207 end,totalLevel=function()return 207 end,traitCount=function()return 0 end,traits=function()return {}end,profession=function()return 'veteran' end,skillId=tostring}
 package.loaded['MewrenCharacterPanel/MCP_Profile']=Profile
-local Page=UI:derive();function Page:refresh()end
+local Page=UI:derive();function Page:refresh()end;function Page:refreshChanged()end
 package.loaded['MewrenCharacterPanel/MCP_ProfilePages']={Skills=Page,Traits=Page}
-local Equipment=UI:derive();function Equipment:refreshNow()end;function Equipment:deactivate()end;function Equipment:dispose()end
+local Equipment=UI:derive();function Equipment:refreshNow()self.scans=(self.scans or 0)+1 end;function Equipment:deactivate()end;function Equipment:dispose()end
 local oldNew=Equipment.new
 function Equipment:new(x,y,w,h,owner)local o=oldNew(self,x,y,w,h);o.owner=owner;o.avatar=UI:new(0,0,1,1);return o end
 core.EquipmentPanel=Equipment;package.loaded['MewrenCharacterPanel/MCP_EquipmentPanel']=Equipment
@@ -118,9 +118,15 @@ response(C.requestId,'owner',.8);assert(w.bonusSnapshot==nil,'own bonuses leak i
 serverEvent(B.MODULE,'profile',{requestId=id,username='other',online=false,status='ready',data={username='other',bonuses={schemaVersion=1,capturedAt=1000,contributions={B.normalize({stat='xp',value=.4},'guild')}}}})
 assert(w.bonusOffline==true and w.bonusSnapshot.contributions[1].value==.4)
 MCP.open();assert(not w.readOnly and not w.bonusSnapshot,'remote data leaks into own profile')
+ms=ms+2500;w:update()
 response(C.requestId,'owner',.3);assert(w.bonusSnapshot.contributions[1].value==.3)
 ms=ms+6000;before=#requests;w:update();assert(#requests==before,'idle overview must not poll')
 C.request();assert(#requests==before+1,'explicit invalidation must request once')
+C.request(true);C.request(true);w:update();assert(#requests==before+1,'rate-limited changes must coalesce')
+ms=ms+2500;w:update();assert(#requests==before+2,'pending change must flush once')
+w:update();assert(#requests==before+2,'no periodic retry after flush')
+local scans=w.equipment.scans;w:close();MCP.open()
+assert(w.equipment.scans==scans+1,'open must refresh equipment synchronously')
 -- Scroll a future system's long list inside the bonus panel only.
 w.bonusSnapshot.contributions={}
 for i=1,40 do w.bonusSnapshot.contributions[i]=B.normalize({stat='future_'..i,value=i,unit='flat'},'specialization')end

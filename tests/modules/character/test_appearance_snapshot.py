@@ -132,10 +132,11 @@ print('PASS: B42 primitive appearance, gender, colors, clothes, overlays, detach
 
 PANEL=r'''
 Events={}
-ISPanel={derive=function(self)return setmetatable({},{__index=self})end}
+ISPanel={derive=function(self)return setmetatable({},{__index=self})end,update=function()end,getIsVisible=function()return true end}
 MewrenCharacterPanel={warnOnce=function()end}
 local snapshot={signature='unchanged'}
-local E={scan=function()return snapshot end}
+local scans=0
+local E={scan=function()scans=scans+1;return snapshot end}
 local dependencies={['ISUI/ISPanel']=ISPanel,['ISUI/ISUI3DModel']={},['ISUI/ISToolTipInv']={},
  ['MewrenCharacterPanel/MCP_Core']=MewrenCharacterPanel,['MewrenCharacterPanel/MCP_Equipment']=E,
  ['MewrenCharacterPanel/MCP_Actions']={},['MewrenCharacterPanel/MCP_Theme']={colors={}}}
@@ -146,7 +147,7 @@ local fail=true;local calls=0
 local avatar={setVisible=function(self,v)self.visible=v end,
  setCharacter=function()calls=calls+1;if fail then error('not ready')end end,
  setSurvivorDesc=function(self,d)assert(d=='desc')end}
-local p=setmetatable({owner={getSubject=function()return subject end},avatar=avatar,presentation={}},{__index=Panel})
+local p=setmetatable({owner={getSubject=function()return subject end,getIsVisible=function()return true end},avatar=avatar,presentation={}},{__index=Panel})
 p:refresh(true);assert(not p.modelReady and not avatar.visible)
 fail=false;p:refresh(false);assert(p.modelReady and avatar.visible and calls==2,'retry unchanged equipment after bind failure')
 snapshot={signature='unchanged',weaponSignature='gun',weapons={{name='gun'}}}
@@ -156,7 +157,16 @@ p:refresh(false);assert(calls==2 and #p:weaponEntries()==0,'weapon removal must 
 p.owner.readOnly=true;subject.previewError='missing snapshot';p:refresh(true)
 assert(not p.modelReady and p.modelError=='missing snapshot')
 subject.previewDescriptor='desc';p:refresh(false);assert(p.modelReady and avatar.visible)
-print('PASS: local bind retry and remote descriptor arrival without equipment change')
+local before=scans
+for i=1,200 do p:update() end
+assert(scans==before,'idle update must never rescan')
+p.owner.readOnly=false
+snapshot={signature='unchanged',weaponSignature='gun',weapons={{name='gun'}}}
+p:refreshNow(true);assert(scans==before+1 and #p:weaponEntries()==1,'open must populate weapons synchronously')
+snapshot={signature='unchanged',weaponSignature='',weapons={}}
+p.needsRefresh=true;p:update();assert(scans==before+2 and #p:weaponEntries()==0,'change event must refresh once')
+p:update();assert(scans==before+2,'change must be consumed')
+print('PASS: model bind retry, remote descriptor, synchronous weapons and idle/change scans')
 '''
 
 if __name__=='__main__':
