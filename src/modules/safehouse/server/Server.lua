@@ -139,7 +139,7 @@ handlers.Delete=function(p,a,h)
     H.CleanupRemovedHouse(id,h,'owner_delete',actor,'mod_ui')
     H.Save();H.Push(h,true);H.Snapshot(p)
 end
-local transactions={PreviewSafehousePurchase=H.PreviewSafehousePurchase,BuySafehouse=H.BuySafehouse,ExpandSafehouse=H.ExpandSafehouse,RedrawSafehouse=H.RedrawSafehouse}
+local transactions={PreviewSafehousePurchase=H.PreviewSafehousePurchase,BuySafehouse=H.BuySafehouse,ExpandSafehouse=H.ExpandSafehouse,RedrawSafehouse=H.RedrawSafehouse,ShrinkSafehouse=H.ShrinkSafehouse}
 function H.Route(module,command,p,a)
     -- Event-driven login renewal on any authenticated client command (O(1) weak-table check).
     if H.live and p and not H._sessions[p] and not (p.isDead and p:isDead()) then
@@ -165,6 +165,7 @@ function H.Route(module,command,p,a)
     recent[key]=recent[key] or {order={},seen={}};local cache=recent[key]
     if mutation and cache.seen[token] then H.Snapshot(p);return end
     H.mutating=true
+    H.transactionToken=transaction and mutation and token or nil
     local ok,err=pcall(function()
         if mutation then
             -- Verify storage is writable before charging or editing native data.
@@ -173,7 +174,7 @@ function H.Route(module,command,p,a)
         end
         if transaction then
             for _,field in ipairs({'x','y','w','h'}) do if not S.int(a[field],(field=='w' or field=='h') and 1 or -1000000,1000000) then denied() end end
-            H.targetId=(command=='ExpandSafehouse' or command=='RedrawSafehouse') and a.houseId and a.houseId~='' and tostring(a.houseId) or nil
+            H.targetId=(command=='ExpandSafehouse' or command=='RedrawSafehouse' or command=='ShrinkSafehouse') and a.houseId and a.houseId~='' and tostring(a.houseId) or nil
             transaction(p,a);H.targetId=nil;H.Snapshot(p)
         else
             handler(p,a,H.byId[tostring(a.houseId or '')])
@@ -187,6 +188,7 @@ function H.Route(module,command,p,a)
         end
         H.Reply(p,command=='State' and 'StateUnavailable' or key)
     end
+    H.transactionToken=nil
 end
 T.registerServer(S.Protocol.Module,H.Route,H.Init)
 Events.OnClientCommand.Add(H.Route)

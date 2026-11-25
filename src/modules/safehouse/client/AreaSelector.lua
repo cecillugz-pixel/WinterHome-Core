@@ -118,7 +118,7 @@ function Selector:new(context, owner, mode, oldBounds, tilePrice)
     local o = ISPanel.new(self, 0, 0, width, height)
     o.context = context
     o.ownerPage = owner
-    o.mode = (mode == "expand" or mode == "redraw") and mode or "buy"
+    o.mode = (mode == "expand" or mode == "redraw" or mode == "shrink") and mode or "buy"
     o.oldBounds = oldBounds
     o.tilePrice = math.max(1, number(tilePrice, 1))
     o.startX = nil
@@ -135,7 +135,6 @@ function Selector:new(context, owner, mode, oldBounds, tilePrice)
     o.previewResolved = false
     o.previewOk = false
     o.previewCost = nil
-    o.expandOverlap = false
     o.background = false
     o.moveWithMouse = false
     return o
@@ -151,7 +150,7 @@ function Selector:initialise()
     local buttonY = self.height - buttonHeight - 30
     self.actionAreaHeight = buttonHeight + 40
     self.confirmButton = primitives.CreateButton(self.width - 28 - buttonWidth * 2 - buttonGap, buttonY, buttonWidth, buttonHeight,
-        translated(self.context, self.mode == "redraw" and "Safehouse_Redraw" or (self.mode == "expand" and "Safehouse_Expand" or "Safehouse_Buy")),
+        translated(self.context, self.mode == "shrink" and "Safehouse_Shrink" or (self.mode == "redraw" and "Safehouse_Redraw" or (self.mode == "expand" and "Safehouse_Expand" or "Safehouse_Buy"))),
         self, Selector.confirm, "purchase")
     self.confirmButton:initialise()
     self:addChild(self.confirmButton)
@@ -173,7 +172,7 @@ function Selector:dragRect()
 end
 
 function Selector:selection()
-    if self.mode ~= "expand" and self.mode ~= "redraw" then
+    if self.mode == "buy" then
         -- 手动框选模式（建筑无法自动识别时）返回拖出的矩形。
         if self.manualSelect == true then
             return self:dragRect()
@@ -181,7 +180,7 @@ function Selector:selection()
         return self.buildingBounds
     end
     local selected = self:dragRect()
-    if self.mode == "redraw" then return selected end
+    if self.mode == "redraw" or self.mode == "shrink" then return selected end
     local old = self.oldBounds
     if selected == nil or old == nil then
         return selected
@@ -207,12 +206,18 @@ function Selector:finalContainsOld(selected)
 end
 
 function Selector:isValid()
+    if self.submitting or self.closed then return false end
     local selected = self:selection()
     if selected == nil then return false end
     if self.mode == "expand" then
-        return self.expandOverlap ~= true and self.expandSpawnBlock ~= true and self:finalContainsOld(selected)
+        return self:finalContainsOld(selected)
+    elseif self.mode == "shrink" then
+        local o=self.oldBounds
+        local c=MewrenSafehouse.Config
+        return o~=nil and selected.x>=o.x and selected.y>=o.y and selected.x+selected.w<=o.x+o.w and selected.y+selected.h<=o.y+o.h
+            and selected.w*selected.h<o.w*o.h and selected.w>=c.SAFEHOUSE_MIN_WIDTH and selected.h>=c.SAFEHOUSE_MIN_HEIGHT
     elseif self.mode == "redraw" then
-        return self.expandOverlap ~= true and self.expandSpawnBlock ~= true and selected.w>0 and selected.h>0
+        return selected.w>0 and selected.h>0
     end
     return self.previewOk == true and self.buyBlockReason == nil and selected.w > 0 and selected.h > 0
 end
@@ -225,16 +230,16 @@ function Selector:clearPurchasePreview()
 end
 
 function Selector:refreshPurchasePreview()
-    if self.mode == "expand" or self.mode == "redraw" then return end
+    if self.mode ~= "buy" or self.submitting then return end
 
     local bounds = nil
     local reason = "SafehouseUnavailable"
-    if YeseMarket.PlayerBuildingPurchase ~= nil then
+    if not self.manualRequested and YeseMarket.PlayerBuildingPurchase ~= nil then
         bounds, reason = YeseMarket.PlayerBuildingPurchase(self.context.player)
     end
     -- 大面积自建房引擎不生成 BuildingDef（SafehouseNotInsideBuilding）：
     -- 退化为手动框选，区域仍由服务器预览/购买时逐格校验。
-    self.manualSelect = bounds == nil and reason == "SafehouseNotInsideBuilding"
+    self.manualSelect = self.manualRequested == true or bounds == nil
     if self.manualSelect then
         if self.dragging then return end
         bounds = self:dragRect()
@@ -318,18 +323,13 @@ end
 function Selector:prerender()
     local overlay = self.context.theme.Colors.Overlay
     self:drawRect(0, 0, self.width, self.height, 0.22, overlay.r, overlay.g, overlay.b)
+    if self.submitting and not self.submitTimedOut and nowMs()-self.submitAt>=10000 then
+        self.submitTimedOut=true;self.submitMessage=translated(self.context,"SafehouseOperationTimeout")
+    end
     self:refreshPurchasePreview()
     local selected = self:selection()
-    self.expandOverlap = false
-    self.expandSpawnBlock = false
-    if (self.mode == "expand" and selected ~= nil and self:finalContainsOld(selected)) or (self.mode == "redraw" and selected ~= nil) then
-        if YeseMarket.BoundsOverlapKnownSafehouse ~= nil then
-            self.expandOverlap = YeseMarket.BoundsOverlapKnownSafehouse(selected, self.oldBounds) == true
-        end
-        if YeseMarket.BoundsContainSpawnPoint ~= nil then
-            self.expandSpawnBlock = YeseMarket.BoundsContainSpawnPoint(selected.x, selected.y, selected.w, selected.h) == true
-        end
-    end
+    -- The service validates overlap, spawn points and public buildings on submit.
+    -- Do not repeat land scans from prerender; historical land may contain an old restriction.
     if self.oldBounds ~= nil then
         self:drawWorldArea(self.oldBounds, 0.25, 0.58, 0.95, 0.30)
     end
@@ -359,7 +359,7 @@ function Selector:prerender()
         radius = (self.context.theme.Metrics or {}).Radius or 8,
     })
     local title = self.context.primitives.FitText(
-        translated(self.context, self.mode == "redraw" and "Safehouse_Redraw" or (self.mode == "expand" and "Safehouse_Expand" or "Safehouse_BuyBuilding")),
+        translated(self.context, self.mode == "shrink" and "Safehouse_Shrink" or (self.mode == "redraw" and "Safehouse_Redraw" or (self.mode == "expand" and "Safehouse_Expand" or "Safehouse_Buy"))),
         UIFont.Medium, boxW - 32)
     self:drawText(title, boxX + 16, titleY,
         colors.Text.r, colors.Text.g, colors.Text.b, 1, UIFont.Medium)
@@ -367,12 +367,10 @@ function Selector:prerender()
     local selectedCost = nil
     if self.mode == "buy" and self.buyBlockReason ~= nil then
         line = translated(self.context, self.buyBlockReason, self.buyBlockArgs)
+    elseif self.mode == "shrink" and selected ~= nil and not self:isValid() and not self.submitting then
+        line=translated(self.context,"SafehouseShrinkMustBeInside")
     elseif self.mode == "expand" and selected ~= nil and not self:finalContainsOld(selected) then
         line = translated(self.context, "SafehouseExpandMustContain")
-    elseif (self.mode == "expand" or self.mode == "redraw") and self.expandOverlap == true then
-        line = translated(self.context, "SafehouseOverlap")
-    elseif (self.mode == "expand" or self.mode == "redraw") and self.expandSpawnBlock == true then
-        line = translated(self.context, "SafehouseSpawnBuilding")
     elseif selected ~= nil then
         local area = selected.w * selected.h
         if self.mode == "redraw" and self.oldBounds ~= nil then
@@ -389,7 +387,7 @@ function Selector:prerender()
         if self.mode == "buy" and self.previewCost ~= nil then
             selectedCost = self.previewCost
         else
-            selectedCost = area * self.tilePrice
+            selectedCost = self.mode=="shrink" and 0 or area * self.tilePrice
         end
     end
     line = self.context.primitives.FitText(line, UIFont.Small, boxW - 32)
@@ -407,11 +405,13 @@ function Selector:prerender()
         })
     end
     local hintKey = "Safehouse_BuildingHint"
-    if self.mode == "redraw" then
+    if self.mode == "shrink" then
+        hintKey="Safehouse_ShrinkSelectionHint"
+    elseif self.mode == "redraw" then
         hintKey = "Safehouse_RedrawSelectionHint"
     elseif self.mode == "expand" then
         hintKey = "Safehouse_ExpandSelectionHint"
-    elseif self.manualSelect == true then
+    elseif self.mode == "buy" then
         hintKey = "Safehouse_ManualSelectHint"
     end
     local hint = self.context.primitives.FitText(
@@ -422,15 +422,14 @@ function Selector:prerender()
 end
 
 function Selector:onMouseDown(x, y)
-    if self.mode == "buy" and self.manualSelect ~= true then
-        return ISPanel.onMouseDown(self, x, y)
-    end
+    if self.submitting then return true end
     if y >= self.height - (self.actionAreaHeight or 82) then
         return ISPanel.onMouseDown(self, x, y)
     end
     local tx, ty = screenTile(self.context.player, x, y)
     if tx ~= nil and ty ~= nil then
         self.submitMessage = nil
+        if self.mode=="buy" then self.manualRequested=true;self.manualSelect=true;self.previewOk=false;self:clearPurchasePreview();self.previewSignature=nil end
         self.startX = tx
         self.startY = ty
         self.endX = tx
@@ -474,41 +473,25 @@ function Selector:onRightMouseDown(x, y)
 end
 
 function Selector:confirm()
-    if not self:isValid() then return end
-    if self.mode == "expand" and self.oldBounds ~= nil then
-        local selected = self:selection()
-        if selected == nil then return end
-        self.context.actions.Send("ExpandSafehouse", {
-            x = selected.x,
-            y = selected.y,
-            w = selected.w,
-            h = selected.h,
-        })
-    elseif self.mode == "redraw" then
-        local selected = self:selection()
-        if selected == nil then return end
-        local sent=self.context.actions.Send("RedrawSafehouse", {
-            x=selected.x,y=selected.y,w=selected.w,h=selected.h,
-        })
-        if sent==false then
-            self.submitMessage=(MewrenSafehouseClient and MewrenSafehouseClient.message)
-                or translated(self.context,'SafehouseRedrawFailed')
-            return -- Backend rejected; do not make the selector disappear.
+    if not self:isValid() or self.dragging then return end
+    local selected=self:selection()
+    if not selected then return end
+    local command=({buy="BuySafehouse",expand="ExpandSafehouse",shrink="ShrinkSafehouse",redraw="RedrawSafehouse"})[self.mode]
+    local success=({buy="SafehouseBought",expand="SafehouseExpanded",shrink="SafehouseShrunk",redraw="SafehouseRedrawn"})[self.mode]
+    self.submitting=true;self.submitTimedOut=false;self.submitAt=nowMs();self.submitMessage=translated(self.context,"SafehouseCheckingEligibility")
+    local sent=self.context.actions.Send(command,{x=selected.x,y=selected.y,w=selected.w,h=selected.h},function(key,message)
+        if self.closed then return end
+        self.submitting=false
+        if key==success then self:close() else
+            self.submitMessage=message
+            self.previewSignature=nil
         end
-    else
-        local selected = self:selection()
-        if selected == nil then return end
-        self.context.actions.Send("BuySafehouse", {
-            x = selected.x,
-            y = selected.y,
-            w = selected.w,
-            h = selected.h,
-        })
-    end
-    self:close()
+    end)
+    if sent==false and not self.closed then self.submitting=false;self.submitMessage=translated(self.context,"SafehouseUnavailable") end
 end
 
 function Selector:close()
+    self.closed=true
     self.dragging = false
     self:clearPurchasePreview()
     if self.context ~= nil and self.context.modalLayer ~= nil then

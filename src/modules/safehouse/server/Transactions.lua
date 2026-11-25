@@ -4,7 +4,6 @@ require "MewrenTrading/server_runtime"
 require "MewrenTrading/economy_service"
 require "MewrenTrading/state_sync"
 require "MewrenSafehouse/SpawnPoints"
-require "MewrenTrading/world_map_buildings"
 
 require "MewrenSafehouse/ServerCore"
 local T = require "MewrenActivity/MAC_Transport"
@@ -418,169 +417,375 @@ local function boundsFullyContain(outer, inner)
         and outer.y + outer.h >= inner.y + inner.h
 end
 
-local function playerBuildingDef(player)
-    local square = safeCall(function()
-        return player:getCurrentSquare()
-    end)
-    if square == nil then
-        return nil
-    end
-    local def = safeCall(function()
-        return getWorld():getMetaGrid():getBuildingAt(square:getX(), square:getY(), square:getZ())
-    end)
-    if def == nil then
-        local building = safeCall(function()
-            return square:getBuilding()
-        end)
-        def = building and safeCall(function()
-            return building:getDef()
-        end) or nil
-    end
-    return def
+-- Exact deny-list: unknown labels and user-built buildings are allowed.
+local forbiddenRooms = {
+    armystorage = true,
+    armysurplus = true,
+    armytent = true,
+    oldarmy = true,
+    policearchive = true,
+    policegarage = true,
+    policegunstorage = true,
+    policelibrary = true,
+    policelocker = true,
+    policeoffice = true,
+    policeoutfitstorage = true,
+    policestorage = true,
+    policeswat = true,
+    swatlocker = true,
+    evidenceroom = true,
+    interrogationroom = true,
+    prisoncells = true,
+    prisonerbelongings = true,
+    prisonlaundry = true,
+    prisonlocker = true,
+    prisonstorage = true,
+    firegarage = true,
+    firestorage = true,
+    security = true,
+    ww_sherrif = true,
+    garage_ranger = true,
+    rangerhall = true,
+    rangerlocker = true,
+    rangeroffice = true,
+    rangerstorage = true,
+    medical = true,
+    oldmedical = true,
+    medicaloffice = true,
+    medicalstorage = true,
+    hospitalhallway = true,
+    hospitalroom = true,
+    hospitalstorage = true,
+    pharmacy = true,
+    pharmacystorage = true,
+    dentist = true,
+    dentiststorage = true,
+    laboratory = true,
+    morgue = true,
+    coroneroffice = true,
+    waitingroom = true,
+    druglab = true,
+    gunstore = true,
+    gunstorestorage = true,
+    knifestore = true,
+    toolstore = true,
+    toolstorestorage = true,
+    ww_toolstore = true,
+    gigamart = true,
+    gigamartkitchen = true,
+    grocery = true,
+    grocerystorage = true,
+    conveniencestore = true,
+    cornerstore = true,
+    cornerstorecounter = true,
+    cornerstorestorage = true,
+    generalstore = true,
+    generalstorestorage = true,
+    ww_generalstore = true,
+    departmentstore = true,
+    departmentstorage = true,
+    metalshop = true,
+    masonrystore = true,
+    paintershop = true,
+    gardenstore = true,
+    outdoorsupply = true,
+    outdoorsupply_storage = true,
+    camping = true,
+    campingstorage = true,
+    sportstore = true,
+    sportstorage = true,
+    golfstore = true,
+    baseballstore = true,
+    baseballstorage = true,
+    baseballgiftstorage = true,
+    clothingstore = true,
+    clothingstorage = true,
+    leatherclothesstore = true,
+    shoestore = true,
+    tailoringstore = true,
+    weddingstoredress = true,
+    weddingstoresuit = true,
+    weddingstorestorage = true,
+    bagstore = true,
+    walletshop = true,
+    jewelrystore = true,
+    jewelrystorage = true,
+    glassesstore = true,
+    electronicstore = true,
+    electronicsstorage = true,
+    camerastore = true,
+    cdstore = true,
+    musicstore = true,
+    movierental = true,
+    bookstore = true,
+    comicstore = true,
+    comicstorage = true,
+    artstore = true,
+    furniturestore = true,
+    housewarestore = true,
+    kitchenwares = true,
+    toystore = true,
+    toystorestorage = true,
+    giftstore = true,
+    giftstorage = true,
+    florist = true,
+    petstore = true,
+    candystore = true,
+    candystorage = true,
+    tobaccostore = true,
+    tobaccostorage = true,
+    liquorstore = true,
+    pawnshop = true,
+    pawnshopcooking = true,
+    pawnshopoffice = true,
+    pawnshopstorage = true,
+    aesthetic = true,
+    aestheticstorage = true,
+    ww_aesthetic = true,
+    spa = true,
+    carsupply = true,
+    carsupplysport = true,
+    fossoil = true,
+    gas2go = true,
+    gasstore = true,
+    gasstorage = true,
+    barbecuestore = true,
+    plazastore1 = true,
+    zippeestore = true,
+    zippeestorage = true,
+    bandmerch = true,
+    factory = true,
+    factorystorage = true,
+    warehouse = true,
+    derelict_steelfactory = true,
+    metalfabrication = true,
+    metalfabricationstorage = true,
+    metalshipping = true,
+    batteryfactory = true,
+    batterystorage = true,
+    batfactory = true,
+    batstorage = true,
+    knifefactory = true,
+    knifeshipping = true,
+    cabinetfactory = true,
+    cabinetshipping = true,
+    radiofactory = true,
+    radioshipping = true,
+    radiostorage = true,
+    wirefactory = true,
+    mapfactory = true,
+    mannequinfactory = true,
+    mannequinpainting = true,
+    dogfoodfactory = true,
+    dogfoodshipping = true,
+    dogfoodstorage = true,
+    golffactory = true,
+    golfshipping = true,
+    jerkyfactory = true,
+    jerkyshipping = true,
+    jerkycoldroom = true,
+    jerkysmoker = true,
+    loggingfactory = true,
+    loggingwarehouse = true,
+    loggingtruck = true,
+    railroadrepair = true,
+    railroadstorage = true,
+    newspaperprint_herald = true,
+    newspapershipping_herald = true,
+    newspaperstorage_herald = true,
+    brewery = true,
+    brewerystorage = true,
+    whiskeybottling = true,
+    fryshipping = true,
+    potatostorage = true,
+    producestorage = true,
+    mechanic = true,
+    controlroom = true,
+    construction = true,
+    storageunit = true,
+    restaurantdining = true,
+    restaurantkitchen = true,
+    restaurantkitchen_fancy = true,
+    burgerdining = true,
+    burgerkitchen = true,
+    chinesekitchen = true,
+    chineserestaurant = true,
+    italiankitchen = true,
+    italianrestaurant = true,
+    mexicankitchen = true,
+    sushidining = true,
+    sushikitchen = true,
+    seafoodkitchen = true,
+    catfish_dining = true,
+    catfish_kitchen = true,
+    pizzakitchen = true,
+    pizzawhirled = true,
+    pizzawhirledcounter = true,
+    cafe = true,
+    cafekitchen = true,
+    cafeteria = true,
+    cafeteriakitchen = true,
+    bakery = true,
+    bakerykitchen = true,
+    butcher = true,
+    donut_dining = true,
+    donut_kitchen = true,
+    donut_kitchenstorage = true,
+    icecream = true,
+    icecreamkitchen = true,
+    fishchipskitchen = true,
+    deepfry_kitchen = true,
+    hotdogstand = true,
+    juicestand = true,
+    jayschicken_dining = true,
+    jayschicken_kitchen = true,
+    dining_crepe = true,
+    kitchen_crepe = true,
+    westerndining = true,
+    westernkitchen = true,
+    dinerbackroom = true,
+    dinercounter = true,
+    dinerkitchen = true,
+    spiffo_dining = true,
+    spiffoservice = true,
+    spiffoskitchen = true,
+    spiffosstorage = true,
+    bar = true,
+    barcountertwiggy = true,
+    barkitchen = true,
+    barstorage = true,
+    ww_bar = true,
+    beergarden = true,
+    cybercafe = true,
+    bowlingalley = true,
+    lasertag = true,
+    dartgame = true,
+    duckshootgame = true,
+    hoopgame = true,
+    ringtossgame = true,
+    throwgame = true,
+    stripclub = true,
+    stripclubvip = true,
+    theatre = true,
+    theatrekitchen = true,
+    theatrestorage = true,
+    arenakitchen = true,
+    arenakitchenstorage = true,
+    backstage = true,
+    viplounge = true,
+    office = true,
+    officestorage = true,
+    cardealershipoffice = true,
+    captainoffice = true,
+    detectiveoffice = true,
+    mayorwestpointoffice = true,
+    jackiejayeoffice = true,
+    nolansoffice = true,
+    church = true,
+    officechurch = true,
+    classroom = true,
+    classroom_anthro = true,
+    classroom_medieval = true,
+    classroom_pioneer = true,
+    classroom_pottery = true,
+    elementaryschool = true,
+    elementaryclassroom = true,
+    secondaryclassroom = true,
+    secondaryhall = true,
+    schoollab = true,
+    schoolstorage = true,
+    schoolgymstorage = true,
+    library = true,
+    universitylibrary = true,
+    universitystorage = true,
+    musicschool = true,
+    daycare = true,
+    post = true,
+    poststorage = true,
+    lostandfound = true,
+    motelroom = true,
+    motelroomoccupied = true,
+}
+local function addedRects(final,old)
+    if not old or not rectanglesOverlap(final.x,final.y,final.w,final.h,old.x,old.y,old.w,old.h) then return {final} end
+    local a,b=math.max(final.x,old.x),math.max(final.y,old.y)
+    local c,d=math.min(final.x+final.w,old.x+old.w),math.min(final.y+final.h,old.y+old.h)
+    local out={}
+    local function add(x,y,w,h) if w>0 and h>0 then out[#out+1]={x=x,y=y,w=w,h=h} end end
+    add(final.x,final.y,final.w,b-final.y)
+    add(final.x,d,final.w,final.y+final.h-d)
+    add(final.x,b,a-final.x,d-b)
+    add(c,b,final.x+final.w-c,d-b)
+    return out
 end
-
-local function buildingIsPlayerBuilt(def)
-    return def ~= nil and safeCall(function()
-        return def:isUserDefined()
-    end) == true
+local function overlappingAcquired(final,old,house)
+    for _,r in ipairs(addedRects(final,old)) do
+        local hit,unknown=overlappingOtherSafehouse(r.x,r.y,r.w,r.h,house)
+        if unknown then return nil,true end
+        if hit then return hit,false end
+    end
+    return nil,false
 end
-
-local function playerWorldMapBuildingCategory(player)
-    if YeseMarket == nil or YeseMarket.WorldMapBuildingCategoryAt == nil then
-        return nil, false, false
-    end
-    local worldX = tonumber(safeCall(function()
-        return player:getX()
-    end))
-    local worldY = tonumber(safeCall(function()
-        return player:getY()
-    end))
-    if worldX == nil or worldY == nil or worldX ~= worldX or worldY ~= worldY then
-        return nil, false, false
-    end
-    worldX = math.floor(worldX) + 0.5
-    worldY = math.floor(worldY) + 0.5
-    local category, known = YeseMarket.WorldMapBuildingCategoryAt(worldX, worldY)
-    local orangeBuilding = known == true and YeseMarket.IsOrangeWorldMapBuildingAt ~= nil
-        and YeseMarket.IsOrangeWorldMapBuildingAt(worldX, worldY) == true
-    return category, known, orangeBuilding
+local function landSizeError(b)
+    local minW,minH=positiveSandboxInt(C.SAFEHOUSE_MIN_WIDTH,3),positiveSandboxInt(C.SAFEHOUSE_MIN_HEIGHT,3)
+    local maxW,maxH=positiveSandboxInt(C.SAFEHOUSE_MAX_WIDTH,100),positiveSandboxInt(C.SAFEHOUSE_MAX_HEIGHT,100)
+    if b.w<minW then return "SafehouseTooNarrow",{tostring(minW)} end
+    if b.h<minH then return "SafehouseTooShort",{tostring(minH)} end
+    if b.w>maxW then return "SafehouseTooWide",{tostring(maxW)} end
+    if b.h>maxH then return "SafehouseTooTall",{tostring(maxH)} end
 end
-
-local function worldMapBuildingAllowed(category, known, orangeBuilding, allowUnmappedBuilding)
-    if known ~= true then
-        return false
-    end
-    if category == nil then
-        return allowUnmappedBuilding == true
-    end
-    return orangeBuilding == true
+local function playerInside(player,b)
+    local px,py=math.floor(player:getX()),math.floor(player:getY())
+    return px>=b.x and px<b.x+b.w and py>=b.y and py<b.y+b.h
 end
-
-local MIN_PLAYER_BUILT_OBJECTS = 8
-
-local function countPlayerBuiltObjects(x, y, w, h, z, limit)
-    -- 自建建筑（墙/门框/家具等）都是 IsoThumpable 对象；地图原生墙体是格子数据不是对象，
-    -- 空地上 IsoThumpable 基本为零。外扩 1 格：边缘墙体可能挂在区域外相邻格上。
-    local cell = safeCall(function()
-        return getCell()
-    end)
-    if cell == nil or instanceof == nil then
-        return 0
-    end
-    local count = 0
-    for ix = x - 1, x + w do
-        for iy = y - 1, y + h do
-            local sq = safeCall(function()
-                return cell:getGridSquare(ix, iy, z)
-            end)
-            if sq ~= nil then
-                local objects = safeCall(function()
-                    return sq:getObjects()
-                end)
-                if objects ~= nil and objects.size ~= nil and objects.get ~= nil then
-                    local size = intValue(safeCall(function()
-                        return objects:size()
-                    end))
-                    for i = 0, size - 1 do
-                        local obj = safeCall(function()
-                            return objects:get(i)
-                        end)
-                        local thumpable = obj ~= nil and safeCall(function()
-                            return instanceof(obj, "IsoThumpable")
-                        end)
-                        if thumpable == true then
-                            count = count + 1
-                            if count >= limit then
-                                return count
-                            end
+-- B42.22 meta cells are 256 tiles. Avoid the global range-query width/height bug.
+local function validateLand(final,old)
+    local ok,key,params=pcall(function()
+        local grid=getWorld():getMetaGrid()
+        if not grid or not grid:isValidSquare(final.x,final.y)
+            or not grid:isValidSquare(final.x+final.w-1,final.y+final.h-1) then return "SafehouseInvalidArea" end
+        local buildings=ArrayList.new()
+        local checked={}
+        for _,r in ipairs(addedRects(final,old)) do
+            if MewrenSafehouse.BoundsContainSpawnPoint and MewrenSafehouse.BoundsContainSpawnPoint(r.x,r.y,r.w,r.h) then
+                return "SafehouseSpawnBuilding"
+            end
+            for cx=math.floor(r.x/256),math.floor((r.x+r.w-1)/256) do
+                for cy=math.floor(r.y/256),math.floor((r.y+r.h-1)/256) do
+                    local cell=grid:getCellData(cx,cy)
+                    if cell then
+                        local x,y=math.max(r.x,cx*256),math.max(r.y,cy*256)
+                        local w,h=math.min(r.x+r.w,(cx+1)*256)-x,math.min(r.y+r.h,(cy+1)*256)-y
+                        cell:getBuildingsIntersecting(x,y,w,h,true,buildings)
+                    end
+                end
+            end
+        end
+        for i=0,buildings:size()-1 do
+            local building=buildings:get(i)
+            if building and not checked[building] then
+                checked[building]=true
+                if not building:isUserDefined() then
+                    local rooms=building:getRooms()
+                    if rooms then
+                        for j=0,rooms:size()-1 do
+                            local room=rooms:get(j)
+                            local name=room and room:getName()
+                            if name and forbiddenRooms[tostring(name):lower()] then return "SafehouseForbiddenRoom",{tostring(name)} end
                         end
                     end
                 end
             end
         end
-    end
-    return count
-end
-
-local function claimedAreaValid(player, x, y, w, h)
-    -- 自定义圈地逐格校验：玩家在框内、格子已加载。允许室外与地图建筑格（2026-08-10 改）。
-    if w <= 0 or h <= 0 then
-        return false, "invalid"
-    end
-    local px = math.floor(tonumber(safeCall(function() return player:getX() end)) or 0)
-    local py = math.floor(tonumber(safeCall(function() return player:getY() end)) or 0)
-    if px < x or px >= x + w or py < y or py >= y + h then
-        return false, "outside"
-    end
-    local z = intValue(safeCall(function()
-        return player:getZ()
-    end))
-    local cell = safeCall(function()
-        return getCell()
     end)
-    if cell == nil then
-        return false, "unloaded"
+    if not ok then
+        print("[MewrenSafehouse] land metadata query failed: "..tostring(key))
+        return "SafehouseUnavailable"
     end
-    for ix = x, x + w - 1 do
-        for iy = y, y + h - 1 do
-            local sq = safeCall(function()
-                return cell:getGridSquare(ix, iy, z)
-            end)
-            if sq == nil then
-                return false, "unloaded"
-            end
-        end
-    end
-    return true, nil
+    return key,params
 end
-
-local function expansionAreaLoaded(player, oldBounds, final)
-    -- 扩建新增格逐格校验：只要求已加载（fail-closed）。允许室外与地图建筑格（2026-08-10 改）。
-    local z = intValue(safeCall(function()
-        return player:getZ()
-    end))
-    local cell = safeCall(function()
-        return getCell()
-    end)
-    if cell == nil then
-        return false
-    end
-    for ix = final.x, final.x + final.w - 1 do
-        for iy = final.y, final.y + final.h - 1 do
-            local inOld = ix >= oldBounds.x and ix < oldBounds.x + oldBounds.w
-                and iy >= oldBounds.y and iy < oldBounds.y + oldBounds.h
-            if not inOld then
-                local sq = safeCall(function()
-                    return cell:getGridSquare(ix, iy, z)
-                end)
-                if sq == nil then
-                    return false
-                end
-            end
-        end
-    end
-    return true
-end
+H.AddedLandRects=addedRects
+H.ValidateLand=validateLand
 
 local function safehouseAllowsPlayer(safehouse, playerObj, username)
     if not safehouse then
@@ -659,91 +864,19 @@ local function resolveSafehousePurchaseCandidate(player, args)
         return nil, "SafehouseUnavailable"
     end
 
-    local def = playerBuildingDef(player)
-    local x
-    local y
-    local w
-    local h
-    local allowUnmappedBuilding = false
-    if def ~= nil then
-        x = intValue(safeCall(function()
-            return def:getX()
-        end))
-        y = intValue(safeCall(function()
-            return def:getY()
-        end))
-        w = intValue(safeCall(function()
-            return def:getW()
-        end))
-        h = intValue(safeCall(function()
-            return def:getH()
-        end))
-        allowUnmappedBuilding = buildingIsPlayerBuilt(def)
-    else
-        -- 专用服务器不为玩家自建房生成 BuildingDef（clientProcessBuildings 仅客户端运行），
-        -- 接受客户端上报的边界，但仍先按玩家当前格排除已分类的非橙色地图建筑。
-        x = intValue(args.x)
-        y = intValue(args.y)
-        w = intValue(args.w)
-        h = intValue(args.h)
-        local areaOk, areaReason = claimedAreaValid(player, x, y, w, h)
-        if not areaOk then
-            if areaReason == "outside" then
-                return nil, "SafehouseNotInsideArea"
-            elseif areaReason == "unloaded" then
-                return nil, "SafehouseAreaNotLoaded"
-            end
-            return nil, "SafehouseInvalidArea"
-        end
-        local intruder = findUnauthorizedPlayerInArea(player, nil, x, y, w, h, nil)
-        if intruder then
-            return nil, "SafehousePlayerInArea", { H.PlayerName(intruder) }
-        end
-        -- 空地圈地拦截：区域内必须有足够自建建筑（2026-08-14 加）。
-        local claimZ = intValue(safeCall(function()
-            return player:getZ()
-        end))
-        if countPlayerBuiltObjects(x, y, w, h, claimZ, MIN_PLAYER_BUILT_OBJECTS) < MIN_PLAYER_BUILT_OBJECTS then
-            return nil, "SafehouseNotPlayerBuilt", { tostring(MIN_PLAYER_BUILT_OBJECTS) }
-        end
-        allowUnmappedBuilding = true
-    end
-    if w <= 0 or h <= 0 then
-        return nil, "SafehouseInvalidArea"
-    end
-
-    local minW = positiveSandboxInt(C.SAFEHOUSE_MIN_WIDTH, 3)
-    local minH = positiveSandboxInt(C.SAFEHOUSE_MIN_HEIGHT, 3)
-    if w < minW then
-        return nil, "SafehouseTooNarrow", { tostring(minW) }
-    end
-    if h < minH then
-        return nil, "SafehouseTooShort", { tostring(minH) }
-    end
-
-    if MewrenSafehouse.BoundsContainSpawnPoint and MewrenSafehouse.BoundsContainSpawnPoint(x, y, w, h) then
-        return nil, "SafehouseSpawnBuilding"
-    end
-
-    local category, known, orangeBuilding = playerWorldMapBuildingCategory(player)
-    if not worldMapBuildingAllowed(category, known, orangeBuilding, allowUnmappedBuilding) then
-        return nil, "SafehouseNotResidential"
-    end
-
-    local maxW = positiveSandboxInt(C.SAFEHOUSE_MAX_WIDTH, 100)
-    local maxH = positiveSandboxInt(C.SAFEHOUSE_MAX_HEIGHT, 100)
-    if w > maxW then
-        return nil, "SafehouseTooWide", { tostring(maxW) }
-    end
-    if h > maxH then
-        return nil, "SafehouseTooTall", { tostring(maxH) }
-    end
-
+    -- Honor the requested bounds regardless of client/server BuildingDef differences.
+    local x,y,w,h=intValue(args.x),intValue(args.y),intValue(args.w),intValue(args.h)
+    local final={x=x,y=y,w=w,h=h}
+    local key,params=landSizeError(final)
+    if key then return nil,key,params end
+    if not playerInside(player,final) then return nil,"SafehouseNotInsideArea" end
+    if playerHasSafehouse(player) then return nil,"SafehouseAlreadyOwned" end
+    key,params=validateLand(final,nil)
+    if key then return nil,key,params end
+    local intruder=findUnauthorizedPlayerInArea(player,nil,x,y,w,h,nil)
+    if intruder then return nil,"SafehousePlayerInArea",{H.PlayerName(intruder)} end
     if not isPlayerNearArea(player, x, y, w, h) then
         return nil, "SafehouseTooFar"
-    end
-    if playerHasSafehouse(player) then
-        return nil, "SafehouseAlreadyOwned"
     end
     local buyOverlap, buyOverlapUnknown = overlappingSafehouse(x, y, w, h)
     if buyOverlapUnknown then
@@ -858,6 +991,31 @@ function H.BuySafehouse(player, args)
     H.BroadcastStatsState(player)
 end
 
+local function resizeInPlace(h,old,final)
+    if not (h.setX and h.setY and h.setW and h.setH) then return false end
+    H.Id(h);H.Meta(h)
+    local oldOnlineId=safeCall(function() return h:getOnlineID() end)
+    local function setBounds(b,onlineId)
+        h:setX(b.x);h:setY(b.y);h:setW(b.w);h:setH(b.h)
+        if h.setOnlineID and type(onlineId)=="number" then h:setOnlineID(onlineId) end
+        if SafeHouse.updateSafehousePlayersConnected then SafeHouse.updateSafehousePlayersConnected() end
+    end
+    local ok,err=pcall(function()
+        setBounds(final,SafeHouse.getOnlineID(final.x,final.y))
+        H.Index(h);H.Save()
+        if not sendSafehouseSync(h,old) then error("SyncFailed") end
+        syncSafehouseChat(h);H.Push(h)
+    end)
+    if ok then return true end
+    local restored,why=pcall(function()
+        setBounds(old,oldOnlineId);H.Index(h);H.Save()
+        sendSafehouseSync(h,final);syncSafehouseChat(h);H.Push(h)
+    end)
+    if not restored then print("[MewrenSafehouse][CRITICAL] resize rollback: "..tostring(why)) end
+    print("[MewrenSafehouse] resize failed: "..tostring(err))
+    return false
+end
+
 function H.ExpandSafehouse(player, args)
     args = H.CommandArgs(args)
     if not safehouseEnabled() then
@@ -910,37 +1068,21 @@ function H.ExpandSafehouse(player, args)
         return
     end
 
-    if MewrenSafehouse.BoundsContainSpawnPoint and MewrenSafehouse.BoundsContainSpawnPoint(final.x, final.y, final.w, final.h) then
-        H.Reply(player, "SafehouseSpawnBuilding")
-        return
-    end
-
-    local maxW = positiveSandboxInt(C.SAFEHOUSE_MAX_WIDTH, 100)
-    local maxH = positiveSandboxInt(C.SAFEHOUSE_MAX_HEIGHT, 100)
-    if final.w > maxW then
-        H.Reply(player, "SafehouseTooWide", { tostring(maxW) })
-        return
-    end
-    if final.h > maxH then
-        H.Reply(player, "SafehouseTooTall", { tostring(maxH) })
-        return
-    end
+    local key,params=landSizeError(final)
+    if not key then key,params=validateLand(final,oldBounds) end
+    if key then H.Reply(player,key,params);return end
 
     if not isPlayerNearArea(player, final.x, final.y, final.w, final.h) then
         H.Reply(player, "SafehouseTooFar")
         return
     end
-    local expandOverlap, expandOverlapUnknown = overlappingOtherSafehouse(final.x, final.y, final.w, final.h, safehouse)
+    local expandOverlap, expandOverlapUnknown = overlappingAcquired(final,oldBounds,safehouse)
     if expandOverlapUnknown then
         H.Reply(player, "SafehouseUnavailable")
         return
     end
     if expandOverlap then
         H.Reply(player, "SafehouseOverlap")
-        return
-    end
-    if not expansionAreaLoaded(player, oldBounds, final) then
-        H.Reply(player, "SafehouseAreaNotLoaded")
         return
     end
     local intruder = findUnauthorizedPlayerInArea(player, safehouse, final.x, final.y, final.w, final.h, oldBounds)
@@ -960,61 +1102,11 @@ function H.ExpandSafehouse(player, args)
         return
     end
 
-    -- 原地 resize（参考 Better Safehouse mutateSafehouseInPlace）：保留安全屋身份/成员/标题，
-    -- 失败回滚旧边界并退款。
-    if not (safehouse.setX and safehouse.setY and safehouse.setW and safehouse.setH) then
-        H.AddCoins(player, cost)
-        H.Reply(player, "SafehouseExpandFailed", nil, { player = true })
+    if not resizeInPlace(safehouse,oldBounds,final) then
+        H.AddCoins(player,cost)
+        H.Reply(player,"SafehouseExpandFailed",nil,{player=true})
         return
     end
-    local oldOnlineId = safeCall(function()
-        return safehouse:getOnlineID()
-    end)
-    local newOnlineId = safeCall(function()
-        return SafeHouse.getOnlineID(final.x, final.y)
-    end)
-    local function revertBounds()
-        pcall(function()
-            safehouse:setX(oldBounds.x)
-            safehouse:setY(oldBounds.y)
-            safehouse:setW(oldBounds.w)
-            safehouse:setH(oldBounds.h)
-            if safehouse.setOnlineID and type(oldOnlineId) == "number" then
-                safehouse:setOnlineID(oldOnlineId)
-            end
-        end)
-    end
-    local okMutation = pcall(function()
-        safehouse:setX(final.x)
-        safehouse:setY(final.y)
-        safehouse:setW(final.w)
-        safehouse:setH(final.h)
-        if safehouse.setOnlineID and type(newOnlineId) == "number" then
-            safehouse:setOnlineID(newOnlineId)
-        end
-    end)
-    if not okMutation then
-        revertBounds()
-        H.AddCoins(player, cost)
-        H.Reply(player, "SafehouseExpandFailed", nil, { player = true })
-        return
-    end
-
-    if SafeHouse.updateSafehousePlayersConnected then
-        pcall(function()
-            SafeHouse.updateSafehousePlayersConnected()
-        end)
-    end
-
-    if not sendSafehouseSync(safehouse, oldBounds) then
-        revertBounds()
-        H.AddCoins(player, cost)
-        H.Reply(player, "SafehouseExpandFailed", nil, { player = true })
-        return
-    end
-
-    syncSafehouseChat(safehouse)
-    H.HouseChanged(safehouse, player)
     if H.Audit then
         H.Audit.safehouse("EXPAND", {
             houseId = H.Id(safehouse),
@@ -1042,6 +1134,26 @@ function H.ExpandSafehouse(player, args)
 
     H.Reply(player, "SafehouseExpanded", { tostring(addedArea), tostring(cost) }, { player = true, stats = true })
     H.BroadcastStatsState(player)
+end
+
+function H.ShrinkSafehouse(player,args)
+    args=H.CommandArgs(args)
+    if not safehouseEnabled() then H.Reply(player,"SafehouseDisabled");return end
+    local h=playerSafehouse(player)
+    if not h then H.Reply(player,"SafehouseNoOwned");return end
+    if not playerOwnsSafehouse(player,h) then H.Reply(player,"SafehouseOwnerOnly");return end
+    local old=safehouseBounds(h)
+    local final={x=intValue(args.x),y=intValue(args.y),w=intValue(args.w),h=intValue(args.h)}
+    local key,params=landSizeError(final)
+    if key then H.Reply(player,key,params);return end
+    if not old or not boundsFullyContain(old,final) or final.w*final.h>=old.w*old.h then
+        H.Reply(player,"SafehouseShrinkMustBeInside");return
+    end
+    if not isPlayerNearArea(player,old.x,old.y,old.w,old.h) then H.Reply(player,"SafehouseTooFar");return end
+    if not resizeInPlace(h,old,final) then H.Reply(player,"SafehouseShrinkFailed");return end
+    local released=old.w*old.h-final.w*final.h
+    if H.Audit then H.Audit.safehouse("SHRINK",{houseId=H.Id(h),house=h,actor=H.PlayerName(player),source="mod_ui",oldBounds=old,newBounds=final,releasedArea=released,cost=0}) end
+    H.Reply(player,"SafehouseShrunk",{tostring(released)},{player=true})
 end
 
 -- r28: permanent land-for-land relocation, with the source's staged native
@@ -1112,40 +1224,18 @@ function H.RedrawSafehouse(player,args)
     if final.x==oldBounds.x and final.y==oldBounds.y and final.w==oldBounds.w and final.h==oldBounds.h then
         H.Reply(player,'SafehouseInvalidArea');return
     end
-    local minW=positiveSandboxInt(C.SAFEHOUSE_MIN_WIDTH,3)
-    local minH=positiveSandboxInt(C.SAFEHOUSE_MIN_HEIGHT,3)
-    local maxW=positiveSandboxInt(C.SAFEHOUSE_MAX_WIDTH,100)
-    local maxH=positiveSandboxInt(C.SAFEHOUSE_MAX_HEIGHT,100)
-    if final.w<minW then H.Reply(player,'SafehouseTooNarrow',{tostring(minW)});return end
-    if final.h<minH then H.Reply(player,'SafehouseTooShort',{tostring(minH)});return end
-    if final.w>maxW then H.Reply(player,'SafehouseTooWide',{tostring(maxW)});return end
-    if final.h>maxH then H.Reply(player,'SafehouseTooTall',{tostring(maxH)});return end
-    if MewrenSafehouse.BoundsContainSpawnPoint and MewrenSafehouse.BoundsContainSpawnPoint(final.x,final.y,final.w,final.h) then
-        H.Reply(player,'SafehouseSpawnBuilding');return
-    end
-    local areaOk,why=claimedAreaValid(player,final.x,final.y,final.w,final.h)
-    if not areaOk then
-        H.Reply(player,why=='unloaded' and 'SafehouseAreaNotLoaded' or why=='outside' and 'SafehouseNotInsideArea' or 'SafehouseInvalidArea');return
-    end
+    local key,params=landSizeError(final)
+    if not key then key,params=validateLand(final,oldBounds) end
+    if key then H.Reply(player,key,params);return end
+    if not playerInside(player,final) then H.Reply(player,"SafehouseNotInsideArea");return end
     if not isPlayerNearArea(player,final.x,final.y,final.w,final.h) then
         H.Reply(player,'SafehouseTooFar');return
     end
-    local overlap,unknown=overlappingOtherSafehouse(final.x,final.y,final.w,final.h,old)
+    local overlap,unknown=overlappingAcquired(final,oldBounds,old)
     if unknown then H.Reply(player,'SafehouseUnavailable');return end
     if overlap then H.Reply(player,'SafehouseOverlap');return end
     local intruder=findUnauthorizedPlayerInArea(player,old,final.x,final.y,final.w,final.h,oldBounds)
     if intruder then H.Reply(player,'SafehousePlayerInArea',{H.PlayerName(intruder)});return end
-    -- Match purchase's no-bare-land rule for manually placed houses.
-    local claimZ=intValue(safeCall(function() return player:getZ() end))
-    local def=playerBuildingDef(player)
-    if def==nil and countPlayerBuiltObjects(final.x,final.y,final.w,final.h,claimZ,MIN_PLAYER_BUILT_OBJECTS)<MIN_PLAYER_BUILT_OBJECTS then
-        H.Reply(player,'SafehouseNotPlayerBuilt',{tostring(MIN_PLAYER_BUILT_OBJECTS)});return
-    end
-    local category,known,orange=playerWorldMapBuildingCategory(player)
-    if not worldMapBuildingAllowed(category,known,orange,def==nil or buildingIsPlayerBuilt(def)) then
-        H.Reply(player,'SafehouseNotResidential');return
-    end
-
     -- Use the *current* tile rate for both new land and old land credit.
     -- A smaller plot has zero charge, never a negative payout.
     local oldArea=oldBounds.w*oldBounds.h

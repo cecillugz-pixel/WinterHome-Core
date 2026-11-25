@@ -67,7 +67,7 @@ function H.SendToPlayer(p,command,args)
     if p then T.reply(p,S.Protocol.Module,command,args or {}) end
 end
 function H.Reply(p,key,params,refresh)
-    H.SendToPlayer(p,'Message',{key=key,params=params or {}})
+    H.SendToPlayer(p,'Message',{key=key,params=params or {},opToken=H.transactionToken})
     if refresh then Market.SendPlayerState(p) end
 end
 function H.Meta(h)

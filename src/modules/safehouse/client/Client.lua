@@ -10,12 +10,13 @@ local C=MewrenSafehouseClient
 if C.ready then return C end
 C.ready=true
 local sequence=0
-function C.send(command,args)
+function C.send(command,args,onResult)
     local p=getSpecificPlayer(0);if not p or p:isDead() then return false end
     args=args or {};sequence=sequence+1
     args.opToken=tostring(getTimestampMs())..':'..sequence
+    if onResult then C.landResult={token=args.opToken,callback=onResult} end
     if command=='State' then C.stateRequestedAt=getTimestampMs();C.stateTimedOut=false end
-    local checkLocalMove=command=='RedrawSafehouse' and T.isLocal()
+    local checkLocalMove=not onResult and command=='RedrawSafehouse' and T.isLocal()
     if checkLocalMove then C.localRelocationResult=nil;C.localRelocationPending=true end
     local ok,result=pcall(function()
         if T.isLocal() then require 'MewrenSafehouse/Server' end
@@ -23,6 +24,7 @@ function C.send(command,args)
     end)
     if checkLocalMove then C.localRelocationPending=false end
     if not ok or result==false then
+        if onResult and C.landResult and C.landResult.token==args.opToken then C.landResult=nil end
         C.syncError='StateUnavailable'
         print('[MewrenSafehouse] client command failed '..tostring(command)..': '..tostring(result))
         C.refresh();return false
@@ -114,7 +116,12 @@ local function receive(module,command,a)
                 detail.w=a.house.w or detail.w;detail.h=a.house.h or detail.h
             end
             for _,row in ipairs(C.data.houses or {}) do
-                if row.id==a.id and a.house.policy then row.policy=S.copy(a.house.policy) end
+                if row.id==a.id then
+                    for _,field in ipairs({'x','y','w','h','area','name','lastVisited','expires','expired'}) do
+                        if a.house[field]~=nil then row[field]=a.house[field] end
+                    end
+                    if a.house.policy then row.policy=S.copy(a.house.policy) end
+                end
             end
         end
         C.refresh()
@@ -128,6 +135,8 @@ local function receive(module,command,a)
         if C.localRelocationPending then C.localRelocationResult=a.key end
         if a.key=='StateUnavailable' or a.key=='IdentityUnavailable' then C.syncError=a.key end
         C.message=C.text(a.key,unpack(a.params or {}));C.refresh()
+        local pending=C.landResult
+        if pending and a.opToken==pending.token then C.landResult=nil;pending.callback(a.key,C.message) end
     end
 end
 T.registerClient(S.Protocol.Module,receive)

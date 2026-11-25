@@ -71,7 +71,7 @@ end
 
 local EXTRA_KEYS = {
     'role', 'target', 'oldOwner', 'newOwner', 'oldTitle', 'newTitle',
-    'oldBounds', 'newBounds', 'addedArea', 'extraTiles', 'cost',
+    'oldBounds', 'newBounds', 'addedArea', 'releasedArea', 'extraTiles', 'cost',
     'field', 'oldValue', 'newValue', 'prevLastVisited', 'newLastVisited',
     'expiresAt', 'reason', 'engine', 'engineVersion', 'removalHours',
     'allowRespawn', 'respawnWithSelf', 'houses', 'recovered', 'zombiesCleaned',

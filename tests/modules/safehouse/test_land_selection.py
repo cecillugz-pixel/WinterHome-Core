@@ -1,0 +1,115 @@
+"""Land selection regressions, using the actual server helpers and a fake B42 meta grid."""
+import ctypes
+import ctypes.util
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+source = (ROOT / "src/modules/safehouse/server/Transactions.lua").read_text(encoding="utf-8")
+for obsolete in ("MIN_PLAYER_BUILT_OBJECTS", "countPlayerBuiltObjects", "worldMapBuildingAllowed", "claimedAreaValid", "expansionAreaLoaded"):
+    assert obsolete not in source, obsolete
+helpers = source[source.index("local forbiddenRooms = {"):source.index("local function safehouseAllowsPlayer")]
+lua_source = r"""
+local H={}
+local C={SAFEHOUSE_MIN_WIDTH=3,SAFEHOUSE_MIN_HEIGHT=3,SAFEHOUSE_MAX_WIDTH=100,SAFEHOUSE_MAX_HEIGHT=100}
+local function positiveSandboxInt(v,fallback) return v or fallback end
+local function rectanglesOverlap(ax,ay,aw,ah,bx,by,bw,bh)
+    return ax<bx+bw and ax+aw>bx and ay<by+bh and ay+ah>by
+end
+local function list(items)
+    local a=items or {}
+    return {size=function() return #a end,get=function(_,i) return a[i+1] end,
+        add=function(_,item) a[#a+1]=item end}
+end
+ArrayList={new=function() return list() end}
+local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
+local objects={}
+local visited={}
+local spawn=nil
+local failure=false
+MewrenSafehouse={BoundsContainSpawnPoint=function(x,y,w,h)
+    return spawn and spawn[1]>=x and spawn[1]<x+w and spawn[2]>=y and spawn[2]<y+h
+end}
+local grid={
+    isValidSquare=function(_,x,y) return x>=0 and y>=0 and x<1024 and y<1024 end,
+    getCellData=function(_,cx,cy)
+        visited[#visited+1]={cx,cy}
+        if failure then error("simulated metadata failure") end
+        return {getBuildingsIntersecting=function(_,x,y,w,h,includeOutside,out)
+            assert(x>=cx*256 and x+w<=(cx+1)*256)
+            assert(y>=cy*256 and y+h<=(cy+1)*256)
+            for _,obj in ipairs(objects) do
+                local b=obj.bounds
+                if rectanglesOverlap(x,y,w,h,b.x,b.y,b.w,b.h) then out:add(obj) end
+            end
+        end}
+    end
+}
+function getWorld() return {getMetaGrid=function() return grid end} end
+local function building(b,labels,custom)
+    local rooms={}
+    for _,name in ipairs(labels) do local n=name;rooms[#rooms+1]={getName=function()return n end} end
+    return {bounds=b,isUserDefined=function()return custom==true end,getRooms=function()return list(rooms)end}
+end
+""" + helpers + r"""
+local f=rect(250,250,20,20)
+assert(H.ValidateLand(f,nil)==nil and #visited==4,"cross-cell vacant land")
+objects={building(rect(256,256,5,5),{"bedroom","garage","unknown_mod_room"})}
+assert(H.ValidateLand(f,nil)==nil,"residential and unknown labels")
+objects={building(rect(256,256,5,5),{"bedroom","PoliceGunStorage"})}
+local k,p=H.ValidateLand(f,nil)
+assert(k=="SafehouseForbiddenRoom" and p[1]=="PoliceGunStorage","exact case-insensitive blacklist")
+objects={building(rect(256,256,5,5),{"gunstore"},true)}
+assert(H.ValidateLand(f,nil)==nil,"user-defined buildings")
+objects={building(rect(256,256,5,5),{"office"})}
+assert(H.ValidateLand(f,rect(255,255,10,10))==nil,"existing restricted land grandfathered")
+assert(H.ValidateLand(f,rect(255,255,2,2))=="SafehouseForbiddenRoom","new restricted land")
+objects={}
+spawn={252,252}
+assert(H.ValidateLand(f,nil)=="SafehouseSpawnBuilding")
+assert(H.ValidateLand(f,rect(250,250,5,5))==nil,"old spawn does not block expansion")
+spawn=nil
+assert(H.ValidateLand(rect(-1,0,5,5),nil)=="SafehouseInvalidArea")
+failure=true
+assert(H.ValidateLand(f,nil)=="SafehouseUnavailable")
+failure=false
+local old=rect(252,252,10,10)
+local function inside(b,x,y) return x>=b.x and x<b.x+b.w and y>=b.y and y<b.y+b.h end
+for _,b in ipairs({f,rect(250,250,10,10),rect(253,253,3,3),rect(270,270,4,4),old}) do
+    local pieces=H.AddedLandRects(b,old)
+    for x=245,275 do for y=245,275 do
+        local count=0
+        for _,r in ipairs(pieces) do if inside(r,x,y) then count=count+1 end end
+        assert(count==((inside(b,x,y) and not inside(old,x,y)) and 1 or 0),"rectangle subtraction")
+    end end
+end
+assert(landSizeError(rect(0,0,2,3))=="SafehouseTooNarrow")
+assert(landSizeError(rect(0,0,3,101))=="SafehouseTooTall")
+"""
+def run():
+    lib=ctypes.util.find_library("lua5.4") or ctypes.util.find_library("lua5.3")
+    if not lib:
+        raise RuntimeError("Lua runtime required")
+    lua=ctypes.CDLL(lib)
+    lua.luaL_newstate.restype=ctypes.c_void_p
+    lua.luaL_openlibs.argtypes=[ctypes.c_void_p]
+    lua.luaL_loadstring.argtypes=[ctypes.c_void_p,ctypes.c_char_p]
+    lua.luaL_loadstring.restype=ctypes.c_int
+    lua.lua_pcallk.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_longlong,ctypes.c_void_p]
+    lua.lua_pcallk.restype=ctypes.c_int
+    lua.lua_tolstring.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_void_p]
+    lua.lua_tolstring.restype=ctypes.c_char_p
+    lua.lua_close.argtypes=[ctypes.c_void_p]
+    state=lua.luaL_newstate()
+    try:
+        lua.luaL_openlibs(state)
+        status=lua.luaL_loadstring(state,lua_source.encode())
+        if status==0:
+            status=lua.lua_pcallk(state,0,0,0,0,None)
+        if status:
+            raise AssertionError(lua.lua_tolstring(state,-1,None).decode())
+    finally:
+        lua.lua_close(state)
+    print("safehouse land regression passed")
+
+if __name__ == "__main__":
+    run()

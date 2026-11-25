@@ -3695,7 +3695,7 @@
   "IGUI_MewrenSafehouse_SafehouseUnavailable": "安全屋服务暂不可用。",
   "IGUI_MewrenSafehouse_SafehouseInvalidArea": "安全屋区域无效。",
   "IGUI_MewrenSafehouse_SafehouseNotInsideBuilding": "你必须站在要购买的建筑内。",
-  "IGUI_MewrenSafehouse_SafehouseNotResidential": "只有地图上的橙色建筑或自建房可以购买为安全屋。",
+  "IGUI_MewrenSafehouse_SafehouseNotResidential": "The area intersects a prohibited public building.",
   "IGUI_MewrenSafehouse_SafehouseSpawnBuilding": "出生点建筑不可被购买。",
   "IGUI_MewrenSafehouse_SafehouseTooWide": "安全屋宽度超过上限：%s。",
   "IGUI_MewrenSafehouse_SafehouseTooTall": "安全屋高度超过上限：%s。",
@@ -3727,7 +3727,7 @@
   "IGUI_MewrenSafehouse_Safehouse_NoSelection": "尚未选择区域",
   "IGUI_MewrenSafehouse_Safehouse_SelectionHint": "在世界中拖动鼠标选择矩形区域。",
   "IGUI_MewrenSafehouse_Safehouse_BuildingHint": "购买你当前所在的整栋建筑；需带卧室或是自建房。",
-  "IGUI_MewrenSafehouse_Safehouse_ManualSelectHint": "未能自动识别建筑（自建房面积过大时会发生）。拖动鼠标框选要购买的区域，你必须站在框内。",
+  "IGUI_MewrenSafehouse_Safehouse_ManualSelectHint": "Drag to select land or a player-built home; stand inside the selection to buy.",
   "IGUI_MewrenSafehouse_Safehouse_ExpandSelectionHint": "拖动鼠标圈出扩建后的完整区域，必须完全包含当前安全屋。",
   "IGUI_MewrenSafehouse_Safehouse_ServerAuthority": "确认时将重新核对所有权、区域冲突、尺寸和最终价格。",
   "IGUI_MewrenSafehouse_Guide_Safehouse_Title": "安全屋",
@@ -3940,5 +3940,13 @@
   "IGUI_MewrenBandit_Pose_lay_stomach": "Lying stomach 1",
   "IGUI_MewrenBandit_Pose_lay_stomach2": "Lying stomach 2",
   "IGUI_MewrenBandit_Pose_lean_low": "Low lean",
-  "IGUI_MewrenBandit_Pose_dead_wall": "Dead against wall"
+  "IGUI_MewrenBandit_Pose_dead_wall": "Dead against wall",
+  "IGUI_MewrenSafehouse_Shrink": "Shrink safehouse",
+  "IGUI_MewrenSafehouse_Safehouse_Shrink": "Confirm shrink",
+  "IGUI_MewrenSafehouse_Safehouse_ShrinkSelectionHint": "Drag inside the old area to retain land. No cost or refund. Released land loses protection.",
+  "IGUI_MewrenSafehouse_SafehouseShrinkMustBeInside": "The new area must be smaller, inside the old area, and meet size limits.",
+  "IGUI_MewrenSafehouse_SafehouseShrinkFailed": "Safehouse shrink failed. Retry or contact an administrator.",
+  "IGUI_MewrenSafehouse_SafehouseShrunk": "Safehouse shrunk: %1 tiles released.",
+  "IGUI_MewrenSafehouse_SafehouseForbiddenRoom": "The area intersects a prohibited public building (%1).",
+  "IGUI_MewrenSafehouse_SafehouseOperationTimeout": "No server confirmation. Cancel the selector and check safehouse state."
 }

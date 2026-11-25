@@ -3,7 +3,7 @@ MewrenSafehouse=MewrenSafehouse or {}
 local S=MewrenSafehouse
 if S.loaded then return S end
 S.loaded=true
-S.Protocol={Module='MewrenSafehouse',C2S={PreviewSafehousePurchase='PreviewSafehousePurchase',BuySafehouse='BuySafehouse',ExpandSafehouse='ExpandSafehouse'},S2C={SafehousePurchasePreview='SafehousePurchasePreview',SafehouseSync='SafehouseSync'}}
+S.Protocol={Module='MewrenSafehouse',C2S={PreviewSafehousePurchase='PreviewSafehousePurchase',BuySafehouse='BuySafehouse',ExpandSafehouse='ExpandSafehouse',ShrinkSafehouse='ShrinkSafehouse',RedrawSafehouse='RedrawSafehouse'},S2C={SafehousePurchasePreview='SafehousePurchasePreview',SafehouseSync='SafehouseSync'}}
 S.Config={SAFEHOUSE_PURCHASE_ENABLED=true,SAFEHOUSE_TILE_PRICE=4,SAFEHOUSE_MAX_WIDTH=100,SAFEHOUSE_MAX_HEIGHT=100,SAFEHOUSE_MIN_WIDTH=3,SAFEHOUSE_MIN_HEIGHT=3}
 -- These legacy keys are compatibility inputs, not market-owned housing services.
 local options={SAFEHOUSE_PURCHASE_ENABLED='SafehousePurchaseEnabled',SAFEHOUSE_TILE_PRICE='SafehouseTilePrice',SAFEHOUSE_MAX_WIDTH='SafehouseMaxWidth',SAFEHOUSE_MAX_HEIGHT='SafehouseMaxHeight',SAFEHOUSE_MIN_WIDTH='SafehouseMinWidth',SAFEHOUSE_MIN_HEIGHT='SafehouseMinHeight'}

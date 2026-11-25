@@ -78,7 +78,8 @@ function W:createPages()
     local actionY=self.cardHeight-50
     self.buy=self:button(home,tr('Buy'),pw-190,actionY,170,function()self:selectArea('buy')end,'action')
     self.expand=self:button(home,tr('Expand'),pw-190,actionY,170,function()self:selectArea('expand')end,'action')
-    self.redraw=self:button(home,tr('Redraw'),pw-380,actionY,175,function()self:selectArea('redraw')end,'action')
+    self.redraw=self:button(home,tr('Redraw'),pw-570,actionY,175,function()self:selectArea('redraw')end,'action')
+    self.shrink=self:button(home,tr('Shrink'),pw-380,actionY,175,function()self:selectArea('shrink')end,'action')
     self.search=self:entry(home,210,296,pw-420,tr('SearchHint'),function()self:refreshJoined()end)
     self:button(home,tr('Search'),pw-190,296,170,function()self:refreshJoined()end)
     self.joined=add(home,P.CreateList(0,px(home,342),px(home,pw),px(home,math.max(80,ph-394))))
@@ -262,6 +263,7 @@ function W:refresh()
     self.expand:setVisible(primary~=nil and primary.role=='owner')
     -- A paid relocation is available whenever there is a currently owned safehouse.
     self.redraw:setVisible(primary~=nil and primary.role=='owner')
+    self.shrink:setVisible(primary~=nil and primary.role=='owner')
     self:refreshJoined()
     local selected=self.selected;self:refreshManage()
     if self.page=='manage' and self.selected and self.selected~=selected then C.send('Detail',{houseId=self.selected})end
@@ -317,9 +319,9 @@ end
 function W:selectArea(mode)
     local row=C.row(C.data.primary);local native=C.native(row) or S.ClientAPI.PlayerSafehouse(getSpecificPlayer(0))
     if native and mode=='buy' then mode='expand' end
-    local context={player=getSpecificPlayer(0),primitives=P,theme=MarketTheme,modalLayer=Layer,text=tr,actions={Send=function(command,args)
+    local context={player=getSpecificPlayer(0),primitives=P,theme=MarketTheme,modalLayer=Layer,text=tr,actions={Send=function(command,args,onResult)
         args.houseId=row and row.id or nil
-        return C.send(command,args)
+        return C.send(command,args,onResult)
     end}}
     Selector.Open(context,self,mode,native and {x=native:getX(),y=native:getY(),w=native:getW(),h=native:getH()} or nil,S.Config.SAFEHOUSE_TILE_PRICE)
 end

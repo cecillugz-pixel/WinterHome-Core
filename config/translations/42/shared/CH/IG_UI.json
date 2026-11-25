@@ -3589,7 +3589,7 @@
   "IGUI_MewrenSafehouse_SafehouseUnavailable": "安全屋服务暂不可用。",
   "IGUI_MewrenSafehouse_SafehouseInvalidArea": "安全屋区域无效。",
   "IGUI_MewrenSafehouse_SafehouseNotInsideBuilding": "你必须站在要购买的建筑内。",
-  "IGUI_MewrenSafehouse_SafehouseNotResidential": "只有地图上的橙色建筑或自建房可以购买为安全屋。",
+  "IGUI_MewrenSafehouse_SafehouseNotResidential": "范围涉及禁止认领的公共建筑。",
   "IGUI_MewrenSafehouse_SafehouseSpawnBuilding": "出生点建筑不可被购买。",
   "IGUI_MewrenSafehouse_SafehouseTooWide": "安全屋宽度超过上限：%s。",
   "IGUI_MewrenSafehouse_SafehouseTooTall": "安全屋高度超过上限：%s。",
@@ -3621,7 +3621,7 @@
   "IGUI_MewrenSafehouse_Safehouse_NoSelection": "尚未选择区域",
   "IGUI_MewrenSafehouse_Safehouse_SelectionHint": "在世界中拖动鼠标选择矩形区域。",
   "IGUI_MewrenSafehouse_Safehouse_BuildingHint": "购买你当前所在的整栋建筑；需带卧室或是自建房。",
-  "IGUI_MewrenSafehouse_Safehouse_ManualSelectHint": "未能自动识别建筑（自建房面积过大时会发生）。拖动鼠标框选要购买的区域，你必须站在框内。",
+  "IGUI_MewrenSafehouse_Safehouse_ManualSelectHint": "可直接拖动框选土地或自建房；购买时须站在选区内。",
   "IGUI_MewrenSafehouse_Safehouse_ExpandSelectionHint": "拖动鼠标圈出扩建后的完整区域，必须完全包含当前安全屋。",
   "IGUI_MewrenSafehouse_Safehouse_ServerAuthority": "确认时将重新核对所有权、区域冲突、尺寸和最终价格。",
   "IGUI_MewrenSafehouse_Guide_Safehouse_Title": "安全屋",
@@ -3845,5 +3845,13 @@
   "IGUI_MewrenBandit_Pose_lay_stomach": "俯卧（一）",
   "IGUI_MewrenBandit_Pose_lay_stomach2": "俯卧（二）",
   "IGUI_MewrenBandit_Pose_lean_low": "低位倚靠",
-  "IGUI_MewrenBandit_Pose_dead_wall": "靠墙倒地"
+  "IGUI_MewrenBandit_Pose_dead_wall": "靠墙倒地",
+  "IGUI_MewrenSafehouse_Shrink": "缩建安全屋",
+  "IGUI_MewrenSafehouse_Safehouse_Shrink": "确认缩建",
+  "IGUI_MewrenSafehouse_Safehouse_ShrinkSelectionHint": "在旧领地内拖动框选保留区域。缩建免费，不退币；释放区域不再受保护。",
+  "IGUI_MewrenSafehouse_SafehouseShrinkMustBeInside": "新范围必须位于旧领地内，且面积更小、尺寸符合限制。",
+  "IGUI_MewrenSafehouse_SafehouseShrinkFailed": "缩建失败，请重试或联系管理员。",
+  "IGUI_MewrenSafehouse_SafehouseShrunk": "缩建成功：释放 %1 格。",
+  "IGUI_MewrenSafehouse_SafehouseForbiddenRoom": "范围涉及禁止认领的公共建筑（%1）。",
+  "IGUI_MewrenSafehouse_SafehouseOperationTimeout": "服务端未及时确认，请取消选区并检查安全屋状态。"
 }

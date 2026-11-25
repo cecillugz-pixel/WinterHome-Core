@@ -356,7 +356,7 @@ function YeseMarket.PlayerBuildingPurchase(player)
         return nil, "SafehouseNotInsideBuilding"
     end
     local def = currentBuildingDef(player)
-    if def == nil then
+    if def == nil or safeCall(function() return def:isUserDefined() end)==true then
         return nil, "SafehouseNotInsideBuilding"
     end
     local bounds = {
