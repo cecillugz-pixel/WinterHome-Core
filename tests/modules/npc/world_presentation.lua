@@ -51,8 +51,7 @@ for _,h in ipairs({ISLootWindowObjectControlHandler_MannequinWearAll,ISLootWindo
     assert(h.shouldBeVisible({object=object})==false and h.perform({object=object})==false and h.handleJoypadContextMenu({object=object})==false)
     assert(h.shouldBeVisible({object=normal}) and h.perform({object=normal})=='performed' and h.handleJoypadContextMenu({object=normal})=='menu')
 end
-P.Highlight(0,object,true);assert(calls.tint and calls.owner and calls.outline==1 and calls.color==1)
-P.Highlight(0,object,false);assert(not calls.tint and not calls.owner)
+assert(P.Highlight==nil, 'NPC tint implementation removed')
 -- Real HUD source: only acquire/release custom tint on target transitions.
 local now=0;local player={isDead=function()return false end};function getTimestampMs()return now end
 function getSpecificPlayer()return player end;function getNumActivePlayers()return 1 end
@@ -65,8 +64,15 @@ ISButton={new=function()return setmetatable({},{__index=function()return nop end
 modules['MewrenIntegrated/NPC/UI']={Clip=function(v)return v end};Events.OnTick={Add=nop};Events.OnGameStart={Add=nop}
 MewrenInteractionQuickAccess=nil
 local H=dofile(ROOT..'/src/modules/world/client/QuickAccess.lua')
-local target={id='npc1',label='npc',outline=object,highlight=P.Highlight};H.Register('npc',function()return target end,nop)
-H.Tick();assert(calls.tint and calls.outline==2);now=10;H.Tick();now=500;H.Tick();assert(calls.outline==2)
+-- Use the real NPC resolver, not an invented tint callback.
+local n={Client={Nearby=function()return {{id='npc1',name='npc',position={x=0,y=0}}}end,Body=function()return {getObject=function()return object end}end,RequestDialogue=nop},Localize=function(v)return v end}
+modules['MewrenBandit/API']=n;modules['MewrenInteraction/QuickAccess']=H
+function getText(k)return k end
+function player:getX()return 0 end;function player:getY()return 0 end
+local Q=dofile(source..'client/QuickAccess.lua')
+local target=Q.Resolve(player,0);assert(target and not target.outline and not target.highlight)
+H.Register('npc',function()return target end,nop)
+H.Tick();assert(not calls.tint and not calls.outline);now=10;H.Tick();now=500;H.Tick();assert(not calls.outline)
 target=nil;now=1000;H.Tick();assert(not calls.tint and not calls.owner)
 -- Ordinary quick access providers keep their existing outline path.
 local native={setOutlineHighlightCol=nop,setOutlineHighlight=function(_,i,v)calls.native=v end}
@@ -99,7 +105,7 @@ local function buildNative()
         setDir=function(self,d)self.direction=d end,getDir=function(self)return self.direction end,
         rotate=function(self,d)self.direction=d end}
 end
-IsoMannequin={new=buildNative};IsoDirections={S='S',E='E'};function getSprite()return {}end;function getCell()return {}end
+IsoMannequin={new=buildNative};IsoDirections={N='N',NE='NE',E='E',SE='SE',S='S',SW='SW',W='W',NW='NW'};function getSprite()return {}end;function getCell()return {}end
 local Carrier=dofile(source..'server/WorldCarrier.lua')
 for _,pose in ipairs({'pose01','chair1','hold_rifle'})do
     local d={id='casino.npc.1',pose=pose,appearanceRevision=2,position={x=1,y=2,z=0}}
@@ -108,6 +114,6 @@ for _,pose in ipairs({'pose01','chair1','hold_rifle'})do
     assert(man:getWornItems():size()==1 and man:getWornItems():get(0):getItem()==editorItem)
     assert(man:getMannequinScriptName()==modules['MewrenBandit/WorldPoses'].Resolve(pose,'Male01'))
     assert(W.Tag(man).pose==pose and W.Tag(man).appearanceFormat==W.APPEARANCE_FORMAT)
-    assert(man.direction=='S');d.facing={x=2,y=2};Carrier.Face(d,man);assert(man.direction=='E')
+    assert(man.direction=='S');W.FixDirection(d,'E');Carrier.ApplyDirection(d,man);assert(man.direction=='E')
 end
-print('NPC native tint, loot filtering, transfer guards and independent appearance contracts passed')
+print('NPC button-only interaction, loot filtering, transfer guards and independent appearance contracts passed')

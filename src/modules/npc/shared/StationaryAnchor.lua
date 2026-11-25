@@ -1,6 +1,35 @@
 -- World carrier identity: inspired by InteractiveNPCs/WorldObjectUtils.lua.
 -- Resolve the real map object afresh, never cache Java objects across chunk loads.
 local A={KEY="WinterHomeNPCWorld",VERSION=1,APPEARANCE_FORMAT=2}
+A.DIRECTIONS={"N","NE","E","SE","S","SW","W","NW"}
+A.DEFAULT_DIRECTION="S"
+local directionSet={}
+for _,id in ipairs(A.DIRECTIONS) do directionSet[id]=true end
+function A.ValidDirection(id) return type(id)=="string" and directionSet[id]==true end
+function A.DirectionID(d,object)
+    if A.ValidDirection(d.direction) then return d.direction end
+    if object then
+        local native=object:getForwardIsoDirection()
+        for _,id in ipairs(A.DIRECTIONS) do if native==IsoDirections[id] then return id end end
+    end
+    -- Legacy saved player-facing vector is read once; no interaction can write it again.
+    local p,t=d.position,d.facing
+    if p and t and type(t.x)=="number" and type(t.y)=="number" then
+        local dx,dy=t.x-p.x,t.y-p.y;local ax,ay=math.abs(dx),math.abs(dy)
+        if ax+ay>=0.0001 then
+            if ax>ay*2.414214 then return dx>0 and "E" or "W" end
+            if ay>ax*2.414214 then return dy>0 and "S" or "N" end
+            if dx>0 then return dy>0 and "SE" or "NE" end
+            return dy>0 and "SW" or "NW"
+        end
+    end
+    return A.DEFAULT_DIRECTION
+end
+function A.FixDirection(d,id)
+    assert(A.ValidDirection(id),"invalid NPC direction")
+    d.direction=id;d.facing=nil;d.facingRevision=nil;d.faceOnUse=nil
+    return id
+end
 function A.Square(p)
     local cell=getCell()
     return p and cell and cell:getGridSquare(math.floor(p.x),math.floor(p.y),math.floor(p.z))

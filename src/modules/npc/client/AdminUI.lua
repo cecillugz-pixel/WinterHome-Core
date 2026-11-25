@@ -6,6 +6,7 @@ local G={};N.AdminUI=G
 local Panel=ISPanel:derive("MewrenNPCAdminPanel")
 local P=require "MewrenBandit/Presentation"
 local Poses=require "MewrenBandit/WorldPoses"
+local Anchor=require "MewrenBandit/StationaryAnchor"
 local D=require "MewrenBandit/Story"
 local JSON=require "MewrenActivity/MAC_JSON"
 function Panel:new(player,position)
@@ -49,9 +50,9 @@ function Panel:createChildren()
     self.appearanceButton=U.Button(self,self.formX,188,aw,30,U.Text("EditAppearance"),self.EditAppearance)
     self.pose=U.Combo(self,self.formX+aw+10,188,self.width-self.formX-28-aw,30,nil)
     self:FillPoses(Poses.Catalog(),Poses.default)
-    self.face=ISTickBox:new(self.formX,226,self.width-self.formX-18,30,"",self,nil)
-    self.face:initialise();self.face:instantiate();self.face:addOption(U.Text("FaceOnUse"))
-    self:addChild(self.face)
+    self.direction=U.Combo(self,self.inputX,226,iw,30,nil)
+    for _,id in ipairs(Anchor.DIRECTIONS) do self.direction:addOptionWithData(U.Text("Direction_"..id),id) end
+    self:SetDirection(Anchor.DEFAULT_DIRECTION)
     self.keyField=U.Entry(self,self.inputX,263,iw,28,"")
     self.functions=U.List(self,self.formX,323,self.width-self.formX-18,math.max(30,self.height-435))
     self.functions:setOnMouseDownFunction(self,self.ToggleAction)
@@ -97,7 +98,7 @@ function Panel:createChildren()
         return y+list.itemheight
     end
     self.storyInfoY=by+36
-    self.generalControls={self.outfit,self.appearanceButton,self.pose,self.face,self.keyField,self.functions}
+    self.generalControls={self.outfit,self.appearanceButton,self.pose,self.direction,self.keyField,self.functions}
     self.dialogueControls={self.mode,self.portrait}
     self.storyControls={self.storySelector,self.storyText,self.importStory,self.exportStory,self.reloadStory,self.nodeCombo,self.preview}
     self:SetTab("general")
@@ -123,6 +124,7 @@ function Panel:SetBusy(value)
     if self.reloadStory then self.reloadStory:setEnable(not value and self.selectedID~=nil) end
     self.appearanceButton:setEnable(not value)
     self.pose.disabled=(value==true)
+    self.direction.disabled=(value==true)
     self.saveButton:setEnable(not value and self.storyReady~=false)
     self.deleteButton:setEnable(not value and self.selectedID~=nil)
     self.newButton:setEnable(not value);self.refreshButton:setEnable(not value)
@@ -130,6 +132,16 @@ end
 function Panel:FillFunctions()
     self.functions:clear()
     for _,a in ipairs(self.catalog) do self.functions:addItem(N.Localize(a.label),a) end
+end
+function Panel:SetDirection(id)
+    for i,option in ipairs(self.direction.options) do
+        if option.data==id then self.direction.selected=i;return end
+    end
+    self.direction.selected=5 -- default S in the eight-direction list
+end
+function Panel:ChosenDirection()
+    local option=self.direction.options[self.direction.selected]
+    return option and option.data or Anchor.DEFAULT_DIRECTION
 end
 function Panel:ChosenPose()
     local option=self.pose.options[self.pose.selected]
@@ -160,7 +172,7 @@ function Panel:New()
     if self.keyField.javaObject then self.keyField.javaObject:setEditable(true) end
     self.outfit.selected=2;self:FillPoses(self.poseCatalog,Poses.default)
     self.dialogueEntry:setText(N.Localize(P.DefaultText()));self.portrait.selected=1
-    self.face:setSelected(1,true);self.selectedActions={}
+    self:SetDirection(Anchor.DEFAULT_DIRECTION);self.selectedActions={}
     self.saveButton:setTitle(U.Text("Create"));self.deleteButton:setTitle(U.Text("Delete"))
     self.coord=N.Copy(self.position);self:SetBusy(false);self:OnMode()
 end
@@ -178,7 +190,7 @@ function Panel:Select(entry)
     self.nameField:setText(N.Localize(entry.name))
     self.dialogueEntry:setText(N.Localize(entry.dialogue or P.DefaultText()));self.portrait.selected=1
     for i,row in ipairs(P.portraits)do if row.id==entry.portrait then self.portrait.selected=i end end
-    self.outfit.selected=1;self.face:setSelected(1,entry.faceOnUse~=false)
+    self.outfit.selected=1;self:SetDirection(entry.direction)
     self:FillPoses(self.poseCatalog,entry.pose or Poses.default)
     self.selectedActions={}
     for _,a in ipairs(entry.actions or {}) do self.selectedActions[a.id]=true end
@@ -332,7 +344,7 @@ function Panel:Save()
         position=self.position,actionIDs=ids,
         dialogueMode=self.mode.selected==2 and "story" or "simple",storyJSON=source,
         dialogue=self.dialogueEntry:getText(),portrait=self.portrait.options[self.portrait.selected].data,
-        outfit=self.draftAppearance and "editor" or (outfit and outfit.data or "keep"),appearance=self.draftAppearance,faceOnUse=self.face:isSelected(1),pose=self:ChosenPose()})
+        outfit=self.draftAppearance and "editor" or (outfit and outfit.data or "keep"),appearance=self.draftAppearance,direction=self:ChosenDirection(),pose=self:ChosenPose()})
 end
 function Panel:EditAppearance()
     if self.busy then return end
@@ -375,6 +387,7 @@ function Panel:render()
     self:drawText(U.Text("Name"),self.formX,70,C.Text.r,C.Text.g,C.Text.b,1,UIFont.Small)
     if self.tab=="general" then
         self:drawText(U.Text("Outfit"),self.formX,150,C.Text.r,C.Text.g,C.Text.b,1,UIFont.Small)
+        self:drawText(U.Text("Direction"),self.formX,232,C.Text.r,C.Text.g,C.Text.b,1,UIFont.Small)
         self:drawText(U.Text("FixedNPCKey"),self.formX,268,C.Text.r,C.Text.g,C.Text.b,1,UIFont.Small)
         self:drawText(U.Text("Functions"),self.formX,302,C.Text.r,C.Text.g,C.Text.b,1,UIFont.Small)
     else

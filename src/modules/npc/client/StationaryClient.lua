@@ -13,7 +13,7 @@ local reasonKeys={live="IGUI_MewrenNPC_UI_003",placement_saved="IGUI_MewrenNPC_U
     empty_outfit="IGUI_MewrenBandit_EmptyOutfit",invalid_outfit="IGUI_MewrenBandit_InvalidOutfit",
     invalid_story_key="IGUI_MewrenBandit_StoryMissing",invalid_npc_key="IGUI_MewrenBandit_InvalidNPCKey",npc_key_locked="IGUI_MewrenBandit_NPCKeyLocked",
     duplicate_npc_key="IGUI_MewrenBandit_DuplicateNPCKey",story_missing="IGUI_MewrenBandit_StoryMissing",
-    edit_conflict="IGUI_MewrenBandit_EditConflict",not_found="IGUI_MewrenBandit_NotFound",invalid_dialogue="IGUI_MewrenBandit_InvalidDialogue",invalid_portrait="IGUI_MewrenBandit_InvalidPortrait",invalid_pose="IGUI_MewrenBandit_InvalidPose"}
+    edit_conflict="IGUI_MewrenBandit_EditConflict",not_found="IGUI_MewrenBandit_NotFound",invalid_dialogue="IGUI_MewrenBandit_InvalidDialogue",invalid_portrait="IGUI_MewrenBandit_InvalidPortrait",invalid_pose="IGUI_MewrenBandit_InvalidPose",invalid_direction="IGUI_MewrenBandit_InvalidDirection"}
 function C.Send(player,cmd,args)
     if isClient() then sendClientCommand(player,N.MODULE,cmd,args or {})
     elseif N.Server then N.Server.Command(N.MODULE,cmd,player,args or {}) end
@@ -23,7 +23,7 @@ function C.RequestOpen(player,id,action,interactive)
     C.dialogueRequest=nil;C.openRequest=C.requestSerial
     if interactive then C.interacting=true;C.dialoguePending=getTimestampMs()+5000 end
     local e=C.entries[id]
-    C.Send(player,"open",{id=id,action=action,face=interactive==true,lease=e and e.lease,request=C.openRequest})
+    C.Send(player,"open",{id=id,action=action,lease=e and e.lease,request=C.openRequest})
 end
 -- One interaction stays active across dialogue -> business-window handoff.
 function C.FinishInteraction(window)

@@ -1,4 +1,4 @@
--- Native mannequin tint and loot-list filtering; no position correction or world scan.
+-- Native mannequin loot-list filtering; no position correction or world scan.
 local Anchor=require "MewrenBandit/StationaryAnchor"
 local P={}
 function P.Locked(container)
@@ -10,25 +10,6 @@ function P.Locked(container)
         return root~=nil and Anchor.Tag(root:getParent())~=nil
     end
     return false
-end
-function P.Highlight(i,object,enabled)
-    if not object then return end
-    -- FBORenderObjectOutline uses a separate atlas/square projection. The native
-    -- mannequin tint instead follows its actual model rendering in both modes.
-    if enabled then
-        if not Anchor.Tag(object) then return end
-        if ISInventoryPage and ISInventoryPage.OnObjectHighlighted then
-            ISInventoryPage.OnObjectHighlighted(i,object,true)
-        end
-        object:setOutlineHighlight(i,false)
-        object:setHighlightColor(i,.65,.90,1,1)
-        object:setHighlighted(i,true,false)
-    else
-        object:setHighlighted(i,false,false)
-        if ISInventoryPage and ISInventoryPage.OnObjectHighlighted then
-            ISInventoryPage.OnObjectHighlighted(i,object,false)
-        end
-    end
 end
 function P.FilterLoot(page,phase)
     -- Vanilla emits buttonsAdded before selection, weight, controls and layout.

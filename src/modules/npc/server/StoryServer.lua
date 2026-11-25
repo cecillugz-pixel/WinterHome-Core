@@ -187,7 +187,7 @@ function H.Command(player,args)
    reply(player,s,d,N.Text("IGUI_MewrenBandit_StoryNextBlocked"),true);return
   end
   if option.service then
-   local ok,reason=N.Server.OpenService(player,d.id,option.service,true,s.lease,nil,s.token)
+   local ok,reason=N.Server.OpenService(player,d.id,option.service,nil,s.lease,nil,s.token)
    if ok then H.sessions[player]=nil else reply(player,s,d,reason or N.Text("IGUI_MewrenBandit_StoryServiceOpenFailed"),true) end
    return
   end

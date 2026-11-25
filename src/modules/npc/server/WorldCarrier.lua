@@ -5,16 +5,7 @@ local W=require "MewrenBandit/StationaryAnchor"
 local Appearance=require "MewrenBandit/StationaryAppearance"
 local Poses=require "MewrenBandit/WorldPoses"
 local M={}
-function M.Direction(d)
-    local p,t=d.position,d.facing
-    if not t then return IsoDirections.S end
-    local dx,dy=t.x-p.x,t.y-p.y;local ax,ay=math.abs(dx),math.abs(dy)
-    if ax+ay<0.0001 then return IsoDirections.S end
-    if ax>ay*2.414214 then return dx>0 and IsoDirections.E or IsoDirections.W end
-    if ay>ax*2.414214 then return dy>0 and IsoDirections.S or IsoDirections.N end
-    if dx>0 then return dy>0 and IsoDirections.SE or IsoDirections.NE end
-    return dy>0 and IsoDirections.SW or IsoDirections.NW
-end
+function M.Direction(d) return IsoDirections[W.DirectionID(d)] end
 function M.Remove(object)
     local square=object and object:getSquare()
     if not square or not W.Tag(object) then return false end
@@ -74,7 +65,7 @@ function M.Place(d,square,previous)
     end
     return object
 end
-function M.Face(d,object)
+function M.ApplyDirection(d,object)
     if not object or not W.Tag(object) then return end
     local dir=M.Direction(d)
     if object:getForwardIsoDirection()~=dir then object:rotate(dir) end

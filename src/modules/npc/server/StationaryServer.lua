@@ -68,7 +68,7 @@ function S.FindBrain(id)
     if not b then
         b={id=id,key=id,fullname=N.Localize(d.name),serviceDefinitionRevision=d.lease,
             serviceAppearanceRevision=d.appearanceRevision or 0,servicePost=N.Copy(d.position),
-            serviceFacing=N.Copy(d.facing),serviceFacingRevision=d.facingRevision or 0,
+            serviceDirection=Anchor.DirectionID(d),
             appearance=N.Copy(d.appearance),female=d.female==true,stationary=true}
         S.presentation[id]=b
     end
@@ -79,14 +79,19 @@ end
 function S.EnsureWorld(d)
     local object,status,square=Anchor.Find(d)
     if status=="unloaded" or status=="duplicate" then return nil,status end
+    if not object and d.worldCarrierVersion==Anchor.VERSION then return nil,"missing" end
+    if not Anchor.ValidDirection(d.direction) then
+        Anchor.FixDirection(d,Anchor.DirectionID(d,object));S.presentation[d.id]=nil
+    end
     if object and Anchor.Tag(object).revision==(d.appearanceRevision or 0)
         and (Anchor.Tag(object).pose or Poses.default)==Poses.Effective(d.pose)
         and Anchor.Tag(object).appearanceFormat==Anchor.APPEARANCE_FORMAT then
         d.worldCarrierVersion=Anchor.VERSION
         S.worldRetry[d.id]=nil
+        -- Native rotate sends its own object-change packet only when direction differs.
+        Carrier.ApplyDirection(d,object)
         return object
     end
-    if not object and d.worldCarrierVersion==Anchor.VERSION then return nil,"missing" end
     local now=getTimestampMs()
     if now<(S.worldRetry[d.id] or 0) then return nil,"pending" end
     local ok,result=pcall(Carrier.Place,d,square,object)
@@ -108,18 +113,6 @@ function S.Spawn(d)
     S.presentation[d.id]=nil;S.EnsureWorld(d)
     return S.Actor(d.id)
 end
-function S.FacePlayer(d,player)
-    if d.faceOnUse==false then return end
-    local p=pose(player)
-    if (p.x-d.position.x)^2+(p.y-d.position.y)^2<=0.0001 then return end
-    local object=Anchor.Ready(d)
-    if not object then return end
-    d.facing={x=p.x,y=p.y,z=math.floor(p.z)}
-    d.facingRevision=(d.facingRevision or 0)+1;S.presentation[d.id]=nil
-    local ok,why=pcall(Carrier.Face,d,object)
-    if not ok then print("[WinterHomeNPC] WORLD_FACE_FAILED "..tostring(why)) end
-    S.Snapshot(player)
-end
 function S.Snapshot(player,force)
     S.Init();local rows,tokens={},{}
     for id,d in pairs(S.db.entries) do
@@ -133,7 +126,7 @@ function S.Snapshot(player,force)
             end
             rows[#rows+1]={d=d,body=body,actions=actions}
             local fields={id,tostring(d.lease),tostring(d.name),tostring(d.appearanceRevision or 0),
-                tostring(d.facingRevision or 0),tostring(body~=nil),tostring(d.female),tostring(d.faceOnUse),
+                Anchor.DirectionID(d),tostring(body~=nil),tostring(d.female),
                 tostring(d.position.x),tostring(d.position.y),tostring(d.position.z)}
             for _,a in ipairs(actions) do fields[#fields+1]=a.id..":"..tostring(a.ready)..":"..tostring(a.label) end
             tokens[#tokens+1]=table.concat(fields,"|")
@@ -150,8 +143,7 @@ function S.Snapshot(player,force)
         local d=row.d
         entries[#entries+1]={id=d.id,name=d.name,position=N.Copy(d.position),lease=d.lease,
             actions=row.actions,appearance=N.Copy(d.appearance),female=d.female==true,
-            appearanceRevision=d.appearanceRevision or 0,pose=d.pose or Poses.default,facing=N.Copy(d.facing),
-            facingRevision=d.facingRevision or 0,faceOnUse=d.faceOnUse~=false,
+            appearanceRevision=d.appearanceRevision or 0,pose=d.pose or Poses.default,direction=Anchor.DirectionID(d),
             logicalReady=row.body~=nil,brain=S.FindBrain(d.id)}
     end
     table.sort(entries,function(a,b)return a.id<b.id end)
@@ -190,7 +182,8 @@ end
 
 local Story=require "MewrenBandit/StoryServer"
 S.Story=Story
-function S.OpenService(player,id,action,face,lease,request,session)
+-- Keep the legacy fourth argument slot for callers; interaction never rotates NPCs.
+function S.OpenService(player,id,action,_face,lease,request,session)
     local d=S.db.entries[id];local body=d and S.Body(d.id)
     if not body or not N.Near(player,pose(body),N.Config.interactRadius) then return false,"too_far" end
     if lease and lease~=d.lease then return false,"stale_dialogue" end
@@ -204,7 +197,6 @@ function S.OpenService(player,id,action,face,lease,request,session)
                 return false,"service_error"
             end
             if type(result)~="table" then return false,"service_error" end
-            if face then S.FacePlayer(d,player) end
             local token=getRandomUUID()
             for key,g in pairs(S.tickets) do
                 if g.user==player:getUsername() and g.id==d.id and g.action==a.id then S.tickets[key]=nil end
@@ -241,13 +233,12 @@ function S.Command(module,command,player,args)
         for _,a in ipairs(d.actions)do actions[#actions+1]={id=a.id,label=a.label,ready=N.Services[a.service]~=nil}end
         local started,why=Story.StartInteraction(player,d)
         if not started then send(player,"result",{reason=why or "storage_error"});return end
-        S.FacePlayer(d,player)
         if Story.Open(player,d,args.request) then return end
         send(player,"dialogue",{id=d.id,name=d.name,lease=d.lease,dialogue=d.dialogue or P.DefaultText(),portrait=d.portrait or P.default,actions=actions,request=args.request})
         return
     end
     if command=="open" then
-        local ok,why=S.OpenService(player,args.id,args.action,args.face==true,args.lease,args.request)
+        local ok,why=S.OpenService(player,args.id,args.action,nil,args.lease,args.request)
         if not ok then send(player,"result",{reason=why}) end
         return
     end

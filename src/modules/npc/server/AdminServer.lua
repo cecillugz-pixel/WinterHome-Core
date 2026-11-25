@@ -2,6 +2,7 @@ if isClient() then return end
 local N=require "MewrenBandit/API"
 local Appearance=require "MewrenBandit/Appearance"
 local Poses=require "MewrenBandit/WorldPoses"
+local Anchor=require "MewrenBandit/StationaryAnchor"
 local Rich=require "MewrenBandit/NativeAppearance"
 local P=require "MewrenBandit/Presentation"
 local D=require "MewrenBandit/Story"
@@ -33,7 +34,7 @@ function M.List(player,selected)
         local body=S.Body(id)
         local activeStory=S.EffectiveStory(d)
         local row={id=id,npcKey=d.npcKey or id,hasCustomKey=d.npcKey~=nil,name=d.name,position=N.Copy(d.position),lease=d.lease,
-            actions=N.Copy(d.actions),live=body~=nil,faceOnUse=d.faceOnUse~=false,
+            actions=N.Copy(d.actions),live=body~=nil,direction=Anchor.DirectionID(d,body and body:getObject()),
             appearanceRevision=d.appearanceRevision or 0,customName=d.customName==true,pose=d.pose or Poses.default,
             appearance=N.Copy(d.appearance or Appearance.Default()),
             dialogue=d.dialogue or P.DefaultText(),portrait=d.portrait or P.default,
@@ -113,6 +114,13 @@ function M.Command(player,args)
     if args.portrait~=nil then portrait=P.Get(args.portrait) and args.portrait;if not portrait then result(player,"invalid_portrait");return end end
     local d=S.db.entries[args.id]
     if d and args.expectedLease and args.expectedLease~=d.lease then result(player,"edit_conflict");M.List(player);return end
+    local selectedDirection=args.direction
+    if args.operation=="create" or args.operation=="update" then
+        if selectedDirection==nil then
+            selectedDirection=d and Anchor.DirectionID(d,Anchor.Find(d)) or Anchor.DEFAULT_DIRECTION
+        end
+        if not Anchor.ValidDirection(selectedDirection) then result(player,"invalid_direction");return end
+    end
     local selectedPose=args.pose or (d and d.pose) or Poses.default
     if (args.operation=="create" or args.operation=="update") and not Poses.ValidEdit(selectedPose,d and d.pose) then result(player,"invalid_pose");return end
     if args.operation=="create" then
@@ -146,7 +154,7 @@ function M.Command(player,args)
         end
         d={id=id,npcKey=fixedKey,storyKey=selectedKey,name=name,customName=true,actions=actions,position=pos,lease=1,
             dialogue=dialogue or P.DefaultText(),portrait=portrait or P.default,dialogueMode=mode,story=N.Copy(story),
-            faceOnUse=args.faceOnUse~=false,appearance=appearance,appearanceRevision=appearance and 1 or 0,pose=selectedPose}
+            direction=selectedDirection,appearance=appearance,appearanceRevision=appearance and 1 or 0,pose=selectedPose}
         S.db.serial=nextSerial
         S.db.entries[id]=d
         S.reservedPosts=nil;S.recoveryPosts=nil
@@ -175,7 +183,8 @@ function M.Command(player,args)
             appearance=Rich.WithLegacyClothes(d.appearance,appearance)
         end
         -- Validate the full edit before changing any persisted definition.
-        d.name=name;d.customName=true;d.actions=actions;d.faceOnUse=args.faceOnUse~=false
+        d.name=name;d.customName=true;d.actions=actions
+        Anchor.FixDirection(d,selectedDirection)
         d.dialogueMode=mode
         if not d.npcKey and requestedKey and requestedKey~=d.id then d.npcKey=requestedKey end
         d.storyKey=selectedKey
