@@ -24,7 +24,7 @@ local function runSuite(engineVersion)
     package.loaded["MewrenSafehouse/Audit"] = nil
     package.loaded["MewrenSafehouse/ServerCore"] = nil
     package.loaded["MewrenSafehouse/Server"] = nil
-    package.loaded["MewrenSafehouse/Transactions"] = nil
+    package.loaded["MewrenSafehouse/Transactions"] = true
     package.loaded["MewrenSafehouse/AnimalProtection"] = true
     package.loaded["MewrenSafehouse/AnimalActions"] = true
     package.loaded["MewrenSafehouse/Permissions"] = true
