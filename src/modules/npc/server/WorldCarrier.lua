@@ -3,6 +3,7 @@
 -- No character, temporary object, AI, health, overlay, or Java agent.
 local W=require "MewrenBandit/StationaryAnchor"
 local Appearance=require "MewrenBandit/StationaryAppearance"
+local Poses=require "MewrenBandit/WorldPoses"
 local M={}
 function M.Direction(d)
     local p,t=d.position,d.facing
@@ -28,7 +29,7 @@ function M.Create(d,square)
     local skin=hv:getSkinTexture()
     local skinIndex=tonumber(tostring(skin):match("Body0([1-5])$"))
     if not skinIndex then skinIndex=math.max(1,math.min(5,(hv:getSkinTextureIndex() or 0)+1)) end
-    local script="WinterHome_"..sex..string.format("%02d",skinIndex)
+    local script=Poses.Resolve(d.pose,sex..string.format("%02d",skinIndex))
     local sprite=getSprite(female and "location_shop_mall_01_65" or "location_shop_mall_01_68")
     if not sprite then error("NPC mannequin sprite unavailable") end
     local object=IsoMannequin.new(getCell(),square,sprite)
@@ -48,7 +49,7 @@ function M.Create(d,square)
         if item then container:AddItem(item) end
     end
     object:setDir(M.Direction(d))
-    object:getModData()[W.KEY]={version=W.VERSION,id=d.id,revision=d.appearanceRevision or 0}
+    object:getModData()[W.KEY]={version=W.VERSION,id=d.id,revision=d.appearanceRevision or 0,pose=Poses.Effective(d.pose)}
     return object
 end
 function M.Place(d,square,previous)

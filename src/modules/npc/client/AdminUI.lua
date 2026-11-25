@@ -5,6 +5,7 @@ local T=U.Theme;local C=T.Colors
 local G={};N.AdminUI=G
 local Panel=ISPanel:derive("MewrenNPCAdminPanel")
 local P=require "MewrenBandit/Presentation"
+local Poses=require "MewrenBandit/WorldPoses"
 local D=require "MewrenBandit/Story"
 local JSON=require "MewrenActivity/MAC_JSON"
 function Panel:new(player,position)
@@ -44,7 +45,10 @@ function Panel:createChildren()
     self.nameField=U.Entry(self,self.inputX,64,iw,30,"")
     self.outfit=U.Combo(self,self.inputX,144,iw,30,self.OnOutfit)
     for _,row in ipairs({{"KeepOutfit","keep"},{"Uniform","uniform"},{"CopyOutfit","copy"}}) do self.outfit:addOptionWithData(U.Text(row[1]),row[2]) end
-    self.appearanceButton=U.Button(self,self.formX,188,self.width-self.formX-18,30,U.Text("EditAppearance"),self.EditAppearance)
+    local aw=math.floor((self.width-self.formX-28)*.42)
+    self.appearanceButton=U.Button(self,self.formX,188,aw,30,U.Text("EditAppearance"),self.EditAppearance)
+    self.pose=U.Combo(self,self.formX+aw+10,188,self.width-self.formX-28-aw,30,nil)
+    self:FillPoses(Poses.Catalog(),Poses.default)
     self.face=ISTickBox:new(self.formX,226,self.width-self.formX-18,30,"",self,nil)
     self.face:initialise();self.face:instantiate();self.face:addOption(U.Text("FaceOnUse"))
     self:addChild(self.face)
@@ -93,7 +97,7 @@ function Panel:createChildren()
         return y+list.itemheight
     end
     self.storyInfoY=by+36
-    self.generalControls={self.outfit,self.appearanceButton,self.face,self.keyField,self.functions}
+    self.generalControls={self.outfit,self.appearanceButton,self.pose,self.face,self.keyField,self.functions}
     self.dialogueControls={self.mode,self.portrait}
     self.storyControls={self.storySelector,self.storyText,self.importStory,self.exportStory,self.reloadStory,self.nodeCombo,self.preview}
     self:SetTab("general")
@@ -118,6 +122,7 @@ function Panel:SetBusy(value)
     if self.storySelector then self.storySelector.disabled = (value == true) end
     if self.reloadStory then self.reloadStory:setEnable(not value and self.selectedID~=nil) end
     self.appearanceButton:setEnable(not value)
+    self.pose.disabled=(value==true)
     self.saveButton:setEnable(not value and self.storyReady~=false)
     self.deleteButton:setEnable(not value and self.selectedID~=nil)
     self.newButton:setEnable(not value);self.refreshButton:setEnable(not value)
@@ -125,6 +130,25 @@ end
 function Panel:FillFunctions()
     self.functions:clear()
     for _,a in ipairs(self.catalog) do self.functions:addItem(N.Localize(a.label),a) end
+end
+function Panel:ChosenPose()
+    local option=self.pose.options[self.pose.selected]
+    return option and option.data or Poses.default
+end
+function Panel:FillPoses(catalog,selected)
+    self.poseCatalog=catalog or self.poseCatalog or Poses.Catalog()
+    self.pose:clear()
+    self.pose.selected=1
+    local found=false
+    for _,row in ipairs(self.poseCatalog) do
+        local label=U.Text("Pose")..": "..U.Text("Pose_"..row.id)
+        self.pose:addOptionWithData(label,row.id)
+        if row.id==selected then self.pose.selected=#self.pose.options;found=true end
+    end
+    if not found and selected and selected~=Poses.default then
+        self.pose:addOptionWithData(U.Text("PoseMissing")..": "..U.Text("Pose_"..selected),selected)
+        self.pose.selected=#self.pose.options
+    end
 end
 function Panel:New()
     self.storyReady=true;self.savedStoryText="";self.previewData=nil
@@ -134,7 +158,7 @@ function Panel:New()
     self.selectedID=nil;self.selectedLease=nil;self.deleteArmed=false
     self.nameField:setText("");self.keyField:setText("");self.npcKeyLocked=false
     if self.keyField.javaObject then self.keyField.javaObject:setEditable(true) end
-    self.outfit.selected=2
+    self.outfit.selected=2;self:FillPoses(self.poseCatalog,Poses.default)
     self.dialogueEntry:setText(N.Localize(P.DefaultText()));self.portrait.selected=1
     self.face:setSelected(1,true);self.selectedActions={}
     self.saveButton:setTitle(U.Text("Create"));self.deleteButton:setTitle(U.Text("Delete"))
@@ -155,6 +179,7 @@ function Panel:Select(entry)
     self.dialogueEntry:setText(N.Localize(entry.dialogue or P.DefaultText()));self.portrait.selected=1
     for i,row in ipairs(P.portraits)do if row.id==entry.portrait then self.portrait.selected=i end end
     self.outfit.selected=1;self.face:setSelected(1,entry.faceOnUse~=false)
+    self:FillPoses(self.poseCatalog,entry.pose or Poses.default)
     self.selectedActions={}
     for _,a in ipairs(entry.actions or {}) do self.selectedActions[a.id]=true end
     self.saveButton:setTitle(U.Text("Save"));self.deleteButton:setTitle(U.Text("Delete"))
@@ -273,6 +298,7 @@ function Panel:RequestList()
 end
 function Panel:Receive(data)
     self:SetBusy(false);self.catalog=data.catalog or {}
+    self:FillPoses(data.poseCatalog or self.poseCatalog,self:ChosenPose())
     local previous=self:ChosenStoryKey()
     self.storySelector:clear()
     self.storySelector:addOptionWithData(U.Text("StoryManual"),"")
@@ -306,7 +332,7 @@ function Panel:Save()
         position=self.position,actionIDs=ids,
         dialogueMode=self.mode.selected==2 and "story" or "simple",storyJSON=source,
         dialogue=self.dialogueEntry:getText(),portrait=self.portrait.options[self.portrait.selected].data,
-        outfit=self.draftAppearance and "editor" or (outfit and outfit.data or "keep"),appearance=self.draftAppearance,faceOnUse=self.face:isSelected(1)})
+        outfit=self.draftAppearance and "editor" or (outfit and outfit.data or "keep"),appearance=self.draftAppearance,faceOnUse=self.face:isSelected(1),pose=self:ChosenPose()})
 end
 function Panel:EditAppearance()
     if self.busy then return end

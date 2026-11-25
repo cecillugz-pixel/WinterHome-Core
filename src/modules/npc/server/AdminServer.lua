@@ -1,6 +1,7 @@
 if isClient() then return end
 local N=require "MewrenBandit/API"
 local Appearance=require "MewrenBandit/Appearance"
+local Poses=require "MewrenBandit/WorldPoses"
 local Rich=require "MewrenBandit/NativeAppearance"
 local P=require "MewrenBandit/Presentation"
 local D=require "MewrenBandit/Story"
@@ -33,7 +34,7 @@ function M.List(player,selected)
         local activeStory=S.EffectiveStory(d)
         local row={id=id,npcKey=d.npcKey or id,hasCustomKey=d.npcKey~=nil,name=d.name,position=N.Copy(d.position),lease=d.lease,
             actions=N.Copy(d.actions),live=body~=nil,faceOnUse=d.faceOnUse~=false,
-            appearanceRevision=d.appearanceRevision or 0,customName=d.customName==true,
+            appearanceRevision=d.appearanceRevision or 0,customName=d.customName==true,pose=d.pose or Poses.default,
             appearance=N.Copy(d.appearance or Appearance.Default()),
             dialogue=d.dialogue or P.DefaultText(),portrait=d.portrait or P.default,
             dialogueMode=d.dialogueMode or "simple",storyKey=d.storyKey,storyMissing=d.storyKey and not activeStory or false,
@@ -41,7 +42,7 @@ function M.List(player,selected)
         entries[#entries+1]=row
     end
     table.sort(entries,function(a,b)return a.id<b.id end)
-    send(player,"management",{entries=entries,catalog=N.ActionCatalog(),storyCatalog=Library.Catalog(),selected=selected})
+    send(player,"management",{entries=entries,catalog=N.ActionCatalog(),storyCatalog=Library.Catalog(),poseCatalog=Poses.Catalog(),selected=selected})
 end
 local function invalidate(id)
     if N.Server.Story then N.Server.Story.Invalidate(id) end
@@ -112,6 +113,8 @@ function M.Command(player,args)
     if args.portrait~=nil then portrait=P.Get(args.portrait) and args.portrait;if not portrait then result(player,"invalid_portrait");return end end
     local d=S.db.entries[args.id]
     if d and args.expectedLease and args.expectedLease~=d.lease then result(player,"edit_conflict");M.List(player);return end
+    local selectedPose=args.pose or (d and d.pose) or Poses.default
+    if (args.operation=="create" or args.operation=="update") and not Poses.ValidEdit(selectedPose,d and d.pose) then result(player,"invalid_pose");return end
     if args.operation=="create" then
         local pos=N.Position(args.position)
         if not pos or not N.Near(player,pos,8) then result(player,"invalid_test_position");return end
@@ -143,7 +146,7 @@ function M.Command(player,args)
         end
         d={id=id,npcKey=fixedKey,storyKey=selectedKey,name=name,customName=true,actions=actions,position=pos,lease=1,
             dialogue=dialogue or P.DefaultText(),portrait=portrait or P.default,dialogueMode=mode,story=N.Copy(story),
-            faceOnUse=args.faceOnUse~=false,appearance=appearance,appearanceRevision=appearance and 1 or 0}
+            faceOnUse=args.faceOnUse~=false,appearance=appearance,appearanceRevision=appearance and 1 or 0,pose=selectedPose}
         S.db.serial=nextSerial
         S.db.entries[id]=d
         S.reservedPosts=nil;S.recoveryPosts=nil
@@ -179,7 +182,10 @@ function M.Command(player,args)
         if story and not selectedKey then d.story=N.Copy(story) end
         if dialogue~=nil then d.dialogue=dialogue end
         if portrait then d.portrait=portrait end
-        if appearance then d.appearance=appearance;d.appearanceRevision=(d.appearanceRevision or 0)+1 end
+        local poseChanged=(d.pose or Poses.default)~=selectedPose
+        d.pose=selectedPose
+        if appearance then d.appearance=appearance end
+        if appearance or poseChanged then d.appearanceRevision=(d.appearanceRevision or 0)+1 end
         -- Historical native appearance data can contain an older name. Keep it
         -- as a mirror of the authoritative d.name, not a second naming field.
         if d.appearance and d.appearance.schema==2 then

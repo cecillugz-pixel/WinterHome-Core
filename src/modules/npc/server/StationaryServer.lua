@@ -2,6 +2,7 @@ if isClient() then return end
 local N=require "MewrenBandit/API"
 local Anchor=require "MewrenBandit/StationaryAnchor"
 local Carrier=require "MewrenBandit/WorldCarrier"
+local Poses=require "MewrenBandit/WorldPoses"
 local Identity=require "MewrenBandit/SavedCarrier"
 local Library=require "MewrenBandit/StoryLibrary"
 N.Server=N.Server or {tickets={},nextTick=0}
@@ -78,7 +79,8 @@ end
 function S.EnsureWorld(d)
     local object,status,square=Anchor.Find(d)
     if status=="unloaded" or status=="duplicate" then return nil,status end
-    if object and Anchor.Tag(object).revision==(d.appearanceRevision or 0) then
+    if object and Anchor.Tag(object).revision==(d.appearanceRevision or 0)
+        and (Anchor.Tag(object).pose or Poses.default)==Poses.Effective(d.pose) then
         d.worldCarrierVersion=Anchor.VERSION
         S.worldRetry[d.id]=nil
         return object
@@ -147,7 +149,7 @@ function S.Snapshot(player,force)
         local d=row.d
         entries[#entries+1]={id=d.id,name=d.name,position=N.Copy(d.position),lease=d.lease,
             actions=row.actions,appearance=N.Copy(d.appearance),female=d.female==true,
-            appearanceRevision=d.appearanceRevision or 0,facing=N.Copy(d.facing),
+            appearanceRevision=d.appearanceRevision or 0,pose=d.pose or Poses.default,facing=N.Copy(d.facing),
             facingRevision=d.facingRevision or 0,faceOnUse=d.faceOnUse~=false,
             logicalReady=row.body~=nil,brain=S.FindBrain(d.id)}
     end

@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "version": "0.9.41",
+  "version": "0.9.42",
   "baseline_commit": "ff1713b03ea9b47b318cad69918cf07fadd3cd97",
   "workshop_id": "3817841960",
   "mod_id": "Mewren_ActivityCenter",
@@ -16,6 +16,318 @@
     {
       "source": "assets/shared/placeholders/MewrenCasino_keep_directory.txt",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/MewrenCasino_keep_directory.txt"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_arms_crossed.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_arms_crossed.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_at_ease.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_at_ease.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_chair1.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_chair1.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_chair_prim.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_chair_prim.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_chair_prim2.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_chair_prim2.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_chair_proper.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_chair_proper.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_chair_proper2.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_chair_proper2.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_chair_side.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_chair_side.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_dad_twerk.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_dad_twerk.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_dead_front.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_dead_front.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_do_it_to_em.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_do_it_to_em.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_family_guy.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_family_guy.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hand_hip.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hand_hip.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hands_behind.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hands_behind.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hands_belt.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hands_belt.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hands_hips.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hands_hips.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hands_pockets.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hands_pockets.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hands_waist.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hands_waist.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_hold_arm.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_hold_arm.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_injured.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_injured.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_jack_o.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_jack_o.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_kneel.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_kneel.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lean_back.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lean_back.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lean_forward.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lean_forward.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lean_left.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lean_left.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lean_right.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lean_right.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lie_back.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lie_back.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lie_floor.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lie_floor.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_lie_side.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_lie_side.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_sit_crossed.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_sit_crossed.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_sit_fire.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_sit_fire.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_sit_ground.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_sit_ground.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_sit_knees_up.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_sit_knees_up.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_sit_lounging.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_sit_lounging.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_sit_on_knees.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_sit_on_knees.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_sit_sideways.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_sit_sideways.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_sleep_ground.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_sleep_ground.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_squat.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_squat.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/female/WHNPC_surrender.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/female/WHNPC_surrender.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_arms_crossed.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_arms_crossed.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_at_ease.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_at_ease.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_chair1.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_chair1.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_chair_prim.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_chair_prim.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_chair_prim2.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_chair_prim2.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_chair_proper.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_chair_proper.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_chair_proper2.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_chair_proper2.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_chair_side.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_chair_side.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_dad_twerk.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_dad_twerk.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_dead_front.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_dead_front.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_do_it_to_em.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_do_it_to_em.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_family_guy.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_family_guy.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hand_hip.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hand_hip.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hands_behind.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hands_behind.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hands_belt.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hands_belt.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hands_hips.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hands_hips.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hands_pockets.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hands_pockets.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hands_waist.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hands_waist.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_hold_arm.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_hold_arm.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_injured.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_injured.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_jack_o.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_jack_o.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_kneel.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_kneel.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lean_back.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lean_back.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lean_forward.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lean_forward.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lean_left.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lean_left.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lean_right.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lean_right.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lie_back.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lie_back.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lie_floor.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lie_floor.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_lie_side.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_lie_side.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_sit_crossed.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_sit_crossed.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_sit_fire.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_sit_fire.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_sit_ground.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_sit_ground.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_sit_knees_up.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_sit_knees_up.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_sit_lounging.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_sit_lounging.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_sit_on_knees.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_sit_on_knees.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_sit_sideways.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_sit_sideways.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_sleep_ground.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_sleep_ground.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_squat.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_squat.xml"
+    },
+    {
+      "source": "assets/npc/42/AnimSets/mannequin/male/WHNPC_surrender.xml",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/AnimSets/mannequin/male/WHNPC_surrender.xml"
     },
     {
       "source": "config/content/activity/42/activity.json",
@@ -2164,6 +2476,10 @@
     {
       "source": "src/modules/npc/shared/Story.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/Story.lua"
+    },
+    {
+      "source": "src/modules/npc/shared/WorldPoses.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/WorldPoses.lua"
     },
     {
       "source": "src/modules/casino/shared/Config.lua",

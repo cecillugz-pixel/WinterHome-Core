@@ -11,6 +11,479 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Male01_pose02
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_pose03
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_idle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_sit_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_sit_fire
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_sleep_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_surrender
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_dead_front
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_dead_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_arms_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_at_ease
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hand_hip
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hands_waist
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hands_behind
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hands_pockets
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hands_belt
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hands_hips
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_hold_arm
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_kneel
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lean_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lean_forward
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lean_left
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lean_right
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lie_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lie_floor
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_lie_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_chair1
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_chair_prim
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_chair_prim2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_chair_proper
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_chair_proper2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_chair_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_sit_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_sit_knees_up
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_sit_lounging
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_sit_on_knees
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_sit_sideways
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_squat
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_injured
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_family_guy
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_do_it_to_em
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_jack_o
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male01_dad_twerk
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Male02
 	{
 		female = false,
@@ -19,6 +492,479 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_pose02
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_pose03
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_idle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_sit_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_sit_fire
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_sleep_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_surrender
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_dead_front
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_dead_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_arms_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_at_ease
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hand_hip
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hands_waist
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hands_behind
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hands_pockets
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hands_belt
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hands_hips
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_hold_arm
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_kneel
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lean_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lean_forward
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lean_left
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lean_right
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lie_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lie_floor
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_lie_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_chair1
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_chair_prim
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_chair_prim2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_chair_proper
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_chair_proper2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_chair_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_sit_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_sit_knees_up
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_sit_lounging
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_sit_on_knees
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_sit_sideways
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_squat
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_injured
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_family_guy
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_do_it_to_em
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_jack_o
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02_dad_twerk
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dad_twerk,
 		outfit = ,
 	}
 
@@ -33,6 +979,479 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Male03_pose02
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_pose03
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_idle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_sit_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_sit_fire
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_sleep_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_surrender
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_dead_front
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_dead_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_arms_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_at_ease
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hand_hip
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hands_waist
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hands_behind
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hands_pockets
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hands_belt
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hands_hips
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_hold_arm
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_kneel
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lean_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lean_forward
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lean_left
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lean_right
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lie_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lie_floor
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_lie_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_chair1
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_chair_prim
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_chair_prim2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_chair_proper
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_chair_proper2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_chair_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_sit_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_sit_knees_up
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_sit_lounging
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_sit_on_knees
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_sit_sideways
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_squat
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_injured
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_family_guy
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_do_it_to_em
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_jack_o
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03_dad_twerk
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Male04
 	{
 		female = false,
@@ -41,6 +1460,479 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_pose02
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_pose03
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_idle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_sit_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_sit_fire
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_sleep_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_surrender
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_dead_front
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_dead_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_arms_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_at_ease
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hand_hip
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hands_waist
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hands_behind
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hands_pockets
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hands_belt
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hands_hips
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_hold_arm
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_kneel
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lean_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lean_forward
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lean_left
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lean_right
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lie_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lie_floor
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_lie_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_chair1
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_chair_prim
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_chair_prim2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_chair_proper
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_chair_proper2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_chair_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_sit_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_sit_knees_up
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_sit_lounging
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_sit_on_knees
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_sit_sideways
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_squat
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_injured
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_family_guy
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_do_it_to_em
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_jack_o
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04_dad_twerk
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dad_twerk,
 		outfit = ,
 	}
 
@@ -55,6 +1947,479 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Male05_pose02
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_pose03
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_idle
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_sit_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_sit_fire
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_sleep_ground
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_surrender
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_dead_front
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_dead_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_arms_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_at_ease
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hand_hip
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hands_waist
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hands_behind
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hands_pockets
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hands_belt
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hands_hips
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_hold_arm
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_kneel
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lean_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lean_forward
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lean_left
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lean_right
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lie_back
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lie_floor
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_lie_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_chair1
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_chair_prim
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_chair_prim2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_chair_proper
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_chair_proper2
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_chair_side
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_sit_crossed
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_sit_knees_up
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_sit_lounging
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_sit_on_knees
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_sit_sideways
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_squat
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_injured
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_family_guy
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_do_it_to_em
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_jack_o
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05_dad_twerk
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Female01
 	{
 		female = true,
@@ -63,6 +2428,479 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_pose02
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_pose03
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_idle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_sit_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_sit_fire
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_sleep_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_surrender
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_dead_front
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_dead_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_arms_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_at_ease
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hand_hip
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hands_waist
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hands_behind
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hands_pockets
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hands_belt
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hands_hips
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_hold_arm
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_kneel
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lean_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lean_forward
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lean_left
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lean_right
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lie_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lie_floor
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_lie_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_chair1
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_chair_prim
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_chair_prim2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_chair_proper
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_chair_proper2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_chair_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_sit_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_sit_knees_up
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_sit_lounging
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_sit_on_knees
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_sit_sideways
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_squat
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_injured
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_family_guy
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_do_it_to_em
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_jack_o
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01_dad_twerk
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dad_twerk,
 		outfit = ,
 	}
 
@@ -77,6 +2915,479 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Female02_pose02
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_pose03
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_idle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_sit_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_sit_fire
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_sleep_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_surrender
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_dead_front
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_dead_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_arms_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_at_ease
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hand_hip
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hands_waist
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hands_behind
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hands_pockets
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hands_belt
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hands_hips
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_hold_arm
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_kneel
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lean_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lean_forward
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lean_left
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lean_right
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lie_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lie_floor
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_lie_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_chair1
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_chair_prim
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_chair_prim2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_chair_proper
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_chair_proper2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_chair_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_sit_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_sit_knees_up
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_sit_lounging
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_sit_on_knees
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_sit_sideways
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_squat
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_injured
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_family_guy
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_do_it_to_em
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_jack_o
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02_dad_twerk
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Female03
 	{
 		female = true,
@@ -85,6 +3396,479 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_pose02
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_pose03
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_idle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_sit_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_sit_fire
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_sleep_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_surrender
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_dead_front
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_dead_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_arms_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_at_ease
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hand_hip
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hands_waist
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hands_behind
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hands_pockets
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hands_belt
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hands_hips
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_hold_arm
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_kneel
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lean_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lean_forward
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lean_left
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lean_right
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lie_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lie_floor
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_lie_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_chair1
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_chair_prim
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_chair_prim2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_chair_proper
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_chair_proper2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_chair_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_sit_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_sit_knees_up
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_sit_lounging
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_sit_on_knees
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_sit_sideways
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_squat
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_injured
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_family_guy
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_do_it_to_em
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_jack_o
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03_dad_twerk
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dad_twerk,
 		outfit = ,
 	}
 
@@ -99,6 +3883,479 @@ module Base
 		outfit = ,
 	}
 
+	mannequin WinterHome_Female04_pose02
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_pose03
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_idle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_sit_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_sit_fire
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_sleep_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_surrender
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_dead_front
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_dead_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_arms_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_at_ease
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hand_hip
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hands_waist
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hands_behind
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hands_pockets
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hands_belt
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hands_hips
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_hold_arm
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_kneel
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lean_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lean_forward
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lean_left
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lean_right
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lie_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lie_floor
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_lie_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_chair1
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_chair_prim
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_chair_prim2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_chair_proper
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_chair_proper2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_chair_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_sit_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_sit_knees_up
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_sit_lounging
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_sit_on_knees
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_sit_sideways
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_squat
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_injured
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_family_guy
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_do_it_to_em
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_jack_o
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04_dad_twerk
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dad_twerk,
+		outfit = ,
+	}
+
 	mannequin WinterHome_Female05
 	{
 		female = true,
@@ -107,6 +4364,479 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_pose02
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = pose02,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_pose03
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = pose03,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_idle
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = player,
+		animState = idle,
+		pose = Idle,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_sit_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_sit_fire
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_fire,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_sleep_ground
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sleep_ground,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_surrender
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_surrender,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_dead_front
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dead_front,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_dead_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = player,
+		animState = deadbody,
+		pose = deadbody_default,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_arms_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_arms_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_at_ease
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_at_ease,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hand_hip
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hand_hip,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hands_waist
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_waist,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hands_behind
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_behind,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hands_pockets
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_pockets,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hands_belt
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_belt,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hands_hips
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hands_hips,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_hold_arm
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_hold_arm,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_kneel
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_kneel,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lean_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lean_forward
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_forward,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lean_left
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_left,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lean_right
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lean_right,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lie_back
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_back,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lie_floor
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_floor,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_lie_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_lie_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_chair1
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair1,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_chair_prim
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_chair_prim2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_prim2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_chair_proper
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_chair_proper2
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_proper2,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_chair_side
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_chair_side,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_sit_crossed
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_crossed,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_sit_knees_up
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_knees_up,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_sit_lounging
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_lounging,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_sit_on_knees
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_on_knees,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_sit_sideways
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_sit_sideways,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_squat
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_squat,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_injured
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_injured,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_family_guy
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_family_guy,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_do_it_to_em
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_do_it_to_em,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_jack_o
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_jack_o,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05_dad_twerk
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = WHNPC_dad_twerk,
 		outfit = ,
 	}
 
