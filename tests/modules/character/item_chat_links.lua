@@ -40,6 +40,7 @@ end
 
 local function newItem(id, container)
     return {id = id, getName = function() return "Water" end,
+        getFullType = function(self) return self.fullType or "Base.Water" end,
         getID = function(self) return self.id end, setID = function(self, value) self.id = value end,
         getContainer = function() return container end, getOutermostContainer = function() return container end,
         hasModData = function() return false end, IsWeapon = function() return false end,
@@ -81,6 +82,9 @@ local transport = {
 require = function(path)
     if path == "MewrenCharacterPanel/MCP_ItemLinks" then return L end
     if path == "MewrenActivity/MAC_Transport" then return transport end
+    if path == "WHG_R1ItemTiers" then
+        return {items = {["WinterHomeGrowth.Plywood"] = 2}, palette = {[2] = "#00FF42"}}
+    end
 end
 
 source("server", "ItemLinksServer")
@@ -171,17 +175,65 @@ insert(inventory.items[101])
 assert(window:sendCurrentMessage() and updates[3].body == "[Water]" and updates[3].recipient == "Bob")
 
 local preview = delivered[2]
+preview.chatType = "general"
+preview.entries[1].item.fullType = "WinterHomeGrowth.Plywood"
 Events.OnServerCommand.call(L.MODULE, "snapshot", preview)
 local function escape(s) return (s:gsub("<", "&lt;"):gsub(">", "&gt;")) end
 local function mark(_, slot) return "<start" .. slot .. ">", "<end" .. slot .. ">" end
-local record = {author = "Alice", chatType = "say"}
+local record = {author = "Alice", chatType = "general"}
 local colored = C.body(record, preview.body .. suffix, escape, mark)
 assert(colored:find("<start2>", 1, true) and colored:find("<start3>", 1, true))
 assert(not colored:find("<start1>", 1, true))
-assert(C.body({author = "Bob", chatType = "say"}, preview.body .. suffix, escape, mark) == preview.body)
+assert(colored:find("<PUSHRGB:0.0000,1.0000,0.2588><start2>", 1, true))
+assert(C.body({author = "Bob", chatType = "general"}, preview.body .. suffix, escape, mark) == preview.body)
 assert(C.body({author = "Alice", chatType = "whisper"}, preview.body .. suffix, escape, mark) == preview.body)
 assert(C.body(record, "modified " .. preview.body .. suffix, escape, mark) == "modified " .. preview.body)
 assert(preview.entries[1].item:getID() == -1 and inventory.items[101]:getID() == 101)
+
+local tool, consumes
+ISToolTipInv = {new = function()
+    tool = {initialise = function() end, setAlwaysOnTop = function() end,
+        setCharacter = function() end, setItem = function(self, item) self.item = item end,
+        instantiate = function(self)
+            self.javaObject = {setConsumeMouseEvents = function(_, value) consumes = value end}
+        end,
+        setVisible = function(self, visible) self.visible = visible end,
+        addToUIManager = function(self) assert(self.item, "item must be bound before showing") end,
+        removeFromUIManager = function() end,
+        setOwner = function() end}
+    return tool
+end}
+C.hover(window, {token = token, slot = 2})
+assert(tool.visible and tool.item == preview.entries[1].item and consumes == false)
+C.hover(window, nil)
+assert(not tool.visible and not tool.item)
+
+local bridgeRequire = require
+local mcp = {openProfile = function() error("item click opened a profile") end}
+require = function(path)
+    if path == "MewrenCharacterPanel/MCP_Core" then return mcp end
+    if path == "MewrenCharacterPanel/MCP_ProfileData" then return {} end
+    return bridgeRequire(path)
+end
+getMouseX = function() return 10 end
+getMouseY = function() return 10 end
+local function yes() return true end
+local function zero() return 0 end
+local function size() return 100 end
+local function fallthrough() error("item click reached the underlying chat control") end
+local panel = {getIsVisible = yes, getAbsoluteX = zero, getAbsoluteY = zero, getYScroll = zero,
+    getWidth = size, getHeight = size, onMouseDown = fallthrough, onMouseUp = fallthrough,
+    onMouseDoubleClick = fallthrough, onMouseUpOutside = fallthrough,
+    _mcpLinks = {{token = token, slot = 2, x = 5, y = 5, width = 20, height = 20}}}
+window.messagePanel, window.getIsVisible = panel, yes
+window.setCapture = function(self, captured) self.captured = captured end
+MMORPGChat.rebuild = function() end
+source("client", "ChatBridge").tick()
+assert(panel:onMouseDown(10, 10) and window.captured)
+assert(panel:onMouseUp(10, 10) and not window.captured)
+assert(panel:onMouseDoubleClick(10, 10) and window.captured)
+assert(panel:onMouseUpOutside(10, 10) and not window.captured)
+
 millis = millis + (L.TTL + 1) * 1000
 assert(C.body(record, preview.body .. suffix, escape, mark) == preview.body)
 print("Item chat links: drafts, authority, range, private scope and expiry passed")

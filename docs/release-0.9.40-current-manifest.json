@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "fix safehouse lifecycle renewal/transfer, end-to-end respawn resolution, B42.22.2 javaagent patch, and VCM-style audit logging",
+  "source_delivery": "2026-11-25: fix item link click and hover handling, and reuse inventory material tiers in chat",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -949,8 +949,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ChatBridge.lua",
-      "bytes": 13265,
-      "sha256": "7a4a03bac6db73d330b7f8b05e0bd788647509825391449f7b79c87305f8bf18"
+      "bytes": 13221,
+      "sha256": "25df31dbeb47fe4554551ded5800447d93002d9743016cfc420d3147650beec3"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ClothingRules.lua",
@@ -979,8 +979,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ItemLinksClient.lua",
-      "bytes": 11298,
-      "sha256": "0bb4915065f7e96494a2a2036357f9833b5da15c58b4c10370f081e245bf4bf8"
+      "bytes": 12156,
+      "sha256": "89da12b4471e3b0b7c87849a097988b6d58256d789231c5c66a59f574152643e"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_LevelDigits.lua",

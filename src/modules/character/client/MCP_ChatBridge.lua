@@ -120,13 +120,13 @@ local function mouseHit(window)
 end
 
 function B.sync(window)
-    -- MMORPGChat owns its mouse policy. This mod only supplies nickname targets.
+    -- MMORPGChat owns its mouse policy.
     if window.updateMouseEvents then window:updateMouseEvents() end
 end
 
 local function press(window)
     local link = mouseHit(window)
-    if not link or not link.username then return false end
+    if not link then return false end
     window._mcpPressed = {username = link.username, x = getMouseX(), y = getMouseY()}
     window:setCapture(true)
     B.sync(window)
@@ -140,7 +140,7 @@ local function release(window, cancel)
     window._mcpPressed = nil
     window:setCapture(false)
     B.sync(window)
-    if link and link.username == down.username
+    if down.username and link and link.username == down.username
             and math.abs(getMouseX() - down.x) <= 4 and math.abs(getMouseY() - down.y) <= 4 then
         -- Always use the existing read-only profile entry, including self links.
         if window.unfocusInput then window:unfocusInput() end
