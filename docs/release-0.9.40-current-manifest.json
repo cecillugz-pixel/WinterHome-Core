@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "2026-11-25: fix item link click and hover handling, and reuse inventory material tiers in chat",
+  "source_delivery": "2026-11-25: match firearm chat names to the high-tier material palette",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -979,8 +979,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ItemLinksClient.lua",
-      "bytes": 12156,
-      "sha256": "89da12b4471e3b0b7c87849a097988b6d58256d789231c5c66a59f574152643e"
+      "bytes": 11957,
+      "sha256": "7338ec7a2515403c1bee4b8b2004684e83349ba844a6c94f583d623b8c363737"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_LevelDigits.lua",

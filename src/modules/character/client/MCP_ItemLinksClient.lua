@@ -10,8 +10,20 @@ local snapshots, order = {}, {}
 local tooltip
 local sendFunctions = {world = "processGeneralMessage", nearby = "processSayMessage", private = "proceedPM"}
 local neutral = {0.90, 0.91, 0.94}
-local theme, itemTiers
-local materialColors = {}
+local itemTiers
+local tierColors = {}
+
+local function itemTierColor(grade)
+    if grade == 1 then return neutral end
+    if not tierColors[grade] then
+        local hex = itemTiers.palette[grade]
+        if type(hex) == "string" and hex:match("^#%x%x%x%x%x%x$") then
+            tierColors[grade] = {tonumber(hex:sub(2, 3), 16) / 255,
+                tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255}
+        end
+    end
+    return tierColors[grade] or neutral
+end
 
 local function color(item)
     local fullType = item:getFullType()
@@ -20,26 +32,13 @@ local function color(item)
         itemTiers = ok and type(tiers) == "table" and tiers or {items = {}, palette = {}}
     end
     local grade = itemTiers.items[fullType]
-    if grade then
-        if grade == 1 then return neutral end
-        if not materialColors[grade] then
-            local hex = itemTiers.palette[grade]
-            if type(hex) == "string" and hex:match("^#%x%x%x%x%x%x$") then
-                materialColors[grade] = {tonumber(hex:sub(2, 3), 16) / 255,
-                    tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255}
-            end
-        end
-        return materialColors[grade] or neutral
-    end
+    if grade then return itemTierColor(grade) end
+
     local data = item:hasModData() and item:getModData()
     local gun = data and data.WinterHomeGun
     if type(gun) == "table" and gun.fullType == fullType
             and type(gun.star) == "number" and gun.star % 1 == 0 and gun.star >= 1 and gun.star <= 5 then
-        if not theme then
-            local ok, module = pcall(require, "WHG_R1Theme")
-            theme = ok and type(module) == "table" and module or neutral
-        end
-        if theme.starTierColor then return theme.starTierColor(gun.star) end
+        return itemTierColor(gun.star + 1)
     end
     return neutral
 end

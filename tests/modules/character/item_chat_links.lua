@@ -177,6 +177,10 @@ assert(window:sendCurrentMessage() and updates[3].body == "[Water]" and updates[
 local preview = delivered[2]
 preview.chatType = "general"
 preview.entries[1].item.fullType = "WinterHomeGrowth.Plywood"
+local gun = preview.entries[2].item
+gun.fullType = "Base.GrowthTestGun"
+gun.hasModData = function() return true end
+gun.getModData = function() return {WinterHomeGun = {fullType = gun.fullType, star = 1}} end
 Events.OnServerCommand.call(L.MODULE, "snapshot", preview)
 local function escape(s) return (s:gsub("<", "&lt;"):gsub(">", "&gt;")) end
 local function mark(_, slot) return "<start" .. slot .. ">", "<end" .. slot .. ">" end
@@ -185,6 +189,7 @@ local colored = C.body(record, preview.body .. suffix, escape, mark)
 assert(colored:find("<start2>", 1, true) and colored:find("<start3>", 1, true))
 assert(not colored:find("<start1>", 1, true))
 assert(colored:find("<PUSHRGB:0.0000,1.0000,0.2588><start2>", 1, true))
+assert(colored:find("<PUSHRGB:0.0000,1.0000,0.2588><start3>", 1, true))
 assert(C.body({author = "Bob", chatType = "general"}, preview.body .. suffix, escape, mark) == preview.body)
 assert(C.body({author = "Alice", chatType = "whisper"}, preview.body .. suffix, escape, mark) == preview.body)
 assert(C.body(record, "modified " .. preview.body .. suffix, escape, mark) == "modified " .. preview.body)
