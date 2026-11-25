@@ -7,6 +7,9 @@ local C = {}
 WinterHomeItemLinksClient = C
 
 local snapshots, order = {}, {}
+-- Retain only verified RGB metadata for as long as the original chat record lives.
+-- Weak keys allow chat history eviction to release it without a second TTL.
+local recordColors = setmetatable({}, {__mode = "k"})
 local tooltip
 local sendFunctions = {world = "processGeneralMessage", nearby = "processSayMessage", private = "proceedPM"}
 local neutral = {0.90, 0.91, 0.94}
@@ -29,7 +32,9 @@ local function color(item)
     local fullType = item:getFullType()
     if not itemTiers then
         local ok, tiers = pcall(require, "WHG_R1ItemTiers")
-        itemTiers = ok and type(tiers) == "table" and tiers or {items = {}, palette = {}}
+        if not ok or type(tiers) ~= "table" or type(tiers.items) ~= "table"
+                or type(tiers.palette) ~= "table" then return neutral end
+        itemTiers = tiers
     end
     local grade = itemTiers.items[fullType]
     if grade then return itemTierColor(grade) end
@@ -78,16 +83,30 @@ function C.body(record, body, escape, mark)
     local text, token = L.splitWire(body)
     if not token then return body end
     local snapshot = live(token)
-    if not snapshot or record.author ~= snapshot.author or record.chatType ~= snapshot.chatType
-            or escape(snapshot.body) ~= text then return text end
+    if snapshot and (record.author ~= snapshot.author or record.chatType ~= snapshot.chatType
+            or escape(snapshot.body) ~= text) then return text end
+    local retained = recordColors[record]
+    if retained and (retained.token ~= token or retained.author ~= record.author
+            or retained.chatType ~= record.chatType or retained.text ~= text) then retained = nil end
+    if snapshot and not retained then
+        local colors = {}
+        for slot, link in pairs(snapshot.items) do
+            colors[slot] = link.color
+        end
+        retained = {token = token, author = record.author, chatType = record.chatType,
+            text = text, colors = colors}
+        recordColors[record] = retained
+    end
+    if not retained then return text end
     local parts, pos = {}, 1
     for slot, span in ipairs(L.brackets(text)) do
-        local link = snapshot.items[slot]
-        if link then
+        local c = retained.colors[slot]
+        if c then
             parts[#parts + 1] = text:sub(pos, span.first - 1)
             local label = text:sub(span.first, span.last)
-            local first, last = mark(token, slot, label, link.color)
-            local c = link.color
+            local first, last = "", ""
+            -- Expired snapshots no longer produce interactive hit targets.
+            if snapshot and snapshot.items[slot] then first, last = mark(token, slot, label, c) end
             parts[#parts + 1] = string.format("<PUSHRGB:%.4f,%.4f,%.4f>%s%s%s<POPRGB>",
                 c[1], c[2], c[3], first, label, last)
             pos = span.last + 1
@@ -286,4 +305,5 @@ Events.OnServerCommand.Add(receive)
 Events.OnGameStart.Add(function()
     C.hover(nil, nil)
     snapshots, order = {}, {}
+    recordColors = setmetatable({}, {__mode = "k"})
 end)
