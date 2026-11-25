@@ -1,6 +1,6 @@
 # WinterHome-Core · 冬日之家综合模组
 
-Project Zomboid B42 · 源码版本 **0.9.36** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
+Project Zomboid B42 · 源码版本 **0.9.44** · Workshop **3817841960** · ModID **Mewren_ActivityCenter**。
 
 **唯一更新主线是 `main`。** 每次开发、检查和交付均沿最新main向前推进。`archive-20261114/*` 仅保存旧分支事故证据，不用于继续开发或构建。版本收束记录及历史功能处置见 [事故调查](docs/maintenance/INCIDENT_20261114.md) 和 [逐分支记录](docs/maintenance/BRANCH_DISPOSITION_20261114.md)。
 
@@ -23,7 +23,7 @@ python tools/check.py
 python tools/build.py
 ```
 
-正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.36_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
+正式构建要求干净的main，执行同一组完整检查。输出为 `dist/WinterHome_Workshop_v0.9.44_<提交号>.zip`、源码ZIP、逐文件清单及SHA256。仅作本地调试可传 `--development`，产物明确标为DEV，不作为正式交付。CI只有一个检查及构建入口，不另设绕过失败检查的打包流程。
 
 工坊包包含自动加载的版本身份文件，客户端/服务端日志打印 `version`、完整源码 `commit` 与运行端。核对日志及随包清单可判断实际部署是否一致。
 
@@ -40,7 +40,7 @@ python tools/build.py
 | `tests/`、`tools/` | 回归检查、审计与唯一构建入口 |
 | `docs/` | 功能依据、调查记录、发布快照和部署说明 |
 
-`config/build/path-map.json` 指定唯一源码到游戏实际加载路径的映射。当前1,449个映射输出全部逐文件核对，构建额外生成一份版本身份Lua。没有第二套工坊源码副本。
+`config/build/path-map.json` 指定唯一源码到游戏实际加载路径的映射。当前1,621个映射输出全部逐文件核对，构建额外生成一份版本身份Lua。没有第二套工坊源码副本。
 
 [维护要求](AGENTS.md) · [部署](docs/DEPLOYMENT.md) · [验证边界](docs/VALIDATION.md) · [模块清单](docs/architecture/MODULE_MAP.md)
 
@@ -74,3 +74,6 @@ python tools/build.py
 ## v0.9.41 NPC 世界人台迁移（待游戏验收）
 
 旧 UI 人物投影删除，服务端在原坐标创建原生地图人台，通过唯一 ModData 标识解析实际载体。保留 NPC 编辑、对话、剧情及业务。缺失载体拒绝交互；不自动重建已迁移的缺失 NPC，不新增搬运/拆除保护。详细边界见 [NPC 迁移记录](docs/maintenance/NPC_WORLD_MANNEQUIN_0941.md)。
+
+## v0.9.44 NPC 人台修复（待游戏验收）
+原生模型着色、隐藏 NPC 衣物容器、姿势与外观解耦，详见 [修复及验证边界](docs/maintenance/NPC_WORLD_PRESENTATION_0944.md)。

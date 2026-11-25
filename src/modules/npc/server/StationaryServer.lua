@@ -80,7 +80,8 @@ function S.EnsureWorld(d)
     local object,status,square=Anchor.Find(d)
     if status=="unloaded" or status=="duplicate" then return nil,status end
     if object and Anchor.Tag(object).revision==(d.appearanceRevision or 0)
-        and (Anchor.Tag(object).pose or Poses.default)==Poses.Effective(d.pose) then
+        and (Anchor.Tag(object).pose or Poses.default)==Poses.Effective(d.pose)
+        and Anchor.Tag(object).appearanceFormat==Anchor.APPEARANCE_FORMAT then
         d.worldCarrierVersion=Anchor.VERSION
         S.worldRetry[d.id]=nil
         return object

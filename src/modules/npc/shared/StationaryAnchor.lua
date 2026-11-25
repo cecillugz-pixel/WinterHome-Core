@@ -1,6 +1,6 @@
 -- World carrier identity: inspired by InteractiveNPCs/WorldObjectUtils.lua.
 -- Resolve the real map object afresh, never cache Java objects across chunk loads.
-local A={KEY="WinterHomeNPCWorld",VERSION=1}
+local A={KEY="WinterHomeNPCWorld",VERSION=1,APPEARANCE_FORMAT=2}
 function A.Square(p)
     local cell=getCell()
     return p and cell and cell:getGridSquare(math.floor(p.x),math.floor(p.y),math.floor(p.z))

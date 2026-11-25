@@ -8,7 +8,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_pose02
@@ -19,7 +19,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_pose03
@@ -30,7 +30,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_idle
@@ -41,7 +41,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_sit_ground
@@ -52,7 +52,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_sit_fire
@@ -63,7 +63,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_sleep_ground
@@ -74,7 +74,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_surrender
@@ -85,7 +85,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_dead_front
@@ -96,7 +96,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_dead_back
@@ -107,7 +107,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_arms_crossed
@@ -118,7 +118,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_at_ease
@@ -129,7 +129,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hand_hip
@@ -140,7 +140,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hands_waist
@@ -151,7 +151,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hands_behind
@@ -162,7 +162,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hands_pockets
@@ -173,7 +173,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hands_belt
@@ -184,7 +184,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hands_hips
@@ -195,7 +195,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hold_arm
@@ -206,7 +206,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_kneel
@@ -217,7 +217,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lean_back
@@ -228,7 +228,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lean_forward
@@ -239,7 +239,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lean_left
@@ -250,7 +250,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lean_right
@@ -261,7 +261,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lie_back
@@ -272,7 +272,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lie_floor
@@ -283,7 +283,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lie_side
@@ -294,7 +294,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_chair1
@@ -305,7 +305,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_chair_prim
@@ -316,7 +316,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_chair_prim2
@@ -327,7 +327,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_chair_proper
@@ -338,7 +338,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_chair_proper2
@@ -349,7 +349,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_chair_side
@@ -360,7 +360,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_sit_crossed
@@ -371,7 +371,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_sit_knees_up
@@ -382,7 +382,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_sit_lounging
@@ -393,7 +393,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_sit_on_knees
@@ -404,7 +404,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_sit_sideways
@@ -415,7 +415,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_squat
@@ -426,7 +426,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_injured
@@ -437,7 +437,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_family_guy
@@ -448,7 +448,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_do_it_to_em
@@ -459,7 +459,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_jack_o
@@ -470,7 +470,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_dad_twerk
@@ -481,7 +481,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_fetal
@@ -492,7 +492,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hold_pistol
@@ -503,7 +503,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_hold_rifle
@@ -514,7 +514,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lay_back
@@ -525,7 +525,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lay_back2
@@ -536,7 +536,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lay_side
@@ -547,7 +547,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lay_stomach
@@ -558,7 +558,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lay_stomach2
@@ -569,7 +569,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_lean_low
@@ -580,7 +580,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male01_dead_wall
@@ -591,7 +591,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02
@@ -602,7 +602,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_pose02
@@ -613,7 +613,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_pose03
@@ -624,7 +624,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_idle
@@ -635,7 +635,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_sit_ground
@@ -646,7 +646,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_sit_fire
@@ -657,7 +657,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_sleep_ground
@@ -668,7 +668,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_surrender
@@ -679,7 +679,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_dead_front
@@ -690,7 +690,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_dead_back
@@ -701,7 +701,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_arms_crossed
@@ -712,7 +712,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_at_ease
@@ -723,7 +723,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hand_hip
@@ -734,7 +734,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hands_waist
@@ -745,7 +745,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hands_behind
@@ -756,7 +756,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hands_pockets
@@ -767,7 +767,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hands_belt
@@ -778,7 +778,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hands_hips
@@ -789,7 +789,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hold_arm
@@ -800,7 +800,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_kneel
@@ -811,7 +811,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lean_back
@@ -822,7 +822,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lean_forward
@@ -833,7 +833,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lean_left
@@ -844,7 +844,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lean_right
@@ -855,7 +855,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lie_back
@@ -866,7 +866,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lie_floor
@@ -877,7 +877,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lie_side
@@ -888,7 +888,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_chair1
@@ -899,7 +899,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_chair_prim
@@ -910,7 +910,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_chair_prim2
@@ -921,7 +921,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_chair_proper
@@ -932,7 +932,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_chair_proper2
@@ -943,7 +943,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_chair_side
@@ -954,7 +954,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_sit_crossed
@@ -965,7 +965,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_sit_knees_up
@@ -976,7 +976,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_sit_lounging
@@ -987,7 +987,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_sit_on_knees
@@ -998,7 +998,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_sit_sideways
@@ -1009,7 +1009,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_squat
@@ -1020,7 +1020,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_injured
@@ -1031,7 +1031,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_family_guy
@@ -1042,7 +1042,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_do_it_to_em
@@ -1053,7 +1053,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_jack_o
@@ -1064,7 +1064,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_dad_twerk
@@ -1075,7 +1075,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_fetal
@@ -1086,7 +1086,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hold_pistol
@@ -1097,7 +1097,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_hold_rifle
@@ -1108,7 +1108,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lay_back
@@ -1119,7 +1119,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lay_back2
@@ -1130,7 +1130,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lay_side
@@ -1141,7 +1141,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lay_stomach
@@ -1152,7 +1152,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lay_stomach2
@@ -1163,7 +1163,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_lean_low
@@ -1174,7 +1174,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male02_dead_wall
@@ -1185,7 +1185,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03
@@ -1196,7 +1196,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_pose02
@@ -1207,7 +1207,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_pose03
@@ -1218,7 +1218,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_idle
@@ -1229,7 +1229,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_sit_ground
@@ -1240,7 +1240,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_sit_fire
@@ -1251,7 +1251,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_sleep_ground
@@ -1262,7 +1262,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_surrender
@@ -1273,7 +1273,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_dead_front
@@ -1284,7 +1284,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_dead_back
@@ -1295,7 +1295,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_arms_crossed
@@ -1306,7 +1306,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_at_ease
@@ -1317,7 +1317,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hand_hip
@@ -1328,7 +1328,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hands_waist
@@ -1339,7 +1339,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hands_behind
@@ -1350,7 +1350,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hands_pockets
@@ -1361,7 +1361,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hands_belt
@@ -1372,7 +1372,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hands_hips
@@ -1383,7 +1383,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hold_arm
@@ -1394,7 +1394,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_kneel
@@ -1405,7 +1405,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lean_back
@@ -1416,7 +1416,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lean_forward
@@ -1427,7 +1427,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lean_left
@@ -1438,7 +1438,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lean_right
@@ -1449,7 +1449,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lie_back
@@ -1460,7 +1460,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lie_floor
@@ -1471,7 +1471,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lie_side
@@ -1482,7 +1482,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_chair1
@@ -1493,7 +1493,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_chair_prim
@@ -1504,7 +1504,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_chair_prim2
@@ -1515,7 +1515,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_chair_proper
@@ -1526,7 +1526,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_chair_proper2
@@ -1537,7 +1537,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_chair_side
@@ -1548,7 +1548,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_sit_crossed
@@ -1559,7 +1559,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_sit_knees_up
@@ -1570,7 +1570,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_sit_lounging
@@ -1581,7 +1581,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_sit_on_knees
@@ -1592,7 +1592,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_sit_sideways
@@ -1603,7 +1603,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_squat
@@ -1614,7 +1614,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_injured
@@ -1625,7 +1625,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_family_guy
@@ -1636,7 +1636,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_do_it_to_em
@@ -1647,7 +1647,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_jack_o
@@ -1658,7 +1658,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_dad_twerk
@@ -1669,7 +1669,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_fetal
@@ -1680,7 +1680,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hold_pistol
@@ -1691,7 +1691,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_hold_rifle
@@ -1702,7 +1702,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lay_back
@@ -1713,7 +1713,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lay_back2
@@ -1724,7 +1724,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lay_side
@@ -1735,7 +1735,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lay_stomach
@@ -1746,7 +1746,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lay_stomach2
@@ -1757,7 +1757,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_lean_low
@@ -1768,7 +1768,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male03_dead_wall
@@ -1779,7 +1779,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04
@@ -1790,7 +1790,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_pose02
@@ -1801,7 +1801,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_pose03
@@ -1812,7 +1812,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_idle
@@ -1823,7 +1823,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_sit_ground
@@ -1834,7 +1834,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_sit_fire
@@ -1845,7 +1845,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_sleep_ground
@@ -1856,7 +1856,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_surrender
@@ -1867,7 +1867,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_dead_front
@@ -1878,7 +1878,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_dead_back
@@ -1889,7 +1889,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_arms_crossed
@@ -1900,7 +1900,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_at_ease
@@ -1911,7 +1911,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hand_hip
@@ -1922,7 +1922,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hands_waist
@@ -1933,7 +1933,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hands_behind
@@ -1944,7 +1944,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hands_pockets
@@ -1955,7 +1955,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hands_belt
@@ -1966,7 +1966,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hands_hips
@@ -1977,7 +1977,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hold_arm
@@ -1988,7 +1988,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_kneel
@@ -1999,7 +1999,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lean_back
@@ -2010,7 +2010,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lean_forward
@@ -2021,7 +2021,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lean_left
@@ -2032,7 +2032,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lean_right
@@ -2043,7 +2043,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lie_back
@@ -2054,7 +2054,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lie_floor
@@ -2065,7 +2065,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lie_side
@@ -2076,7 +2076,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_chair1
@@ -2087,7 +2087,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_chair_prim
@@ -2098,7 +2098,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_chair_prim2
@@ -2109,7 +2109,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_chair_proper
@@ -2120,7 +2120,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_chair_proper2
@@ -2131,7 +2131,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_chair_side
@@ -2142,7 +2142,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_sit_crossed
@@ -2153,7 +2153,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_sit_knees_up
@@ -2164,7 +2164,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_sit_lounging
@@ -2175,7 +2175,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_sit_on_knees
@@ -2186,7 +2186,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_sit_sideways
@@ -2197,7 +2197,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_squat
@@ -2208,7 +2208,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_injured
@@ -2219,7 +2219,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_family_guy
@@ -2230,7 +2230,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_do_it_to_em
@@ -2241,7 +2241,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_jack_o
@@ -2252,7 +2252,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_dad_twerk
@@ -2263,7 +2263,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_fetal
@@ -2274,7 +2274,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hold_pistol
@@ -2285,7 +2285,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_hold_rifle
@@ -2296,7 +2296,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lay_back
@@ -2307,7 +2307,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lay_back2
@@ -2318,7 +2318,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lay_side
@@ -2329,7 +2329,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lay_stomach
@@ -2340,7 +2340,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lay_stomach2
@@ -2351,7 +2351,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_lean_low
@@ -2362,7 +2362,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male04_dead_wall
@@ -2373,7 +2373,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05
@@ -2384,7 +2384,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_pose02
@@ -2395,7 +2395,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_pose03
@@ -2406,7 +2406,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_idle
@@ -2417,7 +2417,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_sit_ground
@@ -2428,7 +2428,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_sit_fire
@@ -2439,7 +2439,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_sleep_ground
@@ -2450,7 +2450,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_surrender
@@ -2461,7 +2461,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_dead_front
@@ -2472,7 +2472,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_dead_back
@@ -2483,7 +2483,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_arms_crossed
@@ -2494,7 +2494,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_at_ease
@@ -2505,7 +2505,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hand_hip
@@ -2516,7 +2516,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hands_waist
@@ -2527,7 +2527,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hands_behind
@@ -2538,7 +2538,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hands_pockets
@@ -2549,7 +2549,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hands_belt
@@ -2560,7 +2560,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hands_hips
@@ -2571,7 +2571,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hold_arm
@@ -2582,7 +2582,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_kneel
@@ -2593,7 +2593,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lean_back
@@ -2604,7 +2604,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lean_forward
@@ -2615,7 +2615,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lean_left
@@ -2626,7 +2626,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lean_right
@@ -2637,7 +2637,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lie_back
@@ -2648,7 +2648,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lie_floor
@@ -2659,7 +2659,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lie_side
@@ -2670,7 +2670,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_chair1
@@ -2681,7 +2681,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_chair_prim
@@ -2692,7 +2692,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_chair_prim2
@@ -2703,7 +2703,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_chair_proper
@@ -2714,7 +2714,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_chair_proper2
@@ -2725,7 +2725,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_chair_side
@@ -2736,7 +2736,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_sit_crossed
@@ -2747,7 +2747,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_sit_knees_up
@@ -2758,7 +2758,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_sit_lounging
@@ -2769,7 +2769,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_sit_on_knees
@@ -2780,7 +2780,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_sit_sideways
@@ -2791,7 +2791,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_squat
@@ -2802,7 +2802,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_injured
@@ -2813,7 +2813,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_family_guy
@@ -2824,7 +2824,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_do_it_to_em
@@ -2835,7 +2835,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_jack_o
@@ -2846,7 +2846,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_dad_twerk
@@ -2857,7 +2857,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_fetal
@@ -2868,7 +2868,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hold_pistol
@@ -2879,7 +2879,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_hold_rifle
@@ -2890,7 +2890,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lay_back
@@ -2901,7 +2901,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lay_back2
@@ -2912,7 +2912,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lay_side
@@ -2923,7 +2923,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lay_stomach
@@ -2934,7 +2934,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lay_stomach2
@@ -2945,7 +2945,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_lean_low
@@ -2956,7 +2956,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Male05_dead_wall
@@ -2967,7 +2967,7 @@ module Base
 		animSet = mannequin,
 		animState = male,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01
@@ -2978,7 +2978,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_pose02
@@ -2989,7 +2989,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_pose03
@@ -3000,7 +3000,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_idle
@@ -3011,7 +3011,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_sit_ground
@@ -3022,7 +3022,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_sit_fire
@@ -3033,7 +3033,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_sleep_ground
@@ -3044,7 +3044,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_surrender
@@ -3055,7 +3055,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_dead_front
@@ -3066,7 +3066,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_dead_back
@@ -3077,7 +3077,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_arms_crossed
@@ -3088,7 +3088,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_at_ease
@@ -3099,7 +3099,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hand_hip
@@ -3110,7 +3110,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hands_waist
@@ -3121,7 +3121,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hands_behind
@@ -3132,7 +3132,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hands_pockets
@@ -3143,7 +3143,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hands_belt
@@ -3154,7 +3154,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hands_hips
@@ -3165,7 +3165,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hold_arm
@@ -3176,7 +3176,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_kneel
@@ -3187,7 +3187,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lean_back
@@ -3198,7 +3198,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lean_forward
@@ -3209,7 +3209,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lean_left
@@ -3220,7 +3220,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lean_right
@@ -3231,7 +3231,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lie_back
@@ -3242,7 +3242,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lie_floor
@@ -3253,7 +3253,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lie_side
@@ -3264,7 +3264,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_chair1
@@ -3275,7 +3275,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_chair_prim
@@ -3286,7 +3286,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_chair_prim2
@@ -3297,7 +3297,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_chair_proper
@@ -3308,7 +3308,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_chair_proper2
@@ -3319,7 +3319,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_chair_side
@@ -3330,7 +3330,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_sit_crossed
@@ -3341,7 +3341,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_sit_knees_up
@@ -3352,7 +3352,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_sit_lounging
@@ -3363,7 +3363,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_sit_on_knees
@@ -3374,7 +3374,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_sit_sideways
@@ -3385,7 +3385,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_squat
@@ -3396,7 +3396,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_injured
@@ -3407,7 +3407,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_family_guy
@@ -3418,7 +3418,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_do_it_to_em
@@ -3429,7 +3429,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_jack_o
@@ -3440,7 +3440,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_dad_twerk
@@ -3451,7 +3451,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_fetal
@@ -3462,7 +3462,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hold_pistol
@@ -3473,7 +3473,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_hold_rifle
@@ -3484,7 +3484,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lay_back
@@ -3495,7 +3495,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lay_back2
@@ -3506,7 +3506,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lay_side
@@ -3517,7 +3517,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lay_stomach
@@ -3528,7 +3528,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lay_stomach2
@@ -3539,7 +3539,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_lean_low
@@ -3550,7 +3550,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female01_dead_wall
@@ -3561,7 +3561,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02
@@ -3572,7 +3572,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_pose02
@@ -3583,7 +3583,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_pose03
@@ -3594,7 +3594,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_idle
@@ -3605,7 +3605,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_sit_ground
@@ -3616,7 +3616,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_sit_fire
@@ -3627,7 +3627,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_sleep_ground
@@ -3638,7 +3638,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_surrender
@@ -3649,7 +3649,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_dead_front
@@ -3660,7 +3660,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_dead_back
@@ -3671,7 +3671,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_arms_crossed
@@ -3682,7 +3682,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_at_ease
@@ -3693,7 +3693,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hand_hip
@@ -3704,7 +3704,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hands_waist
@@ -3715,7 +3715,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hands_behind
@@ -3726,7 +3726,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hands_pockets
@@ -3737,7 +3737,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hands_belt
@@ -3748,7 +3748,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hands_hips
@@ -3759,7 +3759,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hold_arm
@@ -3770,7 +3770,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_kneel
@@ -3781,7 +3781,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lean_back
@@ -3792,7 +3792,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lean_forward
@@ -3803,7 +3803,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lean_left
@@ -3814,7 +3814,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lean_right
@@ -3825,7 +3825,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lie_back
@@ -3836,7 +3836,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lie_floor
@@ -3847,7 +3847,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lie_side
@@ -3858,7 +3858,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_chair1
@@ -3869,7 +3869,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_chair_prim
@@ -3880,7 +3880,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_chair_prim2
@@ -3891,7 +3891,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_chair_proper
@@ -3902,7 +3902,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_chair_proper2
@@ -3913,7 +3913,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_chair_side
@@ -3924,7 +3924,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_sit_crossed
@@ -3935,7 +3935,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_sit_knees_up
@@ -3946,7 +3946,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_sit_lounging
@@ -3957,7 +3957,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_sit_on_knees
@@ -3968,7 +3968,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_sit_sideways
@@ -3979,7 +3979,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_squat
@@ -3990,7 +3990,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_injured
@@ -4001,7 +4001,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_family_guy
@@ -4012,7 +4012,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_do_it_to_em
@@ -4023,7 +4023,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_jack_o
@@ -4034,7 +4034,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_dad_twerk
@@ -4045,7 +4045,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_fetal
@@ -4056,7 +4056,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hold_pistol
@@ -4067,7 +4067,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_hold_rifle
@@ -4078,7 +4078,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lay_back
@@ -4089,7 +4089,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lay_back2
@@ -4100,7 +4100,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lay_side
@@ -4111,7 +4111,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lay_stomach
@@ -4122,7 +4122,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lay_stomach2
@@ -4133,7 +4133,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_lean_low
@@ -4144,7 +4144,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female02_dead_wall
@@ -4155,7 +4155,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03
@@ -4166,7 +4166,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_pose02
@@ -4177,7 +4177,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_pose03
@@ -4188,7 +4188,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_idle
@@ -4199,7 +4199,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_sit_ground
@@ -4210,7 +4210,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_sit_fire
@@ -4221,7 +4221,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_sleep_ground
@@ -4232,7 +4232,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_surrender
@@ -4243,7 +4243,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_dead_front
@@ -4254,7 +4254,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_dead_back
@@ -4265,7 +4265,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_arms_crossed
@@ -4276,7 +4276,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_at_ease
@@ -4287,7 +4287,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hand_hip
@@ -4298,7 +4298,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hands_waist
@@ -4309,7 +4309,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hands_behind
@@ -4320,7 +4320,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hands_pockets
@@ -4331,7 +4331,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hands_belt
@@ -4342,7 +4342,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hands_hips
@@ -4353,7 +4353,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hold_arm
@@ -4364,7 +4364,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_kneel
@@ -4375,7 +4375,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lean_back
@@ -4386,7 +4386,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lean_forward
@@ -4397,7 +4397,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lean_left
@@ -4408,7 +4408,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lean_right
@@ -4419,7 +4419,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lie_back
@@ -4430,7 +4430,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lie_floor
@@ -4441,7 +4441,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lie_side
@@ -4452,7 +4452,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_chair1
@@ -4463,7 +4463,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_chair_prim
@@ -4474,7 +4474,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_chair_prim2
@@ -4485,7 +4485,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_chair_proper
@@ -4496,7 +4496,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_chair_proper2
@@ -4507,7 +4507,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_chair_side
@@ -4518,7 +4518,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_sit_crossed
@@ -4529,7 +4529,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_sit_knees_up
@@ -4540,7 +4540,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_sit_lounging
@@ -4551,7 +4551,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_sit_on_knees
@@ -4562,7 +4562,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_sit_sideways
@@ -4573,7 +4573,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_squat
@@ -4584,7 +4584,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_injured
@@ -4595,7 +4595,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_family_guy
@@ -4606,7 +4606,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_do_it_to_em
@@ -4617,7 +4617,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_jack_o
@@ -4628,7 +4628,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_dad_twerk
@@ -4639,7 +4639,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_fetal
@@ -4650,7 +4650,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hold_pistol
@@ -4661,7 +4661,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_hold_rifle
@@ -4672,7 +4672,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lay_back
@@ -4683,7 +4683,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lay_back2
@@ -4694,7 +4694,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lay_side
@@ -4705,7 +4705,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lay_stomach
@@ -4716,7 +4716,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lay_stomach2
@@ -4727,7 +4727,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_lean_low
@@ -4738,7 +4738,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female03_dead_wall
@@ -4749,7 +4749,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04
@@ -4760,7 +4760,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_pose02
@@ -4771,7 +4771,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_pose03
@@ -4782,7 +4782,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_idle
@@ -4793,7 +4793,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_sit_ground
@@ -4804,7 +4804,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_sit_fire
@@ -4815,7 +4815,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_sleep_ground
@@ -4826,7 +4826,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_surrender
@@ -4837,7 +4837,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_dead_front
@@ -4848,7 +4848,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_dead_back
@@ -4859,7 +4859,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_arms_crossed
@@ -4870,7 +4870,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_at_ease
@@ -4881,7 +4881,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hand_hip
@@ -4892,7 +4892,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hands_waist
@@ -4903,7 +4903,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hands_behind
@@ -4914,7 +4914,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hands_pockets
@@ -4925,7 +4925,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hands_belt
@@ -4936,7 +4936,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hands_hips
@@ -4947,7 +4947,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hold_arm
@@ -4958,7 +4958,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_kneel
@@ -4969,7 +4969,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lean_back
@@ -4980,7 +4980,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lean_forward
@@ -4991,7 +4991,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lean_left
@@ -5002,7 +5002,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lean_right
@@ -5013,7 +5013,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lie_back
@@ -5024,7 +5024,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lie_floor
@@ -5035,7 +5035,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lie_side
@@ -5046,7 +5046,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_chair1
@@ -5057,7 +5057,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_chair_prim
@@ -5068,7 +5068,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_chair_prim2
@@ -5079,7 +5079,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_chair_proper
@@ -5090,7 +5090,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_chair_proper2
@@ -5101,7 +5101,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_chair_side
@@ -5112,7 +5112,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_sit_crossed
@@ -5123,7 +5123,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_sit_knees_up
@@ -5134,7 +5134,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_sit_lounging
@@ -5145,7 +5145,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_sit_on_knees
@@ -5156,7 +5156,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_sit_sideways
@@ -5167,7 +5167,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_squat
@@ -5178,7 +5178,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_injured
@@ -5189,7 +5189,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_family_guy
@@ -5200,7 +5200,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_do_it_to_em
@@ -5211,7 +5211,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_jack_o
@@ -5222,7 +5222,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_dad_twerk
@@ -5233,7 +5233,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_fetal
@@ -5244,7 +5244,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hold_pistol
@@ -5255,7 +5255,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_hold_rifle
@@ -5266,7 +5266,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lay_back
@@ -5277,7 +5277,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lay_back2
@@ -5288,7 +5288,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lay_side
@@ -5299,7 +5299,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lay_stomach
@@ -5310,7 +5310,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lay_stomach2
@@ -5321,7 +5321,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_lean_low
@@ -5332,7 +5332,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female04_dead_wall
@@ -5343,7 +5343,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05
@@ -5354,7 +5354,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose01,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_pose02
@@ -5365,7 +5365,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose02,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_pose03
@@ -5376,7 +5376,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = pose03,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_idle
@@ -5387,7 +5387,7 @@ module Base
 		animSet = player,
 		animState = idle,
 		pose = Idle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_sit_ground
@@ -5398,7 +5398,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_sit_fire
@@ -5409,7 +5409,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_fire,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_sleep_ground
@@ -5420,7 +5420,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sleep_ground,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_surrender
@@ -5431,7 +5431,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_surrender,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_dead_front
@@ -5442,7 +5442,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_front,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_dead_back
@@ -5453,7 +5453,7 @@ module Base
 		animSet = player,
 		animState = deadbody,
 		pose = deadbody_default,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_arms_crossed
@@ -5464,7 +5464,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_arms_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_at_ease
@@ -5475,7 +5475,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_at_ease,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hand_hip
@@ -5486,7 +5486,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hand_hip,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hands_waist
@@ -5497,7 +5497,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_waist,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hands_behind
@@ -5508,7 +5508,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_behind,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hands_pockets
@@ -5519,7 +5519,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_pockets,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hands_belt
@@ -5530,7 +5530,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_belt,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hands_hips
@@ -5541,7 +5541,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hands_hips,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hold_arm
@@ -5552,7 +5552,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_arm,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_kneel
@@ -5563,7 +5563,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_kneel,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lean_back
@@ -5574,7 +5574,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lean_forward
@@ -5585,7 +5585,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_forward,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lean_left
@@ -5596,7 +5596,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_left,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lean_right
@@ -5607,7 +5607,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_right,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lie_back
@@ -5618,7 +5618,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lie_floor
@@ -5629,7 +5629,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_floor,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lie_side
@@ -5640,7 +5640,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lie_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_chair1
@@ -5651,7 +5651,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair1,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_chair_prim
@@ -5662,7 +5662,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_chair_prim2
@@ -5673,7 +5673,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_prim2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_chair_proper
@@ -5684,7 +5684,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_chair_proper2
@@ -5695,7 +5695,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_proper2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_chair_side
@@ -5706,7 +5706,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_chair_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_sit_crossed
@@ -5717,7 +5717,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_crossed,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_sit_knees_up
@@ -5728,7 +5728,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_knees_up,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_sit_lounging
@@ -5739,7 +5739,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_lounging,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_sit_on_knees
@@ -5750,7 +5750,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_on_knees,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_sit_sideways
@@ -5761,7 +5761,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_sit_sideways,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_squat
@@ -5772,7 +5772,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_squat,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_injured
@@ -5783,7 +5783,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_injured,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_family_guy
@@ -5794,7 +5794,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_family_guy,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_do_it_to_em
@@ -5805,7 +5805,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_do_it_to_em,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_jack_o
@@ -5816,7 +5816,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_jack_o,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_dad_twerk
@@ -5827,7 +5827,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dad_twerk,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_fetal
@@ -5838,7 +5838,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_fetal,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hold_pistol
@@ -5849,7 +5849,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_pistol,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_hold_rifle
@@ -5860,7 +5860,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_hold_rifle,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lay_back
@@ -5871,7 +5871,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lay_back2
@@ -5882,7 +5882,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_back2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lay_side
@@ -5893,7 +5893,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_side,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lay_stomach
@@ -5904,7 +5904,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lay_stomach2
@@ -5915,7 +5915,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lay_stomach2,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_lean_low
@@ -5926,7 +5926,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_lean_low,
-		outfit = ,
+		outfit = none,
 	}
 
 	mannequin WinterHome_Female05_dead_wall
@@ -5937,7 +5937,7 @@ module Base
 		animSet = mannequin,
 		animState = female,
 		pose = WHNPC_dead_wall,
-		outfit = ,
+		outfit = none,
 	}
 
 }

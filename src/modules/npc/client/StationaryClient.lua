@@ -184,29 +184,7 @@ function C.BuildMenu(playerNum,menu,worldObjects,test)
     end)
 end
 
--- Localized clothing lock from IZHumanMannequin/IZMannequinLock.lua.
--- Public-zone policy continues to govern moving/dismantling furniture.
-require "TimedActions/ISInventoryTransferAction"
-require "ISUI/LootWindow/Handlers/MannequinWearAll"
-require "ISUI/LootWindow/Handlers/MannequinSwitchOutfit"
-local function locked(container)
-    return container and Anchor.Tag(container:getParent())~=nil
-end
-local originalValid=ISInventoryTransferAction.isValid
-function ISInventoryTransferAction:isValid(...)
-    if (locked(self.srcContainer) or locked(self.destContainer)) and not N.Admin(self.character) then return false end
-    return originalValid(self,...)
-end
-local function wrapMannequinHandler(handler)
-    if not handler or not handler.shouldBeVisible then return end
-    local original=handler.shouldBeVisible
-    handler.shouldBeVisible=function(self,...)
-        if Anchor.Tag(self.object) then return false end
-        return original(self,...)
-    end
-end
-wrapMannequinHandler(ISLootWindowObjectControlHandler_MannequinWearAll)
-wrapMannequinHandler(ISLootWindowObjectControlHandler_MannequinSwitchOutfit)
+require("MewrenBandit/WorldPresentation").Install()
 require "MewrenBandit/QuickAccess"
 Events.OnFillWorldObjectContextMenu.Add(C.BuildMenu)
 Events.OnServerCommand.Add(function(module,cmd,args)if module==N.MODULE then C.Receive(cmd,args) end end)

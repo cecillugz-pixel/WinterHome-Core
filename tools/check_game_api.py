@@ -31,6 +31,11 @@ def inspect(path):
       'zombie/core/skinnedmodel/visual/ItemVisual':{'getHue','setHue','getTint','setTint','getBaseTexture','setBaseTexture','getTextureChoice','setTextureChoice','setItemType'},
       'zombie/characters/SurvivorDesc':{'getHumanVisual','setFemale','setWornItem'},
       'zombie/ui/UI3DModel':{'setCharacter','setSurvivorDesc'},
+      'zombie/iso/objects/IsoMannequin':{'getHumanVisual','getMannequinScriptName','setMannequinScriptName','getWornItems','rotate'},
+      'zombie/iso/IsoObject':{'getContainer','setForwardIsoDirection','getForwardIsoDirection','setHighlighted','setHighlightColor','setOutlineHighlight'},
+      'zombie/inventory/ItemContainer':{'getParent','getContainingItem','getOutermostContainer','clear','AddItem'},
+      'zombie/characters/WornItems/WornItems':{'get','size','clear','setItem'},
+      'zombie/characters/WornItems/WornItem':{'getItem','getLocation'},
       'zombie/core/ImmutableColor':{'getRedFloat','getGreenFloat','getBlueFloat'},
     }
     records={}

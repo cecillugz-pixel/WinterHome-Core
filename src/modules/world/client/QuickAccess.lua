@@ -17,7 +17,9 @@ function H.Blocked(player,i)
  return false
 end
 local function clearOutline(i,t)
- if t and t.outline and t.outline.setOutlineHighlight then t.outline:setOutlineHighlight(i,false) end
+ if not t or not t.outline then return end
+ if t.highlight then t.highlight(i,t.outline,false)
+ elseif t.outline.setOutlineHighlight then t.outline:setOutlineHighlight(i,false) end
 end
 function H.Choose(player,i)
  local best
@@ -53,7 +55,11 @@ function H.Refresh()
    if not t then H.Hide(i)
    else
     local old=H.targets[i]
-    if old and (old.id~=t.id or old.provider~=t.provider or old.outline~=t.outline) then clearOutline(i,old) end
+    local changed=not old or old.id~=t.id or old.provider~=t.provider or old.outline~=t.outline or old.highlight~=t.highlight
+    if changed then
+     clearOutline(i,old)
+     if t.highlight and t.outline then t.highlight(i,t.outline,true) end
+    end
     H.targets[i]=t
     local b=H.buttons[i]
     if not b then
@@ -84,7 +90,7 @@ function H.Tick()
  for i,t in pairs(H.targets)do
   local player=getSpecificPlayer(i)
   if H.Blocked(player,i) then H.Hide(i)
-  elseif t.outline and t.outline.setOutlineHighlight then
+  elseif not t.highlight and t.outline and t.outline.setOutlineHighlight then
    t.outline:setOutlineHighlightCol(i,.1,.85,1,1);t.outline:setOutlineHighlight(i,true)
   end
  end

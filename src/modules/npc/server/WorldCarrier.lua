@@ -35,21 +35,25 @@ function M.Create(d,square)
     local object=IsoMannequin.new(getCell(),square,sprite)
     object:setSquare(square)
     object:setMannequinScriptName(script)
+    if object:getMannequinScriptName()~=script then error("NPC mannequin script unavailable: "..script) end
     object:getHumanVisual():copyFrom(hv)
     object:getHumanVisual():setSkinTextureName(sex.."Body"..string.format("%02d",skinIndex))
-    local visuals=ItemVisuals.new();desc:getItemVisuals(visuals)
-    local worn=object:getWornItems()
-    worn:clear();worn:setFromItemVisuals(visuals)
-    -- Native mannequin inventory is required for its own clothing save/load.
-    -- Fill it with the same worn items, never player-owned items.
+    -- setMannequinScriptName initializes the native inventory. Never leave
+    -- its generated clothing behind: save() wears every container item again.
     local container=object:getContainer()
     if not container then error("NPC mannequin inventory unavailable") end
-    for i=0,worn:size()-1 do
-        local item=worn:get(i):getItem()
-        if item then container:AddItem(item) end
+    container:clear()
+    local worn=object:getWornItems();worn:clear()
+    local source=desc:getWornItems()
+    for i=0,source:size()-1 do
+        local row=source:get(i);local item=row:getItem()
+        if item then worn:setItem(row:getLocation(),item) end
     end
-    object:setDir(M.Direction(d))
-    object:getModData()[W.KEY]={version=W.VERSION,id=d.id,revision=d.appearanceRevision or 0,pose=Poses.Effective(d.pose)}
+    -- Only the editor's newly instantiated items are persisted; no player items.
+    for i=0,worn:size()-1 do container:AddItem(worn:get(i):getItem()) end
+    object:setForwardIsoDirection(M.Direction(d))
+    object:getModData()[W.KEY]={version=W.VERSION,id=d.id,revision=d.appearanceRevision or 0,
+        pose=Poses.Effective(d.pose),appearanceFormat=W.APPEARANCE_FORMAT}
     return object
 end
 function M.Place(d,square,previous)
@@ -73,6 +77,6 @@ end
 function M.Face(d,object)
     if not object or not W.Tag(object) then return end
     local dir=M.Direction(d)
-    if object:getDir()~=dir then object:rotate(dir) end
+    if object:getForwardIsoDirection()~=dir then object:rotate(dir) end
 end
 return M
