@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "version": "0.9.45",
+  "version": "0.9.46",
   "baseline_commit": "ff1713b03ea9b47b318cad69918cf07fadd3cd97",
   "workshop_id": "3817841960",
   "mod_id": "Mewren_ActivityCenter",
@@ -1260,6 +1260,10 @@
     {
       "source": "src/integrations/legacy/npc/InteractionUI.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/InteractionUI.lua"
+    },
+    {
+      "source": "src/modules/npc/client/MapMarkers.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/MapMarkers.lua"
     },
     {
       "source": "src/modules/npc/client/Nameplates.lua",

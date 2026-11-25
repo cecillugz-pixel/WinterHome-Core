@@ -2,7 +2,7 @@
 MewrenNPC=MewrenNPC or {}
 local N=MewrenNPC
 N.MODULE="MewrenBanditService"
-N.VERSION="0.9.45-world-mannequin"
+N.VERSION="0.9.46-world-mannequin"
 N.Stationary=require "MewrenBandit/StationaryMode"
 N.Services=N.Services or {}
 N.Views=N.Views or {}

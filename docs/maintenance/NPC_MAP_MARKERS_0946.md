@@ -1,0 +1,7 @@
+# v0.9.46 NPC map locations
+
+Original user-supplied B42 JAR: UIWorldMap.renderPlayer uses a red 6x6 square at floored world-to-UI coordinates; renderPlayerName uses a grey translucent name box below the square, controlled by PlayerNames. Client Lua map classes inspected from the supplied lua archive. New NPC render hook retains those dimensions and map projection, gold RGB (1,.72,.12), and existing Players/PlayerNames options. The render hook only runs when maps are drawn, with viewport culling. User symbols, player registry, safehouse editor and fog state are not changed.
+
+Saved NPC definitions are public locations, even when their chunk is unloaded or the world carrier is missing. They are not a live-carrier status indicator and may appear over unvisited terrain without revealing that terrain. Marker catalog contains only id/name/position, cached until create/rename/delete. It piggybacks existing snapshots on change, initial sync and existing forced sync; no new timers, world scans, request commands or per-frame networking. Client replaces the catalog atomically and clears on epoch change and game start. Interaction remains dependent on the actual tagged carrier.
+
+Local Lua 5.4: map catalog/render mocks and existing fixed-direction regression passed, 495 packaged Lua files syntax-checked. Native game rendering, real network delivery and canonical full repository build not executed in this session.

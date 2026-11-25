@@ -2,6 +2,7 @@ if isServer() then return end
 local N=require "MewrenBandit/API"
 local Anchor=require "MewrenBandit/StationaryAnchor"
 local Identity=require "MewrenBandit/SavedCarrier"
+local MapMarkers=require "MewrenBandit/MapMarkers"
 N.Client=N.Client or {entries={},bodies={},grants={},retiredCarriers={},retiredLegacy={}}
 local C=N.Client
 require "MewrenBandit/Nameplates"
@@ -59,6 +60,7 @@ function C.Receive(cmd,data,player)
             if Identity.IsService(e.id) and N.Position(e.position) then entries[e.id]=e end
         end
         if C.epoch~=data.epoch then
+            MapMarkers.Clear()
             C.bodies={};C.retireIDs={};C.legacyIDs={}
             for id,owned in pairs(data.retiredCarriers or {}) do
                 local native=Identity.Normalize(id)
@@ -73,6 +75,7 @@ function C.Receive(cmd,data,player)
             local e=entries[g.npcID]
             if C.epoch~=data.epoch or not e or e.lease~=g.lease then g.valid=false;C.grants[key]=nil end
         end
+        if type(data.mapMarkers)=="table" then MapMarkers.Replace(data.mapMarkers) end
         C.epoch=data.epoch;C.entries=entries;C.retiredCarriers=data.retiredCarriers or {}
         C.retiredLegacy=data.retiredLegacy or {};C.protocolError=nil
         for id in pairs(C.bodies) do if not entries[id] then C.bodies[id]=nil end end
@@ -186,6 +189,7 @@ end
 
 require("MewrenBandit/WorldPresentation").Install()
 require "MewrenBandit/QuickAccess"
+MapMarkers.Install()
 Events.OnFillWorldObjectContextMenu.Add(C.BuildMenu)
 Events.OnServerCommand.Add(function(module,cmd,args)if module==N.MODULE then C.Receive(cmd,args) end end)
 Events.OnTick.Add(C.Tick)
@@ -198,6 +202,7 @@ local function sync()
 end
 Events.OnGameStart.Add(function()
     C.FinishInteraction()
+    MapMarkers.Clear()
     C.entries={};C.bodies={};C.epoch=nil;C.retiredCarriers={};C.retiredLegacy={}
     C.retireIDs={};C.legacyIDs={}
     sync()

@@ -23,7 +23,7 @@ function S.Init()
     S.db.carriers=S.db.carriers or {}
     S.db.worldRemovedPosts=S.db.worldRemovedPosts or {};S.worldRetry={}
     S.anchors={};S.presentation={};S.retiredCarriers={};S.retiredLegacy={};S.retirementPosts={};S.epoch=getRandomUUID()
-    S.snapshotTokens={};S.retireIDs={};S.legacyIDs={}
+    S.snapshotTokens={};S.retireIDs={};S.legacyIDs={};S.mapCatalog=nil
     S.Library=Library;Library.Load()
     for id,record in pairs(S.db.carriers) do
         if record.owned==true and Identity.IsService(record.key) then
@@ -113,6 +113,28 @@ function S.Spawn(d)
     S.presentation[d.id]=nil;S.EnsureWorld(d)
     return S.Actor(d.id)
 end
+-- Map locations are saved service definitions, independent of loaded carriers.
+-- Cache the compact public catalog until an administrator changes it.
+function S.InvalidateMapMarkers() S.mapCatalog=nil end
+function S.MapCatalog()
+    if S.mapCatalog then return S.mapCatalog end
+    local rows={}
+    for id,d in pairs(S.db.entries) do
+        local p=d.position
+        if type(id)=="string" and type(d.name)=="string" and type(p)=="table"
+            and type(p.x)=="number" and type(p.y)=="number" and type(p.z)=="number" then
+            rows[#rows+1]={id=id,name=d.name,position={x=p.x,y=p.y,z=p.z}}
+        end
+    end
+    table.sort(rows,function(a,b)return a.id<b.id end)
+    local tokens={}
+    for _,row in ipairs(rows) do
+        local p=row.position
+        tokens[#tokens+1]=#row.id..":"..row.id..#row.name..":"..row.name..":"..p.x..":"..p.y..":"..p.z
+    end
+    S.mapCatalog={rows=rows,token=table.concat(tokens,"\n")}
+    return S.mapCatalog
+end
 function S.Snapshot(player,force)
     S.Init();local rows,tokens={},{}
     for id,d in pairs(S.db.entries) do
@@ -135,9 +157,11 @@ function S.Snapshot(player,force)
     table.sort(tokens);local token=table.concat(tokens,"\n")
     local playerID=isServer() and player:getOnlineID() or player:getPlayerNum()
     local username=player:getUsername();local previous=S.snapshotTokens[playerID]
-    if not force and previous and previous.username==username and previous.token==token then return end
+    local map=S.MapCatalog()
+    local mapChanged=force or not previous or previous.username~=username or previous.mapToken~=map.token
+    if not mapChanged and previous.token==token then return end
     -- Numeric online IDs bound the cache; no long-lived player userdata keys.
-    S.snapshotTokens[playerID]={username=username,token=token}
+    S.snapshotTokens[playerID]={username=username,token=token,mapToken=map.token}
     local entries={}
     for _,row in ipairs(rows) do
         local d=row.d
@@ -147,8 +171,10 @@ function S.Snapshot(player,force)
             logicalReady=row.body~=nil,brain=S.FindBrain(d.id)}
     end
     table.sort(entries,function(a,b)return a.id<b.id end)
-    send(player,"snapshot",{entries=entries,renderProtocol=N.Stationary.protocol,
-        retiredCarriers=S.retiredCarriers,retiredLegacy=S.retiredLegacy})
+    local payload={entries=entries,renderProtocol=N.Stationary.protocol,
+        retiredCarriers=S.retiredCarriers,retiredLegacy=S.retiredLegacy}
+    if mapChanged then payload.mapMarkers=map.rows end
+    send(player,"snapshot",payload)
 end
 local function revoke(id)
     for token,g in pairs(S.tickets) do if g.id==id then S.tickets[token]=nil end end
@@ -165,6 +191,7 @@ local function remove(id)
     end
     S.db.removedServices=S.db.removedServices or {};S.db.removedServices[id]=true
     S.db.entries[id]=nil;S.anchors[id]=nil;S.presentation[id]=nil;S.worldRetry[id]=nil;revoke(id)
+    if d then S.InvalidateMapMarkers() end
     if S.Story then S.Story.Invalidate(id) end
 end
 S.Remove=remove

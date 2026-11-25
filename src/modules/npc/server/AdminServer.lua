@@ -157,6 +157,7 @@ function M.Command(player,args)
             direction=selectedDirection,appearance=appearance,appearanceRevision=appearance and 1 or 0,pose=selectedPose}
         S.db.serial=nextSerial
         S.db.entries[id]=d
+        S.InvalidateMapMarkers()
         S.reservedPosts=nil;S.recoveryPosts=nil
         local ok,why=pcall(S.Spawn,d)
         if not ok then print("[MewrenBandit] creation failed: "..tostring(why)) end
@@ -183,6 +184,7 @@ function M.Command(player,args)
             appearance=Rich.WithLegacyClothes(d.appearance,appearance)
         end
         -- Validate the full edit before changing any persisted definition.
+        if d.name~=name then S.InvalidateMapMarkers() end
         d.name=name;d.customName=true;d.actions=actions
         Anchor.FixDirection(d,selectedDirection)
         d.dialogueMode=mode
