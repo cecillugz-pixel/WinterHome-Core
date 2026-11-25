@@ -27,12 +27,22 @@ local function broadcastUpdates(updates, initializing)
     end
 end
 
-local function setActivity(id, record, now, days, updates)
-    record.LastOwnerSeenAt = now
-    record.ClaimExpiresAt = days > 0 and now + days * 86400 or 0
-    if updates then
-        updates[#updates + 1] = { VehicleID = id, ClaimExpiresAt = record.ClaimExpiresAt }
+local function setExpiry(id, record, seen, deadline, updates)
+    local play = VCMStorage and VCMStorage.Play
+    if play and VCM.dbByVehicleID[id] == record then
+        local changed = VCMStorage.Json.copy(record)
+        changed.LastOwnerSeenAt, changed.ClaimExpiresAt = seen, deadline
+        if not play.persistClaim(id, changed) then
+            writeLog("VCM", "Archive expiry write failed vehicleID=" .. tostring(id))
+            return false
+        end
     end
+    record.LastOwnerSeenAt, record.ClaimExpiresAt = seen, deadline
+    if updates then updates[#updates + 1] = { VehicleID = id, ClaimExpiresAt = deadline } end
+    return true
+end
+local function setActivity(id, record, now, days, updates)
+    return setExpiry(id, record, now, days > 0 and now + days * 86400 or 0, updates)
 end
 
 function VCM.indexExpiryClaim(vehicleID, owner)
@@ -66,8 +76,8 @@ local function syncPolicy(now, initializing)
         if firstEnable or type(record.LastOwnerSeenAt) ~= "number" then
             setActivity(id, record, now, days, updates)
         else
-            record.ClaimExpiresAt = days > 0 and record.LastOwnerSeenAt + days * 86400 or 0
-            updates[#updates + 1] = { VehicleID = id, ClaimExpiresAt = record.ClaimExpiresAt }
+            setExpiry(id, record, record.LastOwnerSeenAt,
+                days > 0 and record.LastOwnerSeenAt + days * 86400 or 0, updates)
         end
     end
     VCM.dbClaimExpiry.days = days

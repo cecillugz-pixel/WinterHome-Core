@@ -1,5 +1,4 @@
--- VCM empty-vehicle storage: a thin owner/claim bridge around the original
--- Minidoracat snapshot/store/spawn/footprint/fx algorithms.
+-- One durable archive per claimed vehicle. The world ModData is a projection.
 if isClient() then return end
 require "VCMStorage/Core"
 require "VCMStorage/Json"
@@ -9,13 +8,12 @@ require "VCMStorage/Store"
 require "VCMStorage/Snapshot"
 require "VCMStorage/Spawn"
 require "VCMStorage/Fx"
-
 local M = VCMStorage
-local Store, Snapshot, Footprint = M.Store, M.Snapshot, M.Footprint
-M.Play = M.Play or {}
-local Play = M.Play
-local intents = {} -- username -> { vehicleId, untilMs }; matched to B42 server timed action
-local busy = {} -- claim ID -> current save/spawn operation, no recurring scans
+local Store, Snapshot, Footprint, Json = M.Store, M.Snapshot, M.Footprint, M.Json
+local Play = {}
+M.Play = Play
+local intents, busy, origins, originSqls, mutations = {}, {}, {}, {}, {}
+local ready = false
 
 local function tell(player, mode, why)
     if player and isServer() then
@@ -28,103 +26,316 @@ local function log(event, id, user, why)
     print(line)
     writeLog("VCMStorage", line)
 end
-local function owner(player, id)
-    local record = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
-    if not record or not player then return nil end
-    if record.OwnerPlayerID == player:getUsername() or VCM.isFullAdmin(player) then return record end
-    return nil
+local function equal(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    for k, v in pairs(a) do if not equal(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
 end
-local function near(player, x, y, z, r)
-    local dx, dy = player:getX() - x, player:getY() - y
-    return math.floor(player:getZ()) == math.floor(z) and dx * dx + dy * dy <= r * r
+local function complete(s)
+    return type(s) == "table" and not Snapshot.missing(s) and not s.scrapped and not s.released
 end
-local function updateClaim(id, record, state)
-    local packed = state == "PACKED" and "PACKED" or nil
-    if record.StorageState == packed then return end
-    record.StorageState = packed
-    record.StorageUpdatedAt = getTimestamp()
+local function identity(sql, script, key)
+    if type(sql) ~= "number" or sql < 0 or type(script) ~= "string" or type(key) ~= "number" then return nil end
+    return tostring(sql) .. ":" .. script .. ":" .. tostring(key)
+end
+local function indexOrigin(id, s)
+    local k = identity(s.originSql, s.originScript, s.originKey)
+    if k then
+        originSqls[s.originSql] = true
+        if origins[k] and origins[k] ~= id then origins[k] = false
+        elseif origins[k] == nil then origins[k] = id end
+    end
+end
+local function write(id, s)
+    local ok, why = Store.write(id, s)
+    if ok then indexOrigin(id, s) end
+    return ok, why
+end
+local function project(id, rec, broadcast)
+    VCM.dbByVehicleID[id] = rec and Json.copy(rec) or nil
     ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
-    sendServerCommand("VCM", "updateClientStorageState", {
-        VehicleID = id, StorageState = state, StorageUpdatedAt = record.StorageUpdatedAt
-    })
+    if broadcast and isServer() then sendServerCommand("VCM", "forcesyncClientGlobalModData", {}) end
+end
+local function stateClaim(s, rec)
+    s.claim = Json.copy(rec)
+    s.claim.StorageState = (s.state == "PACKED" or s.state == "RECOVERING") and "PACKED" or nil
+    s.claim.StorageUpdatedAt = getTimestamp()
+end
+local function stamp(vehicle, id, s)
+    local md = vehicle:getModData()
+    local gen = tonumber(s.recoveryGeneration) or 0
+    local rev = tonumber(s.revision) or 0
+    local identityChanged = md.VCMVehicleID ~= id or md.VCMRecoveryGeneration ~= gen or md.VCMArchiveRevision ~= rev
+    md.VCMVehicleID, md.VCMRecoveryGeneration, md.VCMArchiveRevision = id, gen, rev
+    if identityChanged and vehicle.transmitModData then vehicle:transmitModData() end
+end
+local function stampSnapshot(id, s)
+    s.modData = s.modData or {}
+    s.modData.VCMVehicleID = id
+    s.modData.VCMRecoveryGeneration = tonumber(s.recoveryGeneration) or 0
+    s.modData.VCMArchiveRevision = tonumber(s.revision) or 0
+end
+local function capture(vehicle, id, prev)
+    local ok, s, status = pcall(Snapshot.capture, vehicle)
+    if not ok or not complete(s) then
+        log("SNAPSHOT_FAILED", id, "-", tostring(s))
+        return nil, "SNAPSHOT_FAILED"
+    end
+    s.modData = Json.copy(s.modData or {})
+    if prev then
+        for _, k in ipairs({ "claim", "originSql", "originScript", "originKey", "entitySql",
+            "recoveryGeneration", "revision", "state", "settled", "history", "packedBy",
+            "archiveVersion", "mutationPending" }) do s[k] = Json.copy(prev[k]) end
+    end
+    s.archiveVersion = 1
+    s.recoveryGeneration = math.max(tonumber(s.recoveryGeneration) or 0,
+        tonumber(vehicle:getModData().VCMRecoveryGeneration) or 0)
+    s.revision = tonumber(s.revision) or 0
+    s.entitySql = vehicle:getSqlId()
+    if not s.originSql then s.originSql, s.originScript, s.originKey = s.entitySql, s.script, s.keyId end
+    stampSnapshot(id, s)
+    return s, nil, status
+end
+local function changedBody(a, b)
+    if not complete(b) then return true end
+    for _, k in ipairs({ "script", "skin", "hsv", "rust", "blood", "engine", "keyId",
+        "ignition", "keyName", "hotwired", "alarmed", "headlights", "parts", "modData" }) do
+        if not equal(a[k], b[k]) then return true end
+    end
+    return false
+end
+local function changedInstalledParts(a, b)
+    if not complete(b) then return true end
+    for partId, part in pairs(a.parts) do
+        local prior = b.parts[partId]
+        if (part.item or false) ~= (prior and prior.item or false) then return true end
+    end
+    for partId, part in pairs(b.parts) do
+        if part.item and not a.parts[partId] then return true end
+    end
+    return false
+end
+local function owner(player, id, admin)
+    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    if rec and player and (rec.OwnerPlayerID == player:getUsername() or (admin and VCM.isFullAdmin(player))) then return rec end
 end
 
-function Play.intent(player, args)
-    local id = type(args) == "table" and args.vehicle or nil
-    if not player or type(id) ~= "number" then return end
-    intents[player:getUsername()] = { id = id, untilMs = getTimestampMs() + 60000 }
-end
-
--- Called by ISVCMStoragePackAction.complete on the authoritative B42 server.
--- The client sends an intent before queuing the timed action, as in the original mod.
-function Play.pack(player, vehicle)
-    if not player then return false end
-    local runtimeID = vehicle and vehicle:getId()
-    if isServer() then
-        local it = intents[player:getUsername()]
-        intents[player:getUsername()] = nil
-        if not it or it.id ~= runtimeID or it.untilMs < getTimestampMs() then
-            tell(player, "pack", "NO_INTENT")
-            return false
+-- One startup migration of existing buckets before the expiry owner index.
+-- packedBy is an actor, not proof of ownership: an admin could pack for others.
+function Play.initialize()
+    ready = false
+    origins, originSqls, mutations = {}, {}, {}
+    local world = VCM.dbByVehicleID
+    local seen = {}
+    for b = 0, Store.BUCKETS - 1 do
+        local records, why = Store.records(b)
+        if records then
+            for id, s in pairs(records) do
+                seen[id] = true
+                indexOrigin(id, s)
+                if s.archiveVersion then
+                    if s.released or s.scrapped then world[id] = nil
+                    elseif type(s.claim) == "table" and type(s.claim.OwnerPlayerID) == "string" then
+                        world[id] = Json.copy(s.claim)
+                    else log("ARCHIVE_OWNER_INVALID", id, "-", "ADMIN_REVIEW") end
+                    if s.mutationPending then log("MUTATION_RECONCILE_REQUIRED", id, "-", "INTERRUPTED_ACTION") end
+                elseif s.scrapped then
+                    world[id] = nil
+                elseif world[id] then
+                    s.archiveVersion = 1
+                    local at = Store.recordedCar(s)
+                    s.entitySql = s.state == "UNPACKED" and at.car or nil
+                    s.originSql, s.originScript, s.originKey = at.car, s.script, s.keyId
+                    s.revision = 0
+                    s.legacyNeedsSample = s.state == "UNPACKED" and true or nil
+                    if s.state ~= "UNPACKED" and s.state ~= "PACKED" then s.state = "RECOVERING" end
+                    if s.state == "PACKED" and s.settled ~= true then s.state = "RECOVERING" end
+                    stateClaim(s, world[id])
+                    stampSnapshot(id, s)
+                    if write(id, s) then world[id] = Json.copy(s.claim)
+                    else log("MIGRATION_WRITE_FAILED", id, "-", "WRITE_FAILED") end
+                elseif complete(s) then
+                    log("LEGACY_ORPHAN", id, tostring(s.packedBy or "-"), "ADMIN_VERIFY_OWNER")
+                end
+            end
+        else log("ARCHIVE_BUCKET_UNREADABLE", b, "-", why) end
+    end
+    for id, rec in pairs(world) do
+        if not seen[id] and type(id) == "number" then
+            local s = { archiveVersion = 1, state = "UNPACKED", settled = true,
+                recoveryGeneration = 0, revision = 0, claim = Json.copy(rec), legacyNeedsSample = true }
+            stateClaim(s, rec)
+            if write(id, s) then world[id] = Json.copy(s.claim)
+            else log("CLAIM_MIGRATION_FAILED", id, rec.OwnerPlayerID, "WRITE_FAILED") end
         end
     end
-    local id = vehicle and vehicle:getModData().VCMVehicleID
-    local rec = type(id) == "number" and owner(player, id) or nil
-    local previous, readWhy
-    if rec then previous, readWhy = Store.read(id) end
-    local why
-    if not rec then why = "NOT_OWNER"
-    elseif busy[id] then why = "ALREADY_PACKED"
-    elseif (previous and (previous.state ~= "UNPACKED" or previous.settled ~= true))
-        or (not previous and readWhy ~= "NO_SNAPSHOT") then why = "STORAGE_CONFLICT"
-    elseif Play.isStaleVehicle(vehicle) then why = "STORAGE_CONFLICT"
-    else why = M.Eligibility.vehicleWhyNot(player, vehicle) end
-    if why then tell(player, "pack", why); log("PACK_REJECT", id, player:getUsername(), why); return false end
-    busy[id] = true
-    local sq = vehicle:getSquare()
-    local x, y, z = sq:getX(), sq:getY(), sq:getZ()
+    Store.finishIndex()
+    ModData.add("VCMByVehicleID", world)
+    ready = true
+end
+
+function Play.persistClaim(id, rec)
+    local s, why = Store.read(id)
+    if not s or s.scrapped or s.released or not s.archiveVersion or not s.claim
+        or s.claim.OwnerPlayerID ~= rec.OwnerPlayerID then return false, why or "STORAGE_CONFLICT" end
+    local claim = Json.copy(rec)
+    claim.StorageState = s.claim and s.claim.StorageState or nil
+    claim.StorageUpdatedAt = s.claim and s.claim.StorageUpdatedAt or nil
+    if equal(s.claim, claim) then return true end
+    s.claim = claim
+    return write(id, s)
+end
+
+local function matchingOrigin(vehicle)
+    if not ready or not vehicle.getSqlId then return nil end
     local sql = vehicle:getSqlId()
-    local ok, snap = pcall(Snapshot.capture, vehicle)
-    if not ok then
-        busy[id] = nil
-        tell(player, "pack", "SNAPSHOT_FAILED")
-        log("PACK_REJECT", id, player:getUsername(), tostring(snap))
+    if not originSqls[sql] or not vehicle.getKeyId or not vehicle.getScriptName then return nil end
+    return origins[identity(sql, vehicle:getScriptName(), vehicle:getKeyId()) or ""]
+end
+function Play.isStaleVehicle(vehicle)
+    if not ready or not vehicle then return false end
+    local md = vehicle:getModData()
+    local id = md.VCMVehicleID
+    local st = type(id) == "number" and Store.status(id) or nil
+    if not st then
+        local origin = matchingOrigin(vehicle)
+        if origin then
+            st = Store.status(origin)
+            if st and st.scrapped then return true end
+            if st and st.archiveVersion and st.hasSnapshot and not st.released
+                and (st.state ~= "UNPACKED" or st.recoveryGeneration > 0) then return true end
+        end
         return false
     end
-    -- The next generation belongs to the stored vehicle and its eventual summon.
-    local priorGeneration = math.max(tonumber(previous and previous.recoveryGeneration) or 0,
-        tonumber(vehicle:getModData().VCMRecoveryGeneration) or 0)
-    local generation = priorGeneration + 1
-    snap.priorRecoveryGeneration = priorGeneration
-    snap.recoveryGeneration = generation
-    snap.modData = snap.modData or {}
-    snap.modData.VCMVehicleID = id
-    snap.modData.VCMRecoveryGeneration = generation
-    snap.state = "PACKED"
-    snap.packedBy = player:getUsername()
-    snap.history = { { t = getTimestampMs(), ev = "PACKED", by = snap.packedBy,
-        x = x, y = y, z = z, car = sql } }
-    local wrote, err = Store.write(id, snap)
-    if not wrote then
-        busy[id] = nil
-        tell(player, "pack", err or "WRITE_FAILED")
-        log("PACK_REJECT", id, player:getUsername(), err)
-        return false
+    if st.scrapped then return true end
+    local generation = tonumber(md.VCMRecoveryGeneration) or 0
+    if st.released then return generation < st.recoveryGeneration end
+    if st.archiveVersion then
+        if st.hasSnapshot and st.state ~= "UNPACKED" then return true end
+        if generation ~= st.recoveryGeneration and not (st.legacyNeedsSample and not st.hasSnapshot) then return true end
+        if st.entitySql and vehicle:getSqlId() ~= st.entitySql then return true end
+        return false -- same-incarnation old asset state is fenced, not auto-deleted
     end
-    -- Persist the snapshot first. An unconfirmed removal leaves it unusable.
-    local removed, removeErr = pcall(function() vehicle:permanentlyRemove() end)
-    if not removed or not vehicle:isRemovedFromWorld() then
-        busy[id] = nil
-        tell(player, "pack", "REMOVE_UNCERTAIN")
-        log("PACK_UNCERTAIN", id, player:getUsername(), removeErr)
-        return false
+    local expected = st.recoveryGeneration
+    if st.state == "PACKED" and not st.settled then expected = st.priorRecoveryGeneration or expected end
+    return generation < expected
+end
+
+function Play.canInteract(vehicle)
+    if Play.isStaleVehicle(vehicle) then return false end
+    if not ready or not vehicle then return true end
+    local id = vehicle:getModData().VCMVehicleID
+    local st = type(id) == "number" and Store.status(id)
+    if not st then
+        local origin = matchingOrigin(vehicle)
+        local original = origin and Store.status(origin)
+        if original and original.archiveVersion and original.hasSnapshot and not original.released then return false end
     end
-    Store.schedule(id)
-    updateClaim(id, rec, "PACKED")
-    M.Fx.broadcast("pack", { x = x, y = y, z = z, style = 1 })
-    busy[id] = nil
-    tell(player, "pack")
-    log("PACKED", id, player:getUsername())
+    if st and st.archiveVersion and not st.released then
+        if (tonumber(vehicle:getModData().VCMArchiveRevision) or 0) < (st.revision or 0) then return false end
+        if st.mutationPending and not mutations[id] then return false end
+    end
+    return true
+end
+
+function Play.allocateID(vehicle)
+    if not ready then return nil end
+    -- Integers remain exact in Lua's double representation; SQL IDs alone
+    -- are reusable. Keep every existing legacy ID and probe only on creation.
+    local id = math.floor(getTimestamp()) * 1000000 + math.abs(vehicle:getSqlId()) % 1000000
+    while VCM.dbByVehicleID[id] or Store.status(id) do id = id + 1 end
+    return id
+end
+
+function Play.createClaim(vehicle, id, rec)
+    if not ready then return false, "BUSY" end
+    local prev, why = Store.read(id)
+    if not prev and why ~= "NO_SNAPSHOT" then return false, why end
+    if prev and (prev.scrapped or not prev.released) then return false, "STORAGE_CONFLICT" end
+    local s, err, status = capture(vehicle, id, prev)
+    if not s then return false, err end
+    for k, v in pairs(status or {}) do rec[k] = v end
+    s.released, s.scrapped = nil, nil
+    s.state, s.settled = "UNPACKED", true
+    if prev then s.recoveryGeneration = (tonumber(prev.recoveryGeneration) or 0) + 1 end
+    stateClaim(s, rec)
+    stampSnapshot(id, s)
+    local ok, werr = write(id, s)
+    if ok then
+        stamp(vehicle, id, s)
+        rec.StorageUpdatedAt = s.claim.StorageUpdatedAt
+    end
+    return ok, werr
+end
+
+-- Existing state refresh is the only recurring sampling entry. The summary
+-- comes from the same part traversal as the recovery snapshot.
+function Play.refresh(vehicle, includeStatus, changedPart)
+    local id = vehicle:getModData().VCMVehicleID
+    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    if not ready or not rec or busy[id] or not Play.canInteract(vehicle) then return false end
+    local prev = Store.read(id)
+    if not prev or prev.scrapped or prev.released or not prev.archiveVersion or prev.state ~= "UNPACKED"
+        or not prev.claim or prev.claim.OwnerPlayerID ~= rec.OwnerPlayerID then return false end
+    if prev.mutationPending and not mutations[id] then return false end
+    local s, status
+    local full = includeStatus or changedPart ~= nil or not complete(prev) or prev.legacyNeedsSample or prev.mutationPending
+    if full then
+        local captured, err, sampled = capture(vehicle, id, prev)
+        if not captured then return false end
+        s, status = captured, sampled
+    else
+        s = Json.copy(prev)
+        local fuel, tankId, amount = Snapshot.fuelStatus(vehicle)
+        status = fuel
+        if tankId and s.parts[tankId] and s.parts[tankId].amount ~= nil then
+            s.parts[tankId].amount = amount
+            if s.parts[tankId].modData and s.parts[tankId].modData.contentAmount ~= nil then
+                s.parts[tankId].modData.contentAmount = amount
+            end
+        end
+    end
+    local before = Json.copy(rec)
+    local delta = VCM.getVehicleStateSnapshot(vehicle, id, full or status ~= nil, changedPart, status or {})
+    if delta then VCM.updateVehicleState(delta) end
+    local body = changedBody(s, prev)
+    local pending = prev.mutationPending
+    s.mutationPending = nil
+    if pending or changedInstalledParts(s, prev) then s.revision = (tonumber(prev.revision) or 0) + 1 end
+    stampSnapshot(id, s)
+    s.claim = Json.copy(rec)
+    if body or pending or not equal(prev.claim, s.claim) or prev.legacyNeedsSample then
+        local ok, err = write(id, s)
+        if not ok then
+            VCM.dbByVehicleID[id] = before
+            log("REFRESH_WRITE_FAILED", id, rec.OwnerPlayerID, err)
+            return false
+        end
+        if body or pending or prev.legacyNeedsSample then stamp(vehicle, id, s) end
+    end
+    mutations[id] = nil
+    if delta then sendServerCommand("VCM", "updateClientVehicleState", delta) end
+    return delta ~= nil or body or pending == true
+end
+
+-- Only actions which can move recoverable assets out of the car need a durable
+-- pre-operation marker. After a process crash, never guess whether transfer committed.
+function Play.beginMutation(vehicle)
+    if not vehicle or not Play.canInteract(vehicle) then return false end
+    local id = vehicle:getModData().VCMVehicleID
+    if not id or not VCM.dbByVehicleID[id] then return true end
+    local s = Store.read(id)
+    if not complete(s) or s.legacyNeedsSample then
+        Play.refresh(vehicle, true)
+        s = Store.read(id)
+    end
+    if not complete(s) or s.state ~= "UNPACKED" or s.mutationPending or busy[id] or not s.claim
+        or s.claim.OwnerPlayerID ~= VCM.dbByVehicleID[id].OwnerPlayerID then return false end
+    s.mutationPending = true
+    if not write(id, s) then return false end
+    mutations[id] = true
     return true
 end
 
@@ -132,69 +343,17 @@ local function placement(player, args, scriptName)
     local x, y, z, dir = args.x, args.y, args.z, args.dir
     if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number"
         or x ~= math.floor(x) or y ~= math.floor(y) or z ~= math.floor(z)
-        or (dir ~= "N" and dir ~= "E" and dir ~= "S" and dir ~= "W") then
-        return nil, "BAD_POSITION"
-    end
-    if not near(player, x, y, z, M.PACK_RANGE) then return nil, "TOO_FAR" end
+        or (dir ~= "N" and dir ~= "E" and dir ~= "S" and dir ~= "W") then return nil, "BAD_POSITION" end
+    local dx, dy = player:getX() - x, player:getY() - y
+    if math.floor(player:getZ()) ~= z or dx * dx + dy * dy > M.PACK_RANGE * M.PACK_RANGE then return nil, "TOO_FAR" end
     local square = getCell():getGridSquare(x, y, z)
     if not square then return nil, "UNLOADED" end
     local script = type(scriptName) == "string" and getScriptManager():getVehicle(scriptName) or nil
+    if not script then return nil, "SCRIPT_MISSING" end
     local why = Footprint.clear(script, x, y, z, dir)
     if why then return nil, why end
     return square
 end
-
--- Both commands consume the same storage record before placing a replacement.
-local function spawnStored(player, id, rec, square, dir, mode, removedNow)
-    local claimed, reason, wasSettled = Store.claim(id, player, removedNow)
-    if not claimed then
-        busy[id] = nil
-        tell(player, mode, reason)
-        return false
-    end
-    local ok, vehicle, whySpawn = pcall(M.Spawn.spawn, claimed, square, dir, {})
-    if not ok or whySpawn == "SPAWN_UNCERTAIN" then
-        -- The engine may already have placed a vehicle. Keep the snapshot consumed.
-        Store.suspect(id, claimed, player)
-        busy[id] = nil
-        tell(player, mode, "SPAWN_UNCERTAIN")
-        log("SUMMON_UNCERTAIN", id, player:getUsername(), tostring(vehicle or whySpawn))
-        return false
-    end
-    if not vehicle then
-        Store.release(id, claimed, player, whySpawn, wasSettled)
-        busy[id] = nil
-        tell(player, mode, whySpawn)
-        return false
-    end
-    local actual = vehicle:getModData().VCMVehicleID
-    if actual ~= id then
-        -- If the vehicle wasn't restored under the same VCM ID, undo this
-        -- freshly spawned entity before making the snapshot summonable again.
-        local removed = pcall(function() vehicle:permanentlyRemove() end) and vehicle:isRemovedFromWorld()
-        if removed then Store.release(id, claimed, player, "IDENTITY_UNCERTAIN", wasSettled)
-        else Store.suspect(id, claimed, player) end
-        busy[id] = nil
-        tell(player, mode, "IDENTITY_UNCERTAIN")
-        log("SUMMON_UNCERTAIN", id, player:getUsername(), "restored VCMVehicleID=" .. tostring(actual)
-            .. " duplicateRemoved=" .. tostring(removed))
-        return false
-    end
-    local at = { x = math.floor(vehicle:getX()), y = math.floor(vehicle:getY()),
-        z = math.floor(vehicle:getZ()), car = vehicle:getSqlId() }
-    local logged, logReason = Store.event(id, claimed, "UNPACKED", player, at)
-    if not logged then log("SUMMON_HISTORY_WRITE_FAILED", id, player:getUsername(), logReason) end
-    updateClaim(id, rec, "WORLD")
-    VCM.refreshVehicleState(vehicle, true)
-    M.Fx.broadcast("unpack", { x = at.x, y = at.y, z = at.z, style = 1 })
-    busy[id] = nil
-    tell(player, mode)
-    log(mode == "force" and "FORCE_RECOVERED" or "SUMMONED", id, player:getUsername())
-    return true
-end
-
--- Global recovery replaces every loaded entity for this claim. The saved
--- generation also retires any previous entity when its chunk next loads.
 local function currentlyLoaded(id)
     local matched = {}
     local cell = getCell()
@@ -203,207 +362,294 @@ local function currentlyLoaded(id)
     local it = vehicles:iterator()
     while it:hasNext() do
         local vehicle = it:next()
-        if vehicle:getModData().VCMVehicleID == id and not vehicle:isRemovedFromWorld() then
+        local stamped = vehicle:getModData().VCMVehicleID
+        local other = type(stamped) == "number" and Store.status(stamped)
+        if not vehicle:isRemovedFromWorld() and (stamped == id or (not other and matchingOrigin(vehicle) == id)) then
             matched[#matched + 1] = vehicle
         end
     end
     return matched
 end
-
-local function replaceVehicles(player, args, record, snap, oldVehicles, mode)
-    local id = args.VehicleID
-    if Snapshot.missing(snap) then tell(player, mode, "CORRUPT"); return false end
-    local square, reason = placement(player, args, snap.script)
-    if not square then tell(player, mode, reason); return false end
-
-    local generation = tonumber(snap.recoveryGeneration) or 0
-    for _, vehicle in ipairs(oldVehicles) do
-        generation = math.max(generation, tonumber(vehicle:getModData().VCMRecoveryGeneration) or 0)
+local function safeRemove(vehicle)
+    for seat = 0, vehicle:getMaxPassengers() - 1 do if vehicle:getCharacter(seat) then return false, "OCCUPIED" end end
+    if vehicle:getVehicleTowing() or vehicle:getVehicleTowedBy() then return false, "TOWING" end
+    local animals = vehicle:getAnimals()
+    if animals and animals:size() > 0 then return false, "ANIMALS" end
+    return true
+end
+local function remove(vehicle)
+    local ok = pcall(function() vehicle:permanentlyRemove() end)
+    return ok and vehicle:isRemovedFromWorld()
+end
+local function publishState(id, s)
+    project(id, s.claim)
+    if isServer() then
+        sendServerCommand("VCM", "updateClientStorageState", { VehicleID = id,
+            StorageState = s.claim.StorageState or "WORLD", StorageUpdatedAt = s.claim.StorageUpdatedAt })
     end
-    snap.priorRecoveryGeneration = generation
-    snap.recoveryGeneration = generation + 1
-    snap.modData = snap.modData or {}
-    snap.modData.VCMVehicleID = id
-    snap.modData.VCMRecoveryGeneration = snap.recoveryGeneration
-    snap.state = "PACKED"
-    snap.settled = nil
-
+end
+local function reserve(id, s, rec, old)
+    local gen = tonumber(s.recoveryGeneration) or 0
+    for _, vehicle in ipairs(old) do gen = math.max(gen, tonumber(vehicle:getModData().VCMRecoveryGeneration) or 0) end
+    s.archiveVersion, s.state, s.settled = 1, "RECOVERING", nil
+    s.legacyNeedsSample = nil
+    s.recoveryGeneration = gen + 1
+    s.revision = (tonumber(s.revision) or 0) + 1
+    s.entitySql = nil
+    stateClaim(s, rec)
+    stampSnapshot(id, s)
+    return write(id, s)
+end
+local function finish(id, s, rec, state)
+    s.state, s.settled = state, true
+    stateClaim(s, rec)
+    if not write(id, s) then return false end
+    publishState(id, s)
+    return true
+end
+local function fail(player, mode, id, why)
+    busy[id] = nil
+    tell(player, mode, why)
+    log("OPERATION_FAILED", id, player:getUsername(), why)
+    return false
+end
+function Play.intent(player, args)
+    local id = type(args) == "table" and args.vehicle or nil
+    if player and type(id) == "number" then intents[player:getUsername()] = { id = id, untilMs = getTimestampMs() + 60000 } end
+end
+function Play.pack(player, vehicle)
+    if not ready or not player or not vehicle then return false end
+    if isServer() then
+        local it = intents[player:getUsername()]
+        intents[player:getUsername()] = nil
+        if not it or it.id ~= vehicle:getId() or it.untilMs < getTimestampMs() then tell(player, "pack", "NO_INTENT"); return false end
+    end
+    local id = vehicle:getModData().VCMVehicleID
+    local rec = type(id) == "number" and owner(player, id, true)
+    if not rec then tell(player, "pack", "NOT_OWNER"); return false end
+    if busy[id] then tell(player, "pack", "BUSY"); return false end
+    local prev, why = Store.read(id)
+    if not prev or prev.state ~= "UNPACKED" or prev.mutationPending or not Play.canInteract(vehicle)
+        or not prev.claim or prev.claim.OwnerPlayerID ~= rec.OwnerPlayerID then
+        tell(player, "pack", why or "STORAGE_CONFLICT"); return false
+    end
+    why = M.Eligibility.vehicleWhyNot(player, vehicle)
+    if why then tell(player, "pack", why); return false end
+    local s, err = capture(vehicle, id, prev)
+    if not s then tell(player, "pack", err); return false end
+    local at = { x = vehicle:getX(), y = vehicle:getY(), z = vehicle:getZ(), style = 1 }
+    s.packedBy = player:getUsername()
+    s.history = { { t = getTimestampMs(), ev = "PACKED", by = s.packedBy,
+        x = at.x, y = at.y, z = at.z, car = vehicle:getSqlId() } }
     busy[id] = true
-    local written, writeWhy = Store.write(id, snap)
-    if not written then
-        busy[id] = nil
-        tell(player, mode, writeWhy or "WRITE_FAILED")
-        return false
+    if not reserve(id, s, rec, { vehicle }) then return fail(player, "pack", id, "WRITE_FAILED") end
+    publishState(id, s)
+    if not remove(vehicle) then return fail(player, "pack", id, "REMOVE_UNCERTAIN") end
+    if not finish(id, s, rec, "PACKED") then return fail(player, "pack", id, "WRITE_FAILED") end
+    busy[id] = nil
+    M.Fx.broadcast("pack", at)
+    tell(player, "pack")
+    log("PACKED", id, player:getUsername())
+    return true
+end
+
+-- One reconstruction transaction. Persist the next generation BEFORE deletion.
+-- A failure leaves a reusable archive; ordinary summon alone requires PACKED.
+local function rebuild(player, args, mode)
+    local id = type(args) == "table" and args.VehicleID or nil
+    local rec = type(id) == "number" and owner(player, id, mode == "summon")
+    if not ready or not rec then tell(player, mode, "NOT_OWNER"); return false end
+    if busy[id] then tell(player, mode, "BUSY"); return false end
+    local prev, why = Store.read(id)
+    if not prev or prev.scrapped or prev.released or not prev.archiveVersion then
+        tell(player, mode, why or "NO_SNAPSHOT"); return false
     end
-    for _, vehicle in ipairs(oldVehicles) do
-        local removed, err = pcall(function() vehicle:permanentlyRemove() end)
-        if not removed or not vehicle:isRemovedFromWorld() then
-            busy[id] = nil
-            tell(player, mode, "REMOVE_UNCERTAIN")
-            log("FORCE_REMOVE_UNCERTAIN", id, player:getUsername(), err)
-            return false
+    if not prev.claim or prev.claim.OwnerPlayerID ~= rec.OwnerPlayerID then tell(player, mode, "NOT_OWNER"); return false end
+    if prev.mutationPending then tell(player, mode, "UNCERTAIN"); return false end
+    if mode == "summon" and prev.state ~= "PACKED" then tell(player, mode, "NOT_PACKED"); return false end
+    local old = currentlyLoaded(id)
+    local source, ambiguous
+    for _, vehicle in ipairs(old) do
+        local safe, reason = safeRemove(vehicle)
+        if not safe then tell(player, mode, reason); return false end
+        if Play.canInteract(vehicle) then
+            if source then ambiguous = true else source = vehicle end
         end
     end
-
-    Store.schedule(id)
-    updateClaim(id, record, "PACKED")
-    return spawnStored(player, id, record, square, args.dir, mode, true)
-end
-
-local function summonStored(player, args, rec, snap, mode)
-    local id = args.VehicleID
-    if snap.settled ~= true then
-        tell(player, mode, Store.uncertain(id, snap) and "UNCERTAIN" or "BUSY")
-        return false
+    local s = prev
+    if source and not ambiguous and (prev.state == "UNPACKED" or not complete(prev)) then
+        local fresh, err = capture(source, id, prev)
+        if not fresh then tell(player, mode, err); return false end
+        s = fresh
     end
-    if (tonumber(snap.recoveryGeneration) or 0) == 0 then
-        return replaceVehicles(player, args, rec, snap, currentlyLoaded(id), mode)
-    end
-    local square, reason = placement(player, args, snap.script)
+    if not complete(s) then tell(player, mode, "NO_SNAPSHOT"); return false end
+    local square, reason = placement(player, args, s.script)
     if not square then tell(player, mode, reason); return false end
     busy[id] = true
-    return spawnStored(player, id, rec, square, args.dir, mode)
-end
-
-function Play.summon(player, args)
-    local id = type(args) == "table" and args.VehicleID or nil
-    local rec = type(id) == "number" and owner(player, id) or nil
-    if not rec then tell(player, "summon", "NOT_OWNER"); return false end
-    if busy[id] then tell(player, "summon", "BUSY"); return false end
-    local snap, reason = Store.read(id)
-    if not snap or snap.state ~= "PACKED" then
-        tell(player, "summon", reason or "NOT_PACKED")
-        return false
+    if not reserve(id, s, rec, old) then return fail(player, mode, id, "WRITE_FAILED") end
+    publishState(id, s)
+    for _, vehicle in ipairs(old) do
+        if not remove(vehicle) then return fail(player, mode, id, "REMOVE_UNCERTAIN") end
     end
-    return summonStored(player, args, rec, snap, "summon")
+    local ok, vehicle, err = pcall(M.Spawn.spawn, s, square, args.dir, {})
+    if not ok or not vehicle then return fail(player, mode, id, not ok and "SPAWN_UNCERTAIN" or err or "BLOCKED") end
+    local md = vehicle:getModData()
+    if md.VCMVehicleID ~= id or md.VCMRecoveryGeneration ~= s.recoveryGeneration then
+        remove(vehicle)
+        return fail(player, mode, id, "IDENTITY_UNCERTAIN")
+    end
+    s.entitySql = vehicle:getSqlId()
+    local updated = Json.copy(rec)
+    updated.LastLocationX, updated.LastLocationY, updated.LastLocationZ =
+        math.floor(vehicle:getX()), math.floor(vehicle:getY()), math.floor(vehicle:getZ())
+    updated.LastLocationUpdateDateTime = getTimestamp()
+    s.history = { { t = getTimestampMs(), ev = "UNPACKED", by = player:getUsername(),
+        x = updated.LastLocationX, y = updated.LastLocationY, z = updated.LastLocationZ, car = s.entitySql } }
+    if not finish(id, s, updated, "UNPACKED") then
+        remove(vehicle)
+        return fail(player, mode, id, "WRITE_FAILED")
+    end
+    busy[id] = nil
+    if isServer() then sendServerCommand("VCM", "forcesyncClientGlobalModData", {}) end
+    M.Fx.broadcast("unpack", { x = updated.LastLocationX, y = updated.LastLocationY, z = updated.LastLocationZ, style = 1 })
+    tell(player, mode)
+    log(mode == "force" and "FORCE_RECOVERED" or "SUMMONED", id, player:getUsername())
+    return true
 end
-
--- An active store record is authoritative even if the modData/world save was
--- rolled back separately. Used only during unclaim/expiry, not in a scan.
+function Play.summon(player, args) return rebuild(player, args, "summon") end
+function Play.forceRestore(player, args) return rebuild(player, args, "force") end
 function Play.hasPackedSnapshot(id)
-    if type(id) ~= "number" then return false end
-    local s = Store.read(id)
-    return s and s.state == "PACKED" or false
+    local st = type(id) == "number" and Store.status(id)
+    return st and not st.scrapped and not st.released and (st.state == "PACKED" or st.state == "RECOVERING") or false
 end
 
-
--- An old world save can bring back a vehicle that was packed or scrapped.
-function Play.isStaleVehicle(vehicle)
-    local data = vehicle:getModData()
-    local id = data.VCMVehicleID
-    if type(id) ~= "number" then return false end
-    local status = Store.status(id)
-    if not status then return false end
-    if status.scrapped then return true end
-    local generation = status.recoveryGeneration
-    if status.state == "PACKED" and not status.settled then
-        generation = status.priorRecoveryGeneration or generation
-    end
-    return (tonumber(data.VCMRecoveryGeneration) or 0) < generation
+-- Keep a tiny durable tombstone after release/scrap, not recoverable parts.
+function Play.retire(id, scrapped)
+    local s, why = Store.read(id)
+    if not s then return false, why end
+    if s.scrapped or (s.released and not scrapped) then return true end
+    local tomb = { archiveVersion = 1, state = scrapped and "SCRAPPED" or "RELEASED",
+        scrapped = scrapped and true or nil, released = not scrapped and true or nil,
+        settled = true, recoveryGeneration = tonumber(s.recoveryGeneration) or 0,
+        revision = tonumber(s.revision) or 0, entitySql = s.entitySql,
+        originSql = s.originSql, originScript = s.originScript, originKey = s.originKey }
+    local ok, err = write(id, tomb)
+    if not ok then return false, err end
+    if not write(id, tomb) then log("TOMBSTONE_MIRROR_FAILED", id, "-", "WRITE_FAILED") end
+    mutations[id] = nil
+    return true
 end
-
 function Play.retireSalvagedClaim(vehicle, player)
-    if not vehicle:isRemovedFromWorld() or Play.isStaleVehicle(vehicle) then return false end
-    local data = vehicle:getModData()
-    local id = data.VCMVehicleID
-    local record = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
-    if not record then return true end
-    local removed = Store.drop({ id })
-    if #removed == 0 then
-        log("SCRAP_RECORD_FAILED", id, player and player:getUsername(), "WRITE_FAILED")
-        return false
-    end
-    record.StorageState = nil
-    return VCM.unclaimVehicle(nil, id)
+    if not vehicle:isRemovedFromWorld() then return false end
+    local id = vehicle:getModData().VCMVehicleID
+    if type(id) ~= "number" then return true end
+    local rec = VCM.dbByVehicleID[id]
+    if not rec and not Store.status(id) then return true end
+    if not Play.retire(id, true) then log("SCRAP_RECORD_FAILED", id, "-", "WRITE_FAILED"); return false end
+    if not rec then return true end
+    rec.StorageState = nil
+    return VCM.unclaimVehicle(nil, id, true)
 end
 
--- Use the chosen placement with the only available current vehicle source.
-function Play.forceRestore(player, args)
-    local id = type(args) == "table" and args.VehicleID or nil
-    local record = type(id) == "number" and VCM.dbByVehicleID and VCM.dbByVehicleID[id] or nil
-    if not player or not record or record.OwnerPlayerID ~= player:getUsername() then
-        tell(player, "force", "NOT_OWNER")
-        return false
-    end
-    if busy[id] then tell(player, "force", "BUSY"); return false end
-    local status, reason = Store.read(id)
-    if not status and reason ~= "NO_SNAPSHOT" then tell(player, "force", reason); return false end
-    if status and status.scrapped then
-        Store.drop({ id })
-        record.StorageState = nil
-        VCM.unclaimVehicle(nil, id)
-        tell(player, "force", "NO_VEHICLE")
-        return false
-    end
+-- Administrator verifies an old orphan against historical claim logs.
+function Play.adoptLegacy(player, args)
+    if not player or not VCM.isFullAdmin(player) or type(args) ~= "table" then return false end
+    local id, name = args.VehicleID, args.OwnerPlayerID
+    if type(id) ~= "number" or type(name) ~= "string" or name == "" or VCM.dbByVehicleID[id] then return false end
+    local s = Store.read(id)
+    if not complete(s) or s.archiveVersion then return false end
+    local at = Store.recordedCar(s)
+    s.originSql, s.originScript, s.originKey = at.car, s.script, s.keyId
+    s.archiveVersion, s.state, s.settled = 1, "RECOVERING", nil
+    s.revision = tonumber(s.revision) or 0
+    local rec = { OwnerPlayerID = name, CarModel = s.script, ClaimDateTime = getTimestamp() }
+    rec.LastLocationX, rec.LastLocationY, rec.LastLocationZ = at.x, at.y, at.z
+    rec.LastOwnerSeenAt = getTimestamp()
+    local days = tonumber(VCM.getSetting("ClaimRetentionDays")) or 0
+    rec.ClaimExpiresAt = days > 0 and rec.LastOwnerSeenAt + days * 86400 or 0
+    stateClaim(s, rec)
+    stampSnapshot(id, s)
+    if not write(id, s) then return false end
+    project(id, s.claim, true)
+    VCM.indexExpiryClaim(id, name)
+    log("LEGACY_ADOPTED", id, player:getUsername(), name)
+    return true
+end
 
-    local oldVehicles = currentlyLoaded(id)
-    if status and status.state == "PACKED" and not Store.uncertain(id, status) then
-        return replaceVehicles(player, args, record, status, oldVehicles, "force")
-    end
-
-    local source, generation
-    local recorded = status and Store.recordedCar(status).car
-    for _, vehicle in ipairs(oldVehicles) do
-        if not Play.isStaleVehicle(vehicle) then
-            local liveGeneration = tonumber(vehicle:getModData().VCMRecoveryGeneration) or 0
-            if not source or liveGeneration > generation
-                or (liveGeneration == generation and vehicle:getSqlId() == recorded) then
-                source, generation = vehicle, liveGeneration
+-- Only an administrator may resolve an interrupted transfer, after checking
+-- the actual vehicle/player inventories. This cannot be called by its owner.
+function Play.resolveMutation(player, args)
+    if not player or not VCM.isFullAdmin(player) or type(args) ~= "table" then return false end
+    local id = args.VehicleID
+    local rec = type(id) == "number" and VCM.dbByVehicleID[id]
+    local s = rec and Store.read(id)
+    if not s or not s.mutationPending or busy[id] then return false end
+    if args.Resolution == "captureLive" then
+        local source
+        for _, vehicle in ipairs(currentlyLoaded(id)) do
+            if not Play.isStaleVehicle(vehicle) then
+                if source then return false end
+                source = vehicle
             end
         end
-    end
-    if not source then tell(player, "force", "NO_VEHICLE"); return false end
-
-    local ok, snap = pcall(Snapshot.capture, source)
-    if not ok then
-        tell(player, "force", "SNAPSHOT_FAILED")
-        log("SNAPSHOT_FAILED", id, player:getUsername(), snap)
-        return false
-    end
-    snap.recoveryGeneration = status and status.recoveryGeneration
-    return replaceVehicles(player, args, record, snap, oldVehicles, "force")
+        if not source then return false end
+        mutations[id] = true
+        local ok = Play.refresh(source, true)
+        if not ok then mutations[id] = nil; return false end
+    elseif args.Resolution == "useArchive" then
+        s.mutationPending = nil
+        if not write(id, s) then return false end
+        mutations[id] = nil
+    elseif args.Resolution == "scrapped" then
+        if not Play.retire(id, true) then return false end
+        rec.StorageState = nil
+        VCM.unclaimVehicle(nil, id, true)
+    else return false end
+    log("MUTATION_RESOLVED", id, player:getUsername(), args.Resolution)
+    return true
 end
 
--- LoadChunk schedules a one-time inspection of *loaded* vehicles. The
--- version record is the only durable tombstone; there is no retry queue,
--- timer scan, or background search for nonexistent old cars.
+-- Reuse the original chunk-triggered loaded-vehicle pass. No separate poll.
 local loadedChunkPending = true
-if Events.LoadChunk then
-    Events.LoadChunk.Add(function() loadedChunkPending = true end)
-end
-local function purgeStaleLoaded()
-    local vehicles = getCell() and getCell():getVehicles()
+if Events.LoadChunk then Events.LoadChunk.Add(function() loadedChunkPending = true end) end
+local function reconcileLoaded()
+    local cell = getCell()
+    local vehicles = cell and cell:getVehicles()
     if not vehicles then return end
     local stale = {}
     local it = vehicles:iterator()
     while it:hasNext() do
         local vehicle = it:next()
-        if Play.isStaleVehicle(vehicle) then stale[#stale + 1] = vehicle end
+        local id = vehicle:getModData().VCMVehicleID
+        if Play.isStaleVehicle(vehicle) then
+            stale[#stale + 1] = vehicle
+        elseif not (type(id) == "number" and Store.status(id)) then
+            local origin = matchingOrigin(vehicle)
+            local st = origin and Store.status(origin)
+            if st and st.archiveVersion and st.hasSnapshot and not st.released and st.state == "UNPACKED"
+                and st.recoveryGeneration == 0 and st.revision == 0 and VCM.dbByVehicleID[origin] then
+                local snap = Store.read(origin)
+                if snap then stamp(vehicle, origin, snap) end
+            end
+        elseif id and VCM.dbByVehicleID[id] then
+            local st = Store.status(id)
+            if st and st.archiveVersion and st.state == "UNPACKED" and (not st.hasSnapshot or st.legacyNeedsSample) then
+                Play.refresh(vehicle, true)
+            end
+        end
     end
     for _, vehicle in ipairs(stale) do
-        local id = vehicle:getModData().VCMVehicleID
-        local scrapped = Store.status(id).scrapped
-        local ok, err = pcall(function() vehicle:permanentlyRemove() end)
-        if ok and vehicle:isRemovedFromWorld() then
-            if scrapped and VCM.dbByVehicleID and VCM.dbByVehicleID[id] then
-                Store.drop({ id })
-                VCM.dbByVehicleID[id].StorageState = nil
-                VCM.unclaimVehicle(nil, id)
-            end
-            log("STALE_VEHICLE_REMOVED", id, "-")
-        else log("STALE_VEHICLE_REMOVE_FAILED", id, "-", err) end
+        if safeRemove(vehicle) and remove(vehicle) then
+            log("STALE_VEHICLE_REMOVED", vehicle:getModData().VCMVehicleID, "-")
+        end
     end
 end
-
 local last = 0
 Events.OnTick.Add(function()
+    if not ready then return end
     local now = getTimestampMs()
     if now - last < 1000 then return end
     last = now
-    Store.settleDue(now)
-    if loadedChunkPending then
-        loadedChunkPending = false
-        purgeStaleLoaded()
-    end
+    if loadedChunkPending then loadedChunkPending = false; reconcileLoaded() end
 end)
 return Play

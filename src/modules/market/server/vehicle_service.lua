@@ -742,6 +742,16 @@ local function fuelContainerAmount(part)
     return nil
 end
 
+-- Market tools mutate the same vehicle as vanilla mechanics. Use VCM's
+-- existing authoritative refresh entry, without a market-side scanner.
+local function refreshClaimedVehicle(vehicle, part)
+    if VCM and VCM.refreshVehicleState then VCM.refreshVehicleState(vehicle, true, part) end
+end
+local function archiveAllowsVehicle(vehicle)
+    local play = VCMStorage and VCMStorage.Play
+    return not play or play.canInteract(vehicle)
+end
+
 function YeseMarketServer.RepairVehiclePart(player, args)
     args = YeseMarketServer.CommandArgs(args)
     local vehicleId = YeseMarketServer.SafeInt(args.vehicle, 0, nil, MAX_COMMAND_NUMBER)
@@ -754,7 +764,8 @@ function YeseMarketServer.RepairVehiclePart(player, args)
     local okVehicle, vehicle = pcall(function()
         return getVehicleById(vehicleId)
     end)
-    if not okVehicle or not vehicle or not vehicleSquare(vehicle) or not vehicleDistanceOk(player, vehicle) then
+    if not okVehicle or not vehicle or not vehicleSquare(vehicle) or not vehicleDistanceOk(player, vehicle)
+        or not archiveAllowsVehicle(vehicle) then
         YeseMarketServer.Reply(player, "VehicleRepairNoVehicle")
         return
     end
@@ -848,6 +859,7 @@ function YeseMarketServer.RepairVehiclePart(player, args)
         return
     end
 
+    refreshClaimedVehicle(vehicle, part)
     YeseMarketServer.SendToPlayer(player, S2C.RepairToolUses or "RepairToolUses", {
         itemId = toolId,
         remaining = remaining,
@@ -1200,7 +1212,8 @@ local function applyVehicleSkinChange(player, args)
     local okVehicle, vehicle = pcall(function()
         return getVehicleById(vehicleId)
     end)
-    if not okVehicle or not vehicle or not vehicleSquare(vehicle) or not vehicleDistanceOk(player, vehicle) then
+    if not okVehicle or not vehicle or not vehicleSquare(vehicle) or not vehicleDistanceOk(player, vehicle)
+        or not archiveAllowsVehicle(vehicle) then
         YeseMarketServer.Reply(player, "VehicleSkinNoVehicle")
         return
     end
@@ -1235,11 +1248,13 @@ local function applyVehicleSkinChange(player, args)
     local afterSkin = vehicleSkinIndex(vehicle)
     if setOk and afterSkin == skinIndex then
         transmitVehicleSkin(vehicle)
+        refreshClaimedVehicle(vehicle)
         YeseMarketServer.Reply(player, "VehicleSkinChanged")
         return
     end
     if afterSkin ~= beforeSkin then
         transmitVehicleSkin(vehicle)
+        refreshClaimedVehicle(vehicle)
         YeseMarketServer.Reply(player, "VehicleSkinChanged")
         return
     end

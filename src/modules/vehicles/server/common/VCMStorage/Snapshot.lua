@@ -1,6 +1,4 @@
--- Pack & Throw: read a vehicle into a plain snapshot table and write it back onto a fresh vehicle.
--- Cargo is never serialized: the original item objects travel inside the capsule (same Java objects), in its container
--- or, for a light record (sandbox CargoWeight off at packing), in its cargo store (M.cargoStore).
+-- Capture/restore only the vehicle body and installed parts. Cargo is never cloned.
 if isClient() then return end
 require "VCMStorage/Core"
 require "VCMStorage/Json"
@@ -58,15 +56,6 @@ local function capturePart(part, skipped)
     return ps
 end
 
--- Appends the ids of item and everything inside it (bags in the cargo) to list.
-local function seal(item, list)
-    list[#list + 1] = item:getID()
-    if instanceof(item, "InventoryContainer") then
-        local items = item:getInventory():getItems()
-        for i = 0, items:size() - 1 do seal(items:get(i), list) end
-    end
-end
-
 -- Plain table of everything we restore. snap.skipped lists modData paths the engine would not persist either.
 function Snapshot.capture(vehicle)
     local key = vehicle:getCurrentKey()
@@ -88,106 +77,39 @@ function Snapshot.capture(vehicle)
         alarmed = vehicle:isAlarmed(),
         headlights = vehicle:getHeadlightsOn(),
         parts = {},
-        cargo = {},    -- item id -> part id it came from
-        manifest = {}, -- full type -> count (top-level items only)
-        sealed = {},   -- every cargo item id at any depth: what the guard keeps inside the capsule
         skipped = {},
     }
     snap.modData = modDataOf(vehicle, "modData", snap.skipped)
     for _, id in ipairs(Snapshot.BLOOD) do snap.blood[id] = vehicle:getBloodIntensity(id) end
+    local total, count = 0, 0
     for i = 0, vehicle:getPartCount() - 1 do
         local part = vehicle:getPartByIndex(i)
-        snap.parts[part:getId()] = capturePart(part, snap.skipped)
-        local inv = part:getItemContainer()
-        if inv then
-            local items = inv:getItems()
-            for j = 0, items:size() - 1 do
-                local item = items:get(j)
-                snap.cargo[item:getID()] = part:getId()
-                local ft = item:getFullType()
-                snap.manifest[ft] = (snap.manifest[ft] or 0) + 1
-                seal(item, snap.sealed)
-            end
-        end
+        local ps = capturePart(part, snap.skipped)
+        snap.parts[part:getId()] = ps
+        local types = part:getItemType()
+        total = total + ((types and not types:isEmpty() and not ps.item) and 0 or ps.cond)
+        count = count + 1
     end
-    return snap
+    local status = Snapshot.fuelStatus(vehicle) or {}
+    if count > 0 then status.LastConditionPercent = math.max(0, math.min(100, math.floor(total / count * 10 + 0.5) / 10)) end
+    status.LastStatusUpdateDateTime = getTimestamp()
+    return snap, status
 end
 
-local function itemsOf(inv)
-    local list, items = {}, inv:getItems()
-    for j = 0, items:size() - 1 do list[#list + 1] = items:get(j) end
-    return list
-end
-
--- Moves every part container's items into the capsule (original objects): its container, then its cargo store for a
--- light record (snap.light). Returns the count.
-function Snapshot.packCargo(vehicle, capsule, snap)
-    local box, n = capsule:getInventory(), 0
-    for i = 0, vehicle:getPartCount() - 1 do
-        local inv = vehicle:getPartByIndex(i):getItemContainer()
-        if inv then
-            for _, item in ipairs(itemsOf(inv)) do
-                box:AddItem(item)
-                n = n + 1
-            end
-        end
+-- Position-only driving samples need no part traversal to read fuel.
+function Snapshot.fuelStatus(vehicle)
+    local ok, tank = pcall(function() return vehicle:getGasTank() end)
+    if not ok or not tank then
+        local fallback, value = pcall(function() return vehicle:getPartById("GasTank") end)
+        tank = fallback and value or nil
     end
-    if snap.light then Snapshot.storeCargo(capsule) end
-    return n
-end
-
--- The capsule container's top-level items into its cargo store (a bag keeps its contents). Server side, and no packet:
--- whoever calls it sends the whole capsule afterwards (a new world item, Economy's handover) or moves the items back in
--- the same tick. An item the store refuses stays in the container. Returns how many moved.
-function Snapshot.storeCargo(capsule)
-    local store, box, n = M.cargoStore(capsule), capsule:getInventory(), 0
-    if not store then return 0 end
-    for _, item in ipairs(itemsOf(box)) do
-        box:Remove(item)
-        -- force, no sync: Resource.sync sends a homogeneous list (ResourceItem.saveSync throws on mixed types)
-        if store:offerItem(item, true, true, false) == nil then n = n + 1 else box:AddItem(item) end
-    end
-    return n
-end
-
--- The other way: the cargo store's items back into the capsule container (unpacking, Trade.escrow). Returns how many.
-function Snapshot.unstoreCargo(capsule)
-    local store = M.cargoStore(capsule)
-    if not store or store:isEmpty() then return 0 end
-    local box, list = capsule:getInventory(), store:removeAllItems(ArrayList.new())
-    for i = 0, list:size() - 1 do box:AddItem(list:get(i)) end
-    return list:size()
-end
-
--- Puts the capsule's cargo (container and cargo store) back into its original part containers; unknown/missing -> first
--- container with room, then the ground under the vehicle. Returns { home = n, other = n, ground = n }.
-function Snapshot.restoreCargo(capsule, vehicle, snap)
-    Snapshot.unstoreCargo(capsule)
-    local box = capsule:getInventory()
-    local res = { home = 0, other = 0, ground = 0 }
-    for _, item in ipairs(itemsOf(box)) do
-        local pid = snap.cargo and snap.cargo[item:getID()]
-        local part = pid and vehicle:getPartById(pid)
-        local inv = part and part:getItemContainer()
-        if inv then
-            inv:AddItem(item)
-            res.home = res.home + 1
-        else
-            for i = 0, vehicle:getPartCount() - 1 do
-                local c = vehicle:getPartByIndex(i):getItemContainer()
-                if c and c:hasRoomFor(nil, item) then inv = c; break end
-            end
-            if inv then
-                inv:AddItem(item)
-                res.other = res.other + 1
-            else
-                box:Remove(item)
-                vehicle:getSquare():AddWorldInventoryItem(item, 0.5, 0.5, 0)
-                res.ground = res.ground + 1
-            end
-        end
-    end
-    return res
+    if not tank then return nil end
+    local amount, capacity = tonumber(tank:getContainerContentAmount()), tonumber(tank:getContainerCapacity())
+    if not amount or not capacity or capacity <= 0 then return nil end
+    local function round(n) return math.floor(n * 10 + 0.5) / 10 end
+    return { LastFuelAmount = round(math.max(0, amount)), LastFuelCapacity = round(capacity),
+        LastFuelPercent = math.max(0, math.min(100, round(amount / capacity * 100))),
+        LastStatusUpdateDateTime = getTimestamp() }, tank:getId(), amount
 end
 
 local function replaceModData(md, src)
@@ -234,7 +156,7 @@ local function restorePart(vehicle, part, ps)
                 part:setInventoryItem(nil)
                 callPartLua(vehicle, part, "uninstall", cur)
             end
-            M.log("part " .. part:getId() .. ": item type missing " .. tostring(ps.item))
+            error("part " .. part:getId() .. ": item type missing " .. tostring(ps.item))
         end
     elseif cur then
         part:setInventoryItem(nil)
@@ -298,7 +220,7 @@ function Snapshot.missing(snap)
 end
 
 -- Writes the snapshot onto a freshly spawned vehicle in the same tick (before its first full update).
--- Part containers are emptied (spawn loot, random glovebox key); restoreCargo refills them.
+-- Part containers are emptied (spawn loot, random glovebox key); never clone cargo.
 -- opts.transmit: also flag every transmit* afterwards (test knob; the first full update already carries all).
 function Snapshot.restore(vehicle, snap, opts)
     vehicle:setKeyId(snap.keyId)

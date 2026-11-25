@@ -107,7 +107,7 @@ function VCM.claimVehicle(playerObj, args)
 		return rejectClaim(playerObj, requestedVehicleID, "database-not-ready", vehicleObj)
 	end
 
-	if VCM.isVehicleClaimForbidden(vehicleObj) then
+	if not VCMStorage.Play.canInteract(vehicleObj) or VCM.isVehicleClaimForbidden(vehicleObj) then
 		return rejectClaim(playerObj, requestedVehicleID, "forbidden-vehicle", vehicleObj)
 	end
 
@@ -128,7 +128,7 @@ function VCM.claimVehicle(playerObj, args)
 		return rejectClaim(playerObj, requestedVehicleID, "already-claimed", vehicleObj)
 	end
 
-	vehicleID = VCM.getVehicleID(vehicleObj)
+	vehicleID = VCM.getVehicleID(vehicleObj, true)
 	if type(vehicleID) ~= "number" then
 		return rejectClaim(playerObj, requestedVehicleID, "persistent-id-unavailable", vehicleObj)
 	end
@@ -149,14 +149,12 @@ function VCM.claimVehicle(playerObj, args)
 		LastLocationZ = math.floor(vehicleObj:getZ()),
 		LastLocationUpdateDateTime = timestamp
 	}
-	local vehicleStatus = VCM.getVehicleStatus(vehicleObj)
-	if vehicleStatus then
-		for k, v in pairs(vehicleStatus) do
-			vehicleRecord[k] = v
-		end
-	end
-
 	VCM.initializeClaimActivity(vehicleID, vehicleRecord)
+    local persisted, why = VCMStorage.Play.createClaim(vehicleObj, vehicleID, vehicleRecord)
+    if not persisted then
+        VCM.forgetExpiryClaim(vehicleID, username)
+        return rejectClaim(playerObj, vehicleID, why or "snapshot-write-failed", vehicleObj)
+    end
 	VCM.dbByVehicleID[vehicleID] = vehicleRecord
 	ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
 
@@ -184,21 +182,22 @@ function VCM.claimVehicle(playerObj, args)
 end
 
 -- vehicleID is record ID
-function VCM.unclaimVehicle(playerObj, vehicleID)
+function VCM.unclaimVehicle(playerObj, vehicleID, alreadyRetired)
     local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
-    if rec and (rec.StorageState == "PACKED" or VCMStorage.Play.hasPackedSnapshot(vehicleID)) then
+    if not alreadyRetired and rec and (rec.StorageState == "PACKED" or VCMStorage.Play.hasPackedSnapshot(vehicleID)) then
         if playerObj then sendServerCommand(playerObj, "VCM", "storageResult",
             { mode = "pack", ok = false, why = "UNCLAIM_WHILE_PACKED" }) end
         return false
     end
 	-- Keep the authority check at the mutation boundary as well as at command entry.
 	-- A nil player is reserved for trusted server-side expiry/deletion cleanup.
-	if playerObj and not VCM.canUnclaimVehicle(playerObj, vehicleID) then
+	if playerObj and not alreadyRetired and not VCM.canUnclaimVehicle(playerObj, vehicleID) then
 		sendServerCommand(playerObj, "VCM", "forcesyncClientGlobalModData", {})
 		return false
 	end
 
 	if VCM.dbByVehicleID[vehicleID] then
+        if not alreadyRetired and not VCMStorage.Play.retire(vehicleID, false) then return false end
 		local ownerPlayerID = VCM.dbByVehicleID[vehicleID].OwnerPlayerID
 		VCM.forgetExpiryClaim(vehicleID, ownerPlayerID)
         pendingWear[vehicleID], lastWearSample[vehicleID] = nil, nil
@@ -286,11 +285,14 @@ function VCM.updateSpecifyVehicleUserPermission(playerObj, arg)
 		return rejectPermissionUpdate(playerObj, vehicleID, "empty-permission-update")
 	end
 
-	for k, v in pairs(sanitized) do
-		if k ~= "VehicleID" then
-			VCM.dbByVehicleID[vehicleID][k] = v and true or nil
-		end
-	end
+	local updated = VCMStorage.Json.copy(VCM.dbByVehicleID[vehicleID])
+    for k, v in pairs(sanitized) do
+        if k ~= "VehicleID" then updated[k] = v and true or nil end
+    end
+    if not VCMStorage.Play.persistClaim(vehicleID, updated) then
+        return rejectPermissionUpdate(playerObj, vehicleID, "archive-write-failed")
+    end
+    VCM.dbByVehicleID[vehicleID] = updated
 
 	ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
 	sendServerCommand("VCM", "updateClientSpecifyVehicleUserPermission", sanitized)
@@ -314,6 +316,9 @@ function VCM.refreshVehicleState(vehicleObj, includeStatus, changedPart)
     if includeStatus then
         pendingWear[vehicleID] = nil
         lastWearSample[vehicleID] = getTimestamp()
+    end
+    if VCMStorage and VCMStorage.Play then
+        return VCMStorage.Play.refresh(vehicleObj, includeStatus, changedPart)
     end
     local snapshot = VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, includeStatus, changedPart)
 	if not snapshot then return false end
@@ -404,7 +409,8 @@ function VCM.prepareAdminVehicleRemoval(playerObj, args)
 		return true
 	end
 
-	return VCM.unclaimVehicle(playerObj, vehicleID)
+	if not VCMStorage.Play.retire(vehicleID, true) then return false end
+    return VCM.unclaimVehicle(playerObj, vehicleID, true)
 end
 
 -- Purchases are stored separately from the ownership index. No quota data is
@@ -588,6 +594,10 @@ VCM.onClientCommand = function(moduleName, command, playerObj, arg)
         VCMStorage.Play.summon(playerObj, arg)
     elseif moduleName == "VCM" and command == "storageForceRestore" then
         VCMStorage.Play.forceRestore(playerObj, arg)
+    elseif moduleName == "VCM" and command == "storageAdoptLegacy" then
+        VCMStorage.Play.adoptLegacy(playerObj, arg)
+    elseif moduleName == "VCM" and command == "storageResolveMutation" then
+        VCMStorage.Play.resolveMutation(playerObj, arg)
     elseif moduleName == "VCM" and command == "buyClaimSlot" then
         VCM.buyClaimSlot(playerObj, arg)
     elseif moduleName == "VCM" and command == "claimVehicle" then
@@ -617,6 +627,7 @@ end
 function VCM.OnServerInitGlobalModData(isNewGame)
 	-- Set global variable as this is frequently accessed
 	VCM.dbByVehicleID = ModData.getOrCreate("VCMByVehicleID")
+    if VCMStorage and VCMStorage.Play then VCMStorage.Play.initialize() end
 
     VCM.loadClaimQuota()
     VCM.initClaimExpiry()

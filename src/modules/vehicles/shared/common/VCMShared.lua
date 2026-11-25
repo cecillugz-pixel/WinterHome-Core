@@ -97,14 +97,19 @@ function VCM.isVehiclePermissionField(field)
 	return VCM.PUBLIC_PERMISSION_KEYS[field] == true or VCM.GROUP_SHARING_KEYS[field] == true
 end
 
-function VCM.getVehicleID(vehicleObj)
+function VCM.getVehicleID(vehicleObj, create)
     if not vehicleObj then return nil end
 
     local vehicleID = vehicleObj:getModData().VCMVehicleID
     if vehicleID then
         return vehicleID
-    elseif isServer() or (not isServer() and not isClient()) then
-        vehicleID = tonumber(getTimestamp() .. vehicleObj:getSqlId())
+    elseif create and not isClient() then
+        if VCMStorage and VCMStorage.Play then
+            vehicleID = VCMStorage.Play.allocateID(vehicleObj)
+        else
+            vehicleID = tonumber(getTimestamp() .. vehicleObj:getSqlId())
+        end
+        if not vehicleID then return nil end
         vehicleObj:getModData().VCMVehicleID = vehicleID
         vehicleObj:transmitModData()
         return vehicleID
@@ -161,6 +166,7 @@ function VCM.isVehicleClaimForbidden(vehicleObj)
 end
 
 function VCM.getPublicPermission(vehicleObj, type)
+    if VCMStorage and VCMStorage.Play and not VCMStorage.Play.canInteract(vehicleObj) then return false end
 	local vehicleSQL = VCM.getVehicleID(vehicleObj)
 	if vehicleSQL then
 		if not VCM.dbByVehicleID then
@@ -183,6 +189,9 @@ end
 -- access decision for the context menu and operation hooks.
 
 function VCM.checkPermission(playerObj, vehicleObj)
+    if type(vehicleObj) ~= "number" and VCMStorage and VCMStorage.Play and not VCMStorage.Play.canInteract(vehicleObj) then
+        return { permissions = false, ownerid = nil }
+    end
 	if not playerObj or not VCM.dbByVehicleID then
 		return { permissions = false, ownerid = nil }
 	end
@@ -321,6 +330,7 @@ end
 -- The driving bypass skips the ownership check for entering and switching seats.
 function VCM.canEnterVehicle(playerObj, vehicleObj, seat)
     if not playerObj or not vehicleObj then return false end
+    if VCMStorage and VCMStorage.Play and not VCMStorage.Play.canInteract(vehicleObj) then return false end
     if VCM.hasVehicleDrivingBypass(playerObj) then return true end
     local publicKey = seat == 0 and "AllowDrive" or "AllowPassenger"
     if VCM.getPublicPermission(vehicleObj, publicKey) then return true end
@@ -419,7 +429,7 @@ end
 
 -- Build a server-originated snapshot for one loaded claimed vehicle. Location
 -- and status timestamps change only when a recorded value changes.
-function VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, includeStatus, changedPart)
+function VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, includeStatus, changedPart, sampledStatus)
 	if not vehicleObj or vehicleObj:isRemovedFromWorld() then return nil end
 	vehicleID = vehicleID or VCM.getVehicleID(vehicleObj)
 	if not vehicleID or not VCM.dbByVehicleID or not VCM.dbByVehicleID[vehicleID] then return nil end
@@ -438,7 +448,7 @@ function VCM.getVehicleStateSnapshot(vehicleObj, vehicleID, includeStatus, chang
 	end
 
     if includeStatus then
-        local status = VCM.getVehicleStatus(vehicleObj)
+        local status = sampledStatus or VCM.getVehicleStatus(vehicleObj)
         if status then
             for k, v in pairs(status) do
                 if k ~= "LastStatusUpdateDateTime" and record[k] ~= v then

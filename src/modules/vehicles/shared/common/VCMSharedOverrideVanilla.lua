@@ -175,16 +175,21 @@ end
 -- standard authoritative actions that can change fuel or overall condition.
 -- The guard keeps this harmless if a class is absent or another optional mod
 -- does not load that action.  It never scans vehicles or trusts client values.
-local function wrapVehicleStateRefresh(actionClass, originalKey, recordPart)
+local function wrapVehicleStateRefresh(actionClass, originalKey, recordPart, transfersAssets)
 	if not actionClass or type(actionClass.complete) ~= "function" or VCM[originalKey] then
 		return
 	end
 
 	VCM[originalKey] = actionClass.complete
 	actionClass.complete = function(self, ...)
-        local vehicle = self.vehicle
+        local vehicle = self.vehicle or (self.part and self.part:getVehicle())
+        local play = VCMStorage and VCMStorage.Play
+        if play and vehicle then
+            if not play.canInteract(vehicle) then return false end
+            if transfersAssets and not play.beginMutation(vehicle) then return false end
+        end
         local result = VCM[originalKey](self, ...)
-        if result ~= false and vehicle and type(VCM.refreshVehicleState) == "function" then
+        if (result ~= false or transfersAssets) and vehicle and type(VCM.refreshVehicleState) == "function" then
             VCM.refreshVehicleState(vehicle, true, recordPart and self.part or nil)
         end
 		return result
@@ -192,12 +197,15 @@ local function wrapVehicleStateRefresh(actionClass, originalKey, recordPart)
 end
 
 wrapVehicleStateRefresh(ISAddGasolineToVehicle, "oISAddGasolineToVehicleComplete")
-wrapVehicleStateRefresh(ISTakeGasolineFromVehicle, "oISTakeGasolineFromVehicleComplete")
+wrapVehicleStateRefresh(ISTakeGasolineFromVehicle, "oISTakeGasolineFromVehicleComplete", false, true)
 wrapVehicleStateRefresh(ISInstallVehiclePart, "oISInstallVehiclePartComplete", true)
-wrapVehicleStateRefresh(ISUninstallVehiclePart, "oISUninstallVehiclePartComplete", true)
+wrapVehicleStateRefresh(ISUninstallVehiclePart, "oISUninstallVehiclePartComplete", true, true)
 wrapVehicleStateRefresh(ISRepairEngine, "oISRepairEngineComplete")
 wrapVehicleStateRefresh(ISRepairLightbar, "oISRepairLightbarComplete")
-wrapVehicleStateRefresh(ISTakeEngineParts, "oISTakeEnginePartsComplete", true)
+wrapVehicleStateRefresh(ISTakeEngineParts, "oISTakeEnginePartsComplete", true, true)
+wrapVehicleStateRefresh(ISInflateTire, "oISInflateTireComplete")
+wrapVehicleStateRefresh(ISDeflateTire, "oISDeflateTireComplete")
+wrapVehicleStateRefresh(ISSmashWindow, "oISSmashWindowComplete")
 
 -- Vanilla wreck dismantling can also reach a claim after a vehicle became a wreck.
 if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
@@ -206,10 +214,13 @@ if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
     function ISRemoveBurntVehicle:complete()
         local vehicle = self.vehicle
         local wasPresent = vehicle and not vehicle:isRemovedFromWorld()
-        local result = VCM.oISRemoveBurntVehicleComplete(self)
         local play = VCMStorage and VCMStorage.Play
+        if play and wasPresent and not play.beginMutation(vehicle) then return false end
+        local result = VCM.oISRemoveBurntVehicleComplete(self)
         if play and wasPresent and vehicle:isRemovedFromWorld() then
             play.retireSalvagedClaim(vehicle, self.character)
+        elseif play and wasPresent then
+            VCM.refreshVehicleState(vehicle, true)
         end
         return result
     end

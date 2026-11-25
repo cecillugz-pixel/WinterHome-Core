@@ -52,10 +52,14 @@ function commands.removeVehicle(player, args)
     local id = type(args) == "table" and tonumber(args.vehicle) or nil
     local vehicle = id and getVehicleById(id) or nil
     local wasPresent = vehicle and not vehicle:isRemovedFromWorld()
+    local play = VCMStorage and VCMStorage.Play
+    if play and wasPresent and not play.beginMutation(vehicle) then return false end
     local result = removeVehicle(player, args)
     local storage = VCMStorage and VCMStorage.Play
     if storage and wasPresent and vehicle:isRemovedFromWorld() then
         storage.retireSalvagedClaim(vehicle, player)
+    elseif storage and wasPresent then
+        VCM.refreshVehicleState(vehicle, true)
     end
     return result
 end
