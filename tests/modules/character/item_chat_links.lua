@@ -181,10 +181,11 @@ local gun = preview.entries[2].item
 gun.fullType = "Base.GrowthTestGun"
 gun.hasModData = function() return true end
 gun.getModData = function() return {WinterHomeGun = {fullType = gun.fullType, star = 1}} end
-Events.OnServerCommand.call(L.MODULE, "snapshot", preview)
 local function escape(s) return (s:gsub("<", "&lt;"):gsub(">", "&gt;")) end
 local function mark(_, slot) return "<start" .. slot .. ">", "<end" .. slot .. ">" end
 local record = {author = "Alice", chatType = "general"}
+assert(C.body(record, preview.body .. suffix, escape, mark) == preview.body, "chat can arrive before snapshot")
+Events.OnServerCommand.call(L.MODULE, "snapshot", preview)
 local colored = C.body(record, preview.body .. suffix, escape, mark)
 assert(colored:find("<start2>", 1, true) and colored:find("<start3>", 1, true))
 assert(not colored:find("<start1>", 1, true))
@@ -240,5 +241,14 @@ assert(panel:onMouseDoubleClick(10, 10) and window.captured)
 assert(panel:onMouseUpOutside(10, 10) and not window.captured)
 
 millis = millis + (L.TTL + 1) * 1000
+local expired = C.body(record, preview.body .. suffix, escape, mark)
+assert(expired:find("<PUSHRGB:0.0000,1.0000,0.2588>[Water]<POPRGB>", 1, true))
+assert(not expired:find("<start", 1, true), "expired detail must not be clickable")
+assert(C.body({author = "Alice", chatType = "general"}, preview.body .. suffix, escape, mark) == preview.body)
+assert(C.body(record, "modified " .. preview.body .. suffix, escape, mark) == "modified " .. preview.body)
+record.author = "Bob"
 assert(C.body(record, preview.body .. suffix, escape, mark) == preview.body)
-print("Item chat links: drafts, authority, range, private scope and expiry passed")
+record.author = "Alice"
+C.hover(window, {token = token, slot = 2})
+assert(not tool.visible and not tool.item)
+print("Item chat links: drafts, authority, range, private scope and persistent color passed")
