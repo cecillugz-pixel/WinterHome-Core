@@ -200,7 +200,7 @@ function Window:selectPageById(page,layoutOnly)
     else self.equipment:deactivate() end
     self.profilePane:setVisible(page=='overview' and ready)
     self.bonusPane:setVisible(page=='overview' and ready)
-    if page~='overview' then Native.hideTooltip(self.bonusPane) end
+    if page~='overview' then Native.hideTooltip(self.bonusPane);BonusClient.cancel() end
     if page=='overview' and not self.readOnly and not layoutOnly then BonusClient.request() end
     self.skills:setVisible(page == "skills" and ready)
     self.traits:setVisible(page == "traits" and ready)
@@ -232,7 +232,7 @@ function Window:update()
             self.overviewCache.favouriteWeapon=ProfileData.favouriteWeapon(self:getSubject())
             self.favouriteDirty=false
         end
-        BonusClient.request()
+        BonusClient.flush()
     elseif self.current=="skills" and self.skillDirty then self:refreshSkills() end
 end
 
@@ -398,6 +398,7 @@ function Window:close()
     Native.hideTooltip(self.profilePane)
     if self.skills.hideTooltip then self.skills:hideTooltip() end
     if self.equipment then self.equipment:deactivate() end
+    BonusClient.cancel()
     self:setVisible(false)
 end
 

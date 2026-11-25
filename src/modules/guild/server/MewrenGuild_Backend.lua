@@ -194,7 +194,15 @@ function S.addGuildReputation(guildId,amount,token,info,sourceWeek)
  if receipt and (receipt.amount~=amount or (sourceWeek~=nil and receipt.week~=sourceWeek)) then return false,'reputation_receipt_conflict' end
  if not receipt then
   receipt={amount=amount,week=sourceWeek or W.week(),info=info};tokens[token]=receipt
+  local before=G.level(ledger.reputation or 0)
   ledger.reputation=(tonumber(ledger.reputation) or 0)+amount;Store.save(guildId,ledger)
+  if G.level(ledger.reputation)~=before and info and info.guildName then
+   if isServer() and sendServerCommand then
+    sendServerCommand(G.MODULE,'bonusChanged',{name=info.guildName})
+   elseif MewrenCharacterPanel and MewrenCharacterPanel.BonusClient then
+    MewrenCharacterPanel.BonusClient.request()
+   end
+  end
  end
  if receipt.week==W.week() then W.reputation(guildId,receipt.amount,receipt.info,token) end
  if not receipt.weekCommitted then receipt.weekCommitted=true;Store.save(guildId,ledger) end
@@ -416,6 +424,8 @@ local function syncNative(f,removed)
  if isServer() and sendServerCommand then
   local record=nativeRecord(f);record.removed=removed==true
   sendServerCommand(G.MODULE,'nativeFaction',record)
+ elseif MewrenCharacterPanel and MewrenCharacterPanel.BonusClient then
+  MewrenCharacterPanel.BonusClient.request()
  end
 end
 local function removeNative(f)

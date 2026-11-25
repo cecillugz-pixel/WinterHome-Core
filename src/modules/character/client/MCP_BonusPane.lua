@@ -25,10 +25,20 @@ function Pane:prerender()
  T.rect(self,pad,48,28,2,C.action,.85)
  local snapshot=self.owner.bonusSnapshot
  if not snapshot then
+  self.cachedSnapshot=nil;self.rows=nil;self.nextExpiry=nil
   T.write(self,T.fit(text(self.owner.readOnly and 'UI_MCP_BonusUnrecorded' or 'UI_MCP_BonusLoading',''),w,UIFont.Small,20),pad,70,20,C.muted)
   Native.hideTooltip(self);return
  end
- local rows=B.aggregate(snapshot.contributions,MCP.BonusClient.now(snapshot,self.owner))
+ local now=MCP.BonusClient.now(snapshot,self.owner)
+ if self.cachedSnapshot~=snapshot or (self.nextExpiry and now>=self.nextExpiry) then
+  self.cachedSnapshot=snapshot;self.nextExpiry=nil
+  self.rows=B.aggregate(snapshot.contributions,now)
+  for _,source in ipairs(snapshot.contributions or {}) do
+   local expiry=source.expiresAt
+   if expiry and expiry>now and (not self.nextExpiry or expiry<self.nextExpiry) then self.nextExpiry=expiry end
+  end
+ end
+ local rows=self.rows
  local rowH=56;local top,bottom=64,self.height-66;local room=math.max(1,bottom-top)
  self.maxScroll=math.max(0,#rows*rowH-room);self.scrollY=math.min(self.scrollY,self.maxScroll)
  self:setStencilRect(1,top,self.width-2,room)

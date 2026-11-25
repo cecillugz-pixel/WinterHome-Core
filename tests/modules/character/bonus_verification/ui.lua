@@ -119,13 +119,14 @@ serverEvent(B.MODULE,'profile',{requestId=id,username='other',online=false,statu
 assert(w.bonusOffline==true and w.bonusSnapshot.contributions[1].value==.4)
 MCP.open();assert(not w.readOnly and not w.bonusSnapshot,'remote data leaks into own profile')
 response(C.requestId,'owner',.3);assert(w.bonusSnapshot.contributions[1].value==.3)
-ms=ms+6000;before=#requests;w:update();assert(#requests==before+1)
+ms=ms+6000;before=#requests;w:update();assert(#requests==before,'idle overview must not poll')
+C.request();assert(#requests==before+1,'explicit invalidation must request once')
 -- Scroll a future system's long list inside the bonus panel only.
 w.bonusSnapshot.contributions={}
 for i=1,40 do w.bonusSnapshot.contributions[i]=B.normalize({stat='future_'..i,value=i,unit='flat'},'specialization')end
 w.bonusPane:prerender();assert(w.bonusPane.maxScroll>0);w.bonusPane:onMouseWheel(-3);assert(w.bonusPane.scrollY==96)
 assert((w.profilePane.scrollY or 0)==0,'bonus scrolling moves badge panel')
-print('PASS client correlation/target isolation, offline snapshot labeling, hidden-window polling suppression, refresh interval and independent scrolling')
+print('PASS client correlation/target isolation, offline snapshot labeling, hidden-window polling suppression, event-driven request and independent scrolling')
 -- Single-player runs the real server reader and the same response handler
 -- through the existing synchronous event bridge, without a network server.
 function isClient()return false end

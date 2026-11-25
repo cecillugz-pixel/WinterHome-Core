@@ -157,6 +157,9 @@ function H.receive(module,command,args)
   if args.definitions then H.chatDefinitions=args.definitions end
   if args.serverTime then H.serverTime=args.serverTime;H.receivedAt=getTimestampMs() end
   H.titlesChanged()
+  local p=getSpecificPlayer(0)
+  local bonus=MewrenCharacterPanel and MewrenCharacterPanel.BonusClient
+  if bonus and p and (args.definitions or (args.entries and args.entries[p:getUsername()]~=nil)) then bonus.request() end
   return
  end
  if module=='WinterHomeProgress' and command=='adminTitles' then showAdminTitles(args);return end

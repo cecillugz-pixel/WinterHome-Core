@@ -3,14 +3,26 @@ if MCP.BonusClient then return MCP.BonusClient end
 local B=require 'MewrenCharacterPanel/MCP_Bonuses'
 local C={requestId=0,lastAt=-10000,receivedAt=0}
 MCP.BonusClient=C
+local function visible()
+ local w=MCP.window
+ return w and not w.readOnly and w.current=='overview' and w:getIsVisible()
+end
 function C.request()
- local window=MCP.window
- if not window or window.readOnly then return end
+ if not visible() then return end
+ C.pending=true
+ C.flush()
+end
+function C.flush()
+ if not C.pending or not visible() then return end
  local player=getPlayer and getPlayer();if not player then return end
  local at=MCP.now()
- if at>=C.lastAt and at-C.lastAt<5000 then return end
+ -- Retain the server's two-second guard; defer an actual invalidation once.
+ if at>=C.lastAt and at-C.lastAt<2500 then return end
+ C.pending=false
  C.lastAt=at;C.requestId=C.requestId+1
  if C.requestId>2147483647 then C.requestId=1 end
+ local faction=Faction and Faction.getPlayerFaction and Faction.getPlayerFaction(player)
+ C.guildName=faction and faction:getName() or nil
  local args={requestId=C.requestId}
  if isClient and isClient()then sendClientCommand(B.MODULE,'bonuses',args)
  else
@@ -31,12 +43,32 @@ local function receive(module,action,args)
  window.bonusSnapshot=args.data;window.bonusReceivedAt=MCP.now();window.bonusOffline=false
 end
 Events.OnServerCommand.Add(receive)
+-- React to the existing membership broadcasts and actual guild-level changes.
+Events.OnServerCommand.Add(function(module,action,args)
+ if module~='Mewren_GuildSystem' or not visible() or type(args)~='table' then return end
+ local player=getPlayer and getPlayer();if not player then return end
+ if action=='bonusChanged' then
+  local faction=Faction and Faction.getPlayerFaction and Faction.getPlayerFaction(player)
+  if args.name==C.guildName or (faction and args.name==faction:getName()) then C.request() end
+ elseif action=='nativeFaction' then
+  local name=player:getUsername()
+  local member=not args.removed and args.owner==name
+  if not member and not args.removed then
+   for _,user in ipairs(args.members or {}) do if user==name then member=true;break end end
+  end
+  if (member and args.name~=C.guildName) or (not member and args.name==C.guildName) then C.request() end
+ end
+end)
+function C.cancel()
+ C.pending=false
+end
 function C.invalidate()
- C.lastAt=-10000
+ C.cancel()
  C.requestId=C.requestId+1
+ C.guildName=nil
 end
 local function reset()
- C.invalidate()
+ C.invalidate();C.lastAt=-10000
  if MCP.window then MCP.window.bonusSnapshot=nil;MCP.window.bonusReceivedAt=nil end
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset)end
