@@ -1,6 +1,7 @@
 if isClient() then return end
 local N=require "MewrenBandit/API"
 local Anchor=require "MewrenBandit/StationaryAnchor"
+local Carrier=require "MewrenBandit/WorldCarrier"
 local Identity=require "MewrenBandit/SavedCarrier"
 local Library=require "MewrenBandit/StoryLibrary"
 N.Server=N.Server or {tickets={},nextTick=0}
@@ -19,6 +20,7 @@ function S.Init()
     S.db=ModData.getOrCreate("MewrenBanditServices_v1")
     S.db.entries=S.db.entries or {};S.db.serial=S.db.serial or 0
     S.db.carriers=S.db.carriers or {}
+    S.db.worldRemovedPosts=S.db.worldRemovedPosts or {};S.worldRetry={}
     S.anchors={};S.presentation={};S.retiredCarriers={};S.retiredLegacy={};S.retirementPosts={};S.epoch=getRandomUUID()
     S.snapshotTokens={};S.retireIDs={};S.legacyIDs={}
     S.Library=Library;Library.Load()
@@ -41,7 +43,7 @@ function S.Init()
     end
     require("MewrenBandit/CasinoStorySetup").BindExisting()
     print("[WinterHomeNPC] STATIONARY_SERVER_LOADED version="..N.VERSION
-        .." carrier=none nativeProtection=none savedServices=preserved")
+        .." carrier=world-mannequin nativeProtection=public-zone savedServices=preserved")
 end
 function S.EffectiveStory(d)
     if not d then return end
@@ -71,22 +73,48 @@ function S.FindBrain(id)
     end
     return b
 end
+-- Only first migration/creation may allocate a missing carrier. Once a
+-- definition is bound, a missing/duplicate marker never triggers a respawn.
+function S.EnsureWorld(d)
+    local object,status,square=Anchor.Find(d)
+    if status=="unloaded" or status=="duplicate" then return nil,status end
+    if object and Anchor.Tag(object).revision==(d.appearanceRevision or 0) then
+        d.worldCarrierVersion=Anchor.VERSION
+        S.worldRetry[d.id]=nil
+        return object
+    end
+    if not object and d.worldCarrierVersion==Anchor.VERSION then return nil,"missing" end
+    local now=getTimestampMs()
+    if now<(S.worldRetry[d.id] or 0) then return nil,"pending" end
+    local ok,result=pcall(Carrier.Place,d,square,object)
+    if not ok then
+        S.worldRetry[d.id]=now+N.Stationary.retryMS
+        print("[WinterHomeNPC] WORLD_CARRIER_FAILED service="..d.id.." reason="..tostring(result))
+        return nil,"error"
+    end
+    d.worldCarrierVersion=Anchor.VERSION;S.worldRetry[d.id]=nil
+    print("[WinterHomeNPC] WORLD_CARRIER_PLACED service="..d.id)
+    return result
+end
 function S.ApplyDefinition(d,brain)
-    S.presentation[d.id]=nil
-    return true
+    S.presentation[d.id]=nil;S.worldRetry[d.id]=nil
+    S.EnsureWorld(d)
+    return S.Actor(d.id)~=nil
 end
 function S.Spawn(d)
-    -- Kept for existing admin/story placement callers: only define an anchor.
-    -- No world allocation, health, invulnerability or replacement task exists.
-    S.presentation[d.id]=nil
+    S.presentation[d.id]=nil;S.EnsureWorld(d)
     return S.Actor(d.id)
 end
 function S.FacePlayer(d,player)
     if d.faceOnUse==false then return end
     local p=pose(player)
     if (p.x-d.position.x)^2+(p.y-d.position.y)^2<=0.0001 then return end
+    local object=Anchor.Ready(d)
+    if not object then return end
     d.facing={x=p.x,y=p.y,z=math.floor(p.z)}
     d.facingRevision=(d.facingRevision or 0)+1;S.presentation[d.id]=nil
+    local ok,why=pcall(Carrier.Face,d,object)
+    if not ok then print("[WinterHomeNPC] WORLD_FACE_FAILED "..tostring(why)) end
     S.Snapshot(player)
 end
 function S.Snapshot(player,force)
@@ -131,13 +159,22 @@ local function revoke(id)
     for token,g in pairs(S.tickets) do if g.id==id then S.tickets[token]=nil end end
 end
 local function remove(id)
+    local d=S.db.entries[id]
+    if d then
+        S.db.worldRemovedPosts[id]=N.Copy(d.position)
+        local object,status=Anchor.Find(d)
+        if object then
+            local ok,removed=pcall(Carrier.Remove,object)
+            if ok and removed then S.db.worldRemovedPosts[id]=nil end
+        elseif status=="missing" then S.db.worldRemovedPosts[id]=nil end
+    end
     S.db.removedServices=S.db.removedServices or {};S.db.removedServices[id]=true
-    S.db.entries[id]=nil;S.anchors[id]=nil;S.presentation[id]=nil;revoke(id)
+    S.db.entries[id]=nil;S.anchors[id]=nil;S.presentation[id]=nil;S.worldRetry[id]=nil;revoke(id)
     if S.Story then S.Story.Invalidate(id) end
 end
 S.Remove=remove
 
--- Stationary logical services; no zombie, Java guard or health lifecycle.
+-- Service authorization resolves the exact native carrier, not an assumed tile.
 function S.Authorize(player,id,action,token)
     S.Init()
     local d=S.db.entries[id];local g=type(token)=="string" and S.tickets[token]
@@ -225,13 +262,22 @@ function S.Tick()
         -- One startup check of saved posts handles props loaded before Lua's
         -- LoadGridsquare notification. No surrounding squares/world lists.
         for id in pairs(S.db.entries) do
-            local body=S.Actor(id)
-            if body then S.RetirePost(body:getSquare()) end
+            local square=Anchor.Square(S.db.entries[id].position)
+            if square then S.RetirePost(square) end
         end
     end
     for token,g in pairs(S.tickets) do if g.expires<now then S.tickets[token]=nil end end
     if now<(S.nextSnapshots or 0) then return end
     S.nextSnapshots=now+5000
+    -- Existing bounded NPC list only; no map or character sweep.
+    for id,pos in pairs(S.db.worldRemovedPosts) do
+        local object,status=Anchor.Find({id=id,position=pos})
+        if object then
+            local ok,removed=pcall(Carrier.Remove,object)
+            if ok and removed then S.db.worldRemovedPosts[id]=nil end
+        elseif status=="missing" then S.db.worldRemovedPosts[id]=nil end
+    end
+    for _,d in pairs(S.db.entries) do S.EnsureWorld(d) end
     if isServer() then
         local players=getOnlinePlayers()
         for i=0,players:size()-1 do S.Snapshot(players:get(i)) end

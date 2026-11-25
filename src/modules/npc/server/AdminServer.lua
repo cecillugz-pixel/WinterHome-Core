@@ -186,10 +186,7 @@ function M.Command(player,args)
             d.appearance.forename=name;d.appearance.surname=""
         end
         d.lease=d.lease+1;invalidate(d.id)
-        local body,brain=S.Body(d.id);brain=brain or S.FindBrain(d.id)
-        if brain then
-            S.ApplyDefinition(d,brain)
-        end
+        S.ApplyDefinition(d,S.FindBrain(d.id))
         result(player,"updated",d.id)
     elseif d and args.operation=="remove" then
         S.Remove(d.id);result(player,"removed",d.id)

@@ -4,7 +4,6 @@ local Anchor=require "MewrenBandit/StationaryAnchor"
 local Identity=require "MewrenBandit/SavedCarrier"
 N.Client=N.Client or {entries={},bodies={},grants={},retiredCarriers={},retiredLegacy={}}
 local C=N.Client
-local Renderer=require "MewrenBandit/StationaryRenderer"
 require "MewrenBandit/Nameplates"
 local reasonKeys={live="IGUI_MewrenNPC_UI_003",placement_saved="IGUI_MewrenNPC_UI_001",
     removed="IGUI_MewrenNPC_UI_002",too_far="IGUI_MewrenNPC_UI_006",admin_required="IGUI_MewrenNPC_UI_011",
@@ -60,7 +59,7 @@ function C.Receive(cmd,data,player)
             if Identity.IsService(e.id) and N.Position(e.position) then entries[e.id]=e end
         end
         if C.epoch~=data.epoch then
-            Renderer.Reset();C.bodies={};C.retireIDs={};C.legacyIDs={}
+            C.bodies={};C.retireIDs={};C.legacyIDs={}
             for id,owned in pairs(data.retiredCarriers or {}) do
                 local native=Identity.Normalize(id)
                 if owned and native~=0 then C.retireIDs[native]=true end
@@ -77,7 +76,6 @@ function C.Receive(cmd,data,player)
         C.epoch=data.epoch;C.entries=entries;C.retiredCarriers=data.retiredCarriers or {}
         C.retiredLegacy=data.retiredLegacy or {};C.protocolError=nil
         for id in pairs(C.bodies) do if not entries[id] then C.bodies[id]=nil end end
-        Renderer.Reconcile(entries)
     elseif cmd=="dialogue" then
         local ui=N.InteractionUI;local current=ui and ui.panels[player:getPlayerNum()]
         local initial=C.interacting and C.dialogueRequest and data.request==C.dialogueRequest
@@ -150,8 +148,10 @@ end
 function C.Nearby(player)
     local out={}
     for _,e in pairs(C.entries) do
-        if e.logicalReady and C.Body(e) and N.Near(player,e.position,N.Config.interactRadius)
-            and Renderer.IsReady(player:getPlayerNum(),e.id) then out[#out+1]=e end
+        if e.logicalReady and N.Near(player,e.position,N.Config.interactRadius) then
+            local body=C.Body(e);local square=body and body:getSquare()
+            if square and square:isCanSee(player:getPlayerNum()) then out[#out+1]=e end
+        end
     end
     table.sort(out,function(a,b)
         local da=(player:getX()-a.position.x)^2+(player:getY()-a.position.y)^2
@@ -184,6 +184,29 @@ function C.BuildMenu(playerNum,menu,worldObjects,test)
     end)
 end
 
+-- Localized clothing lock from IZHumanMannequin/IZMannequinLock.lua.
+-- Public-zone policy continues to govern moving/dismantling furniture.
+require "TimedActions/ISInventoryTransferAction"
+require "ISUI/LootWindow/Handlers/MannequinWearAll"
+require "ISUI/LootWindow/Handlers/MannequinSwitchOutfit"
+local function locked(container)
+    return container and Anchor.Tag(container:getParent())~=nil
+end
+local originalValid=ISInventoryTransferAction.isValid
+function ISInventoryTransferAction:isValid(...)
+    if (locked(self.srcContainer) or locked(self.destContainer)) and not N.Admin(self.character) then return false end
+    return originalValid(self,...)
+end
+local function wrapMannequinHandler(handler)
+    if not handler or not handler.shouldBeVisible then return end
+    local original=handler.shouldBeVisible
+    handler.shouldBeVisible=function(self,...)
+        if Anchor.Tag(self.object) then return false end
+        return original(self,...)
+    end
+end
+wrapMannequinHandler(ISLootWindowObjectControlHandler_MannequinWearAll)
+wrapMannequinHandler(ISLootWindowObjectControlHandler_MannequinSwitchOutfit)
 require "MewrenBandit/QuickAccess"
 Events.OnFillWorldObjectContextMenu.Add(C.BuildMenu)
 Events.OnServerCommand.Add(function(module,cmd,args)if module==N.MODULE then C.Receive(cmd,args) end end)
@@ -196,11 +219,11 @@ local function sync()
     end
 end
 Events.OnGameStart.Add(function()
-    C.FinishInteraction();Renderer.Reset()
+    C.FinishInteraction()
     C.entries={};C.bodies={};C.epoch=nil;C.retiredCarriers={};C.retiredLegacy={}
     C.retireIDs={};C.legacyIDs={}
     sync()
 end)
 Events.EveryOneMinute.Add(sync)
-print("[WinterHomeNPC] STATIONARY_CLIENT_LOADED renderer=ui-overlay simulation=false Java=not-required")
+print("[WinterHomeNPC] STATIONARY_CLIENT_LOADED renderer=world-mannequin simulation=false")
 return C

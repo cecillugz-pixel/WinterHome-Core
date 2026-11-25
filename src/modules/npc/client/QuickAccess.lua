@@ -6,7 +6,7 @@ function Q.Resolve(player,i)
  local e=N.Client.Nearby(player)[1];if not e then return end
  local body=N.Client.Body(e)
  return {id=e.id,label=getText("IGUI_WinterHome0844_de1d5dd076fb")..N.Localize(e.name)..getText("IGUI_MewrenBandit_DialogueTitle"),
-  distance=(player:getX()-e.position.x)^2+(player:getY()-e.position.y)^2,outline=body}
+  distance=(player:getX()-e.position.x)^2+(player:getY()-e.position.y)^2,outline=body and body:getObject()}
 end
 H.Register("npc",Q.Resolve,function(player,i,t)N.Client.RequestDialogue(player,t.id)end)
 H.Block("npc",function(player,i)

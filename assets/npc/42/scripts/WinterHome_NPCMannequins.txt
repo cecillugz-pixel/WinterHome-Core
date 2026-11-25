@@ -1,0 +1,113 @@
+module Base
+{
+	mannequin WinterHome_Male01
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody01,
+		animSet = mannequin,
+		animState = male,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male02
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody02,
+		animSet = mannequin,
+		animState = male,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male03
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody03,
+		animSet = mannequin,
+		animState = male,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male04
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody04,
+		animSet = mannequin,
+		animState = male,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Male05
+	{
+		female = false,
+		model = MaleBody,
+		texture = MaleBody05,
+		animSet = mannequin,
+		animState = male,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female01
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody01,
+		animSet = mannequin,
+		animState = female,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female02
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody02,
+		animSet = mannequin,
+		animState = female,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female03
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody03,
+		animSet = mannequin,
+		animState = female,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female04
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody04,
+		animSet = mannequin,
+		animState = female,
+		pose = pose01,
+		outfit = ,
+	}
+
+	mannequin WinterHome_Female05
+	{
+		female = true,
+		model = FemaleBody,
+		texture = FemaleBody05,
+		animSet = mannequin,
+		animState = female,
+		pose = pose01,
+		outfit = ,
+	}
+
+}
