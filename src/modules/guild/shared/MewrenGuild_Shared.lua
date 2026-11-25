@@ -20,7 +20,7 @@ G.VERSION='0.8.57'
 G.MODULE='Mewren_GuildSystem'
 G.DATA_KEY='Mewren_GuildSystem_v020'
 G.MAX_LEVEL=10
-G.LEVEL_REPUTATION={0,3500,10700,22800,42400,71300,111300,164200,231800,318800}
+G.LEVEL_REPUTATION={0,3500,10700,22800,42400,77400,132400,217400,342400,522400}
 G.LEVEL_BONUS={3,6,9,12,15,18,21,24,27,30}
 -- Server catalog is loaded from Lua/MewrenGuild/MewrenGuildShop.txt (tab-separated).
 -- An absent/empty file means the shop starts empty.
