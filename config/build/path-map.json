@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "version": "0.9.47",
+  "version": "0.9.48",
   "baseline_commit": "ff1713b03ea9b47b318cad69918cf07fadd3cd97",
   "workshop_id": "3817841960",
   "mod_id": "Mewren_ActivityCenter",
@@ -4956,10 +4956,6 @@
     {
       "source": "assets/activity/42/textures/MewrenActivity/Mainline_TitleBrush.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/Mainline_TitleBrush.png"
-    },
-    {
-      "source": "assets/activity/42/textures/MewrenActivity/NPC_DialogueControl.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/NPC_DialogueControl.png"
     },
     {
       "source": "assets/activity/42/textures/MewrenActivity/Notice_Ivory.png",

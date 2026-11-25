@@ -2,7 +2,7 @@ if isServer() then return end
 local N=require "MewrenBandit/API"
 local U=require "MewrenIntegrated/NPC/UI"
 local P=require "MewrenBandit/Presentation"
-local I={panels={},revision="0.9.47"};N.InteractionUI=I
+local I={panels={},revision="0.9.48"};N.InteractionUI=I
 local messages={submitted="StoryMessageSubmitted",no_items="StoryMessageNoItems",goal_ready="StoryMessageGoalReady",invalid_task="StoryMessageInvalidTask",invalid_action="StoryMessageInvalidAction",area="StoryMessageArea",review_required="StoryMessageReviewRequired",storage_error="StoryMessageStorageError",busy="StoryMessageBusy",mainline_empty="StoryMessageMainlineEmpty",consumer_failed="StoryMessageConsumerFailed",consumer_busy="StoryMessageBusy",steam_pending="StoryMessageSteamPending",steam_bridge_missing="StoryMessageSteamBridgeMissing",stale_dialogue="StoryMessageStaleDialogue",too_far="StoryMessageTooFar",flag_limit="StoryMessageFlagLimit",service_error="StoryMessageServiceError"}
 function I.Message(code)
  local key=messages[code]
@@ -109,18 +109,18 @@ function Panel:createChildren()
   local hover=ready and list:isMouseOver() and list.mouseoverselected==item.index
   local gutter=#list.items*list.itemheight>list.height and (list.vscroll and list.vscroll:getWidth() or 13) or 0
   local left=2;local width=list.width-left*2-gutter;local height=list.itemheight-6
-  local control=Shared.Texture("NPC_DialogueControl")
-  if control then list:drawTextureScaled(control,left,y+3,width,height,1,1,1,1)
-  else
+  -- Armory action-button palette: native fills and a one-pixel frame.
+  -- A 99x40 control texture stretched to this width distorts its corners.
+  if not ready then
    list:drawRect(left,y+3,width,height,1,.13,.14,.14)
-   list:drawRectBorder(left,y+3,width,height,.85,.42,.40,.32)
+   list:drawRectBorder(left,y+3,width,height,.8,.36,.35,.31)
+  elseif hover then
+   list:drawRect(left,y+3,width,height,1,.27,.23,.16)
+   list:drawRectBorder(left,y+3,width,height,1,Gold.r,Gold.g,Gold.b)
+  else
+   list:drawRect(left,y+3,width,height,1,.16,.17,.17)
+   list:drawRectBorder(left,y+3,width,height,.9,.57,.49,.35)
   end
-  if hover then
-   local inset=math.min(20,math.floor(width*.06))
-   list:drawRect(left+inset,y+6,width-2*inset,height-6,.23,.88,.70,.36)
-   list:drawRect(left+inset,y+5,width-2*inset,1,.94,.88,.70,.36)
-   list:drawRect(left+inset,y+height,width-2*inset,1,.94,.88,.70,.36)
-  elseif not ready then list:drawRect(left+3,y+6,width-6,height-6,.34,.07,.08,.08) end
   local c=not ready and C.TextWeak or (hover and Gold or C.Text)
   local lines=a.lines or {N.Localize(a.label)};local fh=getTextManager():getFontHeight(owner.actionFont)
   local top=y+3+math.floor((height-#lines*fh)/2)
