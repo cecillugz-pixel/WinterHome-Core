@@ -5970,6 +5970,10 @@
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServerOverride.lua"
     },
     {
+      "source": "src/modules/vehicles/server/common/VCMStorage/ArchiveCompat.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/ArchiveCompat.lua"
+    },
+    {
       "source": "src/modules/vehicles/server/common/VCMStorage/Controller.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Controller.lua"
     },

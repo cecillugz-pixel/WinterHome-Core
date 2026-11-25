@@ -124,6 +124,8 @@
   "IGUI_VCM_Storage_SummonedOK": "Vehicle spawned",
   "IGUI_VCM_Storage_NOT_OWNER": "Not the owner",
   "IGUI_VCM_Storage_NO_VEHICLE": "Vehicle is missing",
+  "IGUI_VCM_Storage_NO_SNAPSHOT": "No valid vehicle snapshot; contact an administrator",
+  "IGUI_VCM_Storage_BAD_ID": "Invalid vehicle ID; contact an administrator",
   "IGUI_VCM_Storage_TOO_FAR": "Too far away",
   "IGUI_VCM_Storage_OCCUPIED": "Passengers must exit first",
   "IGUI_VCM_Storage_TOWING": "Disconnect the trailer first",

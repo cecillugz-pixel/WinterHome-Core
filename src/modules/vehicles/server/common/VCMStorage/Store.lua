@@ -6,6 +6,8 @@ require "VCMStorage/Core"
 require "VCMStorage/Json"
 local M = VCMStorage
 local Json = M.Json
+require "VCMStorage/ArchiveCompat"
+local Compat = M.ArchiveCompat
 local Store = {}
 M.Store = Store
 
@@ -31,12 +33,9 @@ function Store.dir()
     return dir
 end
 
--- Kahlua's % truncates toward zero (pitfalls.md): fold negative ids back into 0..BUCKETS-1.
-function Store.bucketOf(capsuleId)
-    local b = math.floor(capsuleId) % Store.BUCKETS
-    if b < 0 then b = b + Store.BUCKETS end
-    return b
-end
+-- Explicit arithmetic avoids Kahlua's 32-bit quotient truncation.
+function Store.bucketOf(id) return Compat.bucket(id) end
+function Store.legacyBucketOf(id) return Compat.legacyBucket(id) end
 
 function Store.path(b, side)
     local n = tostring(b)
@@ -153,6 +152,37 @@ local function rewrite(b, changes)
     return true
 end
 
+-- Legacy overflow paths are deterministic for an existing claim. Read them
+-- only during startup migration or an explicit administrator orphan adoption.
+-- Never write these files again; the canonical bucket is the sole authority.
+local function decodeRecord(copy, id)
+    if not copy then return nil end
+    local raw = find(copy.lines, id)
+    if not raw then return nil end
+    local s = Json.decode(raw)
+    if type(s) ~= "table" then return nil, "CORRUPT" end
+    return s
+end
+
+function Store.readLegacy(id)
+    local b = Compat.legacyBucket(id)
+    if b == Compat.bucket(id) then return nil, "NO_SNAPSHOT" end
+    local a, c = readCopy(b, "a"), readCopy(b, "b")
+    local newest, older
+    if a and (not c or a.gen > c.gen) then newest, older = a, c
+    elseif c then newest, older = c, a
+    elseif a == false or c == false then return nil, "CORRUPT"
+    else return nil, "NO_SNAPSHOT" end
+    local s, why = decodeRecord(newest, id)
+    if not s then return nil, why or "NO_SNAPSHOT" end
+    if s.archiveVersion == 1 and s.legacyNeedsSample and s.script == nil then
+        local previous = decodeRecord(older, id)
+        local recovered, changed = Compat.recoverPlaceholder(id, s, previous, M.Snapshot.missing, Json.copy)
+        return recovered, nil, changed
+    end
+    return s
+end
+
 local function remember(id, snap)
     status[id] = { state = snap.state, settled = snap.settled == true,
         recoveryGeneration = tonumber(snap.recoveryGeneration) or 0,
@@ -220,8 +250,21 @@ function Store.records(b)
         end
         out[id] = snap
     end
-    for id, snap in pairs(out) do remember(id, snap) end
-    return out, bk.gen
+    local repaired, older = {}, nil
+    for id, snap in pairs(out) do
+        if snap.archiveVersion == 1 and snap.legacyNeedsSample and snap.script == nil and bk.side then
+            if older == nil then
+                older = readCopy(b, bk.side == "a" and "b" or "a") or false
+            end
+            if older and older.gen < bk.gen then
+                local recovered, changed = Compat.recoverPlaceholder(id, snap, decodeRecord(older, id),
+                    M.Snapshot.missing, Json.copy)
+                if changed then out[id], repaired[id] = recovered, true end
+            end
+        end
+        remember(id, out[id])
+    end
+    return out, bk.gen, repaired
 end
 
 -- Old packed records store their SQL identity/location in the history.

@@ -34,7 +34,10 @@ function VCM.storageResult(args)
     local key = args.ok and (args.mode == "pack" and "PackedOK"
         or args.mode == "force" and "RecoveredOK" or "SummonedOK")
         or tostring(args.why or "UNKNOWN")
-    player:setHaloNote(getText("IGUI_VCM_Storage_" .. key),
+    local translation = "IGUI_VCM_Storage_" .. key
+    local message = getText(translation)
+    if message == translation then message = getText("IGUI_VCM_Storage_UNKNOWN") end
+    player:setHaloNote(message,
         args.ok and 140 or 250, args.ok and 225 or 180, args.ok and 140 or 140, 300)
 end
 

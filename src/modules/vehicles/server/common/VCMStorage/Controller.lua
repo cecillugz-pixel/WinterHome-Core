@@ -122,58 +122,122 @@ local function owner(player, id, admin)
     if rec and player and (rec.OwnerPlayerID == player:getUsername() or (admin and VCM.isFullAdmin(player))) then return rec end
 end
 
--- One startup migration of existing buckets before the expiry owner index.
--- packedBy is an actor, not proof of ownership: an admin could pack for others.
+-- A single startup migration: first canonical records, then the existing
+-- claim IDs which can locate old overflow buckets exactly. No filesystem scan
+-- or recurring migration. Preserve the old A/B copies as read-only evidence.
+local function migrateRecord(id, s, world, mustWrite, recovered)
+    local rec = world[id]
+    if s.scrapped or s.released then
+        if mustWrite and not write(id, s) then return false end
+        world[id] = nil
+        indexOrigin(id, s)
+        return true
+    end
+    if not s.archiveVersion then
+        local savedClaim = s.claim
+        if type(savedClaim) == "table" and type(savedClaim.OwnerPlayerID) == "string" then
+            if rec and rec.OwnerPlayerID ~= savedClaim.OwnerPlayerID then
+                log("ARCHIVE_OWNER_CONFLICT", id, "-", "ADMIN_REVIEW")
+                return false
+            end
+            rec = savedClaim
+        end
+        if not rec then
+            if complete(s) then log("LEGACY_ORPHAN", id, tostring(s.packedBy or "-"), "ADMIN_VERIFY_OWNER") end
+            return false
+        end
+        if complete(s) and s.script ~= rec.CarModel then
+            log("ARCHIVE_MODEL_CONFLICT", id, rec.OwnerPlayerID, "ADMIN_REVIEW")
+            return false
+        end
+        local at = Store.recordedCar(s)
+        s.entitySql = s.state == "UNPACKED" and at.car or nil
+        s.originSql, s.originScript, s.originKey = s.originSql or at.car, s.originScript or s.script, s.originKey or s.keyId
+        s.archiveVersion = 1
+        s.revision = tonumber(s.revision) or 0
+        s.recoveryGeneration = tonumber(s.recoveryGeneration) or 0
+        s.legacyNeedsSample = s.state == "UNPACKED" and true or nil
+        if s.state ~= "UNPACKED" and s.state ~= "PACKED" then s.state = "RECOVERING" end
+        if s.state == "PACKED" and s.settled ~= true then s.state = "RECOVERING" end
+        -- A newer world PACKED marker with an older UNPACKED body needs force,
+        -- not ordinary summon; never claim that the older body is current.
+        if world[id] and world[id].StorageState == "PACKED" and s.state == "UNPACKED" then
+            s.state, s.settled = "RECOVERING", nil
+        end
+        stateClaim(s, rec)
+        stampSnapshot(id, s)
+        mustWrite = true
+    elseif type(s.claim) ~= "table" or type(s.claim.OwnerPlayerID) ~= "string" then
+        log("ARCHIVE_OWNER_INVALID", id, "-", "ADMIN_REVIEW")
+        return false
+    elseif not complete(s) and rec and rec.StorageState == "PACKED" and s.legacyNeedsSample
+        and s.claim.OwnerPlayerID == rec.OwnerPlayerID and s.state == "UNPACKED" then
+        -- The bad migration erased the stored marker. Preserve the known
+        -- ownership and recovery eligibility even if the body is unavailable.
+        s.state, s.settled = "RECOVERING", nil
+        stateClaim(s, s.claim)
+        mustWrite = true
+    end
+    if mustWrite then
+        local ok, why = write(id, s)
+        if not ok then log("MIGRATION_WRITE_FAILED", id, "-", why or "WRITE_FAILED"); return false end
+    end
+    indexOrigin(id, s)
+    world[id] = Json.copy(s.claim)
+    if recovered then log("LEGACY_AB_RECOVERED", id, s.claim.OwnerPlayerID, s.state) end
+    if s.mutationPending then log("MUTATION_RECONCILE_REQUIRED", id, "-", "INTERRUPTED_ACTION") end
+    if not complete(s) and s.claim.StorageState == "PACKED" then
+        log("PACKED_BODY_MISSING", id, s.claim.OwnerPlayerID, "NO_SNAPSHOT")
+    end
+    return true
+end
+
 function Play.initialize()
     ready = false
     origins, originSqls, mutations = {}, {}, {}
     local world = VCM.dbByVehicleID
-    local seen = {}
+    local seen, migrated, recovered = {}, 0, 0
     for b = 0, Store.BUCKETS - 1 do
-        local records, why = Store.records(b)
+        local records, why, repaired = Store.records(b)
         if records then
             for id, s in pairs(records) do
                 seen[id] = true
-                indexOrigin(id, s)
-                if s.archiveVersion then
-                    if s.released or s.scrapped then world[id] = nil
-                    elseif type(s.claim) == "table" and type(s.claim.OwnerPlayerID) == "string" then
-                        world[id] = Json.copy(s.claim)
-                    else log("ARCHIVE_OWNER_INVALID", id, "-", "ADMIN_REVIEW") end
-                    if s.mutationPending then log("MUTATION_RECONCILE_REQUIRED", id, "-", "INTERRUPTED_ACTION") end
-                elseif s.scrapped then
-                    world[id] = nil
-                elseif world[id] then
-                    s.archiveVersion = 1
-                    local at = Store.recordedCar(s)
-                    s.entitySql = s.state == "UNPACKED" and at.car or nil
-                    s.originSql, s.originScript, s.originKey = at.car, s.script, s.keyId
-                    s.revision = 0
-                    s.legacyNeedsSample = s.state == "UNPACKED" and true or nil
-                    if s.state ~= "UNPACKED" and s.state ~= "PACKED" then s.state = "RECOVERING" end
-                    if s.state == "PACKED" and s.settled ~= true then s.state = "RECOVERING" end
-                    stateClaim(s, world[id])
-                    stampSnapshot(id, s)
-                    if write(id, s) then world[id] = Json.copy(s.claim)
-                    else log("MIGRATION_WRITE_FAILED", id, "-", "WRITE_FAILED") end
-                elseif complete(s) then
-                    log("LEGACY_ORPHAN", id, tostring(s.packedBy or "-"), "ADMIN_VERIFY_OWNER")
-                end
+                local fixed = repaired and repaired[id]
+                if migrateRecord(id, s, world, fixed, fixed) and fixed then recovered = recovered + 1 end
             end
         else log("ARCHIVE_BUCKET_UNREADABLE", b, "-", why) end
     end
-    for id, rec in pairs(world) do
-        if not seen[id] and type(id) == "number" then
-            local s = { archiveVersion = 1, state = "UNPACKED", settled = true,
-                recoveryGeneration = 0, revision = 0, claim = Json.copy(rec), legacyNeedsSample = true }
+    -- Snapshot the keys before projection updates; do not mutate the table
+    -- while walking it. Unknown legacy orphans still require verified owner.
+    local pending = {}
+    for id in pairs(world) do
+        if type(id) == "number" and not seen[id] then pending[#pending + 1] = id end
+    end
+    for _, id in ipairs(pending) do
+        local rec = world[id]
+        local old, why, fixed = Store.readLegacy(id)
+        if old then
+            if migrateRecord(id, old, world, true, fixed) then
+                migrated = migrated + 1
+                if fixed then recovered = recovered + 1 end
+            end
+        elseif why == "NO_SNAPSHOT" then
+            local packed = rec.StorageState == "PACKED"
+            local s = { archiveVersion = 1, state = packed and "RECOVERING" or "UNPACKED",
+                settled = not packed, recoveryGeneration = 0, revision = 0,
+                claim = Json.copy(rec), legacyNeedsSample = true }
             stateClaim(s, rec)
             if write(id, s) then world[id] = Json.copy(s.claim)
             else log("CLAIM_MIGRATION_FAILED", id, rec.OwnerPlayerID, "WRITE_FAILED") end
+            if packed then log("PACKED_BODY_MISSING", id, rec.OwnerPlayerID, "NO_SNAPSHOT") end
+        else
+            log("LEGACY_ARCHIVE_UNREADABLE", id, rec.OwnerPlayerID, why)
         end
     end
     Store.finishIndex()
     ModData.add("VCMByVehicleID", world)
     ready = true
+    log("ARCHIVE_MIGRATION_DONE", "-", "-", "legacy=" .. tostring(migrated) .. " abRecovered=" .. tostring(recovered))
 end
 
 function Play.persistClaim(id, rec)
@@ -462,11 +526,17 @@ local function rebuild(player, args, mode)
     if busy[id] then tell(player, mode, "BUSY"); return false end
     local prev, why = Store.read(id)
     if not prev or prev.scrapped or prev.released or not prev.archiveVersion then
-        tell(player, mode, why or "NO_SNAPSHOT"); return false
+        local reason = why or "NO_SNAPSHOT"
+        log("RECOVERY_REJECTED", id, player:getUsername(), reason)
+        tell(player, mode, reason); return false
     end
     if not prev.claim or prev.claim.OwnerPlayerID ~= rec.OwnerPlayerID then tell(player, mode, "NOT_OWNER"); return false end
     if prev.mutationPending then tell(player, mode, "UNCERTAIN"); return false end
-    if mode == "summon" and prev.state ~= "PACKED" then tell(player, mode, "NOT_PACKED"); return false end
+    if mode == "summon" and prev.state ~= "PACKED" then
+        local reason = complete(prev) and "NOT_PACKED" or "NO_SNAPSHOT"
+        log("RECOVERY_REJECTED", id, player:getUsername(), reason)
+        tell(player, mode, reason); return false
+    end
     local old = currentlyLoaded(id)
     local source, ambiguous
     for _, vehicle in ipairs(old) do
@@ -482,7 +552,10 @@ local function rebuild(player, args, mode)
         if not fresh then tell(player, mode, err); return false end
         s = fresh
     end
-    if not complete(s) then tell(player, mode, "NO_SNAPSHOT"); return false end
+    if not complete(s) then
+        log("RECOVERY_REJECTED", id, player:getUsername(), "NO_SNAPSHOT")
+        tell(player, mode, "NO_SNAPSHOT"); return false
+    end
     local square, reason = placement(player, args, s.script)
     if not square then tell(player, mode, reason); return false end
     busy[id] = true
@@ -556,7 +629,8 @@ function Play.adoptLegacy(player, args)
     if not player or not VCM.isFullAdmin(player) or type(args) ~= "table" then return false end
     local id, name = args.VehicleID, args.OwnerPlayerID
     if type(id) ~= "number" or type(name) ~= "string" or name == "" or VCM.dbByVehicleID[id] then return false end
-    local s = Store.read(id)
+    local s, why = Store.read(id)
+    if not s and why == "NO_SNAPSHOT" then s = Store.readLegacy(id) end
     if not complete(s) or s.archiveVersion then return false end
     local at = Store.recordedCar(s)
     s.originSql, s.originScript, s.originKey = at.car, s.script, s.keyId

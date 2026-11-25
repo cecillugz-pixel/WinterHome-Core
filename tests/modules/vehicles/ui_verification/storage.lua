@@ -240,4 +240,45 @@ for _, side in ipairs({ 'a', 'b' }) do
     local text = files[Store.path(b, side)]
     assert(text and text:find('"scrapped":true', 1, true))
 end
-print('PASS permanent claim recovery, repeat force, rollback, legacy orphan, mutation fence, release and scrap tombstones')
+-- Reproduce the production Kahlua overflow with exact historical ID and
+-- A/B layout. Newest copy is the bad migration's claim-only placeholder.
+local big = 1793974634258
+local legacyBucket = 1244218820626
+assert(Store.bucketOf(big) == 18 and Store.legacyBucketOf(big) == legacyBucket)
+local legacyCar = car(big)
+local body = M.Snapshot.capture(legacyCar)
+body.modData.VCMVehicleID = big
+body.state, body.settled, body.recoveryGeneration = "PACKED", true, 2
+body.history = { { ev = "PACKED", t = 2000, car = legacyCar:getSqlId(), x = 0, y = 0, z = 0 } }
+local claimRecord = { OwnerPlayerID = "owner", CarModel = "Base.Car", ClaimDateTime = 1, StorageState = "PACKED" }
+local bad = { archiveVersion = 1, legacyNeedsSample = true, state = "UNPACKED", claim = M.Json.copy(claimRecord),
+    recoveryGeneration = 0, revision = 0 }
+bad.claim.StorageState = nil
+local function rawBucket(bucket, side, gen, id, snapshot)
+    files[Store.path(bucket, side)] = "MVC1 " .. gen .. "\n" .. id .. " " ..
+        assert(M.Json.encode(snapshot)) .. "\nEND " .. gen .. " 1"
+end
+rawBucket(legacyBucket, "a", 173, big, body)
+rawBucket(legacyBucket, "b", 174, big, bad)
+restart({ [big] = claimRecord })
+assert(Store.read(big).state == "PACKED" and Store.read(big).parts)
+assert(VCM.dbByVehicleID[big].StorageState == "PACKED")
+loadedVehicles = {}
+assert(summon(big))
+restart({})
+assert(VCM.dbByVehicleID[big] and Store.read(big).parts)
+assert(force(big))
+assert(Play.retire(big, true))
+restart({ [big] = claimRecord })
+assert(not VCM.dbByVehicleID[big] and Store.read(big).scrapped)
+
+-- If both copies really lack a body, retain ownership and the stored marker,
+-- never create fake parts or consume that vehicle's recovery eligibility.
+local noBody = big + 1
+local noBodyBucket = Store.legacyBucketOf(noBody)
+rawBucket(noBodyBucket, "a", 1, noBody, bad)
+rawBucket(noBodyBucket, "b", 2, noBody, bad)
+restart({ [noBody] = claimRecord })
+assert(VCM.dbByVehicleID[noBody].StorageState == "PACKED")
+assert(Store.read(noBody).state == "RECOVERING" and not force(noBody))
+print('PASS permanent archive, production overflow, A/B repair, canonical restart, tombstones, missing-body preservation')

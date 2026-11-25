@@ -124,6 +124,8 @@
   "IGUI_VCM_Storage_SummonedOK": "车辆召唤成功",
   "IGUI_VCM_Storage_NOT_OWNER": "不是该车辆的车主或管理员",
   "IGUI_VCM_Storage_NO_VEHICLE": "车辆不存在",
+  "IGUI_VCM_Storage_NO_SNAPSHOT": "暂无有效车辆快照，无法恢复；请联系管理员",
+  "IGUI_VCM_Storage_BAD_ID": "车辆编号异常，请联系管理员",
   "IGUI_VCM_Storage_TOO_FAR": "距离车辆或目标位置过远",
   "IGUI_VCM_Storage_OCCUPIED": "车内还有乘客",
   "IGUI_VCM_Storage_TOWING": "车辆正在拖挂或被拖挂",
