@@ -844,6 +844,16 @@ function H.BuySafehouse(player, args)
     end
 
     H.MarkPurchased(player, safehouse)
+    if H.Audit then
+        H.Audit.safehouse("CREATE", {
+            houseId = H.Id(safehouse),
+            house = safehouse,
+            actor = username,
+            source = "shop_purchase",
+            cost = cost,
+            addedArea = area,
+        })
+    end
     H.Reply(player, "SafehouseBought", { tostring(area), tostring(cost) }, { player = true, stats = true })
     H.BroadcastStatsState(player)
 end
@@ -1005,6 +1015,18 @@ function H.ExpandSafehouse(player, args)
 
     syncSafehouseChat(safehouse)
     H.HouseChanged(safehouse, player)
+    if H.Audit then
+        H.Audit.safehouse("EXPAND", {
+            houseId = H.Id(safehouse),
+            house = safehouse,
+            actor = H.PlayerName(player),
+            source = "mod_ui",
+            oldBounds = oldBounds,
+            newBounds = final,
+            addedArea = addedArea,
+            cost = cost,
+        })
+    end
 
     if H.RecordPlayerFlow then
         H.RecordPlayerFlow(player, "out", "safehouse_expand", "YeseMarket.Safehouse", addedArea, cost, {
@@ -1252,6 +1274,18 @@ function H.RedrawSafehouse(player,args)
         H.Reply(player,'SafehouseRedrawFailed');return
     end
     H.RemoveChat(old)
+    if H.Audit then
+        H.Audit.safehouse("RELOCATE", {
+            houseId = id,
+            house = replacement,
+            actor = H.PlayerName(player),
+            source = "mod_ui",
+            oldBounds = oldBounds,
+            newBounds = final,
+            extraTiles = extraTiles,
+            cost = cost,
+        })
+    end
     if cost>0 then
         -- Economy audit failures cannot retroactively undo a committed move.
         local audited,reason=pcall(function()

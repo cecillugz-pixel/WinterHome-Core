@@ -38,8 +38,15 @@ function S.list(java)
     local t={};if java then for i=0,java:size()-1 do t[#t+1]=tostring(java:get(i)) end end;return t
 end
 function S.contains(t,name) for _,v in ipairs(t or {}) do if v==name then return true end end;return false end
+function S.engineVersion()
+    if SafeHouse~=nil and SafeHouse.whVersion~=nil then
+        local ok,v=pcall(SafeHouse.whVersion)
+        if ok and type(v)=='number' and v>=1 then return v end
+    end
+    return 0
+end
 function S.engine()
-    return SafeHouse~=nil and SafeHouse.whVersion~=nil and SafeHouse.whVersion()==1
+    return S.engineVersion()>=1
 end
 S.ClientAPI=setmetatable({Const=S.Config,Protocol=S.Protocol,ApplySandboxOptions=S.ApplyConfig},{__index=function(_,k)return YeseMarket and YeseMarket[k] end})
 -- Port of VCMShared.PUBLIC_PERMISSION_KEYS / isVehiclePermissionField.

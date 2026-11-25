@@ -5666,6 +5666,10 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Window.lua"
     },
     {
+      "source": "src/modules/safehouse/server/Audit.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Audit.lua"
+    },
+    {
       "source": "src/modules/safehouse/server/Permissions.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Permissions.lua"
     },

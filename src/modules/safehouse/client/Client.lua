@@ -137,7 +137,11 @@ local initialPlayer
 local function initialState()
     local p=getSpecificPlayer(0)
     if p and p~=initialPlayer and not p:isDead() then
-        initialPlayer=p;C.send('State')
+        initialPlayer=p
+        if S.engine() and SafeHouse and SafeHouse.whClearDeath then
+            SafeHouse.whClearDeath(p:getUsername())
+        end
+        C.send('State')
     end
 end
 Events.OnCreatePlayer.Add(initialState)

@@ -3,13 +3,16 @@ require 'MewrenTrading/economy_service'
 local S=require 'MewrenSafehouse/Shared'
 local Store=require 'WinterHome/WH_Store'
 local T=require 'MewrenActivity/MAC_Transport'
+local Audit=require 'MewrenSafehouse/Audit'
 local Market=YeseMarketServer
 MewrenSafehouseServer=MewrenSafehouseServer or setmetatable({},{__index=Market})
 local H=MewrenSafehouseServer
 if rawget(H,'coreReady') then return H end
 H.coreReady=true
+H.Audit=Audit
 H.byId={};H.byName={};H.relations={};H.watchers=setmetatable({},{__mode='k'})
 local sessions=setmetatable({},{__mode='k'})
+H._sessions=sessions
 local function now() return getTimestampMs() end
 local function db()
     if not H.db then H.db=Store.load('safehouses',{version=1,houses={},primary={},invites={},deaths={},nextInvite=1,nextHouse=1,revision=0}) end
@@ -19,6 +22,31 @@ end
 H.DB=db
 H.ids=setmetatable({},{__mode='k'});H.idByBounds={}
 local function boundsKey(h) return h:getX()..':'..h:getY()..':'..h:getW()..':'..h:getH() end
+local function removalHours()
+    local o=getServerOptions and getServerOptions()
+    return o and (tonumber(o:getOption('SafeHouseRemovalTime')) or 0) or 0
+end
+local function removalDurationMs()
+    local hours=removalHours()
+    return hours>0 and (hours*3600000) or 0
+end
+local function isTableEmpty(t)
+    if type(t)~='table' then return true end
+    for _ in pairs(t) do return false end
+    return true
+end
+local function memberRoster(h)
+    local members=S.list(h:getPlayers())
+    local owner=tostring(h:getOwner() or '')
+    if owner~='' and not S.contains(members,owner) then members[#members+1]=owner end
+    return members,owner
+end
+local function sameStringList(a,b)
+    a=a or {};b=b or {}
+    if #a~=#b then return false end
+    for i=1,#a do if a[i]~=b[i] then return false end end
+    return true
+end
 function H.Id(h)
     if H.ids[h] then return H.ids[h] end
     local d=db();local key=boundsKey(h);local id=H.idByBounds[key]
@@ -44,9 +72,13 @@ function H.Reply(p,key,params,refresh)
 end
 function H.Meta(h)
     local d=db();local id=H.Id(h);local m=d.houses[id]
-    if m.allowEnter==nil then
+    if type(m)~='table' or m.allowEnter==nil then
         local o=getServerOptions()
+        local prev=type(m)=='table' and m or {}
         m={allowEnter=o:getBoolean('SafehouseAllowTrepass'),allowLoot=o:getBoolean('SafehouseAllowLoot'),membersInvite=false,allowRespawn=o:getBoolean('SafehouseAllowRespawn')}
+        if prev.purchasedAt then m.purchasedAt=prev.purchasedAt end
+        if prev.purchaseKey then m.purchaseKey=prev.purchaseKey end
+        if prev.renewedAt then m.renewedAt=prev.renewedAt end
         d.houses[id]=m
     end
     if m.protectAnimals==nil then m.protectAnimals=true end
@@ -57,21 +89,95 @@ function H.Meta(h)
     m.bounds={x=h:getX(),y=h:getY(),w=h:getW(),h=h:getH()};m.deleted=nil
     return m
 end
+function H.SyncMetaSnapshot(h)
+    if not h then return nil end
+    local m=H.Meta(h)
+    local members,owner=memberRoster(h)
+    m.lastOwner=owner
+    m.lastTitle=tostring(h:getTitle() or '')
+    m.lastMembers=members
+    local lv=tonumber(h:getLastVisited()) or 0
+    if lv>0 then m.lastVisited=lv end
+    return m
+end
 function H.ApplyPolicy(h)
     if not S.engine() then return end
     local m=H.Meta(h)
     SafeHouse.whBind(H.Id(h),h:getX(),h:getY(),h:getW(),h:getH(),(m.allowEnter and 1 or 0)+(m.allowLoot and 2 or 0)+(m.allowRespawn and 4 or 0))
 end
-function H.Index(h,removed)
-    local id=H.Id(h)
-    local previous=db().houses[id] and db().houses[id].bounds
-    if previous then H.idByBounds[previous.x..':'..previous.y..':'..previous.w..':'..previous.h]=nil end
+function H.SyncPrimaryForHouse(id,oldOwner,newOwner)
+    local d=db();local prefix=Market.Const.PLAYER_KEY_PREFIX
+    if type(oldOwner)=='string' and oldOwner~='' and oldOwner~=newOwner then
+        local oldKey=prefix..oldOwner
+        if d.primary[oldKey]==id then d.primary[oldKey]=nil end
+    end
+    if type(newOwner)=='string' and newOwner~='' then
+        local newKey=prefix..newOwner
+        local cur=d.primary[newKey]
+        if not cur or not H.byId[cur] or H.byId[cur]:getOwner()~=newOwner then
+            d.primary[newKey]=id
+        end
+    end
+    if oldOwner and newOwner and oldOwner~=newOwner then
+        for invId,r in pairs(d.invites) do
+            if r.house==id then d.invites[invId]=nil end
+        end
+    end
+end
+function H.CleanupRemovedHouse(id,h,reason,actor,source)
+    local d=db();local m=d.houses[id]
+    local snapshotBounds=m and m.bounds or nil
+    local snapshotOwner=m and m.lastOwner or nil
+    local snapshotTitle=m and m.lastTitle or nil
+    if h then
+        H.RemoveChat(h)
+        H.ids[h]=nil
+    end
+    if snapshotBounds then
+        local bk=snapshotBounds.x..':'..snapshotBounds.y..':'..snapshotBounds.w..':'..snapshotBounds.h
+        if H.idByBounds[bk]==id then H.idByBounds[bk]=nil end
+    end
+    if h then
+        local bk=boundsKey(h)
+        if H.idByBounds[bk]==id then H.idByBounds[bk]=nil end
+    end
     for _,name in ipairs(H.relations[id] or {}) do
         local bucket=H.byName[name]
         if bucket then
             bucket[id]=nil
-            local empty=true;for _ in pairs(bucket) do empty=false;break end
-            if empty then H.byName[name]=nil end
+            if isTableEmpty(bucket) then H.byName[name]=nil end
+        end
+    end
+    H.relations[id]=nil;H.byId[id]=nil
+    if m then
+        m.deleted=true
+        m.deletedAt=now()
+        m.deleteReason=reason or 'unknown'
+    end
+    for key,pid in pairs(d.primary) do
+        if pid==id then d.primary[key]=nil end
+    end
+    for invId,r in pairs(d.invites) do
+        if r.house==id then d.invites[invId]=nil end
+    end
+    if S.engine() then SafeHouse.whRemovePolicy(id) end
+    Audit.safehouse('DELETE',{
+        houseId=id,house=h,title=snapshotTitle,bounds=snapshotBounds,owner=snapshotOwner,
+        actor=actor or '-',source=source or 'system',reason=reason or 'unknown',
+    })
+end
+function H.Index(h,removed)
+    local id=H.Id(h)
+    local previous=db().houses[id] and db().houses[id].bounds
+    if previous then
+        local pbk=previous.x..':'..previous.y..':'..previous.w..':'..previous.h
+        if H.idByBounds[pbk]==id then H.idByBounds[pbk]=nil end
+    end
+    for _,name in ipairs(H.relations[id] or {}) do
+        local bucket=H.byName[name]
+        if bucket then
+            bucket[id]=nil
+            if isTableEmpty(bucket) then H.byName[name]=nil end
         end
     end
     H.relations[id]=nil;H.byId[id]=nil
@@ -80,11 +186,11 @@ function H.Index(h,removed)
         if S.engine() then SafeHouse.whRemovePolicy(id) end
         return
     end
-    local members=S.list(h:getPlayers());local owner=tostring(h:getOwner())
-    if not S.contains(members,owner) then members[#members+1]=owner end
+    local members=memberRoster(h)
     H.relations[id]=members;H.byId[id]=h;H.idByBounds[boundsKey(h)]=id
     for _,name in ipairs(members) do H.byName[name]=H.byName[name] or {};H.byName[name][id]=h end
     H.ApplyPolicy(h)
+    H.SyncMetaSnapshot(h)
 end
 function H.IsMember(h,name) return h and (h:getOwner()==name or h:getPlayers():contains(name)) end
 function H.OwnedHouse(p)
@@ -107,8 +213,9 @@ function H.OwnedHouse(p)
     return only or native
 end
 function H.MarkPurchased(p,h)
-    local _,key=H.Actor(p);if not key then error('invalid market identity') end
-    db().primary[key]=H.Id(h);local m=H.Meta(h);m.purchasedAt=now();m.purchaseKey=key
+    local name,key=H.Actor(p);if not key then error('invalid market identity') end
+    db().primary[key]=H.Id(h);local m=H.Meta(h);local t=now()
+    m.purchasedAt=t;m.purchaseKey=key;m.renewedAt=math.max(tonumber(h:getLastVisited()) or 0,t)
     H.Index(h);H.Save();H.Push(h)
 end
 function H.HouseChanged(h) H.Index(h);H.Meta(h);H.Save();H.Push(h) end
@@ -118,7 +225,7 @@ function H.RemoveChat(h)
     end
 end
 function H.Public(h,name)
-    local m=H.Meta(h);local hours=tonumber(getServerOptions():getOption('SafeHouseRemovalTime')) or 0
+    local m=H.Meta(h);local hours=removalHours()
     local last=h:getLastVisited();local expiry=hours>0 and last+hours*3600000 or 0
     return {id=H.Id(h),name=h:getTitle(),owner=h:getOwner(),x=h:getX(),y=h:getY(),w=h:getW(),h=h:getH(),area=h:getW()*h:getH(),
         role=h:getOwner()==name and 'owner' or H.IsMember(h,name) and 'member' or 'other',
@@ -127,22 +234,121 @@ function H.Public(h,name)
             memberBuild=m.memberBuild,memberUse=m.memberUse,memberMove=m.memberMove,memberFarm=m.memberFarm},
         relocationAvailable=h:getOwner()==name}
 end
--- Without the optional bridge, native admin edits have no server Lua event.
--- Reconcile from the native authoritative list only on a requested snapshot,
--- never from a timer, frame hook, or client-supplied house data.
-function H.RefreshNative()
-    local seen={};local dirty=false;local list=SafeHouse.getSafehouseList()
+-- Reconcile WinterHome state from the authoritative native SafeHouse list.
+-- Detects external/admin creation, ownership transfer, membership/bounds/title edits,
+-- and removal/expiry without relying on client-supplied data or per-tick scans.
+function H.ReconcileNative(source)
+    if not H.db then return false end
+    source=source or 'reconcile'
+    local seen={};local dirty=false;local list=SafeHouse.getSafehouseList();local t=now();local durationMs=removalDurationMs()
     for i=0,list:size()-1 do
-        local h=list:get(i);local id=H.Id(h);seen[id]=true
-        local b=db().houses[id] and db().houses[id].bounds
-        if H.byId[id]~=h or not b or b.x~=h:getX() or b.y~=h:getY() or b.w~=h:getW() or b.h~=h:getH() then dirty=true end
-        local names=S.list(h:getPlayers());if not S.contains(names,h:getOwner())then names[#names+1]=h:getOwner()end
-        local old=H.relations[id] or {};if #old~=#names then dirty=true end
-        for index,name in ipairs(names)do if old[index]~=name then dirty=true end end
-        H.Index(h);H.Meta(h)
+        local h=list:get(i)
+        local wasIndexed=H.ids[h]~=nil and H.byId[H.ids[h]]==h
+        local id=H.Id(h);seen[id]=true
+        local m=db().houses[id]
+        local prevBounds=m and m.bounds
+        local prevOwner=m and m.lastOwner
+        local prevTitle=m and m.lastTitle
+        local prevMembers=H.relations[id] or (m and m.lastMembers) or {}
+        local newMembers,curOwner=memberRoster(h)
+        local curTitle=tostring(h:getTitle() or '')
+        local curBounds={x=h:getX(),y=h:getY(),w=h:getW(),h=h:getH()}
+        local boundsChanged=(not prevBounds) or prevBounds.x~=curBounds.x or prevBounds.y~=curBounds.y or prevBounds.w~=curBounds.w or prevBounds.h~=curBounds.h
+        local ownerChanged=prevOwner~=nil and prevOwner~='' and prevOwner~=curOwner
+        local titleChanged=prevTitle~=nil and prevTitle~=curTitle
+        local membersChanged=not sameStringList(prevMembers,newMembers)
+        if not wasIndexed and not H.byId[id] then
+            dirty=true
+            H.Index(h)
+            H.SyncPrimaryForHouse(id,nil,curOwner)
+            local meta=H.Meta(h)
+            local lv=tonumber(h:getLastVisited()) or 0
+            if lv>0 and lv>(tonumber(meta.renewedAt) or 0) then meta.renewedAt=lv end
+            Audit.safehouse('CREATE',{houseId=id,house=h,actor=curOwner,source='native_or_admin',note=source})
+        else
+            if ownerChanged then
+                dirty=true
+                local prevLast=tonumber(h:getLastVisited()) or 0
+                -- Renew on external/admin ownership transfer so inherited old timestamps cannot prematurely expire.
+                if durationMs<=0 or t<=prevLast+durationMs then
+                    h:setLastVisited(t)
+                    H.Meta(h).renewedAt=t
+                end
+                H.SyncPrimaryForHouse(id,prevOwner,curOwner)
+                Audit.safehouse('TRANSFER',{
+                    houseId=id,house=h,oldOwner=prevOwner,newOwner=curOwner,actor='-',
+                    source='native_or_admin',prevLastVisited=prevLast,newLastVisited=h:getLastVisited(),note=source,
+                })
+            end
+            if membersChanged then
+                dirty=true
+                for _,member in ipairs(newMembers) do
+                    if member~=curOwner and member~=prevOwner and not S.contains(prevMembers,member) then
+                        Audit.safehouse('MEMBER_ADD',{houseId=id,house=h,target=member,actor='-',source='native_or_admin'})
+                    end
+                end
+                for _,member in ipairs(prevMembers) do
+                    if member~=curOwner and member~=prevOwner and not S.contains(newMembers,member) then
+                        Audit.safehouse('MEMBER_REMOVE',{houseId=id,house=h,target=member,actor='-',source='native_or_admin'})
+                    end
+                end
+            end
+            if boundsChanged then
+                dirty=true
+                Audit.safehouse('RESIZE',{houseId=id,house=h,oldBounds=prevBounds,newBounds=curBounds,actor='-',source='native_or_admin'})
+            end
+            if titleChanged then
+                dirty=true
+                Audit.safehouse('RENAME',{houseId=id,house=h,oldTitle=prevTitle,newTitle=curTitle,actor='-',source='native_or_admin'})
+            end
+            -- Keep metadata renewedAt aligned when vanilla physical visits advance lastVisited.
+            local nativeLast=tonumber(h:getLastVisited()) or 0
+            local meta=H.Meta(h)
+            if nativeLast>(tonumber(meta.renewedAt) or 0) then
+                meta.renewedAt=nativeLast
+                meta.lastVisited=nativeLast
+            end
+            if dirty or H.byId[id]~=h then
+                H.Index(h)
+            end
+        end
     end
-    for id,h in pairs(H.byId)do if not seen[id]then H.Index(h,true);dirty=true end end
-    if dirty then H.Save()end
+    local missing={}
+    for id,h in pairs(H.byId) do
+        if not seen[id] then missing[#missing+1]={id=id,h=h} end
+    end
+    for _,item in ipairs(missing) do
+        dirty=true
+        local m=db().houses[item.id]
+        local lastKnown=math.max(tonumber(item.h and item.h:getLastVisited()) or 0,tonumber(m and m.lastVisited) or 0,tonumber(m and m.renewedAt) or 0)
+        local reason=(durationMs>0 and lastKnown>0 and t>lastKnown+durationMs) and 'expired_inferred' or 'unknown_external_removal'
+        H.CleanupRemovedHouse(item.id,item.h,reason,'-','native_reconcile_'..source)
+    end
+    if dirty then H.Save() end
+    return dirty
+end
+H.RefreshNative=H.ReconcileNative
+function H.FlushBeforeSave()
+    if not H.live or not H.db then return end
+    if not S.engine() then H.ReconcileNative('before_save') end
+    local list=SafeHouse.getSafehouseList();local changed=false
+    for i=0,list:size()-1 do
+        local h=list:get(i)
+        if h then
+            local m=H.Meta(h)
+            local nativeLast=tonumber(h:getLastVisited()) or 0
+            local renewed=tonumber(m.renewedAt) or 0
+            if renewed>nativeLast then
+                h:setLastVisited(renewed)
+                m.lastVisited=renewed
+            elseif nativeLast>renewed then
+                m.renewedAt=nativeLast
+                m.lastVisited=nativeLast
+                changed=true
+            end
+        end
+    end
+    if changed then H.Save() end
 end
 function H.Snapshot(p)
     S.ApplyConfig()
@@ -204,15 +410,79 @@ function H.Push(h,removed)
         else H.watchers[p]=nil end
     end
 end
-function H.Login(p)
-    local name=H.Actor(p);if not name or sessions[p] then return end
-    sessions[p]=true;local t=now();local changed=false
-    for _,h in pairs(H.byName[name] or {}) do
-        h:setLastVisited(t);H.Meta(h).renewedAt=t;changed=true
-        if H.SyncChat then H.SyncChat(h) end
+function H.FindHouseAt(x,y)
+    local list=SafeHouse.getSafehouseList()
+    for i=0,list:size()-1 do
+        local h=list:get(i)
+        if h and x>=h:getX() and x<h:getX()+h:getW() and y>=h:getY() and y<h:getY()+h:getH() then
+            return h,H.Id(h)
+        end
+    end
+    return nil,nil
+end
+function H.Login(p,source)
+    if not H.live then return false end
+    local name,key=H.Actor(p)
+    if not name or p:isDead() or sessions[p] then return false end
+    sessions[p]=true
+    if not S.engine() then H.ReconcileNative('login') end
+    local d=db();local changed=false
+    -- Clear consumed death state once the character is alive in world, and record
+    -- observed post-death spawn coordinates for diagnostics even without EnginePatch.
+    local priorDeath=d.deaths[key]
+    if priorDeath then
+        local sx,sy,sz=math.floor(tonumber(p:getX()) or 0),math.floor(tonumber(p:getY()) or 0),math.floor(tonumber(p:getZ()) or 0)
+        local _,inHouseId=H.FindHouseAt(sx,sy)
+        Audit.respawn('RESPAWN_OBSERVED',{
+            user=name,
+            deathPos=tostring(priorDeath.x)..','..tostring(priorDeath.y)..','..tostring(priorDeath.z),
+            finalPos=tostring(sx)..','..tostring(sy)..','..tostring(sz),
+            inSafehouseId=inHouseId or '-',
+            source=source or (S.engine() and 'engine_login' or 'lua_login'),
+            engine=S.engine(),
+        })
+        d.deaths[key]=nil;changed=true
+        if S.engine() and SafeHouse.whClearDeath then SafeHouse.whClearDeath(name) end
+    end
+    local t=now();local durationMs=removalDurationMs()
+    local list=SafeHouse.getSafehouseList()
+    for i=0,list:size()-1 do
+        local h=list:get(i)
+        if h and (h:getOwner()==name or h:getPlayers():contains(name)) then
+            local id=H.Id(h)
+            if H.byId[id]~=h then H.Index(h) end
+            local prevLast=tonumber(h:getLastVisited()) or 0
+            -- Renew every valid safehouse belonging to this exact character username.
+            -- Never revive a safehouse whose SafeHouseRemovalTime already elapsed.
+            if durationMs<=0 or t<=prevLast+durationMs then
+                h:setLastVisited(t)
+                local m=H.Meta(h)
+                m.renewedAt=t;m.lastVisited=t;changed=true
+                if H.SyncChat then H.SyncChat(h) end
+                Audit.safehouse('RENEW',{
+                    houseId=id,house=h,actor=name,
+                    source=source or (S.engine() and 'engine_login' or 'lua_login'),
+                    role=h:getOwner()==name and 'owner' or 'member',
+                    prevLastVisited=prevLast,newLastVisited=t,
+                    expiresAt=durationMs>0 and (t+durationMs) or 0,
+                })
+            end
+        end
     end
     if changed then H.Save() end
     H.Policies(p);H.Snapshot(p)
+    return true
+end
+function H.CheckOnlineLogins(source)
+    if not H.live then return end
+    local players=T.players()
+    if not players then return end
+    for i=0,players:size()-1 do
+        local p=players:get(i)
+        if p and not sessions[p] and not p:isDead() then
+            H.Login(p,source or 'online_check')
+        end
+    end
 end
 function H.Death(p)
     local name,key=H.Actor(p);if not name then return end
@@ -221,6 +491,9 @@ function H.Death(p)
     db().deaths[key]={x=x,y=y,z=z,time=now()};H.Save()
     if S.engine() then SafeHouse.whSetDeath(name,x,y,z) end
     H.SendToPlayer(p,'Death',db().deaths[key])
+    Audit.respawn('DEATH',{
+        user=name,deathPos=x..','..y..','..z,source='OnCharacterDeath',engine=S.engine(),
+    })
 end
 -- Recover/refund a debited relocation only when the previous plot is retained.
 -- Persisted account before/after comparison prevents repeated refunds across boots.
@@ -332,26 +605,69 @@ function H.RecoverRedrawJournal()
 end
 
 function H.Init()
-    S.ApplyConfig();db();H.byId={};H.byName={};H.relations={};H.idByBounds={};H.ids=setmetatable({},{__mode='k'})
+    S.ApplyConfig();local d=db()
+    H.byId={};H.byName={};H.relations={};H.idByBounds={};H.ids=setmetatable({},{__mode='k'})
     H.RecoverRedrawJournal()
-    for id,m in pairs(db().houses) do
+    for id,m in pairs(d.houses) do
         local b=m.bounds
         if b and not m.deleted then H.idByBounds[b.x..':'..b.y..':'..b.w..':'..b.h]=id end
     end
     if S.engine() then SafeHouse.whInit() end
-    local list=SafeHouse.getSafehouseList()
+    local list=SafeHouse.getSafehouseList();local seen={}
     for i=0,list:size()-1 do
-        local h=list:get(i);H.Index(h)
-        local renewed=H.Meta(h).renewedAt
-        if type(renewed)=='number' and renewed>h:getLastVisited() then h:setLastVisited(renewed) end
+        local h=list:get(i)
+        if h then
+            local id=H.Id(h);seen[id]=true
+            H.Index(h)
+            local m=H.Meta(h)
+            local nativeLast=tonumber(h:getLastVisited()) or 0
+            local renewed=tonumber(m.renewedAt) or 0
+            if renewed>nativeLast then
+                h:setLastVisited(renewed)
+                m.lastVisited=renewed
+            elseif nativeLast>renewed then
+                m.renewedAt=nativeLast
+                m.lastVisited=nativeLast
+            end
+        end
+    end
+    -- Clean zombie metadata rows whose native safehouses no longer exist on startup,
+    -- so stale bounds can never collide with a future purchase at the same coordinates.
+    local zombiesCleaned=0
+    for id,m in pairs(d.houses) do
+        if type(m)=='table' and not m.deleted and not seen[id] then
+            zombiesCleaned=zombiesCleaned+1
+            H.CleanupRemovedHouse(id,nil,'missing_on_startup','-','startup_reconcile')
+        end
+    end
+    -- Clean stale primary mappings whose target house is gone or changed owner while offline.
+    local prefix=Market.Const.PLAYER_KEY_PREFIX
+    for key,pid in pairs(d.primary) do
+        local h=H.byId[pid]
+        local ownerName=(key:sub(1,#prefix)==prefix) and key:sub(#prefix+1) or nil
+        if not h or (ownerName and h:getOwner()~=ownerName) then
+            d.primary[key]=nil
+        end
     end
     if S.engine() then
-        local prefix=Market.Const.PLAYER_KEY_PREFIX
-        for key,r in pairs(db().deaths) do
-            if key:sub(1,#prefix)==prefix then SafeHouse.whSetDeath(key:sub(#prefix+1),r.x,r.y,r.z) end
+        for key,r in pairs(d.deaths) do
+            if key:sub(1,#prefix)==prefix and type(r)=='table' and type(r.x)=='number' and type(r.y)=='number' and type(r.z)=='number' then
+                SafeHouse.whSetDeath(key:sub(#prefix+1),r.x,r.y,r.z)
+            end
         end
     end
     H.Save();H.live=true
-    local players=T.players();for i=0,players:size()-1 do H.Login(players:get(i)) end
+    local o=getServerOptions and getServerOptions()
+    Audit.safehouse('ENGINE_STATUS',{
+        source='startup',
+        engine=S.engine(),
+        engineVersion=S.engineVersion(),
+        removalHours=removalHours(),
+        allowRespawn=o and o:getBoolean('SafehouseAllowRespawn') or false,
+        respawnWithSelf=o and o:getBoolean('PlayerRespawnWithSelf') or false,
+        houses=list:size(),
+        zombiesCleaned=zombiesCleaned,
+    })
+    H.CheckOnlineLogins('startup_online')
 end
 return H

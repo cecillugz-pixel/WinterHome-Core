@@ -2,6 +2,7 @@ if isClient() then return end
 local S=require 'MewrenSafehouse/Shared'
 local T=require 'MewrenActivity/MAC_Transport'
 local H=require 'MewrenSafehouse/ServerCore'
+local Audit=H.Audit
 require 'MewrenSafehouse/Transactions'
 require 'MewrenSafehouse/AnimalProtection'
 require 'MewrenSafehouse/AnimalActions'
@@ -29,7 +30,7 @@ end
 local handlers={}
 local policySent=setmetatable({},{__mode='k'})
 handlers.State=function(p)
-    if not S.engine()then H.RefreshNative()end
+    if not S.engine() then H.ReconcileNative('state') end
     H.watchers[p]=true;H.Snapshot(p)
     if not policySent[p] then H.Policies(p);policySent[p]=true end
 end
@@ -54,8 +55,14 @@ handlers.Accept=function(p,a)
     local h=H.byId[r.house];active(h);local m=H.Meta(h)
     if not H.IsMember(h,r.inviter) or (h:getOwner()~=r.inviter and not m.membersInvite) then denied() end
     if H.IsMember(h,name) then removeInvite(r.id);H.Save();H.Snapshot(p);return end
+    local prevLast=tonumber(h:getLastVisited()) or 0
     h:addPlayer(name);h:setRespawnInSafehouse(m.allowRespawn,name)
-    removeInvite(r.id);h:setLastVisited(getTimestampMs());m.renewedAt=h:getLastVisited();sync(h);H.Snapshot(p)
+    removeInvite(r.id);local t=getTimestampMs();h:setLastVisited(t);m.renewedAt=t;m.lastVisited=t
+    sync(h);H.Snapshot(p)
+    Audit.safehouse('MEMBER_ADD',{
+        houseId=H.Id(h),house=h,actor=name,target=name,source='invite_accept',
+        prevLastVisited=prevLast,newLastVisited=t,note='inviter='..tostring(r.inviter),
+    })
 end
 handlers.Decline=function(p,a)
     local _,key=H.Actor(p);local r=H.DB().invites[tostring(a.inviteId or '')]
@@ -63,20 +70,24 @@ handlers.Decline=function(p,a)
     removeInvite(r.id);H.Save();H.Snapshot(p)
 end
 handlers.Remove=function(p,a,h)
-    requireOwner(p,h);active(h);local target=S.name(a.target)
+    local actor=requireOwner(p,h);active(h);local target=S.name(a.target)
     if not target or target==h:getOwner() or not h:getPlayers():contains(target) then denied() end
     h:removePlayer(target);sync(h)
+    Audit.safehouse('MEMBER_REMOVE',{houseId=H.Id(h),house=h,actor=actor,target=target,source='mod_ui'})
 end
 handlers.Leave=function(p,a,h)
     active(h);local name=H.Actor(p)
     if not name or h:getOwner()==name or not h:getPlayers():contains(name) then denied() end
     h:removePlayer(name);sync(h);H.Snapshot(p)
+    Audit.safehouse('MEMBER_LEAVE',{houseId=H.Id(h),house=h,actor=name,target=name,source='mod_ui'})
 end
 handlers.Policy=function(p,a,h)
-    requireOwner(p,h);active(h)
+    local actor=requireOwner(p,h);active(h)
     -- Same mutation-boundary validation as VCM.updateSpecifyVehicleUserPermission.
     if not S.isPermissionField(a.field) or type(a.value)~='boolean' then denied() end
-    H.Meta(h)[a.field]=a.value;sync(h)
+    local m=H.Meta(h);local prev=m[a.field]
+    m[a.field]=a.value;sync(h)
+    Audit.safehouse('POLICY',{houseId=H.Id(h),house=h,actor=actor,field=a.field,oldValue=prev,newValue=a.value,source='mod_ui'})
 end
 -- Native owner opt-in; no periodic scan, data is stored on the game's SafeHouse.
 handlers.OwnerRespawn=function(p,a,h)
@@ -90,38 +101,50 @@ handlers.OwnerRespawn=function(p,a,h)
             h:setRespawnInSafehouse(previous,name)
             error('SyncFailed',0)
         end
+        Audit.safehouse('RESPAWN_PREF',{houseId=H.Id(h),house=h,actor=name,target=name,oldValue=previous,newValue=a.value,source='mod_ui'})
     end
     H.Snapshot(p)
 end
 handlers.Rename=function(p,a,h)
-    requireOwner(p,h);active(h);local title=S.name(a.title,60);if not title then denied() end
+    local actor=requireOwner(p,h);active(h);local title=S.name(a.title,60);if not title then denied() end
+    local oldTitle=h:getTitle()
     h:setTitle(title);sync(h)
+    Audit.safehouse('RENAME',{houseId=H.Id(h),house=h,actor=actor,oldTitle=oldTitle,newTitle=title,source='mod_ui'})
 end
 handlers.Transfer=function(p,a,h)
     local old=requireOwner(p,h);active(h);local target=S.name(a.target)
     if a.confirm~=true or not target or target==old or not h:getPlayers():contains(target) then denied() end
+    if SafeHouse.getSafehouseByOwner and SafeHouse.getSafehouseByOwner(target) then error('TransferRecipientOwned',0) end
     for _,other in pairs(H.byName[target] or {}) do if other:getOwner()==target then error('TransferRecipientOwned',0) end end
-    local oldKey=Market.Const.PLAYER_KEY_PREFIX..old;local targetKey=Market.Const.PLAYER_KEY_PREFIX..target
+    local targetKey=Market.Const.PLAYER_KEY_PREFIX..target
     if not Market.HasExistingPlayerAccount(targetKey) then denied() end
-    h:setOwner(target);h:removePlayer(target);h:addPlayer(old)
-    if H.DB().primary[oldKey]==H.Id(h) then H.DB().primary[oldKey]=nil end
-    H.DB().primary[targetKey]=H.Id(h)
-    for id,r in pairs(H.DB().invites) do if r.house==H.Id(h) then removeInvite(id) end end
+    local id=H.Id(h);local prevLast=tonumber(h:getLastVisited()) or 0;local t=getTimestampMs()
+    -- Native setOwner already removes target from players without stripping playersRespawn.
+    h:setOwner(target);h:addPlayer(old)
+    h:setLastVisited(t);local m=H.Meta(h);m.renewedAt=t;m.lastVisited=t
+    H.SyncPrimaryForHouse(id,old,target)
     sync(h);H.Snapshot(p)
+    Audit.safehouse('TRANSFER',{
+        houseId=id,house=h,actor=old,oldOwner=old,newOwner=target,source='mod_ui',
+        prevLastVisited=prevLast,newLastVisited=t,
+    })
 end
 handlers.Delete=function(p,a,h)
-    requireOwner(p,h);active(h);if a.confirm~=true then denied() end
+    local actor=requireOwner(p,h);active(h);if a.confirm~=true then denied() end
+    local id=H.Id(h)
     -- Use the native release notification; no replacement safehouse is created.
     H.RemoveChat(h)
     SafeHouse.removeSafeHouse(h)
     if not T.isLocal() and INetworkPacket and PacketTypes and PacketTypes.PacketType.SafehouseRelease then INetworkPacket.sendToAll(PacketTypes.PacketType.SafehouseRelease,h) end
-    H.Index(h,true)
-    for key,id in pairs(H.DB().primary) do if id==H.Id(h) then H.DB().primary[key]=nil end end
-    for id,r in pairs(H.DB().invites) do if r.house==H.Id(h) then removeInvite(id) end end
+    H.CleanupRemovedHouse(id,h,'owner_delete',actor,'mod_ui')
     H.Save();H.Push(h,true);H.Snapshot(p)
 end
 local transactions={PreviewSafehousePurchase=H.PreviewSafehousePurchase,BuySafehouse=H.BuySafehouse,ExpandSafehouse=H.ExpandSafehouse,RedrawSafehouse=H.RedrawSafehouse}
 function H.Route(module,command,p,a)
+    -- Event-driven login renewal on any authenticated client command (O(1) weak-table check).
+    if H.live and p and not H._sessions[p] and not (p.isDead and p:isDead()) then
+        H.Login(p,'client_command')
+    end
     if module~=S.Protocol.Module then return end
     local valid,name,key=pcall(H.Actor,p)
     if not valid or not name then
@@ -167,29 +190,114 @@ function H.Route(module,command,p,a)
 end
 T.registerServer(S.Protocol.Module,H.Route,H.Init)
 Events.OnClientCommand.Add(H.Route)
-print('[MewrenSafehouse] r28 server command route registered')
+print('[MewrenSafehouse] safehouse server command route registered')
 Events.OnServerStarted.Add(H.Init)
+if Events.EveryOneMinute then
+    Events.EveryOneMinute.Add(function()
+        if not H.live then return end
+        H.CheckOnlineLogins('online_check')
+        if not S.engine() then H.ReconcileNative('periodic_reconcile') end
+    end)
+end
+if Events.OnServerStartSaving then
+    Events.OnServerStartSaving.Add(H.FlushBeforeSave)
+end
 if S.engine() then
     SafeHouse.whInit()
-    Events.OnWinterHomePlayerLogin.Add(H.Login)
-    Events.OnWinterHomeDeathProfile.Add(function(name,x,y,z)
-        name=S.name(name)
-        if not name or not S.int(x,-1000000,1000000) or not S.int(y,-1000000,1000000) or not S.int(z,-32,31) then return end
+    Events.OnWinterHomePlayerLogin.Add(function(p) H.Login(p,'engine_login') end)
+    Events.OnWinterHomeDeathProfile.Add(function(name,x,y,z,isDead)
+        name=S.name(name);if not name then return end
         local key=Market.Const.PLAYER_KEY_PREFIX..name
+        -- EnginePatch v2 passes isDead=false to explicitly clear stale death profiles.
+        if isDead==false then
+            if H.DB().deaths[key] then H.DB().deaths[key]=nil;H.Save() end
+            return
+        end
+        if not S.int(x,-1000000,1000000) or not S.int(y,-1000000,1000000) or not S.int(z,-32,31) then return end
         local old=H.DB().deaths[key]
         if not old or old.x~=x or old.y~=y or old.z~=z then
             H.DB().deaths[key]={x=x,y=y,z=z,time=getTimestampMs()};H.Save()
+            Audit.respawn('DEATH',{user=name,deathPos=x..','..y..','..z,source='LoadPlayerProfile',engine=true})
         end
     end)
-    Events.OnWinterHomeSafehouseMutation.Add(function(h,removed)
-        if not H.db then return end
-        if removed==true then H.RemoveChat(h) end
-        H.Index(h,removed==true)
-        if H.live and not H.mutating then H.Save();H.Push(h,removed==true) end
+    Events.OnWinterHomeSafehouseMutation.Add(function(h,removed,reason,actor)
+        if not H.db or not h then return end
+        -- Controlled WinterHome transactions run their own index/save/audit at commit.
+        if H.mutating then return end
+        local id=H.Id(h)
+        if removed==true then
+            local why=type(reason)=='string' and reason~='' and reason or 'unknown_native_remove'
+            H.CleanupRemovedHouse(id,h,why,type(actor)=='string' and actor or '-','engine_mutation')
+            if H.live then H.Save();H.Push(h,true) end
+            return
+        end
+        local m=H.DB().houses[id]
+        local prevOwner=m and m.lastOwner
+        local prevTitle=m and m.lastTitle
+        local prevBounds=m and m.bounds
+        local prevMembers=H.relations[id] or (m and m.lastMembers) or {}
+        local wasIndexed=H.byId[id]~=nil
+        local curOwner=tostring(h:getOwner() or '')
+        local curTitle=tostring(h:getTitle() or '')
+        local curBounds={x=h:getX(),y=h:getY(),w=h:getW(),h=h:getH()}
+        local newMembers=S.list(h:getPlayers())
+        if curOwner~='' and not S.contains(newMembers,curOwner) then newMembers[#newMembers+1]=curOwner end
+        local src='engine_'..tostring(reason or 'mutation')
+        local by=type(actor)=='string' and actor~='' and actor or '-'
+        if not wasIndexed and reason=='created' then
+            H.Index(h)
+            H.SyncPrimaryForHouse(id,nil,curOwner)
+            Audit.safehouse('CREATE',{houseId=id,house=h,actor=by~='-' and by or curOwner,source=src})
+        else
+            if prevOwner and prevOwner~='' and prevOwner~=curOwner then
+                local prevLast=tonumber(h:getLastVisited()) or 0;local t=getTimestampMs()
+                h:setLastVisited(t);H.Meta(h).renewedAt=t;H.Meta(h).lastVisited=t
+                H.SyncPrimaryForHouse(id,prevOwner,curOwner)
+                Audit.safehouse('TRANSFER',{
+                    houseId=id,house=h,actor=by,oldOwner=prevOwner,newOwner=curOwner,source=src,
+                    prevLastVisited=prevLast,newLastVisited=t,
+                })
+            end
+            if reason=='addPlayer' or reason=='removePlayer' or reason=='setPlayers' then
+                for _,member in ipairs(newMembers) do
+                    if member~=curOwner and member~=prevOwner and not S.contains(prevMembers,member) then
+                        Audit.safehouse('MEMBER_ADD',{houseId=id,house=h,actor=by,target=member,source=src})
+                    end
+                end
+                for _,member in ipairs(prevMembers) do
+                    if member~=curOwner and member~=prevOwner and not S.contains(newMembers,member) then
+                        Audit.safehouse('MEMBER_REMOVE',{houseId=id,house=h,actor=by,target=member,source=src})
+                    end
+                end
+            end
+            if prevTitle and prevTitle~=curTitle then
+                Audit.safehouse('RENAME',{houseId=id,house=h,actor=by,oldTitle=prevTitle,newTitle=curTitle,source=src})
+            end
+            if prevBounds and (prevBounds.x~=curBounds.x or prevBounds.y~=curBounds.y or prevBounds.w~=curBounds.w or prevBounds.h~=curBounds.h) then
+                Audit.safehouse('RESIZE',{houseId=id,house=h,actor=by,oldBounds=prevBounds,newBounds=curBounds,source=src})
+            end
+            H.Index(h,false)
+        end
+        if H.live then H.Save();H.Push(h,false) end
     end)
+    if Events.OnWinterHomeRespawnResolved then
+        Events.OnWinterHomeRespawnResolved.Add(function(name,requested,mode,x,y,z,fallback)
+            name=S.name(name);if not name then return end
+            local key=Market.Const.PLAYER_KEY_PREFIX..name
+            local prior=H.DB().deaths[key]
+            local deathStr=prior and (tostring(prior.x)..','..tostring(prior.y)..','..tostring(prior.z)) or '-'
+            if prior then H.DB().deaths[key]=nil;H.Save() end
+            local _,inHouseId=H.FindHouseAt(math.floor(tonumber(x) or 0),math.floor(tonumber(y) or 0))
+            Audit.respawn('RESPAWN_RESOLVED',{
+                user=name,deathPos=deathStr,requestedRegion=requested or '-',
+                resolvedMode=mode or '-',finalPos=tostring(x)..','..tostring(y)..','..tostring(z),
+                inSafehouseId=inHouseId or '-',fallbackReason=(fallback and fallback~='') and fallback or '-',
+                source='engine_create_player',engine=true,
+            })
+        end)
+    end
 else
-    print('[MewrenSafehouse] engine patch missing: advanced per-house engine controls unavailable; legacy purchase and expansion remain available')
+    print('[MewrenSafehouse] engine patch not active: running Lua lifecycle renewal, reconciliation, and audit mode')
 end
 Events.OnCharacterDeath.Add(H.Death)
--- Client lifecycle requests are never trusted as proof of a successful login.
 return H

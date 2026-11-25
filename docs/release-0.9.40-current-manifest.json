@@ -1,6 +1,6 @@
 {
   "version": "0.9.40",
-  "source_delivery": "2026-11-25: native item snapshots in MMORPGChat and reconcile the verified 83f583a attached-weapons outputs",
+  "source_delivery": "fix safehouse lifecycle renewal/transfer, end-to-end respawn resolution, B42.22.2 javaagent patch, and VCM-style audit logging",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1204,8 +1204,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Client.lua",
-      "bytes": 7168,
-      "sha256": "4b0749f9e2efd88109f4c35aa0c71a194f3163e24e9d897dfd227168e0170ab9"
+      "bytes": 7308,
+      "sha256": "b73396c07b0348b99ca85ecaa38afc8f64973a6c5cc6935a41d7069b9d7d3452"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/HUD.lua",
@@ -1224,8 +1224,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Spawn.lua",
-      "bytes": 2846,
-      "sha256": "b225a6f481f9ad9d281f210d6e94389234475a403b91702bd6bfaca9e09fb715"
+      "bytes": 9844,
+      "sha256": "08f28e4fee2722e5e6fe2ece2ac1ba66b018378f22c555c48d0dc2e1135cdcde"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Window.lua",
@@ -2158,24 +2158,29 @@
       "sha256": "83924633871c4909b278a0864b5391af376b056e069bde0297a0975b8a749012"
     },
     {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Audit.lua",
+      "bytes": 4582,
+      "sha256": "b3be6c5504c9880cea8d45d6e149e5712a50039ecce092836ea27a7d4587c951"
+    },
+    {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Permissions.lua",
       "bytes": 14190,
       "sha256": "77ec9fa8f049a18ece505eb3ebb98e0b8845c5761e3a5ca964483db34720e3f9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Server.lua",
-      "bytes": 10077,
-      "sha256": "e44eabe315d66e1bf6967c0c4de93ab7a642a1ea8568d39506af1f8c2af403a9"
+      "bytes": 16295,
+      "sha256": "639ef77e4d0687aba2928a53620d41f3bd841025b20bf05fbcf13e7d057a7575"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/ServerCore.lua",
-      "bytes": 17583,
-      "sha256": "651ca8d4690f744f463c13c3a00cd752082adbf776fee29e392e23cee7b39576"
+      "bytes": 30482,
+      "sha256": "9aba1e7dde7145564814cf7799c95c117c170ff719d6a97a987437ae7f7b030a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Transactions.lua",
-      "bytes": 45607,
-      "sha256": "12bb0e8881d7680f74c89941eb392a81bedaca0024f6c809fca31bc14b1c4efc"
+      "bytes": 46562,
+      "sha256": "1ca042287cb25e118c1581d3968e3a972c7660c184d67d0cf52ed79ea5533cac"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua",
@@ -2824,8 +2829,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/Shared.lua",
-      "bytes": 2967,
-      "sha256": "47f83de0c1b7727eb09aeafcff631360d0ccb53d6abe6c73d030fc5ecda3ffcf"
+      "bytes": 3132,
+      "sha256": "e662889e29f77c41f4ffcf16b94aa48f71b1d8b9b5a9c7a9ff6a693315f03115"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/SpawnPoints.lua",
