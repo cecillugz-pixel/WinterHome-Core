@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Audit and harden paged vehicle claim sync transport and single-claim storage notifications",
+  "source_delivery": "Market client sync: bounded fresh-state retry, one-time initial open, strict current-protocol pagination accepting smaller server page sizes. No legacy compatibility layer. Native B42 verification pending.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1964,8 +1964,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/event_handlers.lua",
-      "bytes": 46041,
-      "sha256": "dbf113fe10b97473a03413a9fd28cbe7bbea5257462404f1166f6d9d1cbdde61"
+      "bytes": 47248,
+      "sha256": "07753a0032172669262d08abccc4a9e68bb222ec1496173e5635224eae2d045f"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/extra_life.lua",
@@ -2149,8 +2149,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/trade.lua",
-      "bytes": 81636,
-      "sha256": "695dcdfde5d295d3a8dc05b5b52566386fa835d1af55cbd10cffeb3dcb487334"
+      "bytes": 81667,
+      "sha256": "2f51d87832d4bb698e3a436c72471fae7d1a0cb7e90d8c651940c5dc19b201e2"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/traits.lua",

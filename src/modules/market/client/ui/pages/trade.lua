@@ -1075,7 +1075,7 @@ function Page.Create(context)
             and tostring(state.category or "all")==args.category
             and tostring(state.sort or "oldest")==args.sort
             and lower(tostring(state.query or ""))==args.query
-            and integer(state.pageSize)==args.pageSize
+            and integer(state.pageSize)>=1 and integer(state.pageSize)<=args.pageSize
             and integer(state.page,1)==math.min(args.page,math.max(1,integer(state.totalPages,1)))
     end
 

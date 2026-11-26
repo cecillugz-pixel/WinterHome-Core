@@ -24,6 +24,8 @@ local S2C = P.S2C or {}
 local unpackArgs = unpack or (table and table.unpack) or function() return nil end
 local pendingTraitWindowRefreshTicks = 0
 local pendingInitialStateRequest = nil
+local INITIAL_STATE_RETRY_MS = 2500
+local INITIAL_STATE_MAX_RETRIES = 3
 
 local function scheduleInitialStateRequest(window, player)
     pendingInitialStateRequest = {
@@ -31,6 +33,8 @@ local function scheduleInitialStateRequest(window, player)
         player = player,
         readyAt = (getTimestampMs and getTimestampMs() or 0) + 50,
         ticks = 2,
+        attempts = 0,
+        baselineRevision = math.max(0, math.floor(tonumber(YeseMarket.SharedStateRevision) or 0)),
     }
 end
 
@@ -39,22 +43,36 @@ local function processInitialStateRequest()
     if not pending then
         return
     end
+    local window = pending.window
+    if window ~= YeseMarket.Window or not window or (window.getIsVisible and not window:getIsVisible()) then
+        pendingInitialStateRequest = nil
+        return
+    end
+    local currentRevision = math.max(0, math.floor(tonumber(YeseMarket.SharedStateRevision) or 0))
+    if currentRevision > pending.baselineRevision then
+        pendingInitialStateRequest = nil
+        return
+    end
     pending.ticks = math.max(0, math.floor(tonumber(pending.ticks) or 0) - 1)
     local now = getTimestampMs and getTimestampMs() or 0
     if pending.ticks > 0 or (pending.readyAt > 0 and now < pending.readyAt) then
         return
     end
-    pendingInitialStateRequest = nil
-    local window = pending.window
-    if window ~= YeseMarket.Window or not window or (window.getIsVisible and not window:getIsVisible()) then
-        return
-    end
     if YeseMarket.IsSinglePlayer and YeseMarket.IsSinglePlayer() and YeseMarket.InitializeSinglePlayerBackend then
+        pendingInitialStateRequest = nil
         local initialized = YeseMarket.InitializeSinglePlayerBackend(pending.player, true)
         if initialized ~= true and window.completeInitialOpen then
             window:completeInitialOpen()
         end
         return
+    end
+    -- Clear or schedule before sending: the handler can run synchronously.
+    pending.attempts = pending.attempts + 1
+    if pending.attempts <= INITIAL_STATE_MAX_RETRIES then
+        pending.readyAt = now + INITIAL_STATE_RETRY_MS
+        pending.ticks = 0
+    else
+        pendingInitialStateRequest = nil
     end
     YeseMarket.SendMarketCommand(C2S.RequestState)
 end
@@ -527,6 +545,8 @@ local function patchCompostInteraction()
 end
 
 local function onStart()
+    YeseMarket.SharedStateRevision = 0
+    pendingInitialStateRequest = nil
     wrapVanillaCreateMenu()
     hookNeatBuildingCreateMenuToggle()
     patchCompostInteraction()
@@ -627,6 +647,8 @@ local function applySharedState(args)
         end
         lottery.history = type(lottery.history) == "table" and lottery.history or {}
     end
+    -- Count a successfully applied payload, not merely a received packet.
+    YeseMarket.SharedStateRevision = math.max(0, math.floor(tonumber(YeseMarket.SharedStateRevision) or 0)) + 1
 end
 
 local function applyManagedCatalogState(args, player)
@@ -917,22 +939,25 @@ local function applyStatsState(args)
 end
 
 function YeseMarket.HandleServerCommand(command, args, player)
-    player = player or getSpecificPlayer(0)
-    if not player then
-        return
-    end
-
     if command == S2C.SharedState then
+        if type(args) ~= "table" or type(args.goods) ~= "table" then return end
         applySharedState(args)
         refreshWindowState("shared")
         local window = YeseMarket.Window
-        if window and window.completeInitialOpen then
+        if window and window.initialStateReady ~= true and window.completeInitialOpen then
             window:completeInitialOpen()
         end
+        return
     elseif command == S2C.TradeState then
         applyTradeState(args)
         refreshWindowState("trades")
-    elseif command == S2C.AuctionState then
+        return
+    end
+
+    player = player or (getSpecificPlayer and getSpecificPlayer(0) or nil)
+    if not player then return end
+
+    if command == S2C.AuctionState then
         applyAuctionState(args)
         refreshWindowState("auction")
     elseif command == S2C.PlayerState then
