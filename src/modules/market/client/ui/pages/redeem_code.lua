@@ -358,17 +358,18 @@ function Admin:drawListRow(list,y,entry)
     return rowPaint(list,y,entry,r.player..getText("IGUI_MewrenActivity_RewardSeparator")..(r.name or ""),clock(r.timestamp)..getText("IGUI_MewrenActivity_RewardSeparator")..r.code)
 end
 function Admin:rebuild()
-    self.list:clear();local state=self.snapshot
+    self.list:clear();self.list.selected=-1;local state=self.snapshot
     local rows=self.tab=="codes" and state.codes or self.tab=="templates" and state.templates or state.records
     local selectedId=self.selected and self.selected.id;self.selected=nil
-    for _,r in ipairs(rows or {}) do
+    -- The render-time entry.index does not exist until vanilla prerender.
+    for index,r in ipairs(rows or {}) do
         local e=self.list:addItem(r.name or r.code or "",r)
         if self.tab=="codes" then
             e.tooltip=r.code.."\n"..tr(modeKeys[r.mode] or "RedeemModeShared").."\n"..tr("RedeemTargetLabel")..": "..(type(r.targetAccount)=="string" and r.targetAccount~="" and r.targetAccount or tr("RedeemAllAccounts"))
                 .."\n"..tr("RedeemStartsShort")..": "..clock(r.starts,"RedeemImmediate").."\n"..tr("RedeemExpiresShort")..": "..clock(r.expires)
                 .."\n"..tr("RedeemPerAccount")..": "..tostring(r.perAccount or 1)
             for _,reward in ipairs(r.rewards or {}) do e.tooltip=e.tooltip.."\n"..(reward.kind=="item" and itemName(reward.item) or tr(reward.kind=="mew" and "RedeemMewLabel" or "RedeemCoinsLabel"))..getText("IGUI_WinterHome0844_4d4655d116f7")..reward.amount end
-            if selectedId==r.id then self.selected=r;self.list.selected=e.index end
+            if selectedId~=nil and selectedId==r.id then self.selected=r;self.list.selected=index end
         else e.tooltip=r.name or r.code end
     end
     local codes=self.tab=="codes"
