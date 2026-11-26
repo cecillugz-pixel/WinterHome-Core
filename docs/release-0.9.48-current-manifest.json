@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Market client sync: bounded fresh-state retry, one-time initial open, strict current-protocol pagination accepting smaller server page sizes. No legacy compatibility layer. Native B42 verification pending.; Safehouse forbidden-room message displays actual first restricted room tag (CN/CH/EN); land validation unchanged. Safehouse room-tag localization: complete CN/CH deny-list labels with case-insensitive client lookup and raw fallback; server rules unchanged. Safehouse room-tag server TXT overrides, startup load and exact admin-only manual reload; no scheduler or asset mutation. Native B42 verification pending. Safehouse expansion selector now uses server snapshot x/y/w/h; legacy native safehouse fallback matches coordinates instead of comparing WinterHome IDs with native IDs.",
+  "source_delivery": "Market client sync: bounded fresh-state retry, one-time initial open, strict current-protocol pagination accepting smaller server page sizes. No legacy compatibility layer. Native B42 verification pending.; Safehouse forbidden-room message displays actual first restricted room tag (CN/CH/EN); land validation unchanged. Safehouse room-tag localization: complete CN/CH deny-list labels with case-insensitive client lookup and raw fallback; server rules unchanged. Safehouse room-tag server TXT overrides, startup load and exact admin-only manual reload; no scheduler or asset mutation. Native B42 verification pending. Safehouse expansion selector now uses server snapshot x/y/w/h; legacy native safehouse fallback matches coordinates instead of comparing WinterHome IDs with native IDs. Safehouse room-tag configuration path moved to the dedicated Lua-cache folder safehouse/SafehouseRoomTags.txt; no migration logic.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2899,8 +2899,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Transactions.lua",
-      "bytes": 55918,
-      "sha256": "22e521e8d23052bfd22337836654d23873496001196106a2feee994ff70b948e"
+      "bytes": 55907,
+      "sha256": "0e9969704da25ef2b5e1a228b5c2353913ec536b319348d3ee1ab33d7fc0c564"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua",

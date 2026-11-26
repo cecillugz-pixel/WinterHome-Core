@@ -94,7 +94,7 @@ local function splitLines(s)
     return lines
 end
 function getFileReader(path,create)
-    assert(path=="MewrenActivityCenter/SafehouseRoomTags.txt" and create==false)
+    assert(path=="safehouse/SafehouseRoomTags.txt" and create==false)
     reads=reads+1
     if config==nil then return nil end
     local lines,index=splitLines(config),0

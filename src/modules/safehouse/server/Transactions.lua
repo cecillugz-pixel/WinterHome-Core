@@ -715,7 +715,7 @@ local function defaultRoomRules()
     return rules
 end
 forbiddenRooms=defaultRoomRules()
-local roomTagsPath="MewrenActivityCenter/SafehouseRoomTags.txt"
+local roomTagsPath="safehouse/SafehouseRoomTags.txt"
 local lastDeniedRoom={}
 local function parseRoomTags(lines)
     local rules,seen=defaultRoomRules(),{}
