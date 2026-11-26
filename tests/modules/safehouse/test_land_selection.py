@@ -85,6 +85,42 @@ end
 assert(landSizeError(rect(0,0,2,3))=="SafehouseTooNarrow")
 assert(landSizeError(rect(0,0,3,101))=="SafehouseTooTall")
 """
+# The client must translate all exact deny-list tags without changing server data.
+import json
+import re
+room_tags = set(re.findall(r"^\s+([a-z0-9_]+) = true,", helpers.split("local function addedRects")[0], re.M))
+room_prefix = "IGUI_MewrenSafehouse_RoomTag_"
+for lang in ("CN", "CH"):
+    translations = json.loads((ROOT / f"config/translations/42/shared/{lang}/IG_UI.json").read_text(encoding="utf-8"))
+    assert {k[len(room_prefix):] for k in translations if k.startswith(room_prefix)} == room_tags
+    assert all(re.search(r"[\u3400-\u9fff]", translations[room_prefix + tag]) for tag in room_tags)
+    assert "%1" in translations["IGUI_MewrenSafehouse_SafehouseForbiddenRoom"]
+
+localization = (ROOT / "src/modules/safehouse/shared/Localization.lua").read_text(encoding="utf-8")
+lua_source += r"""
+local localized = true
+local prefix = "IGUI_MewrenSafehouse_"
+function getTextOrNull(key, arg)
+    if key == prefix.."RoomTag_policegunstorage" and localized then return "警用武器库" end
+    if key == prefix.."SafehouseForbiddenRoom" then return "该区域包含 "..arg.."，不能圈选" end
+    if key == prefix.."Other" then return "other:"..arg end
+    return nil
+end
+local function loadLocalization()
+""" + localization + r"""
+end
+local L = loadLocalization()
+assert(L.text("SafehouseForbiddenRoom", "PoliceGunStorage") == "该区域包含 警用武器库，不能圈选")
+assert(L.text("SafehouseForbiddenRoom", "unknown_room") == "该区域包含 unknown_room，不能圈选")
+assert(L.text("Other", "x") == "other:x")
+localized = false
+assert(L.text("SafehouseForbiddenRoom", "PoliceGunStorage") == "该区域包含 PoliceGunStorage，不能圈选")
+local originalGetTextOrNull = getTextOrNull
+getText = function(key, arg) return originalGetTextOrNull(key, arg) or key end
+getTextOrNull = nil
+assert(L.text("SafehouseForbiddenRoom", "unknown_room") == "该区域包含 unknown_room，不能圈选")
+"""
+
 def run():
     lib=ctypes.util.find_library("lua5.4") or ctypes.util.find_library("lua5.3")
     if not lib:
