@@ -3852,7 +3852,7 @@
   "IGUI_MewrenSafehouse_SafehouseShrinkMustBeInside": "新范围必须位于旧领地内，且面积更小、尺寸符合限制。",
   "IGUI_MewrenSafehouse_SafehouseShrinkFailed": "缩建失败，请重试或联系管理员。",
   "IGUI_MewrenSafehouse_SafehouseShrunk": "缩建成功：释放 %1 格。",
-  "IGUI_MewrenSafehouse_SafehouseForbiddenRoom": "范围涉及禁止认领的公共建筑（%1）。",
+  "IGUI_MewrenSafehouse_SafehouseForbiddenRoom": "該區域包含 %1，不能圈選",
   "IGUI_MewrenSafehouse_SafehouseOperationTimeout": "服务端未及时确认，请取消选区并检查安全屋状态。",
   "IGUI_YeseMarket_TradeMarketListings": "寄售市場",
   "IGUI_YeseMarket_TradeMarketBuyOrders": "求購市場",

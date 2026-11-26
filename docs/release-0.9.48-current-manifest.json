@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Market client sync: bounded fresh-state retry, one-time initial open, strict current-protocol pagination accepting smaller server page sizes. No legacy compatibility layer. Native B42 verification pending.",
+  "source_delivery": "Market client sync: bounded fresh-state retry, one-time initial open, strict current-protocol pagination accepting smaller server page sizes. No legacy compatibility layer. Native B42 verification pending.; Safehouse forbidden-room message displays actual first restricted room tag (CN/CH/EN); land validation unchanged.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -3629,8 +3629,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 282091,
-      "sha256": "5e0e3abd9b58a839a4cb7c5113e5b6c1a7eae698d247807fd945f1650f31dc91"
+      "bytes": 282074,
+      "sha256": "79cfb2f508a027cd3b9d14ba1750ccd0c7c7be167fafd052b4a10b1959dfc422"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -3664,8 +3664,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 287600,
-      "sha256": "d10fb3fb795133da68dde041e233203ae7404ac63f4de925bcb41b0b209e256e"
+      "bytes": 287583,
+      "sha256": "ad6c56b6e838716a38e9983d53d68be0f75450b420bf9cac284ae33e099722d8"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3699,8 +3699,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 287824,
-      "sha256": "d17c624c68ddd8c817f4db3022a22c117f12b56ff9a64c6ab66bd0e43287740d"
+      "bytes": 287814,
+      "sha256": "c775f5db0004cb1c40fe6e017b83616930088739e2fccd0c789cf8e8f8bf439b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",

@@ -3947,7 +3947,7 @@
   "IGUI_MewrenSafehouse_SafehouseShrinkMustBeInside": "The new area must be smaller, inside the old area, and meet size limits.",
   "IGUI_MewrenSafehouse_SafehouseShrinkFailed": "Safehouse shrink failed. Retry or contact an administrator.",
   "IGUI_MewrenSafehouse_SafehouseShrunk": "Safehouse shrunk: %1 tiles released.",
-  "IGUI_MewrenSafehouse_SafehouseForbiddenRoom": "The area intersects a prohibited public building (%1).",
+  "IGUI_MewrenSafehouse_SafehouseForbiddenRoom": "This area contains %1 and cannot be claimed.",
   "IGUI_MewrenSafehouse_SafehouseOperationTimeout": "No server confirmation. Cancel the selector and check safehouse state.",
   "IGUI_YeseMarket_TradeMarketListings": "Listings",
   "IGUI_YeseMarket_TradeMarketBuyOrders": "Buy orders",
