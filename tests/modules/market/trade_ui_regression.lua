@@ -19,8 +19,11 @@ local server = {
     Transmit = function() end,
 }
 YeseMarketServer = server
-YeseMarket = { TRADE_CATEGORIES = {{ "all", "TradeCategoryAll" }},
-    UIPageRegistry = { Register = function() end } }
+YeseMarket = { TRADE_CATEGORIES = {}, UIPageRegistry = { Register = function() end } }
+for _, id in ipairs({"all", "firearm", "ammo", "melee", "vehicle", "equipment", "medical",
+        "food", "material", "tool", "farming", "electronics", "book", "growth", "other"}) do
+    table.insert(YeseMarket.TRADE_CATEGORIES, {id, id})
+end
 
 local data, delivered, replies = {returns = {}}, {}, {}
 local failSnapshot
@@ -77,7 +80,17 @@ server.ClaimAllPendingItems(nil, {})
 assert(#data.returns == 0 and #delivered == 4 and delivered[4] == old2)
 
 local Control = {}
-function Control:new() return setmetatable({ items = {}, text = "", scroll = 0 }, {__index = self}) end
+function Control:derive()
+    local class = {}
+    class.__index = class
+    return setmetatable(class, {__index = self})
+end
+function Control:new(x, y, width, height)
+    return setmetatable({
+        items = {}, text = "", scroll = 0, x = x or 0, y = y or 0,
+        width = width or 1, height = height or 1,
+    }, {__index = self})
+end
 function Control:initialise() end
 function Control:instantiate() end
 function Control:addChild() end
@@ -95,16 +108,43 @@ function Control:addItem(name, item) self.items[#self.items + 1] = {text = name,
 function Control:setScrollHeight() end
 function Control:setYScroll(value) self.scroll = value end
 function Control:getYScroll() return self.scroll end
+function Control:setX(value) self.x = value end
+function Control:setY(value) self.y = value end
+function Control:setWidth(value) self.width = value end
+function Control:setHeight(value) self.height = value end
+function Control:getWidth() return self.width end
+function Control:getHeight() return self.height end
+function Control:getScrollHeight() return self.height end
+function Control:getScrollAreaHeight() return self.height end
+function Control:setCapture(value) self.captured = value end
+function Control:setAnchorLeft() end
+function Control:setAnchorRight() end
+function Control:setAnchorTop() end
+function Control:setAnchorBottom() end
+function Control:setScrollWithParent() end
 
 ISPanel = Control
+ISUIElement = Control
+UIElement = {new = function() return Control:new() end}
+local theme = {Metrics = {ScrollBarWidth = 9, ScrollThumbMinHeight = 14}}
+YeseMarket.UITheme = theme
+local scrollBar = dofile("src/modules/market/client/ui/components/scroll_bar.lua")
+require = function(module)
+    if module == "MewrenTrading/ui/components/scroll_bar" then return scrollBar end
+end
 YeseMarket.PlayerData = function() return {} end
 local root, outgoing, respondImmediately
 local primitives = {}
-for _, name in ipairs({"CreateButton", "CreateList", "CreateTextEntry"}) do
-    primitives[name] = function() return Control:new() end
+function primitives.CreateButton(x, y, w, h, _, _, callback)
+    local button = Control:new(x, y, w, h)
+    button.callback = callback
+    return button
 end
+function primitives.CreateList() return Control:new() end
+function primitives.CreateTextEntry() return Control:new() end
 local context = {
     primitives = primitives,
+    theme = theme,
     text = function(key) return key end,
     actions = {Send = function(command, request)
         outgoing = { command = command, request = request }
@@ -146,9 +186,16 @@ root:onTradeResult({action = "CancelTrade", tradeRequestId = cancelRequest, key 
 YeseMarket.ClientTrades = page(1)
 root:refresh({trades = true})
 assert(root.pendingTrade == nil and root.selectedMarketRow.ref.id == 1)
-root.marketCategory = "melee"
+local rail = root.categoryRail
+rail:setWidth(155)
+rail:setHeight(270)
+root:layoutCategoryRail()
+assert(#root.categoryButtons == 15 and rail.vscroll.visible and not root.categoryButtons[15].visible)
+assert(rail:onMouseWheel(30) and rail.scrollOffset == rail.contentHeight - rail.height)
+assert(root.categoryButtons[15].visible and rail.vscroll.pos == 1)
 clock = clock + 300
-root:requestTradePage()
+root.categoryButtons[15].callback(root, root.categoryButtons[15])
+assert(root.marketCategory == "other" and outgoing.request.category == "other")
 local stalePage = page(99)
 stalePage.category = "all"
 YeseMarket.ClientTrades = stalePage

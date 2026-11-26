@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Player Market UI: confirmed continuous publishing, selection, and immediate delivery for new transactions",
+  "source_delivery": "Merge scrollable 14-category rail with the acknowledged player market UI",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2149,8 +2149,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/trade.lua",
-      "bytes": 76257,
-      "sha256": "10526020b519c1dd1a886ffd7e8222f3feba538fad166c6199ea1d081af3896a"
+      "bytes": 79868,
+      "sha256": "ca0d3ff477ee5b14c50b8a85ddffe544bbd385847beae0b144a669bb18f734ef"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/traits.lua",
