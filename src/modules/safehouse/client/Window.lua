@@ -331,13 +331,27 @@ function W:refreshJoinedDetails()
     modal.inviteEntry:setVisible(invite==true);modal.invite:setVisible(invite==true)
 end
 function W:selectArea(mode)
-    local row=C.row(C.data.primary);local native=C.native(row) or S.ClientAPI.PlayerSafehouse(getSpecificPlayer(0))
-    if native and mode=='buy' then mode='expand' end
-    local context={player=getSpecificPlayer(0),primitives=P,theme=MarketTheme,modalLayer=Layer,text=tr,actions={Send=function(command,args,onResult)
+    local player=getSpecificPlayer(0)
+    local row=C.row(C.data.primary)
+    -- State already contains the authoritative native SafeHouse rectangle.
+    -- Do not require the client-side SafeHouse object to be present/lookupable.
+    local oldBounds=C.safehouseBounds(row)
+    if not oldBounds then
+        -- Compatibility fallback for a legacy client snapshot without bounds.
+        local native=S.ClientAPI.PlayerSafehouse(player)
+        if native then oldBounds=C.safehouseBounds(S.ClientAPI.SafehouseBounds(native)) end
+    end
+    if mode=='buy' and oldBounds then mode='expand' end
+    if mode~='buy' and not oldBounds then
+        C.message=tr('SafehouseBoundsUnavailable')
+        C.refresh()
+        return false
+    end
+    local context={player=player,primitives=P,theme=MarketTheme,modalLayer=Layer,text=tr,actions={Send=function(command,args,onResult)
         args.houseId=row and row.id or nil
         return C.send(command,args,onResult)
     end}}
-    Selector.Open(context,self,mode,native and {x=native:getX(),y=native:getY(),w=native:getW(),h=native:getH()} or nil,S.Config.SAFEHOUSE_TILE_PRICE)
+    return Selector.Open(context,self,mode,oldBounds,S.Config.SAFEHOUSE_TILE_PRICE)
 end
 function W:onClose()
     self:stopDrag();Layer.CloseOwner(self);C.send('Close')

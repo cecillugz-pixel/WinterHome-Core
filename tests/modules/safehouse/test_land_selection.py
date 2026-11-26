@@ -166,6 +166,49 @@ getTextOrNull = nil
 assert(L.text("SafehouseForbiddenRoom", "unknown_room") == "该区域包含 unknown_room，不能圈选")
 """
 
+
+# Regression: expansion must use the server-synchronized x/y/w/h, not a client
+# SafeHouse entity lookup. The custom WinterHome ID is not the native SafeHouse ID.
+client_source = (ROOT / "src/modules/safehouse/client/Client.lua").read_text(encoding="utf-8")
+helper_start = client_source.index("-- SAFEHOUSE_BOUNDS_HELPER_BEGIN") + len("-- SAFEHOUSE_BOUNDS_HELPER_BEGIN")
+helper_end = client_source.index("-- SAFEHOUSE_BOUNDS_HELPER_END", helper_start)
+bounds_helper = client_source[helper_start:helper_end]
+window_source = (ROOT / "src/modules/safehouse/client/Window.lua").read_text(encoding="utf-8")
+assert "local oldBounds=C.safehouseBounds(row)" in window_source
+assert "local native=C.native(row)" not in window_source
+assert "mode~='buy' and not oldBounds" in window_source
+
+legacy_source = (ROOT / "src/modules/safehouse/client/LegacySelectorAPI.lua").read_text(encoding="utf-8")
+player_safehouse = legacy_source[legacy_source.index("function YeseMarket.PlayerSafehouse(player)"):legacy_source.index("function YeseMarket.SafehouseBounds(safehouse)")]
+assert "h:getId()==id" not in player_safehouse
+assert "findSafehouseByBounds(x,y,w,h)" in player_safehouse
+
+area_source = (ROOT / "src/modules/safehouse/client/AreaSelector.lua").read_text(encoding="utf-8")
+selector_methods = area_source[area_source.index("function Selector:selection()"):area_source.index("function Selector:clearPurchasePreview()")]
+lua_source += r"""
+local C={}
+""" + bounds_helper + r"""
+local Selector={}
+""" + selector_methods + r"""
+local row={id="whsh_42",x=100,y=200,w=6,h=8}
+local old=C.safehouseBounds(row)
+assert(old and old.x==100 and old.y==200 and old.w==6 and old.h==8,
+    "server snapshot bounds are usable without a native SafeHouse object")
+local selector={
+    mode="expand",oldBounds=old,
+    dragRect=function() return rect(106,200,5,8) end
+}
+local final=selector:selection()
+assert(final.x==100 and final.y==200 and final.w==11 and final.h==8,
+    "expand selection unions the drag rectangle with the authoritative old bounds")
+assert(selector:isValid(),"valid primary snapshot enables expansion")
+local missing={mode="expand",oldBounds=nil,dragRect=function()return rect(106,200,5,8)end}
+assert(not missing:isValid(),"missing bounds fail closed")
+assert(C.safehouseBounds({x=100.5,y=200,w=6,h=8})==nil,"fractional x rejected")
+assert(C.safehouseBounds({x=100,y=200,w=0,h=8})==nil,"zero width rejected")
+assert(C.safehouseBounds({x=100,y=200,w=6,h=8})~=nil,"valid snapshot accepted")
+""";
+
 def run():
     lib=ctypes.util.find_library("lua5.4") or ctypes.util.find_library("lua5.3")
     if not lib:

@@ -3947,6 +3947,7 @@
   "IGUI_MewrenSafehouse_SafehouseShrinkMustBeInside": "新范围必须位于旧领地内，且面积更小、尺寸符合限制。",
   "IGUI_MewrenSafehouse_SafehouseShrinkFailed": "缩建失败，请重试或联系管理员。",
   "IGUI_MewrenSafehouse_SafehouseShrunk": "缩建成功：释放 %1 格。",
+  "IGUI_MewrenSafehouse_SafehouseBoundsUnavailable": "无法读取原安全屋坐标，请关闭界面后重新打开再试。",
   "IGUI_MewrenSafehouse_SafehouseForbiddenRoom": "该区域包含 %1，不能圈选",
   "IGUI_MewrenSafehouse_RoomTagsReload": "重载区域标签",
   "IGUI_MewrenSafehouse_RoomTagsReloading": "正在重载…",

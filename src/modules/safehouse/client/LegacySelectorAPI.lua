@@ -243,16 +243,32 @@ end
 
 function YeseMarket.PlayerSafehouse(player)
     player = player or getSpecificPlayer(0)
-    if not player then return nil end
-    local name = player:getUsername()
-    local id = MewrenSafehouseClient and MewrenSafehouseClient.data and MewrenSafehouseClient.data.primary
-    local list = SafeHouse.getSafehouseList()
-    local only, count
-    count = 0
+    if not player or not SafeHouse or not SafeHouse.getSafehouseList then return nil end
+    local name = playerUsername(player)
+    if name=='' then return nil end
+    local data=MewrenSafehouseClient and MewrenSafehouseClient.data
+    local id=data and data.primary
+    if id and id~='' then
+        local row
+        for _,candidate in ipairs(data.houses or {}) do
+            if tostring(candidate.id)==tostring(id) then row=candidate;break end
+        end
+        if row then
+            local x,y,w,h=tonumber(row.x),tonumber(row.y),tonumber(row.w),tonumber(row.h)
+            if x and y and w and h and w>0 and h>0 then
+                local primary=findSafehouseByBounds(x,y,w,h)
+                if primary and tostring(safeCall(function()return primary:getOwner()end) or '')==name then
+                    return primary
+                end
+            end
+        end
+    end
+    local list=safeCall(function()return SafeHouse.getSafehouseList()end)
+    if not list or not list.size or not list.get then return nil end
+    local only,count=nil,0
     for i=0,list:size()-1 do
-        local h=list:get(i)
-        if h:getOwner()==name then
-            if id and h:getId()==id then return h end
+        local h=safeCall(function()return list:get(i)end)
+        if h and tostring(safeCall(function()return h:getOwner()end) or '')==name then
             only=h;count=count+1
         end
     end

@@ -39,6 +39,26 @@ function C.send(command,args,onResult)
 end
 S.ClientAPI.SendMarketCommand=C.send
 function C.row(id) for _,r in ipairs(C.data.houses or {}) do if r.id==id then return r end end end
+-- SAFEHOUSE_BOUNDS_HELPER_BEGIN
+local function exactSafehouseBound(value,minimum,maximum)
+    local n=tonumber(value)
+    if n==nil or n~=n or n==math.huge or n==-math.huge
+        or n~=math.floor(n) or n<minimum or n>maximum then return nil end
+    return n
+end
+local function safehouseBoundsFromRow(row)
+    if type(row)~='table' then return nil end
+    local bounds={
+        x=exactSafehouseBound(row.x,-1000000,1000000),
+        y=exactSafehouseBound(row.y,-1000000,1000000),
+        w=exactSafehouseBound(row.w,1,1000000),
+        h=exactSafehouseBound(row.h,1,1000000),
+    }
+    if bounds.x==nil or bounds.y==nil or bounds.w==nil or bounds.h==nil then return nil end
+    return bounds
+end
+C.safehouseBounds=safehouseBoundsFromRow
+-- SAFEHOUSE_BOUNDS_HELPER_END
 function C.native(row)
     if not row then return nil end
     return SafeHouse.getSafeHouse(row.x,row.y,row.w,row.h)
