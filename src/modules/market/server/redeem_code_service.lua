@@ -219,7 +219,7 @@ local function prepareRewards(c,data,playerKey)
     for _,id in ipairs(types) do
         local pile=piles[id]
         reward.items[#reward.items+1]={item=id,amount=#pile}
-        reward.queues[#reward.queues+1]={item=id,amount=#pile,source="redeem_code",availableAt=0,snapshots=pile}
+        reward.queues[#reward.queues+1]={item=id,amount=#pile,source="redeem_code",snapshots=pile}
     end
     if (data.returns and #data.returns or 0)+#reward.queues>2000 then return nil,"RedeemQueueFull" end
     if reward.mew>0 then

@@ -64,23 +64,6 @@ local function pendingRealTimeSeconds()
     return 0
 end
 
--- Honor the maturity of already queued items from older saves without rewriting their records.
-local function pendingAvailableAt(row)
-    return YeseMarketServer.SafeInt(row and row.availableAt, 0, 0, 2147483647)
-end
-
-local function isPendingClaimable(row, now)
-    local availableAt = pendingAvailableAt(row)
-    if availableAt <= 0 then
-        return true
-    end
-    now = math.floor(tonumber(now) or 0)
-    if now <= 0 then
-        return true
-    end
-    return availableAt <= now
-end
-
 local function forEachOnlinePlayer(exceptPlayer, callback)
     if not getOnlinePlayers or not callback then
         return
@@ -422,6 +405,7 @@ local function safeTradeRow(row, viewerKey, viewerAdmin)
         listedAt = YeseMarketServer.SafeInt(row.listedAt, 0, 0, YeseMarketServer.MAX_COMMAND_NUMBER or 2147483647),
         expiresAt = YeseMarketServer.SafeInt(row.expiresAt, 0, 0, YeseMarketServer.MAX_COMMAND_NUMBER or 2147483647),
         isMine = isMine,
+        restockUsedDelta = isMine and finiteStateNumber(row.usedDelta) or nil,
         canBuy = isMine ~= true and amount > 0,
         canCancel = isMine == true,
         canAdminDelist = viewerAdmin == true and isMine ~= true,
@@ -697,6 +681,7 @@ local function normalizeTradePageArgs(args)
     return {
         filter = filter,
         category = category,
+        mineOnly = args.mineOnly == true,
         sort = sortMode,
         page = page,
         pageSize = pageSize,
@@ -719,6 +704,7 @@ local function rememberTradePageQuery(player, query)
     tradePageQueryByKey[key] = {
         filter = query.filter,
         category = query.category,
+        mineOnly = query.mineOnly,
         sort = query.sort,
         page = query.page,
         pageSize = query.pageSize,
@@ -789,9 +775,10 @@ local function tradePageFields(row, kind)
     }
 end
 
-local function tradePageEntries(context, args, viewerAdmin)
-    local cacheKey = args.filter .. "\n" .. args.category .. "\n" .. args.sort .. "\n" .. tostring(viewerAdmin == true) .. "\n" .. args.query
-    if context.queries[cacheKey] then return context.queries[cacheKey] end
+local function tradePageEntries(context, args, viewerKey)
+    local ownerKey = args.mineOnly and tostring(viewerKey or "") or nil
+    local cacheKey = args.filter .. "\n" .. args.category .. "\n" .. args.sort .. "\n" .. args.query
+    if not ownerKey and context.queries[cacheKey] then return context.queries[cacheKey] end
     local serverNow = context.serverNow
     local buyOrders = YeseMarketServer.DataBucket(C.BUY_ORDER_KEY)
     buyOrders.list = buyOrders.list or {}
@@ -803,10 +790,11 @@ local function tradePageEntries(context, args, viewerAdmin)
         return args.category == "all" or YeseMarket.TradeDisplayCategory(item) == args.category
     end
 
+    local listings = ownerKey and (context.mineByKey[ownerKey] or {}) or context.listings
     local listingIndex = 1
-    while includeListings == true and listingIndex <= #context.listings do
-        local row = context.listings[listingIndex]
-        if row then
+    while includeListings and listingIndex <= #listings do
+        local row = listings[listingIndex]
+        if row and (not ownerKey or (ownerKey ~= "" and tostring(row.sellerKey or "") == ownerKey)) then
             local publicRow = tradePageFields(row, "listing")
             if includeListings == true and tradeRowExpired(publicRow.expiresAt, serverNow) ~= true then
                 if categoryMatches(publicRow.item) and (query == "" or tradeQueryMatches(tradeSearchKeys(publicRow.item, publicRow.seller, nil), query) == true) then
@@ -824,7 +812,9 @@ local function tradePageEntries(context, args, viewerAdmin)
     local buyIndex = 1
     while includeBuyOrders == true and buyIndex <= #buyOrders.list do
         local row = buyOrders.list[buyIndex]
-        if type(row) == "table" and row.cancelled ~= true and row.completed ~= true and row.expired ~= true and YeseMarketServer.SafeInt(row.remaining, 0, 0, 10000) > 0 then
+        if type(row) == "table" and row.cancelled ~= true and row.completed ~= true and row.expired ~= true
+                and YeseMarketServer.SafeInt(row.remaining, 0, 0, 10000) > 0
+                and (not ownerKey or (ownerKey ~= "" and tostring(row.buyerKey or "") == ownerKey)) then
             local publicRow = tradePageFields(row, "buyOrder")
             if includeBuyOrders == true and tradeRowExpired(publicRow.expiresAt, serverNow) ~= true then
                 if categoryMatches(publicRow.item) and (query == "" or tradeQueryMatches(tradeSearchKeys(publicRow.item, publicRow.buyer, nil), query) == true) then
@@ -843,7 +833,7 @@ local function tradePageEntries(context, args, viewerAdmin)
         return entry.sortKey
     end)
     -- Distinct searches must not retain one whole index per connected player.
-    if (context.queryCount or 0) < 4 then
+    if not ownerKey and (context.queryCount or 0) < 4 then
         context.queries[cacheKey] = entries
         context.queryCount = (context.queryCount or 0) + 1
     end
@@ -855,7 +845,7 @@ local function buildTradesPage(player, args, context)
     context = context or tradePageContext()
     local viewerKey = YeseMarketServer.PlayerKey(player)
     local viewerAdmin = YeseMarketServer.IsFullAdmin and YeseMarketServer.IsFullAdmin(player) == true
-    local entries = tradePageEntries(context, args, viewerAdmin)
+    local entries = tradePageEntries(context, args, viewerKey)
     local mineListings = {}
     for _, row in ipairs(context.mineByKey[viewerKey] or {}) do
         mineListings[#mineListings + 1] = safeTradeRow(row, viewerKey, viewerAdmin)
@@ -905,6 +895,7 @@ local function buildTradesPage(player, args, context)
         totalPages = totalPages,
         filter = args.filter,
         category = args.category,
+        mineOnly = args.mineOnly,
         sort = args.sort,
         query = args.query,
         trades = pageTrades,
@@ -1013,7 +1004,6 @@ local function buildPendingDeliveries(data)
                     amount = amount,
                     source = tostring(row.source or "buy_order"),
                     group = pendingSourceGroup(row),
-                    availableAt = pendingAvailableAt(row),
                 })
             end
         end
@@ -1273,11 +1263,7 @@ function YeseMarketServer.QueueReturnedItems(targetKey, itemType, amount, snapsh
     return true
 end
 
-local function tryAddPendingItem(player, row, snapshot)
-    local fullType = tostring(row and row.item or "")
-    if fullType == "" or not YeseMarketServer.GetScriptItem or not YeseMarketServer.GetScriptItem(fullType) then
-        return nil
-    end
+local function tryAddPendingItem(player, fullType, snapshot)
     if not snapshot then
         return nil
     end
@@ -1304,92 +1290,79 @@ local function claimReturnedItems(player, requestedIndex, requestedAmount, reque
     if requestedGroup ~= "listing" and requestedGroup ~= "buy_order" then
         requestedGroup = ""
     end
-    local now = pendingRealTimeSeconds()
     local remaining = {}
     local claimed = 0
-    local lockedRequested = false
     for rowIndex, row in ipairs(data.returns) do
-        row.item = YeseMarketServer.SafeTrimmedString(row and row.item, 128)
-        if row.item == "" or not YeseMarketServer.GetScriptItem or not YeseMarketServer.GetScriptItem(row.item) then
+        local item = YeseMarketServer.SafeTrimmedString(row and row.item, 128)
+        if item == "" or not YeseMarketServer.GetScriptItem or not YeseMarketServer.GetScriptItem(item) then
             -- Missing scripts must not destroy the only copy of a player's item.
             table.insert(remaining, row)
         else
-        local groupMatches = requestedGroup == "" or pendingSourceGroup(row) == requestedGroup
-        local shouldClaim = groupMatches and (requestedIndex <= 0 or requestedIndex == rowIndex)
-        local claimable = isPendingClaimable(row, now)
-        if requestedIndex > 0 and shouldClaim == true and claimable ~= true then
-            lockedRequested = true
-        end
-        local snapshots = type(row.snapshots) == "table" and row.snapshots or nil
-        local count = snapshots and math.min(#snapshots, maxPendingClaimAmount()) or YeseMarketServer.SafeInt(row.amount, 1, 1, maxPendingClaimAmount())
-        local claimCount = (shouldClaim == true and claimable == true) and math.min(count, requestedAmount - claimed) or 0
-        local delivered = true
-        local added = {}
-        for i = 1, claimCount do
-            local addedItem = tryAddPendingItem(player, row, snapshots and snapshots[i] or nil)
-            if not addedItem then
-                delivered = false
+            local groupMatches = requestedGroup == "" or pendingSourceGroup(row) == requestedGroup
+            local shouldClaim = groupMatches and (requestedIndex <= 0 or requestedIndex == rowIndex)
+            local snapshots = type(row.snapshots) == "table" and row.snapshots or nil
+            local count = snapshots and #snapshots or YeseMarketServer.SafeInt(row.amount, 1, 1, maxPendingClaimAmount())
+            local claimCount = shouldClaim and math.min(count, requestedAmount - claimed) or 0
+            local delivered = true
+            local added = {}
+            for i = 1, claimCount do
+                local addedItem = tryAddPendingItem(player, item, snapshots and snapshots[i] or nil)
+                if not addedItem then
+                    delivered = false
+                    break
+                end
+                table.insert(added, addedItem)
+            end
+            if not delivered then
+                for _, addedItem in ipairs(added) do
+                    if YeseMarketServer.RemoveInventoryItem then
+                        YeseMarketServer.RemoveInventoryItem(player, addedItem)
+                    end
+                end
+            end
+            if claimCount <= 0 or not delivered then
+                table.insert(remaining, row)
+            else
+                claimed = claimed + claimCount
+                local left = count - claimCount
+                if left > 0 then
+                    local nextRow = {}
+                    for key, value in pairs(row) do nextRow[key] = value end
+                    nextRow.amount = left
+                    if snapshots then
+                        nextRow.snapshots = {}
+                        for i = claimCount + 1, count do
+                            table.insert(nextRow.snapshots, snapshots[i])
+                        end
+                        nextRow.amount = #nextRow.snapshots
+                    end
+                    table.insert(remaining, nextRow)
+                end
+            end
+            if requestedIndex > 0 and shouldClaim then
+                for i = rowIndex + 1, #data.returns do
+                    table.insert(remaining, data.returns[i])
+                end
                 break
             end
-            table.insert(added, addedItem)
-        end
-        if not delivered then
-            for _, addedItem in ipairs(added) do
-                if YeseMarketServer.RemoveInventoryItem then
-                    YeseMarketServer.RemoveInventoryItem(player, addedItem)
+            if requestedIndex <= 0 and claimed >= requestedAmount then
+                for i = rowIndex + 1, #data.returns do
+                    table.insert(remaining, data.returns[i])
                 end
+                break
             end
-        end
-        if claimCount <= 0 or not delivered then
-            table.insert(remaining, row)
-        else
-            claimed = claimed + claimCount
-            local left = count - claimCount
-            if left > 0 then
-                local nextRow = {
-                    item = row.item,
-                    amount = left,
-                    source = row.source,
-                    availableAt = pendingAvailableAt(row),
-                }
-                if snapshots then
-                    nextRow.snapshots = {}
-                    for i = claimCount + 1, count do
-                        table.insert(nextRow.snapshots, snapshots[i])
-                    end
-                    nextRow.amount = #nextRow.snapshots
-                end
-                table.insert(remaining, nextRow)
-            end
-        end
-        if requestedIndex > 0 and shouldClaim then
-            for i = rowIndex + 1, #data.returns do
-                table.insert(remaining, data.returns[i])
-            end
-            break
-        end
-        if requestedIndex <= 0 and claimed >= requestedAmount then
-            for i = rowIndex + 1, #data.returns do
-                table.insert(remaining, data.returns[i])
-            end
-            break
-        end
         end
     end
     data.returns = remaining
     YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
-    return claimed, lockedRequested
+    return claimed
 end
 
 function YeseMarketServer.ClaimPendingItems(player, args)
     args = YeseMarketServer.CommandArgs(args)
-    local claimed, lockedRequested = claimReturnedItems(player, args.id, args.amount, nil)
+    local claimed = claimReturnedItems(player, args.id, args.amount, nil)
     if claimed <= 0 then
-        if lockedRequested == true then
-            YeseMarketServer.Reply(player, "PendingNotReady", nil, { player = true })
-        else
-            YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
-        end
+        YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
         return
     end
     YeseMarketServer.Reply(player, "PendingClaimed", { claimed }, { player = true })

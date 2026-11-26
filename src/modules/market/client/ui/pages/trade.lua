@@ -1,4 +1,5 @@
 require "ISUI/ISPanel"
+require "ISUI/ISTickBox"
 require "MewrenTrading/catalog"
 require "MewrenTrading/client_api"
 require "MewrenTrading/ui/page_registry"
@@ -183,6 +184,11 @@ local function itemUsedDelta(item)
     return math.max(0, math.min(1, value))
 end
 
+local function tradeUsedDeltaKey(value)
+    value = optionalStateNumber(value)
+    return value and math.floor(math.max(0, math.min(1, value))*10000+.5) or nil
+end
+
 local function searchKeys(name, fullType, extra)
     local result = {}
     local function addSearchKey(value)
@@ -252,7 +258,6 @@ local MARKET_SKIN = {
     background=marketColor(18,18,17), panel=marketColor(23,24,23),
     header=marketColor(38,38,35), line=marketColor(65,64,57),
     row=marketColor(24,25,24), stripe=marketColor(29,30,28),
-    preview=marketColor(18,19,19),
     sell={edge=marketColor(219,171,76),text=marketColor(255,225,152),
         fill=marketColor(56,43,23),bright=marketColor(97,70,27),tint=marketColor(255,220,164)},
     buy={edge=marketColor(113,188,119),text=marketColor(191,244,182),
@@ -324,8 +329,9 @@ local function skinMarketButton(button,context,role,paletteFor,selectedFor)
         local color=enabled and ((primary or selected) and palette.text or context.theme.Colors.Text)
             or context.theme.Colors.TextWeak
         local font=UIFont.Small
-        local size=math.min(primary and (role=="market" and 21 or 19) or 17,math.max(8,self.height-8))
-        local inset=role=="category" and 13 or 8
+        local preferred = role=="category" and 20 or (primary and (role=="market" and 21 or 19) or 17)
+        local size=math.min(preferred,math.max(8,self.height-8))
+        local inset=role=="category" and 15 or 8
         local title=context.primitives.FitText(self.title or "",font,math.max(0,self.width-inset*2)/context.theme.TextZoom(font,size))
         local x=role=="category" and inset or self.width/2
         local align=nil
@@ -431,6 +437,7 @@ local function buildSaleCandidates(player, items)
             if row == nil then
                 row = {
                     item = item,
+                    selectionKey = key,
                     itemId = integer(item:getID()),
                     fullType = fullType,
                     name = name,
@@ -446,7 +453,11 @@ local function buildSaleCandidates(player, items)
     end
     local rows = {}
     for _, row in pairs(grouped) do table.insert(rows, row) end
-    table.sort(rows, function(a, b) return lower(a.name) < lower(b.name) end)
+    table.sort(rows, function(a, b)
+        local left, right = lower(a.name), lower(b.name)
+        if left == right then return a.selectionKey < b.selectionKey end
+        return left < right
+    end)
     return rows
 end
 
@@ -465,13 +476,18 @@ local function buildBuyCandidates()
             local name = displayName(fullType, scriptName ~= "" and scriptName or fullType)
             table.insert(rows, {
                 fullType = fullType,
+                selectionKey = fullType,
                 name = name,
                 count = nil,
                 searchKeys = searchKeys(name, fullType, scriptName),
             })
         end
     end
-    table.sort(rows, function(a, b) return lower(a.name) < lower(b.name) end)
+    table.sort(rows, function(a, b)
+        local left, right = lower(a.name), lower(b.name)
+        if left == right then return a.selectionKey < b.selectionKey end
+        return left < right
+    end)
     return rows
 end
 
@@ -555,6 +571,7 @@ function Page.Create(context)
     root.mode = "sell"
     root.marketFilter = "listing"
     root.marketCategory = "all"
+    root.mineOnly = false
     root.marketSort = "newest"
     root.marketPage = 1
     root.marketPageSize = MARKET_PAGE_SIZE_DEFAULT
@@ -573,7 +590,7 @@ function Page.Create(context)
     root.saleInventoryItems = nil
     root.saleInventoryNextScanAt = 0
     root.lastSecond = -1
-    root.composerModal = nil
+    root.composerPanel = nil
     local function text(key, ...)
         return context.text(key, ...)
     end
@@ -594,29 +611,34 @@ function Page.Create(context)
         self.marketSearch:setClearButton(true)
         self.marketSearch:setTooltip(text("TradeMarketSearchHint"))
         local searchRender = self.marketSearch.render
-        function self.marketSearch:render()
-            if searchRender then searchRender(self) end
-            if self:getText() == "" and not self:isFocused() then
-                local size = math.min(18,math.max(8,self.height-8))
+        local function drawSearchHint(entry, hintKey)
+            if entry:getText() == "" and not entry:isFocused() then
+                local size = math.min(18,math.max(8,entry.height-8))
                 local font = UIFont.Small
-                local hint = context.primitives.FitText(text("TradeMarketSearchHint"),font,
-                    math.max(0,self.width-40)/context.theme.TextZoom(font,size))
-                context.theme.Write(self,hint,8,(self.height-size)/2,font,context.theme.Colors.TextMuted,size)
+                local hint = context.primitives.FitText(text(hintKey),font,
+                    math.max(0,entry.width-40)/context.theme.TextZoom(font,size))
+                context.theme.Write(entry,hint,8,(entry.height-size)/2,font,context.theme.Colors.TextMuted,size)
             end
         end
+        function self.marketSearch:render()
+            if searchRender then searchRender(self) end
+            drawSearchHint(self, "TradeMarketSearchHint")
+        end
+        self.drawSearchHint = drawSearchHint
         self.marketSearch.target = self
         self.marketSearch.onTextChangeFunction = marketSearchChanged
 
         local function button(title, callback, variant)
             return initialiseChild(self, context.primitives.CreateButton(0,0,1,1,title,self,callback,variant or "muted"))
         end
-        local function currentPalette() return marketAccent(self.marketFilter) end
-        local function selectedMarket(b) return self.marketFilter==b.marketKind end
+        local function currentPalette() return marketAccent(self.composerPanel and self.mode or self.marketFilter) end
+        local function selectedMarket(b) return not self.composerPanel and self.marketFilter==b.marketKind end
         self.marketButtons = {}
         local markets = { {"listing", "TradeMarketListings", "tradeSell"}, {"buyOrder", "TradeMarketBuyOrders", "tradeBuy"} }
         for _, spec in ipairs(markets) do
             local b = button(text(spec[2]), function(target, clicked)
-                if target.marketFilter ~= clicked.marketKind then
+                if target.composerPanel or target.marketFilter ~= clicked.marketKind then
+                    target:closeComposer()
                     target.marketFilter = clicked.marketKind
                     target.marketPage = 1
                     target:requestTradePage()
@@ -663,13 +685,29 @@ function Page.Create(context)
             return b
         end
 
+        self.mineToggle = initialiseChild(self, ISTickBox:new(0, 0, 1, 1, "", self,
+            function(target, _, selected)
+                target.mineOnly = selected == true
+                target.marketPage = 1
+                target:requestTradePage()
+            end))
+        self.mineToggle:addOption(text("TradeMineOnly"))
+        self.mineToggle.tooltip = text("TradeMineOnly")
+        self.mineToggle.textGap = 8
+
         self.categoryButtons = {}
         for _, spec in ipairs(MARKET_CATEGORIES) do
             local b = railButton(text(spec[2]), function(target, clicked)
                 if target.marketCategory ~= clicked.category then
                     target.marketCategory = clicked.category
-                    target.marketPage = 1
-                    target:requestTradePage()
+                    if target.composerPanel then
+                        target.candidatePage = 1
+                        target:rebuildCandidateList(true)
+                        target:updateMarketControls()
+                    else
+                        target.marketPage = 1
+                        target:requestTradePage()
+                    end
                 end
             end)
             b.category = spec[1]
@@ -728,8 +766,8 @@ function Page.Create(context)
         self.marketList.target = self
         self.marketList.onmousedown = function(target,row) target:onMarketRowClicked(row) end
         self.marketList.doDrawItem = function(list,y,entry,alt) return self:drawMarketRow(list,y,entry,alt) end
-        self.previousPage = button("<", function(target) target:goToPage(target.marketPage-1) end)
-        self.nextPage = button(">", function(target) target:goToPage(target.marketPage+1) end)
+        self.previousPage = button("<", function(target) target:goToPage(target:displayedPage()-1) end)
+        self.nextPage = button(">", function(target) target:goToPage(target:displayedPage()+1) end)
         self.pageButtons = {}
         for i=1,7 do
             self.pageButtons[i] = button("", function(target,clicked) target:goToPage(clicked.pageNumber) end)
@@ -738,12 +776,14 @@ function Page.Create(context)
         skinMarketButton(self.previousPage,context,"page",currentPalette)
         skinMarketButton(self.nextPage,context,"page",currentPalette)
         for _,b in ipairs(self.pageButtons) do
-            skinMarketButton(b,context,"page",currentPalette,function(clicked) return clicked.pageNumber==self.marketPage end)
+            skinMarketButton(b,context,"page",currentPalette,function(clicked) return clicked.pageNumber==self:displayedPage() end)
         end
         self.publishSell = button(text("TradeCreateListing"), function(target) target:openComposer("sell") end, "tradeSell")
         self.publishBuy = button(text("TradeBuyOrderDialogTitle"), function(target) target:openComposer("buy") end, "tradeBuy")
-        skinMarketButton(self.publishSell,context,"publish",function() return MARKET_SKIN.sell end)
-        skinMarketButton(self.publishBuy,context,"publish",function() return MARKET_SKIN.buy end)
+        skinMarketButton(self.publishSell,context,"publish",function() return MARKET_SKIN.sell end,
+            function() return self.composerPanel ~= nil and self.mode == "sell" end)
+        skinMarketButton(self.publishBuy,context,"publish",function() return MARKET_SKIN.buy end,
+            function() return self.composerPanel ~= nil and self.mode == "buy" end)
         self.detailAmount = initialiseChild(self, context.primitives.CreateTextEntry(0,0,1,"1",{}))
         self.detailAmount:setOnlyNumbers(true)
         self.detailAmount.target = self
@@ -756,6 +796,14 @@ function Page.Create(context)
                 target:updateDetailState(false)
             end
         end)
+        self.detailSellOwn = button(text("TradeActionSell"), function(target)
+            local row = target.selectedMarketRow
+            if row and row.kind == "listing" and row.isMine and not target:isRowExpired(row) then
+                target:openComposer("sell", row)
+            end
+        end, "tradeSell")
+        skinMarketButton(self.detailSellOwn,context,"confirm",function() return MARKET_SKIN.sell end)
+        self.detailSellOwn.tooltip = text("TradeSellExistingHint")
         self.detailConfirm = button(text("TradeConfirmBuy"), function(target) target:confirmDetail() end, "tradeSell")
         skinMarketButton(self.detailConfirm,context,"confirm",function()
             return marketAccent(self.selectedMarketRow and self.selectedMarketRow.kind or self.marketFilter)
@@ -772,12 +820,24 @@ function Page.Create(context)
             b.variant = self.marketCategory == b.category and "action" or "muted"
             b.ymTradeActive=self.marketCategory==b.category
         end
+        local browsing = self.composerPanel == nil
+        self.marketHeader:setVisible(browsing)
+        self.marketList:setVisible(browsing)
+        self.marketSearch:setVisible(browsing)
+        self.mineToggle:setVisible(browsing)
         self:updatePager()
     end
 
+    function root:displayedPage()
+        if self.composerPanel then
+            return self.candidatePage, self.candidatePages, self.candidateTotal
+        end
+        return self.marketPage, self.marketTotalPages, self.marketTotal
+    end
+
     function root:updatePager()
-        local page, pages = self.marketPage, self.marketTotalPages
-        local ready = self.pagePending == nil and not self.marketSearchDirty and not self.pageError
+        local page, pages = self:displayedPage()
+        local ready = self.composerPanel ~= nil or (self.pagePending == nil and not self.marketSearchDirty and not self.pageError)
         self.previousPage:setEnable(ready and page>1)
         self.nextPage:setEnable(ready and page<pages)
         local values = {}
@@ -801,10 +861,18 @@ function Page.Create(context)
                 b:setEnable(ready and b.pageNumber~=nil)
             end
         end
-        self.pageRetryButton:setVisible(self.pageError==true)
+        self.pageRetryButton:setVisible(not self.composerPanel and self.pageError==true)
     end
 
     function root:goToPage(page)
+        if self.composerPanel then
+            local target = math.max(1, math.min(self.candidatePages, integer(page, self.candidatePage)))
+            if target ~= self.candidatePage then
+                self.candidatePage = target
+                self:rebuildCandidateList(true)
+            end
+            return
+        end
         if page==nil or self.pagePending or self.marketSearchDirty or self.pageError then return end
         page=math.max(1,math.min(self.marketTotalPages,integer(page,1)))
         if page==self.marketPage then return end
@@ -825,7 +893,7 @@ function Page.Create(context)
         local valid = row~=nil and not self.marketSearchDirty and not self.pagePending
             and not self.pageError and not self:isRowExpired(row)
             and (row.kind~="listing" or row.isMine or row.canBuy)
-        local amountMode = row~=nil and not row.isMine
+        local amountMode = self.composerPanel==nil and row~=nil and not row.isMine
         local amount=self:detailReadAmount()
         local pending = self.pendingTrade ~= nil
         self.detailAmount:setVisible(amountMode)
@@ -836,7 +904,9 @@ function Page.Create(context)
         self.detailMinus:setEnable(valid and not pending and amount~=nil and amount>1)
         self.detailPlus:setEnable(valid and not pending and (amount==nil or amount<row.amount))
         self.detailMaximum:setEnable(valid and not pending)
-        self.detailConfirm:setVisible(row~=nil)
+        self.detailConfirm:setVisible(self.composerPanel==nil and row~=nil)
+        self.detailSellOwn:setVisible(self.composerPanel==nil and row~=nil and row.kind=="listing" and row.isMine)
+        self.detailSellOwn:setEnable(valid and not pending)
         self.detailConfirm:setEnable(valid and not pending and (not amountMode or amount~=nil))
         if row then
             self.detailConfirm.variant=row.kind=="buyOrder" and "tradeBuy" or "tradeSell"
@@ -854,7 +924,7 @@ function Page.Create(context)
 
     function root:confirmDetail()
         local row=self.selectedMarketRow
-        if row==nil or self.marketSearchDirty or self.pagePending or self.pageError then return end
+        if self.composerPanel or row==nil or self.marketSearchDirty or self.pagePending or self.pageError then return end
         local amount=self:detailReadAmount()
         if not row.isMine and amount==nil then return end
         self:performMarketAction(row,amount)
@@ -862,14 +932,17 @@ function Page.Create(context)
     end
 
     function root:closeComposer()
-        local modal=self.composerModal
-        if modal then
-            self.composerModal=nil
-            self.context.modalLayer.Close(modal)
-        end
+        local panel = self.composerPanel
+        if not panel then return end
+        self.composerPanel = nil
+        panel:setVisible(false)
+        self:removeChild(panel)
+        self:removeChild(self.composerListPanel)
+        self:removeChild(self.composerSearch)
+        self.composerListPanel = nil
+        self.restockListing = nil
         self.selectedCandidate=nil
         self.composerStatus=nil
-        self.restockRequest=nil
         self.refreshComposerAfterPublish=nil
         self.saleInventoryStamp=nil
         self.saleInventoryItems=nil
@@ -878,89 +951,174 @@ function Page.Create(context)
         self.candidateList=nil
         self.composerAmount=nil
         self.composerPrice=nil
+        self.composerAmountEditable=nil
+        self.composerPriceEditable=nil
         self.submitButton=nil
+        self:updateMarketControls()
+        self:updateDetailState(false)
     end
 
-    function root:openComposer(mode)
+    function root:openComposer(mode, listing)
         if self.pendingTrade then return end
+        if self.composerPanel and self.mode == mode and self.restockListing == listing then return end
         self:closeComposer()
         self.mode=mode=="buy" and "buy" or "sell"
-        local core=getCore and getCore() or nil
-        local sw=core and tonumber(core:getScreenWidth()) or 1100
-        local sh=core and tonumber(core:getScreenHeight()) or 720
-        local w=math.max(300,math.min(760,sw-40))
-        local h=math.max(340,math.min(560,sh-40))
-        local m=context.theme.Metrics
-        local modal=context.primitives.CreateModal(math.floor((sw-w)/2),math.floor((sh-h)/2),w,h,
-            {title=text(self.mode=="sell" and "TradeCreateListing" or "TradeBuyOrderDialogTitle")})
-        modal:initialise();modal:instantiate()
-        self.composerModal=modal
-        local owner=self
-        function modal:close() owner:closeComposer() end
-        local x,y=16,m.ModalHeaderHeight+12
-        local rightX=math.floor(w*0.57)
-        local leftW=rightX-x-12
-        local rightW=w-rightX-16
-        local controlH=m.ControlHeight
-        self.composerSearch=initialiseChild(modal,context.primitives.CreateTextEntry(x,y+m.SmallFontHeight+6,leftW,"",{}))
+        self.restockListing = listing
+        self.candidatePage, self.candidatePages, self.candidateTotal = 1, 1, 0
+        local function embeddedPanel()
+            local panel = ISPanel:new(0, 0, 1, 1)
+            panel.background = false
+            panel.border = false
+            return initialiseChild(self, panel)
+        end
+        local panel = embeddedPanel()
+        self.composerPanel = panel
+        local center = embeddedPanel()
+        self.composerListPanel = center
+        local owner = self
+        local m = context.theme.Metrics
+        self.composerSearch = initialiseChild(self, context.primitives.CreateTextEntry(0, 0, 1, "", {}))
         self.composerSearch:setClearButton(true)
+        local composerSearchRender = self.composerSearch.render
+        function self.composerSearch:render()
+            if composerSearchRender then composerSearchRender(self) end
+            owner.drawSearchHint(self, "TradeCandidateSearchHint")
+        end
         self.composerSearch.target=self
-        self.composerSearch.onTextChangeFunction=function(target) target:rebuildCandidateList(true) end
-        local listY=y+m.SmallFontHeight+controlH+14
-        self.candidateList=initialiseChild(modal,context.primitives.CreateList(x,listY,leftW,h-listY-18))
-        self.candidateList.itemheight=m.RowHeight
-        self.candidateList.target=self
-        self.candidateList.onmousedown=function(target,row) target:onCandidateSelected(row) end
-        self.candidateList.doDrawItem=function(list,ry,entry,alt) return owner:drawCandidateRow(list,ry,entry,alt) end
-        self.candidateColumns=context.primitives.ResolveTableColumns(leftW,CANDIDATE_COLUMN_SPECS,{
-            leftInset=8,rightInset=(m.ScrollBarWidth or 0)+8,cellPadding=4})
-        self.composerAmount=initialiseChild(modal,context.primitives.CreateTextEntry(rightX,y+76,rightW,"1",{}))
-        self.composerAmount:setHeight(controlH);self.composerAmount:setOnlyNumbers(true)
-        self.composerPrice=initialiseChild(modal,context.primitives.CreateTextEntry(rightX,y+76+controlH+m.SmallFontHeight+12,rightW,"",{}))
-        self.composerPrice:setHeight(controlH);self.composerPrice:setOnlyNumbers(true)
+        self.composerSearch.onTextChangeFunction=function(target)
+            target.candidatePage = 1
+            target:rebuildCandidateList(true)
+        end
+        self.candidateList = initialiseChild(center, context.primitives.CreateList(0, 0, 1, 1))
+        if self.candidateList.vscroll then
+            self.candidateList.vscroll:detachFromParent()
+            self.candidateList.vscroll = nil
+        end
+        self.candidateList.onMouseWheel = function() return false end
+        self.candidateList.itemheight = m.RowHeight
+        self.candidateList.target = self
+        self.candidateList.onmousedown = function(target, row) target:onCandidateSelected(row) end
+        self.candidateList.doDrawItem = function(list, y, entry, alt) return owner:drawCandidateRow(list, y, entry, alt) end
+        self.composerAmount = initialiseChild(panel, context.primitives.CreateTextEntry(0, 0, 1, "1", {}))
+        self.composerAmount:setOnlyNumbers(true)
+        self.composerPrice = initialiseChild(panel, context.primitives.CreateTextEntry(0, 0, 1, listing and tostring(listing.price) or "", {}))
+        local function quantityButton(title, delta)
+            return initialiseChild(panel, context.primitives.CreateButton(0, 0, 1, 1, title, self, function(target)
+                local maximum = target:composerMaximum()
+                if maximum <= 0 then return end
+                local value = delta and (positiveInteger(target.composerAmount:getText(), 1, maximum) + delta) or maximum
+                target.composerAmount:setText(tostring(math.max(1, math.min(maximum, value))))
+                target:updateComposerState()
+            end, "muted"))
+        end
+        self.composerMinus = quantityButton("−", -1)
+        self.composerPlus = quantityButton("+", 1)
+        self.composerMax = quantityButton(text("TradeMaximum"))
+        self.composerPrice:setOnlyNumbers(true)
         local function updateSubmission(target) target:updateComposerState() end
         self.composerPrice.target = self
         self.composerAmount.target = self
         self.composerPrice.onTextChangeFunction = updateSubmission
         self.composerAmount.onTextChangeFunction = updateSubmission
-        self.submitButton=initialiseChild(modal,context.primitives.CreateButton(rightX,h-controlH*2-26,rightW,controlH,
-            text(self.mode=="sell" and "TradeCreateListing" or "TradeBuyOrderSubmit"),self,
-            function(target) target:submitComposer() end,self.mode=="sell" and "tradeSell" or "tradeBuy"))
-        initialiseChild(modal,context.primitives.CreateButton(rightX,h-controlH-16,rightW,controlH,text("Action_Cancel"),self,
-            function(target) target:closeComposer() end,"muted"))
-        self.composerSearch:setHeight(controlH)
+        self.submitButton = initialiseChild(panel, context.primitives.CreateButton(0, 0, 1, 1,
+            text(self.mode=="sell" and "TradeConfirmSell" or "TradeBuyOrderSubmit"), self,
+            function(target) target:submitComposer() end, self.mode=="sell" and "tradeSell" or "tradeBuy"))
+        skinMarketButton(self.submitButton,context,"confirm",function() return marketAccent(self.mode) end)
+        self.composerCancel = initialiseChild(panel, context.primitives.CreateButton(0, 0, 1, 1,
+            text("Action_Cancel"), self, function(target)
+                target:closeComposer()
+                target.marketPage = 1
+                target:requestTradePage()
+            end, "muted"))
         self.composerSearch:setTooltip(text(self.mode=="sell" and "TradeInventoryTitle" or "TradeBuyOrderSearchHint"))
-        local originalRender=modal.render
-        function modal:render()
-            if originalRender then originalRender(self) end
-            if owner.composerModal==self then owner:renderComposer(self,x,y,rightX,rightW) end
+        function panel:render() owner:renderComposer(self) end
+        function center:prerender()
+            fillRect(self,0,0,self.width,m.TableHeaderHeight,MARKET_SKIN.header,.8)
+            fillRect(self,0,m.TableHeaderHeight-1,self.width,1,MARKET_SKIN.line,.8)
         end
+        function center:render()
+            local colors = context.theme.Colors
+            self:drawText(text(owner.mode == "sell" and "TradeInventoryTitle" or "TradeSelectBuyItem"),
+                10, math.max(0, (m.TableHeaderHeight-m.SmallFontHeight)/2),
+                colors.Text.r, colors.Text.g, colors.Text.b, 1, UIFont.Small)
+            if owner.candidateTotal == 0 then
+                self:drawText(text(owner.mode == "sell" and "TradeSelectSaleItem" or "TradeSelectBuyItem"),
+                    10, m.TableHeaderHeight+12, colors.TextMuted.r, colors.TextMuted.g, colors.TextMuted.b, 1, UIFont.Small)
+            end
+        end
+        self:layoutComposer()
         self:rebuildCandidateList(true)
-        self.context.modalLayer.Open(modal,self)
+        self:updateMarketControls()
+        self:updateDetailState(false)
     end
 
-    function root:renderComposer(host,x,y,rx,rw)
-        local c=context.theme.Colors
-        local function label(value,px,py,color,font)
-            local colorValue=color or c.TextMuted
-            host:drawText(context.primitives.FitText(value,font or UIFont.Small,math.max(1,host.width-px-16)),
-                px,py,colorValue.r,colorValue.g,colorValue.b,1,font or UIFont.Small)
+    function root:layoutComposer()
+        local panel, rect = self.composerPanel, self.detailRect
+        if not panel or not rect then return end
+        local function place(control, x, y, width, height)
+            control:setX(x)
+            control:setY(y)
+            control:setWidth(math.max(1, width))
+            control:setHeight(math.max(1, height))
         end
-        label(text(self.mode=="sell" and "TradeInventoryTitle" or "TradeBuyOrderSearchHint"),x,y)
-        local candidate=self.selectedCandidate
-        label(candidate and candidate.name or text(self.mode=="sell" and "TradeSelectSaleItem" or "TradeSelectBuyItem"),rx,y,c.Text,UIFont.Medium)
-        if candidate and candidate.count then label("x"..tostring(candidate.count),rx,y+32) end
-        label(text("TradeFieldAmount"),rx,self.composerAmount:getY()-context.theme.Metrics.SmallFontHeight-4)
-        label(text("TradeFieldPrice"),rx,self.composerPrice:getY()-context.theme.Metrics.SmallFontHeight-4)
-        if self.composerStatus then
-            local statusY = self.submitButton:getY() - context.theme.Metrics.SmallFontHeight - 6
-            label(self.composerStatus, rx, statusY, c.Text)
+        place(panel, rect.x, rect.y, rect.w, rect.h)
+        local m = context.theme.Metrics
+        local center = self.composerListRect
+        place(self.composerListPanel, center.x, center.y, center.w, center.h)
+        place(self.composerSearch, self.marketSearch.x, self.marketSearch.y, self.marketSearch.width, self.marketSearch.height)
+        self.candidateList.itemheight = self.marketList.itemheight
+        place(self.candidateList, 0, m.TableHeaderHeight+2, center.w, math.min(center.h-m.TableHeaderHeight-2,
+            self.candidateList.itemheight*self.marketPageSize))
+        self.candidateColumns = context.primitives.ResolveTableColumns(center.w, CANDIDATE_COLUMN_SPECS,
+            {leftInset=8, rightInset=8, cellPadding=4})
+        local x, gap, ch, line = 12, 7, m.ControlHeight, m.SmallFontHeight + 6
+        local w = rect.w-2*x
+        local left = math.floor((w-gap)/2)
+        local buttonsY = rect.h-x-ch
+        self.composerStatusY = buttonsY-line
+        local priceY = self.composerStatusY-2*line-ch-4
+        local quantityY = priceY-line-ch-6
+        local small = math.min(ch, math.floor(w/6))
+        local maxW = math.max(45, math.floor(w*.22))
+        place(self.composerMinus, x, quantityY, small, ch)
+        place(self.composerAmount, x+small+4, quantityY, w-small*2-maxW-12, ch)
+        place(self.composerPlus, self.composerAmount.x+self.composerAmount.width+4, quantityY, small, ch)
+        place(self.composerMax, x+w-maxW, quantityY, maxW, ch)
+        place(self.composerPrice, x, priceY, w, ch)
+        place(self.submitButton, x, buttonsY, left, ch)
+        place(self.composerCancel, x+left+gap, buttonsY, w-left-gap, ch)
+        self.composerLabelsY = quantityY-m.SmallFontHeight-4
+    end
+
+    function root:renderComposer(host)
+        if not self.composerLabelsY then return end
+        local c = context.theme.Colors
+        local rx, rw = 12, host.width-24
+        local function label(value, px, py, color, font)
+            local colorValue = color or c.TextMuted
+            host:drawText(context.primitives.FitText(value, font or UIFont.Small, math.max(1, host.width-px-12)),
+                px, py, colorValue.r, colorValue.g, colorValue.b, 1, font or UIFont.Small)
         end
+        local m = context.theme.Metrics
+        local title = text(self.mode == "sell" and "TradeCreateListing" or "TradeBuyOrderDialogTitle")
+        label(title, rx, 12, marketAccent(self.mode).text, UIFont.Medium)
+        local candidate = self.selectedCandidate
+        local nameY = 20+m.MediumFontHeight
+        label(candidate and candidate.name or text(self.mode == "sell" and "TradeSelectSaleItem" or "TradeSelectBuyItem"),
+            rx, nameY, c.Text, UIFont.Medium)
+        local iconY = nameY+m.MediumFontHeight+8
+        local iconSize = math.min(96, self.composerLabelsY-iconY-6)
+        if candidate and iconSize >= 24 then
+            drawItemIcon(host, candidate.fullType, rx+math.floor((rw-iconSize)/2), iconY, iconSize)
+        end
+        label(text("TradeFieldAmount"), rx, self.composerLabelsY)
+        label(text("TradeFieldPrice"), rx, self.composerPrice:getY()-m.SmallFontHeight-4)
+        if self.composerStatus then label(self.composerStatus, rx, self.composerStatusY, c.Text) end
         if not candidate then return end
         local price=tradePrice(self.composerPrice:getText())
-        local maxAmount=self.mode=="sell" and candidate.count or (YeseMarket.Config and YeseMarket.Config.MAX_BUY_ORDER_AMOUNT or 100)
+        local maxAmount=self:composerMaximum()
         local amount=positiveInteger(self.composerAmount:getText(),1,maxAmount)
-        local py=self.composerPrice:getBottom()+10
+        local py=self.composerPrice:getBottom()+4
         if price then
             label(text("TradeTotal"),rx,py)
             context.primitives.DrawCurrencyValue(host,price*amount,rx+rw,py,{align="right",color=c.Currency,font=UIFont.Small,iconSize=16})
@@ -1014,63 +1172,85 @@ function Page.Create(context)
     end
 
     function root:rebuildCandidateList(selectFirst)
-        if self.composerModal == nil then return end
+        if not self.composerPanel then return end
         local previous = not selectFirst and self.selectedCandidate or nil
-        local scroll = self.candidateList:getYScroll()
-        clearList(self.candidateList)
-        self.selectedCandidate = nil
         local query = trim(self.composerSearch:getText())
         local source
         if self.mode == "sell" then
             self:loadSaleCandidates(false)
             source = self.saleCandidates
-        elseif query ~= "" then
+        else
             self:loadBuyCandidates()
             source = self.buyCandidates
         end
-        local selected
+        local candidates = {}
+        local category = self.marketCategory
+        local listing = self.restockListing
+        local retainedIndex
         for _, row in ipairs(source or {}) do
-            if matchesQuery(row, query) then
-                self.candidateList:addItem(row.name, row)
-                if previous and previous.fullType == row.fullType and previous.itemId == row.itemId then
-                    selected = #self.candidateList.items
-                    self.selectedCandidate = row
-                end
+            local matchesListing = not listing or (row.fullType == listing.fullType
+                and signedInteger(row.recordedMediaIndex, -1) == signedInteger(listing.ref.recordedMediaIndex, -1)
+                and tradeUsedDeltaKey(row.usedDelta) == tradeUsedDeltaKey(listing.ref.restockUsedDelta))
+            if matchesListing and (listing or category == "all" or YeseMarket.TradeDisplayCategory(row.fullType) == category)
+                    and matchesQuery(row, query) then
+                candidates[#candidates+1] = row
+                if previous and row.selectionKey == previous.selectionKey then retainedIndex = #candidates end
             end
         end
-        local retained = selected ~= nil
-        if not retained and #self.candidateList.items > 0 then
-            selected = 1
-            self.selectedCandidate = self.candidateList.items[1].item
-            self.composerAmount:setText("1")
+        self.candidateTotal = #candidates
+        self.candidatePages = math.max(1, math.ceil(#candidates/self.marketPageSize))
+        if retainedIndex then self.candidatePage = math.ceil(retainedIndex/self.marketPageSize) end
+        self.candidatePage = math.min(self.candidatePage, self.candidatePages)
+        local first = (self.candidatePage-1)*self.marketPageSize+1
+        clearList(self.candidateList)
+        for index = first, math.min(#candidates, first+self.marketPageSize-1) do
+            local row = candidates[index]
+            self.candidateList:addItem(row.name, row)
         end
-        self.candidateList.selected = selected or 0
-        self.candidateList:setYScroll(retained and scroll or 0)
+        local selected = retainedIndex or (candidates[first] and first)
+        self.selectedCandidate = selected and candidates[selected] or nil
+        self.candidateList.selected = selected and selected-first+1 or 0
+        self.candidateList:setScrollHeight(self.candidateList.height)
+        if not retainedIndex then self.composerAmount:setText("1") end
         self:updateComposerState()
+        self:updatePager()
     end
 
     function root:onCandidateSelected(row)
         self.selectedCandidate = row
-        self.restockRequest = nil
+        self.composerAmount:setText("1")
         self:updateComposerState()
     end
 
+    function root:composerMaximum()
+        local row = self.selectedCandidate
+        if not row then return 0 end
+        local limit = YeseMarket.Config and YeseMarket.Config.MAX_BUY_ORDER_AMOUNT or 100
+        if self.mode == "sell" then return math.min(integer(row.count), limit) end
+        return limit
+    end
+
     function root:updateComposerState()
-        if self.composerModal == nil then return end
+        if not self.composerPanel then return end
         local candidate = self.selectedCandidate
-        local valid = candidate ~= nil
-        if valid and self.mode == "sell" then valid = integer(candidate.itemId) > 0 and integer(candidate.count) > 0 end
-        if valid and self.mode == "buy" then valid = tostring(candidate.fullType or "") ~= "" end
-        local enabled = valid and self.pendingTrade == nil and not self.refreshComposerAfterPublish
-        self.composerAmount:setEditable(enabled)
-        self.composerPrice:setEditable(enabled)
-        self.submitButton:setEnable(enabled)
-        local restock = self.restockRequest
-        local confirming = restock and candidate and restock.itemId == candidate.itemId
-            and restock.price == tradePrice(self.composerPrice:getText())
-            and restock.amount == positiveInteger(self.composerAmount:getText(), 1, candidate.count)
-        self.submitButton:setTitle(text(confirming and "TradeRestockConfirmYes"
-            or (self.mode == "sell" and "TradeCreateListing" or "TradeBuyOrderSubmit")))
+        local maximum = self:composerMaximum()
+        local amount = tonumber(self.composerAmount:getText())
+        local valid = maximum > 0 and (self.mode ~= "sell" or integer(candidate.itemId) > 0)
+        local enabled = valid and not self.pendingTrade and not self.refreshComposerAfterPublish
+        local priceEditable = enabled and not self.restockListing
+        if self.composerAmountEditable ~= enabled then
+            self.composerAmount:setEditable(enabled)
+            self.composerAmountEditable = enabled
+        end
+        if self.composerPriceEditable ~= priceEditable then
+            self.composerPrice:setEditable(priceEditable)
+            self.composerPriceEditable = priceEditable
+        end
+        self.composerMinus:setEnable(enabled and amount ~= nil and amount > 1)
+        self.composerPlus:setEnable(enabled and (amount == nil or amount < maximum))
+        self.composerMax:setEnable(enabled)
+        self.submitButton:setEnable(enabled and tradePrice(self.composerPrice:getText()) ~= nil
+            and amount ~= nil and amount == math.floor(amount) and amount >= 1 and amount <= maximum)
     end
 
     function root:drawCandidateRow(list, y, entry, alt)
@@ -1115,6 +1295,7 @@ function Page.Create(context)
     function root:pageMatches(state,args)
         return state.pageReady==true and tostring(state.filter or "all")==args.filter
             and tostring(state.category or "all")==args.category
+            and (state.mineOnly == true) == (args.mineOnly == true)
             and tostring(state.sort or "oldest")==args.sort
             and lower(tostring(state.query or ""))==args.query
             and integer(state.pageSize)>=1 and integer(state.pageSize)<=args.pageSize
@@ -1123,7 +1304,7 @@ function Page.Create(context)
 
     function root:pageArgs()
         return {page=self.marketPage,pageSize=self.marketPageSize,filter=self.marketFilter,
-            category=self.marketCategory,sort=self.marketSort,query=self:marketQuery()}
+            category=self.marketCategory,sort=self.marketSort,query=self:marketQuery(),mineOnly=self.mineOnly}
     end
 
     function root:sendPage(args)
@@ -1189,7 +1370,7 @@ function Page.Create(context)
                 if oldKey==tostring(row.kind)..":"..tostring(row.ref.id) then
                     self.selectedMarketRow=row
                     self.marketList.selected=#self.marketRows
-                    if amount then self.detailAmount:setText(tostring(math.min(amount,row.amount))) end
+                    if amount and amount > row.amount then self.detailAmount:setText(tostring(row.amount)) end
                 end
             end
         end
@@ -1300,7 +1481,7 @@ function Page.Create(context)
         tradeRequestId = (tradeRequestId % 2147483646) + 1
         payload.tradeRequestId = tradeRequestId
         local request = { id = tradeRequestId, command = command, payload = payload,
-            modal = composer and self.composerModal or nil, sentAt = nowMs() }
+            composer = composer and self.composerPanel or nil, sentAt = nowMs() }
         self.pendingTrade = request
         if composer then self.composerStatus = nil end
         local sent = self.context.actions.Send(command, payload)
@@ -1321,15 +1502,10 @@ function Page.Create(context)
         if succeeded then
             self.selectFirstMarketRow = true
         end
-        if pending.modal and pending.modal == self.composerModal then
+        if pending.composer and pending.composer == self.composerPanel then
             self.composerStatus = text(result.key, unpackArgs(result.params or {}))
             if succeeded then
-                self.restockRequest = nil
                 self.refreshComposerAfterPublish = true
-            elseif pending.command == "ListItem" and result.key == "TradeRestockNeedsConfirm" then
-                self.restockRequest = pending.payload
-            else
-                self.restockRequest = nil
             end
         end
         self:updateComposerState()
@@ -1351,19 +1527,17 @@ function Page.Create(context)
         if self.pendingTrade or self.refreshComposerAfterPublish then return end
         local candidate = self.selectedCandidate
         local price = tradePrice(self.composerPrice:getText())
-        if candidate == nil or price == nil then return end
+        local amount = tonumber(self.composerAmount:getText())
+        if candidate == nil or not price or not amount or amount ~= math.floor(amount)
+                or amount < 1 or amount > self:composerMaximum() then return end
         if self.mode == "sell" then
             if integer(candidate.itemId) <= 0 then return end
-            local amount = positiveInteger(self.composerAmount:getText(), 1, candidate.count)
-            local restock = self.restockRequest
-            local confirm = restock and restock.itemId == candidate.itemId and restock.price == price and restock.amount == amount
+            local listing = self.restockListing
             self:sendTrade("ListItem", { itemId = candidate.itemId, amount = amount, price = price,
-                confirmRestock = confirm == true }, true)
+                confirmRestock = true, existingListingId = listing and listing.ref.id or nil }, true)
         else
             local fullType = tostring(candidate.fullType or "")
             if fullType == "" then return end
-            local maximum = YeseMarket.Config and YeseMarket.Config.MAX_BUY_ORDER_AMOUNT or 100
-            local amount = positiveInteger(self.composerAmount:getText(), 1, maximum)
             self:sendTrade("CreateBuyOrder", { item = fullType, amount = amount, price = price }, true)
         end
     end
@@ -1373,7 +1547,7 @@ function Page.Create(context)
         if domains.full~=true and domains.trades~=true and domains.player~=true then return end
         self:buildControls()
         if domains.full or domains.trades then self:rebuildMarketList() end
-        if domains.player and self.composerModal and self.mode == "sell" and not self.refreshComposerAfterPublish then
+        if domains.player and self.composerPanel and self.mode == "sell" and not self.refreshComposerAfterPublish then
             self.saleInventoryStamp = nil
             self:loadSaleCandidates(true)
             self:rebuildCandidateList(false)
@@ -1452,8 +1626,8 @@ function Page.Create(context)
         local topH=math.max(ch+8,40)
         local footerH=math.max(ch+8,40)
         local w=math.max(1,self.width-pad*2)
-        local railW=math.max(110,math.floor(w*0.145))
-        local rightW=math.max(210,math.floor(w*0.29))
+        local railW=math.min(230,math.max(158,math.floor(w*.16)))
+        local rightW=math.max(220,math.floor(w*.285))
         local middleW=math.max(1,w-railW-rightW-gap*2)
         local mx=pad+railW+gap
         local rx=mx+middleW+gap
@@ -1478,11 +1652,13 @@ function Page.Create(context)
         local tabsW=mx+middleW-tabsX
         local bw=math.floor((tabsW-(n-1)*gap)/n)
         for i,b in ipairs(self.marketButtons) do place(b,tabsX+(i-1)*(bw+gap),topY,bw,topH) end
+        self.mineToggle.itemHgt = ch
+        place(self.mineToggle, pad+3, footerY+math.floor((footerH-ch)/2), railW-6, ch)
         self.railRect={x=pad,y=tableY,w=railW,h=math.max(1,bottom-tableY)}
         if self.categoryRail then
             place(self.categoryRail,pad+1,tableY+1,math.max(1,railW-2),math.max(1,bottom-tableY-2))
-            self.categoryRail.buttonHeight=math.max(ch+4,34)
-            self.categoryRail.buttonGap=4
+            self.categoryRail.buttonHeight=math.max(ch+10,42)
+            self.categoryRail.buttonGap=5
             self.categoryRail.topPad=4
             self.categoryRail.itemStep=self.categoryRail.buttonHeight+self.categoryRail.buttonGap
             self:layoutCategoryRail()
@@ -1494,6 +1670,7 @@ function Page.Create(context)
         self.marketList.itemheight=rowH
         place(self.marketList,mx,listY,middleW,pageSize*rowH)
         self.marketList:setScrollHeight(self.marketList.height)
+        self.composerListRect = {x=mx,y=tableY,w=middleW,h=bottom-tableY}
         place(self.pageRetryButton,mx+math.max(0,math.floor((middleW-180)/2)),listY+rowH,math.min(180,middleW),ch)
         local step=math.max(20,math.min(ch,math.floor((middleW-100)/9)-2))
         local start=mx+math.max(0,middleW-(step+2)*9)
@@ -1516,29 +1693,28 @@ function Page.Create(context)
         place(self.detailPlus,self.detailAmount:getRight()+4,amountY,small,ch)
         place(self.detailMaximum,self.detailPlus:getRight()+4,amountY,maxW,ch)
         place(self.detailConfirm,innerX,confirmY,innerW,confirmH)
+        place(self.detailSellOwn,innerX,amountY,innerW,ch)
         local pubW=math.floor((rightW-gap)/2)
         place(self.publishSell,rx,footerY,pubW,footerH)
         place(self.publishBuy,rx+pubW+gap,footerY,rightW-pubW-gap,footerH)
         self.detailAmountY=amountY
+        local sizeChanged = self.marketPageSize ~= pageSize
+        self.marketPageSize = pageSize
+        self:layoutComposer()
         self:updateMarketControls()
         self:updateDetailState(false)
-        if self.marketPageSize~=pageSize then
-            self.marketPageSize=pageSize
-            if self.active then self.marketPage=1;self:requestTradePage() end
+        if sizeChanged and self.active then
+            self.marketPage = 1
+            if self.composerPanel then self:rebuildCandidateList(false) end
+            self:requestTradePage()
         end
     end
 
     function root:prerender()
-        local rail=self.railRect
-        if rail then
-            fillRect(self,rail.x,rail.y,rail.w,rail.h,MARKET_SKIN.panel,1)
-            borderRect(self,rail.x,rail.y,rail.w,rail.h,MARKET_SKIN.line,.75)
-        end
-        local detail=self.detailRect
-        if detail then
-            fillRect(self,detail.x,detail.y,detail.w,detail.h,MARKET_SKIN.panel,1)
-            context.theme.JournalStyle.skin(self,"JournalFrame",detail.x,detail.y,detail.w,detail.h,8,.72)
-            borderRect(self,detail.x+2,detail.y+2,detail.w-4,detail.h-4,MARKET_SKIN.line,.64)
+        local rail, detail = self.railRect, self.detailRect
+        if rail and detail then
+            fillRect(self,rail.x+rail.w+4,rail.y,1,rail.h,MARKET_SKIN.line,.65)
+            fillRect(self,detail.x-5,detail.y,1,detail.h,MARKET_SKIN.line,.65)
         end
     end
 
@@ -1595,8 +1771,7 @@ function Page.Create(context)
         label(row.name,y,c.Text,UIFont.Medium)
         y=y+m.MediumFontHeight+8
         local iconH=math.min(96,math.max(24,math.floor(r.h*0.17)))
-        fillRect(self,x,y,w,iconH+10,MARKET_SKIN.preview,1)
-        borderRect(self,x,y,w,iconH+10,MARKET_SKIN.line,.8)
+        fillRect(self,x,y+iconH+9,w,1,MARKET_SKIN.line,.55)
         local definition=scriptItem(row.fullType)
         if definition then
             local ok,texture=pcall(function() return definition:getNormalTexture() end)
@@ -1645,16 +1820,17 @@ function Page.Create(context)
     function root:render()
         local c=context.theme.Colors
         local p=context.primitives
-        if self.marketList and #self.marketList.items==0 then
+        if not self.composerPanel and self.marketList and #self.marketList.items==0 then
             local msg=self.pagePending and text("TradePageLoading") or (not self.pageError and text("TradeMarketEmptyTitle") or "")
             self:drawText(p.FitText(msg,UIFont.Small,math.max(0,self.marketList.width-20)),
                 self.marketList.x+10,self.marketList.y+10,c.TextMuted.r,c.TextMuted.g,c.TextMuted.b,1,UIFont.Small)
         end
         if self.pageCountX then
-            local v=p.FitText(text("TradePageCount",self.marketTotal),UIFont.Small,self.pageCountW)
+            local _, _, total = self:displayedPage()
+            local v=p.FitText(text("TradePageCount",total),UIFont.Small,self.pageCountW)
             self:drawText(v,self.pageCountX,self.pageCountY,c.TextMuted.r,c.TextMuted.g,c.TextMuted.b,1,UIFont.Small)
         end
-        self:renderDetail()
+        if not self.composerPanel then self:renderDetail() end
     end
 
     function root:update()
@@ -1662,8 +1838,7 @@ function Page.Create(context)
         local pending = self.pendingTrade
         if pending and nowMs() - pending.sentAt >= MARKET_REQUEST_TIMEOUT_MS then
             self.pendingTrade = nil
-            self.restockRequest = nil
-            if pending.modal and pending.modal == self.composerModal then
+            if pending.composer and pending.composer == self.composerPanel then
                 self.composerStatus = text("TradeRequestTimedOut")
             elseif YeseMarket.Say then
                 YeseMarket.Say(self.context.player, "TradeRequestTimedOut")
@@ -1671,11 +1846,12 @@ function Page.Create(context)
             self:requestTradePage()
             self:updateComposerState()
         end
-        if self.refreshComposerAfterPublish and self.composerModal then
+        if self.refreshComposerAfterPublish and self.composerPanel then
             self.refreshComposerAfterPublish = nil
             if self.mode == "sell" then self:loadSaleCandidates(true) end
             self.composerAmount:setText("1")
-            self.composerPrice:setText("")
+            self.composerPrice:setText(self.restockListing and tostring(self.restockListing.price) or "")
+            self.candidatePage = 1
             self:rebuildCandidateList(true)
         end
         if self.marketSearchDirty and nowMs()-integer(self.marketSearchDirtyAt)>=MARKET_SEARCH_DEBOUNCE_MS then
@@ -1690,7 +1866,7 @@ function Page.Create(context)
             self.pageQueued=nil
             self:sendPage(queued.args)
         end
-        if self.composerModal and self.mode=="sell" and self:loadSaleCandidates(false) then self:rebuildCandidateList() end
+        if self.composerPanel and self.mode=="sell" and self:loadSaleCandidates(false) then self:rebuildCandidateList() end
         local second=nowTimestamp()
         if self.lastSecond~=second then
             self.lastSecond=second

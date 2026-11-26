@@ -13,7 +13,7 @@ local server = {
     SafeTrimmedString = function(value, length)
         return string.sub(tostring(value or ""), 1, length)
     end,
-    GetScriptItem = function(item) return item == "Base.Katana" end,
+    GetScriptItem = function(item) if item == "Base.Katana" then return {} end end,
     PlayerKey = function() return "buyer" end,
     RealTimeSeconds = getTimestamp,
     Transmit = function() end,
@@ -67,17 +67,37 @@ assert(data.returns[2].availableAt == nil)
 assert(server.FindDelayedTrade == nil and server.AdminInterceptDelayedTrade == nil)
 failSnapshot = fresh2
 server.ClaimAllPendingItems(nil, {})
-assert(#delivered == 0 and #data.returns == 2 and data.returns[1].delayTradeId == "old")
+assert(#delivered == 2 and delivered[1] == old1 and delivered[2] == old2)
+assert(#data.returns == 1 and data.returns[1].snapshots[2] == fresh2)
 failSnapshot = nil
-server.ClaimAllPendingItems(nil, {})
-assert(#delivered == 2 and delivered[1] == fresh1 and delivered[2] == fresh2)
-assert(#data.returns == 1 and data.returns[1].snapshots[1] == old1)
-serverNow = 1100
 server.ClaimPendingItems(nil, { id = 1, amount = 1 })
-assert(delivered[3] == old1 and data.returns[1].snapshots[1] == old2)
+assert(delivered[3] == fresh1 and data.returns[1].snapshots[1] == fresh2)
 server.ClaimAllPendingItems(nil, {})
 server.ClaimAllPendingItems(nil, {})
-assert(#data.returns == 0 and #delivered == 4 and delivered[4] == old2)
+assert(#data.returns == 0 and #delivered == 4 and delivered[4] == fresh2)
+
+-- Production pagination must filter by account id before counting and slicing.
+local function order(id, owner, kind)
+    return {id=id, item="Base.Katana", price=20, amount=2, remaining=2, expiresAt=2000,
+        sellerKey=kind=="listing" and owner or nil, buyerKey=kind=="buyOrder" and owner or nil}
+end
+local buckets = {trades={list={order(1,"other","listing"),order(2,"buyer","listing"),order(3,"buyer","listing")}},
+    orders={list={order(4,"other","buyOrder"),order(5,"buyer","buyOrder")}}}
+server.DataBucket = function(key) return buckets[key] end
+server.SafeString = server.SafeTrimmedString
+server.PlayerKey = function(player) return player end
+server.SortRowsByTextKey = function(rows, key)
+    table.sort(rows,function(a,b) return key(a)<key(b) end)
+end
+YeseMarket.TradeDisplayCategory = function() return "melee" end
+local serverPage
+server.SendTradeState = function(_, payload) serverPage=payload end
+server.RequestTradePage("buyer",{mineOnly=true,filter="listing",category="melee",page=1,pageSize=1})
+assert(serverPage.mineOnly and serverPage.total==2 and serverPage.totalPages==2 and serverPage.pageRows[1].row.isMine)
+server.RequestTradePage("other",{mineOnly=true,filter="buyOrder",page=1,pageSize=1})
+assert(serverPage.total==1 and serverPage.pageRows[1].row.id==4 and serverPage.pageRows[1].row.isMine)
+server.RequestTradePage("buyer",{mineOnly=false,filter="listing",page=1,pageSize=1})
+assert(serverPage.total==3 and not serverPage.mineOnly)
 
 local Control = {}
 function Control:derive()
@@ -93,12 +113,19 @@ function Control:new(x, y, width, height)
 end
 function Control:initialise() end
 function Control:instantiate() end
-function Control:addChild() end
+function Control:addChild(child) child.parent=self end
+function Control:removeChild(child) assert(child.parent==self); child.parent=nil end
+function Control:getY() return self.y end
+function Control:getRight() return self.x+self.width end
+function Control:getBottom() return self.y+self.height end
 function Control:setVisible(value) self.visible = value end
 function Control:setEnable(value) self.enabled = value end
 function Control:setEditable(value) self.editable = value end
 function Control:setTitle(value) self.title = value end
-function Control:setText(value) self.text = value end
+function Control:setText(value)
+    self.text = value
+    if self.onTextChangeFunction then self.onTextChangeFunction(self.target,self) end
+end
 function Control:getText() return self.text end
 function Control:setClearButton() end
 function Control:setOnlyNumbers() end
@@ -125,8 +152,16 @@ function Control:setScrollWithParent() end
 
 ISPanel = Control
 ISUIElement = Control
+ISTickBox = {}
+function ISTickBox:new(x,y,w,h,_,target,callback)
+    local tick = Control:new(x,y,w,h)
+    tick.callback = function(_,selected) callback(target,1,selected) end
+    tick.addOption = function(self,label) self.label=label end
+    return tick
+end
 UIElement = {new = function() return Control:new() end}
-local theme = {Metrics = {ScrollBarWidth = 9, ScrollThumbMinHeight = 14}}
+local theme = {Metrics = {ScrollBarWidth = 9, ScrollThumbMinHeight = 14, ControlHeight=34,
+    SmallFontHeight=16, MediumFontHeight=20, TableHeaderHeight=35, RowHeight=34}}
 YeseMarket.UITheme = theme
 local scrollBar = dofile("src/modules/market/client/ui/components/scroll_bar.lua")
 require = function(module)
@@ -141,7 +176,13 @@ function primitives.CreateButton(x, y, w, h, _, _, callback)
     return button
 end
 function primitives.CreateList() return Control:new() end
-function primitives.CreateTextEntry() return Control:new() end
+function primitives.CreateTextEntry(x,y,w,default)
+    local control = Control:new(x,y,w,1)
+    control:setText(default)
+    return control
+end
+function primitives.ResolveTableColumns() return {valid=true} end
+function primitives.CreateModal() error("The player market may not open a modal") end
 local context = {
     primitives = primitives,
     theme = theme,
@@ -205,31 +246,115 @@ YeseMarket.ClientTrades = page()
 root:refresh({trades = true})
 assert(root.selectedMarketRow == nil and root.marketList.selected == 0)
 
--- Install the composer controls and replace only inventory enumeration.
-local composer = {}
-root.composerModal = composer
-root.composerSearch, root.candidateList = Control:new(), Control:new()
-root.composerAmount, root.composerPrice, root.submitButton = Control:new(), Control:new(), Control:new()
-root.saleCandidates = {
-    { itemId = 10, fullType = "Base.Katana", count = 4, name = "Katana" },
-    { itemId = 11, fullType = "Base.Hammer", count = 2, name = "Hammer" },
+-- Exercise the actual footer buttons and page layout, not a substitute composer.
+root.marketCategory = "all"
+local inventoryRows = {
+    {selectionKey="katana",itemId=10,fullType="Base.Katana",count=4,name="Katana",searchKeys={"katana"}},
+    {selectionKey="hammer",itemId=11,fullType="Base.Hammer",count=2,name="Hammer",searchKeys={"hammer"}},
 }
-root.loadSaleCandidates = function() return false end
-root:rebuildCandidateList(true)
-assert(root.selectedCandidate.itemId == 10 and root.candidateList.selected == 1)
+root.loadSaleCandidates = function(self) self.saleCandidates=inventoryRows; return false end
+root.buyCandidates = {
+    {selectionKey="knife",fullType="Base.Knife",name="Knife",searchKeys={"knife"}},
+}
+local function click(button) button.callback(root,button) end
+root:relayout({x=0,y=0,w=1450,h=730})
+assert(root.categoryButtons[1].height>=42 and root.categoryButtons[15].height==root.categoryButtons[1].height)
+assert(root.categoryRail.width>=158 and root.mineToggle.visible and root.mineToggle.y>root.categoryRail:getY())
+click(root.publishSell)
+local composer = root.composerPanel
+assert(composer.parent==root and root.composerListPanel.parent==root and root.candidateList.parent==root.composerListPanel)
+assert(root.composerListPanel.x < composer.x and root.composerListPanel:getRight() < composer.x)
+assert(not root.marketList.visible and not root.mineToggle.visible)
+for _, dimensions in ipairs({{980, 495},{1450,730},{1612,780}}) do
+    root:relayout({x=0,y=0,w=dimensions[1],h=dimensions[2]})
+    assert(root.composerListPanel:getRight()<composer.x and composer:getRight()<=dimensions[1])
+    assert(root.candidateList:getBottom()<=root.composerListPanel.height)
+    assert(root.composerAmount:getRight()<root.composerPlus.x and root.composerMax:getRight()<=composer.width)
+    assert(root.composerPrice:getBottom()<root.composerStatusY and root.submitButton:getBottom()<composer.height)
+    assert(root.categoryButtons[1].height>=42 and root.categoryButtons[1].height==root.categoryButtons[15].height)
+end
+assert(root.selectedCandidate.itemId==10 and root.candidateList.selected==1 and not root.submitButton.enabled)
+click(root.composerMax)
+assert(root.composerAmount:getText()=="4")
+click(root.composerMinus)
+assert(root.composerAmount:getText()=="3")
 root.composerPrice:setText("100")
-root:submitComposer()
-assert(root.composerModal == composer and root.pendingTrade ~= nil)
+click(root.submitButton)
+assert(root.pendingTrade and outgoing.command=="ListItem" and outgoing.request.confirmRestock)
 local publishRequest = outgoing.request.tradeRequestId
-root:refresh({trades = true})
-assert(root.pendingTrade ~= nil and root.composerPrice:getText() == "100")
-root:onTradeResult({action = "ListItem", tradeRequestId = publishRequest, key = "TradeRestockNeedsConfirm"})
-assert(root.submitButton.title == "TradeRestockConfirmYes" and root.composerPrice:getText() == "100")
-respondImmediately = "TradeRestockedWithFee"
-root:submitComposer()
-assert(outgoing.request.confirmRestock == true)
-assert(root.pendingTrade == nil and root.composerModal == composer and not root.submitButton.enabled)
-table.remove(root.saleCandidates, 1)
+root:refresh({player=true,trades=true})
+assert(root.pendingTrade and root.composerPrice:getText()=="100" and root.composerAmount:getText()=="3")
+root:onTradeResult({action="ListItem",tradeRequestId=publishRequest,key="NoMoney"})
+assert(root.composerPanel==composer and root.composerPrice:getText()=="100")
+respondImmediately = "ListedWithFee"
+click(root.submitButton)
+table.remove(inventoryRows,1)
 root:update()
-assert(root.composerModal == composer and root.candidateList.selected == 1 and root.selectedCandidate.itemId == 11)
-assert(root.composerPrice:getText() == "" and root.submitButton.enabled)
+assert(root.composerPanel==composer and root.selectedCandidate.itemId==11 and root.candidateList.selected==1)
+assert(root.composerPrice:getText()=="" and not root.submitButton.enabled)
+root.composerPrice:setText("75")
+click(root.submitButton)
+root:update()
+assert(root.composerPanel==composer and outgoing.command=="ListItem" and outgoing.request.itemId==11)
+click(root.publishBuy)
+assert(root.mode=="buy" and root.selectedCandidate.fullType=="Base.Knife")
+root.composerSearch:setText("no matching item")
+assert(root.selectedCandidate==nil and not root.submitButton.enabled)
+root.composerSearch:setText("knife")
+assert(root.candidateList.selected==1)
+respondImmediately = "BuyOrderCreated"
+root.composerPrice:setText("40")
+click(root.submitButton)
+root:update()
+assert(root.mode=="buy" and root.selectedCandidate.fullType=="Base.Knife" and outgoing.command=="CreateBuyOrder")
+respondImmediately = nil
+click(root.marketButtons[2])
+assert(root.marketFilter=="buyOrder" and root.marketList.visible and root.mineToggle.visible)
+root.mineToggle:callback(true)
+assert(root:pageArgs().mineOnly)
+local wrongScope=page(21)
+wrongScope.mineOnly=false
+assert(not root:pageMatches(wrongScope,root:pageArgs()))
+root.pageInFlight=nil
+root.pageQueued=nil
+local ownOrders=page()
+ownOrders.pageRows = {{kind="buyOrder",row={
+    id=32,item="Base.Katana",remaining=2,price=20,isMine=true,expiresAt=2000
+}}}
+YeseMarket.ClientTrades=ownOrders
+root:refresh({trades=true})
+assert(root.selectedMarketRow.kind=="buyOrder" and root.detailConfirm.visible and not root.detailSellOwn.visible)
+click(root.detailConfirm)
+assert(outgoing.command=="CancelBuyOrder" and outgoing.request.id==32)
+root:onTradeResult({action="CancelBuyOrder",tradeRequestId=outgoing.request.tradeRequestId,key="BuyOrderCancelled"})
+YeseMarket.ClientTrades=page()
+root:refresh({trades=true})
+assert(root.selectedMarketRow==nil and root.marketList.selected==0 and not root.detailConfirm.visible)
+click(root.marketButtons[1])
+root.selectedMarketRow = {kind="listing",isMine=true,fullType="Base.Hammer",price=75,amount=2,expiresAt=2000,ref={id="own-listing"}}
+click(root.detailSellOwn)
+assert(root.restockListing.ref.id=="own-listing" and root.composerPrice:getText()=="75" and not root.composerPrice.editable)
+click(root.submitButton)
+assert(outgoing.request.existingListingId=="own-listing" and outgoing.request.amount==1)
+
+-- A stale listing must never spill into a new listing or another existing one.
+local inventoryItem = {
+    getID = function() return 11 end,
+    getFullType = function() return "Base.Katana" end,
+}
+local player = {getInventory=function() return {} end}
+server.PlayerKey = function() return "buyer" end
+server.CurrentDay = function() return 1 end
+server.TradeFeeRate = function() return 0 end
+server.FindTradeInventoryItems = function() return {inventoryItem} end
+server.IsEquippedItem = function() return false end
+server.IsRotten = function() return false end
+server.ExpireTradeListings = function() end
+local realReply = server.Reply
+local finalReply
+server.Reply = function(_, key) finalReply=key end
+server.ListItem(player,{existingListingId="missing",itemId=11,amount=1,price=20,confirmRestock=true})
+assert(finalReply=="TradeExistingListingChanged" and #buckets.trades.list==3)
+server.ListItem(player,{existingListingId="1",itemId=11,amount=1,price=20,confirmRestock=true})
+assert(finalReply=="TradeExistingListingChanged" and #buckets.trades.list==3)
+server.Reply = realReply

@@ -1939,7 +1939,19 @@ function YeseMarketServer.ListItem(player, args)
         tradeReply(player, action, "NotEnoughHeld")
         return
     end
-    local existingListing, priceMismatchListing = findRestockListing(trades, sellerKey, fullType, price, expectedMediaIndex, expectedUsedDelta)
+    local existingListing, priceMismatchListing
+    local existingId = YeseMarketServer.SafeTrimmedString(args.existingListingId, 128)
+    if existingId ~= "" then
+        existingListing = findTradeListing(trades, { id = existingId })
+        if not existingListing
+                or not matchingRestockListing(existingListing, sellerKey, fullType, expectedMediaIndex, expectedUsedDelta)
+                or safeTradePrice(existingListing.price) ~= price then
+            tradeReply(player, action, "TradeExistingListingChanged", nil, { player = true, trades = true })
+            return
+        end
+    else
+        existingListing, priceMismatchListing = findRestockListing(trades, sellerKey, fullType, price, expectedMediaIndex, expectedUsedDelta)
+    end
     if priceMismatchListing then
         tradeReply(player, action, "TradePriceChangeRequiresRelist")
         return

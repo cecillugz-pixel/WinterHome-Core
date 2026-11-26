@@ -271,9 +271,6 @@ local function buildManual(owner)
         table.insert(blockByKey.Trade.paragraphs, 2, paragraph(owner, "Guide_Trade_Values",
             numberText(constants.MAX_TRADE_PRICE), numberText(constants.MAX_BUY_ORDER_AMOUNT),
             percentageFromRate(constants.LISTING_FEE_RATE)))
-        table.insert(blockByKey.Trade.paragraphs, 3, paragraph(owner, "Guide_Trade_ItemDelay",
-            numberText(constants.LISTING_ITEM_DELAY_SECONDS),
-            numberText(constants.BUY_ORDER_ITEM_DELAY_SECONDS)))
         table.insert(blockByKey.Auction.paragraphs, paragraph(owner, "Guide_Auction_Values",
             featureState(constants.AUCTION_ENABLED), numberText(constants.AUCTION_MAX_CONCURRENT),
             numberText(constants.AUCTION_MAX_START_PRICE), percentageFromRate(constants.AUCTION_BID_STEP_RATE),

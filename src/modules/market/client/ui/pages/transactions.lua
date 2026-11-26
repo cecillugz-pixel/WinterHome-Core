@@ -5,10 +5,6 @@ local Flow = require "MewrenTrading/ui/flow_format"
 
 local Page = {}
 local function integer(v) return math.max(0, math.floor(tonumber(v) or 0)) end
-local function localNow()
-    if getTimestamp then return tonumber(getTimestamp()) or 0 end
-    return 0
-end
 local function add(parent, child)
     child:initialise(); child:instantiate(); parent:addChild(child); return child
 end
@@ -33,17 +29,11 @@ function Page.Create(context, kind)
     root.claim = add(root, primitives.CreateButton(0, 0, 1, 1, text("LotteryClaimAll"), root,
         function(target) target:claimAll() end, "success"))
     root.claim:setVisible(kind == "pending")
-    function root:serverNow()
-        local state = self.playerState
-        if tonumber(state.serverTimeOffset) then return localNow() + tonumber(state.serverTimeOffset) end
-        return math.max(tonumber(state.serverNow) or 0, localNow())
-    end
-    function root:ready(row) return row.kind ~= "pending" or (tonumber(row.raw.availableAt) or 0) <= self:serverNow() end
     function root:claimAll()
         if self.waiting then return end
         local items = false
         for _, row in ipairs(self.rows) do
-            if row.kind == "pending" and self:ready(row) then items = true end
+            if row.kind == "pending" then items = true end
         end
         if not items then return end
         self.waiting = true
@@ -52,7 +42,7 @@ function Page.Create(context, kind)
         self.waiting = sent
     end
     function root:act(row)
-        if not self.active or self.waiting or not row or not self:ready(row) then return end
+        if not self.active or self.waiting or not row then return end
         local command, args
         if row.kind == "pending" then command, args = "ClaimPendingItems", { id = row.raw.id, amount = row.raw.amount }
         elseif row.kind == "listing" and row.raw.isMine == true then command, args = "CancelTrade", { id = row.raw.id }
@@ -74,10 +64,7 @@ function Page.Create(context, kind)
             line(Flow.parties(row.raw), 6 + fh * 2, c.TextMuted)
         else
             line(row.name .. getText("IGUI_WinterHome0844_4d4655d116f7") .. tostring(row.kind == "buyOrder" and row.raw.remaining or row.raw.amount or 1), 6)
-            if row.kind == "pending" and not root:ready(row) then
-                local seconds = math.max(0, math.ceil((tonumber(row.raw.availableAt) or 0) - root:serverNow()))
-                line(text("Market_Wait", tostring(math.floor(seconds / 60)), string.format("%02d", seconds % 60)), 6 + fh, c.TextMuted)
-            elseif row.kind == "listing" or row.kind == "buyOrder" then
+            if row.kind == "listing" or row.kind == "buyOrder" then
                 line(text("Market_OrderPrice", tostring(row.raw.price or 0)), 6 + fh, c.Currency)
                 line(text("Market_CancelOrder"), 6 + fh * 2, c.Action)
             else
@@ -88,13 +75,10 @@ function Page.Create(context, kind)
         return y + self.itemheight
     end
     function root:requestOrders()
-        local player = context.player
-        self.ownerName = player and player.getUsername and tostring(player:getUsername() or "") or ""
-        if self.ownerName == "" then return false end
-        -- Native paged search is reused; only server-confirmed isMine rows can be acted on.
+        -- Use ownership on the server so search matches never consume an order slot.
         local size = integer((YeseMarket.Config and YeseMarket.Config.TRADE_PAGE_SIZE) or (YeseMarket.Const and YeseMarket.Const.TRADE_PAGE_SIZE) or 20)
         return context.actions.Send("RequestTradePage", { page = self.pager.page, pageSize = math.max(10, size),
-            filter = "buyOrder", sort = "newest", query = self.ownerName })
+            filter = "buyOrder", sort = "newest", mineOnly = true })
     end
     function root:rebuild()
         self.list:clear(); self.list.selected = 0; self.list:setYScroll(0)
@@ -126,7 +110,7 @@ function Page.Create(context, kind)
                 for _, row in ipairs(state.mineListings or {}) do
                     if row.isMine == true then self.rows[#self.rows + 1] = { kind = "listing", raw = row, name = nameOf(row.item) } end
                 end
-            elseif state.pageReady == true and state.filter == "buyOrder" and state.query == self.ownerName then
+            elseif state.pageReady == true and state.filter == "buyOrder" and state.mineOnly == true then
                 self.pager.page = math.max(1, integer(state.page))
                 self.pager.pages = math.max(1, integer(state.totalPages))
                 for _, entry in ipairs(state.pageRows or {}) do
@@ -141,7 +125,7 @@ function Page.Create(context, kind)
     function root:update()
         if not self.active or kind ~= "pending" then return end
         local ready = false
-        for _, row in ipairs(self.rows) do if self:ready(row) then ready = true; break end end
+        for _, row in ipairs(self.rows) do if row.kind == "pending" then ready = true; break end end
         self.claim:setEnable(ready and not self.waiting)
     end
     function root:activate()
