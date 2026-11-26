@@ -605,6 +605,10 @@ function H.RecoverRedrawJournal()
 end
 
 function H.Init()
+    if not H.roomTagsInitialized then
+        H.roomTagsInitialized=true
+        if H.ReloadRoomTags then H.ReloadRoomTags(true,"startup") end
+    end
     S.ApplyConfig();local d=db()
     H.byId={};H.byName={};H.relations={};H.idByBounds={};H.ids=setmetatable({},{__mode='k'})
     H.RecoverRedrawJournal()

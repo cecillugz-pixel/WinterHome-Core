@@ -131,6 +131,13 @@ local function receive(module,command,a)
         local p=getSpecificPlayer(0);if p and S.engine() then SafeHouse.whSetDeath(p:getUsername(),a.x,a.y,a.z) end
     elseif command=='status' and a.error=='local_runtime_unavailable' then
         C.syncError='StateUnavailable';C.refresh()
+    elseif command=='RoomTagsReloadResult' then
+        if a.key=='RoomTagsReloaded' then
+            C.roomTagsStatus=C.text(a.key,tostring(a.count or 0))
+        elseif a.key=='RoomTagsAdminOnly' or a.key=='RoomTagsReloadFailed' then
+            C.roomTagsStatus=C.text(a.key)
+        end
+        C.refresh()
     elseif command=='Message' then
         if C.localRelocationPending then C.localRelocationResult=a.key end
         if a.key=='StateUnavailable' or a.key=='IdentityUnavailable' then C.syncError=a.key end

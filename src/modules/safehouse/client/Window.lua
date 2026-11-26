@@ -74,6 +74,7 @@ function W:createPages()
         self.pages[id]=pane
     end
     local home=self.pages.home
+    local window=self
     self.cardHeight=270
     local actionY=self.cardHeight-50
     self.buy=self:button(home,tr('Buy'),pw-190,actionY,170,function()self:selectArea('buy')end,'action')
@@ -100,6 +101,11 @@ function W:createPages()
         local item=self.joined.items[self.joined.selected]
         if item and not item.item.invite then self:confirm(tr('LeaveConfirm',item.item.name),function()C.send('Leave',{houseId=item.item.id})end) end
     end)
+    self.reloadRoomTags=self:button(home,tr('RoomTagsReload'),390,ph-42,215,function()
+        C.roomTagsStatus=tr('RoomTagsReloading')
+        if not C.send('ReloadRoomTags',{}) then C.roomTagsStatus=tr('RoomTagsReloadFailed') end
+    end,'muted')
+    self.reloadRoomTags:setVisible(false)
     self:button(home,tr('Accept'),pw-350,ph-42,160,function()
         local item=self.joined.items[self.joined.selected];if item and item.item.invite then C.send('Accept',{inviteId=item.item.id}) end
     end,'action')
@@ -140,6 +146,9 @@ function W:createPages()
             fact(self,'RemainingLabel',left,1,2)
         end
         text(self,tr('JoinedHouses'),0,301,200,colors.Action,22)
+        if window.canReloadRoomTags and C.roomTagsStatus then
+            text(self,C.roomTagsStatus,610,ph-35,pw-350-610-8,colors.TextMuted,17)
+        end
     end
     self:buildManage(self.pages.manage,pw,ph)
     local map=self.pages.map
@@ -264,6 +273,11 @@ function W:refresh()
     -- A paid relocation is available whenever there is a currently owned safehouse.
     self.redraw:setVisible(primary~=nil and primary.role=='owner')
     self.shrink:setVisible(primary~=nil and primary.role=='owner')
+    local player=getSpecificPlayer(0)
+    self.canReloadRoomTags=isClient() and player and player.getAccessLevel
+        and tostring(player:getAccessLevel()):lower()=='admin' or false
+    self.reloadRoomTags:setVisible(self.canReloadRoomTags)
+    self.reloadRoomTags.tooltip=C.roomTagsStatus or tr('RoomTagsReloadHint')
     self:refreshJoined()
     local selected=self.selected;self:refreshManage()
     if self.page=='manage' and self.selected and self.selected~=selected then C.send('Detail',{houseId=self.selected})end

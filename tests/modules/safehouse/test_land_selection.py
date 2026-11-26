@@ -84,11 +84,56 @@ for _,b in ipairs({f,rect(250,250,10,10),rect(253,253,3,3),rect(270,270,4,4),old
 end
 assert(landSizeError(rect(0,0,2,3))=="SafehouseTooNarrow")
 assert(landSizeError(rect(0,0,3,101))=="SafehouseTooTall")
+
+-- Exercise actual config reader and parser, without game I/O.
+local config=nil
+local reads,writes=0,0
+local function splitLines(s)
+    local lines={}
+    for line in (s.."\n"):gmatch("(.-)\n") do lines[#lines+1]=line end
+    return lines
+end
+function getFileReader(path,create)
+    assert(path=="MewrenActivityCenter/SafehouseRoomTags.txt" and create==false)
+    reads=reads+1
+    if config==nil then return nil end
+    local lines,index=splitLines(config),0
+    return {readLine=function()index=index+1;return lines[index]end,close=function()end}
+end
+function fileExists(path) return config~=nil end
+function getFileWriter(path,create,append)
+    assert(config==nil and create and not append)
+    writes=writes+1
+    return {write=function(_,s)config=s end,close=function()end}
+end
+local ok,count=H.ReloadRoomTags(true,"startup")
+assert(ok and count==286 and writes==1 and config:find("office = true",1,true),"seed exact defaults")
+config="office = false # allowed\nCustomTag = true\n"
+ok,count=H.ReloadRoomTags(false,"admin")
+assert(ok and count==286 and writes==1,"manual override")
+objects={building(rect(256,256,5,5),{"office"})}
+assert(H.ValidateLand(f,nil)==nil,"allow office")
+objects={building(rect(256,256,5,5),{"CUSTOMTAG"})}
+assert(H.ValidateLand(f,nil)=="SafehouseForbiddenRoom","new exact label")
+local prevReads=reads
+assert(H.ValidateLand(f,nil)=="SafehouseForbiddenRoom" and reads==prevReads,"cache only")
+config="office = true\ncustomtag = false\nbroken"
+assert(H.ReloadRoomTags(false,"admin")==false,"reject malformed")
+assert(H.ValidateLand(f,nil)=="SafehouseForbiddenRoom","retain previous cache")
+config="office = true\nOFFICE = false\n"
+assert(H.ReloadRoomTags(false,"admin")==false,"reject duplicate")
+config=nil
+assert(H.ReloadRoomTags(false,"admin")==false and writes==1,"never recreate on reload")
+assert(H.ValidateLand(f,nil)=="SafehouseForbiddenRoom","missing file retains cache")
+config="office = true\ncustomtag = false\n"
+assert(H.ReloadRoomTags(false,"admin")==true and H.ValidateLand(f,nil)==nil,"apply subsequent valid edit")
+objects={building(rect(256,256,5,5),{"office"})}
+assert(H.ValidateLand(f,nil)=="SafehouseForbiddenRoom","restore default restriction")
 """
 # The client must translate all exact deny-list tags without changing server data.
 import json
 import re
-room_tags = set(re.findall(r"^\s+([a-z0-9_]+) = true,", helpers.split("local function addedRects")[0], re.M))
+room_tags = set(re.findall(r'^\s+([a-z0-9_]+) = "[^"]+",', helpers.split("local defaultRoomLabels=forbiddenRooms")[0], re.M))
 room_prefix = "IGUI_MewrenSafehouse_RoomTag_"
 for lang in ("CN", "CH"):
     translations = json.loads((ROOT / f"config/translations/42/shared/{lang}/IG_UI.json").read_text(encoding="utf-8"))

@@ -141,6 +141,24 @@ handlers.Delete=function(p,a,h)
 end
 local transactions={PreviewSafehousePurchase=H.PreviewSafehousePurchase,BuySafehouse=H.BuySafehouse,ExpandSafehouse=H.ExpandSafehouse,RedrawSafehouse=H.RedrawSafehouse,ShrinkSafehouse=H.ShrinkSafehouse}
 function H.Route(module,command,p,a)
+    -- Configuration is server-local, not a safehouse asset transaction.
+    -- Do not invoke H.Save, ownership checks or client-supplied paths/values.
+    if module==S.Protocol.Module and command=="ReloadRoomTags" then
+        if not p or not Market.IsPlayerObject(p) then return end
+        if T.isLocal() or not Market.IsFullAdmin(p) then
+            H.SendToPlayer(p,"RoomTagsReloadResult",{key="RoomTagsAdminOnly"})
+            return
+        end
+        if not H.live then
+            H.SendToPlayer(p,"RoomTagsReloadResult",{key="RoomTagsReloadFailed"})
+            return
+        end
+        local ok,count=H.ReloadRoomTags(false,p:getUsername())
+        H.SendToPlayer(p,"RoomTagsReloadResult",{
+            key=ok and "RoomTagsReloaded" or "RoomTagsReloadFailed",
+            count=ok and count or nil})
+        return
+    end
     -- Event-driven login renewal on any authenticated client command (O(1) weak-table check).
     if H.live and p and not H._sessions[p] and not (p.isDead and p:isDead()) then
         H.Login(p,'client_command')
