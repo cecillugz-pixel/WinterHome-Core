@@ -40,6 +40,78 @@ data under that key is left untouched for compatibility with old backups.
 require "VCMClaimExpiry"
 require "VCMStorage/Controller"
 
+-- Read-only client projection: never transmit nested archive/part data.
+local CLAIM_SYNC_PAGE = 24
+local CLAIM_SYNC_TTL = 120
+local syncSessions = {}
+local syncFields = {
+    "OwnerPlayerID", "ClaimDateTime", "ClaimExpiresAt", "CarModel",
+    "LastLocationX", "LastLocationY", "LastLocationZ", "LastLocationUpdateDateTime",
+    "LastConditionPercent", "LastFuelAmount", "LastFuelCapacity", "LastFuelPercent",
+    "LastStatusUpdateDateTime", "StorageState", "StorageUpdatedAt",
+    "AllowFactionAccess", "AllowSafehouseAccess", "AllowDrive", "AllowPassenger",
+    "AllowSiphonFuel", "AllowUninstallParts", "AllowAttachVehicle", "AllowDetechVehicle",
+    "AllowTakeEngineParts", "AllowInflatTires", "AllowDeflatTires"
+}
+local function claimProjection(id, rec)
+    local row = { VehicleID = id }
+    for _, key in ipairs(syncFields) do
+        local v = rec[key]
+        local t = type(v)
+        if t == "number" or t == "boolean" or t == "string" then row[key] = v end
+    end
+    return row
+end
+function VCM.requestClaimSyncPage(player, args)
+    if not player or type(args) ~= "table" or type(args.token) ~= "string"
+        or #args.token > 80 or #args.token == 0 or type(args.page) ~= "number"
+        or args.page < 1 or args.page % 1 ~= 0 then return end
+    local name = player:getUsername()
+    if not name or type(VCM.dbByVehicleID) ~= "table" then return end
+    local now = getTimestamp()
+    for key, session in pairs(syncSessions) do
+        if now - session.touched > CLAIM_SYNC_TTL then syncSessions[key] = nil end
+    end
+    local s = syncSessions[name]
+    if not s or s.token ~= args.token or not s.rows then
+        if args.page ~= 1 then
+            sendServerCommand(player, "VCM", "claimSyncReset", { token = args.token })
+            return
+        end
+        if s and now - s.created < 3 then return end
+        local rows = {}
+        for id, rec in pairs(VCM.dbByVehicleID) do
+            if type(id) == "number" and type(rec) == "table" and type(rec.OwnerPlayerID) == "string" then
+                rows[#rows + 1] = claimProjection(id, rec)
+            end
+        end
+        s = { token = args.token, rows = rows, created = now, touched = now,
+            pages = math.max(1, math.ceil(#rows / CLAIM_SYNC_PAGE)) }
+        syncSessions[name] = s
+        writeLog("VCM", "CLAIM_SYNC_START player=" .. name .. " records=" .. tostring(#rows))
+    end
+    if args.page > s.pages then return end
+    s.touched = now
+    local rows = {}
+    local first = (args.page - 1) * CLAIM_SYNC_PAGE + 1
+    for i = first, math.min(first + CLAIM_SYNC_PAGE - 1, #s.rows) do
+        rows[#rows + 1] = s.rows[i]
+    end
+    sendServerCommand(player, "VCM", "claimSyncPage", {
+        token = s.token, page = args.page, pages = s.pages, total = #s.rows, rows = rows
+    })
+end
+function VCM.finishClaimSync(player, args)
+    if not player or type(args) ~= "table" then return end
+    local name = player:getUsername()
+    local s = syncSessions[name]
+    if s and s.rows and s.token == args.token then
+        writeLog("VCM", "CLAIM_SYNC_DONE player=" .. name .. " records=" .. tostring(#s.rows))
+        s.rows = nil
+        s.touched = getTimestamp()
+    end
+end
+
 local CLAIM_MAX_DISTANCE = 5
 local STATE_REFRESH_MAX_DISTANCE = 20
 local pendingWear = {}
@@ -158,25 +230,7 @@ function VCM.claimVehicle(playerObj, args)
 	VCM.dbByVehicleID[vehicleID] = vehicleRecord
 	ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
 
-	sendServerCommand("VCM", "updateClientClaimVehicle", {
-		VehicleID = vehicleID,
-		OwnerPlayerID = username,
-		ClaimDateTime = vehicleRecord.ClaimDateTime,
-		ClaimExpiresAt = vehicleRecord.ClaimExpiresAt,
-		CarModel = vehicleRecord.CarModel,
-		LastLocationX = vehicleRecord.LastLocationX,
-		LastLocationY = vehicleRecord.LastLocationY,
-		LastLocationZ = vehicleRecord.LastLocationZ,
-		LastLocationUpdateDateTime = vehicleRecord.LastLocationUpdateDateTime,
-		AllowFactionAccess = vehicleRecord.AllowFactionAccess,
-		AllowSafehouseAccess = vehicleRecord.AllowSafehouseAccess,
-		LastConditionPercent = vehicleRecord.LastConditionPercent,
-		LastFuelAmount = vehicleRecord.LastFuelAmount,
-		LastFuelCapacity = vehicleRecord.LastFuelCapacity,
-		LastFuelPercent = vehicleRecord.LastFuelPercent,
-		LastStatusUpdateDateTime = vehicleRecord.LastStatusUpdateDateTime,
-        StorageState = vehicleRecord.StorageState
-	})
+	sendServerCommand("VCM", "updateClientClaimVehicle", claimProjection(vehicleID, vehicleRecord))
 
 	return true
 end
@@ -235,8 +289,7 @@ function VCM.requestVehicleClaimState(playerObj, args)
 	if not record then
 		sendServerCommand(playerObj, "VCM", "updateClientUnclaimVehicle", { VehicleID = vehicleID })
 	else
-		local payload = { VehicleID = vehicleID }
-		for key, value in pairs(record) do payload[key] = value end
+		local payload = claimProjection(vehicleID, record)
 		sendServerCommand(playerObj, "VCM", "updateClientClaimVehicle", payload)
 	end
 	return true
@@ -585,6 +638,11 @@ function VCM.buyClaimSlot(playerObj, args)
 end
 
 VCM.onClientCommand = function(moduleName, command, playerObj, arg)
+    if moduleName == "VCM" and command == "requestClaimSyncPage" then
+        return VCM.requestClaimSyncPage(playerObj, arg)
+    elseif moduleName == "VCM" and command == "finishClaimSync" then
+        return VCM.finishClaimSync(playerObj, arg)
+    end
     if moduleName == "VCM" then VCM.refreshClaimExpiryForPlayer(playerObj) end
 	if moduleName == "VCM" and command == "requestQuota" then
         VCM.sendQuota(playerObj)

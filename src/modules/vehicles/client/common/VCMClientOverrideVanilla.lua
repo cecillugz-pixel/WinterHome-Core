@@ -161,7 +161,7 @@ function ISEnterVehicle:new(character, vehicle, seat)
         return VCM.oIsEnterVehicle(self, character, vehicle, seat)
     end
 
-	character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+	character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	local temp = {
 		ignoreAction = true
 	}
@@ -182,7 +182,7 @@ function ISSwitchVehicleSeat:new(character, seatTo, seatFrom)
         return VCM.oISSwitchVehicleSeat(self, character, seatTo, seatFrom)
     end
 
-	character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+	character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	local temp = {
 		ignoreAction = true
 	}
@@ -211,7 +211,7 @@ function ISAttachTrailerToVehicle:new(character, vehicleA, vehicleB, attachmentA
 		return VCM.oISAttachTrailerToVehicle(self, character, vehicleA, vehicleB, attachmentA, attachmentB)
 	end
 
-	character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+	character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	local temp = {
 		ignoreAction = true
 	}
@@ -237,7 +237,7 @@ function ISDetachTrailerFromVehicle:new(character, vehicle, attachment)
 		return VCM.oISDetachTrailerFromVehicle(self, character, vehicle, attachment)
 	end
 
-	character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+	character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	local temp = {
 		ignoreAction = true
 	}

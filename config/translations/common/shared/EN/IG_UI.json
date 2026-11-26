@@ -23,6 +23,7 @@
   "IGUI_VCM_Admin_Manager_btnViewFaction_Tooltip": "View guild",
   "IGUI_VCM_Admin_Manager_btnModifyPermissions_Tooltip": "Modify vehicle permissions",
   "IGUI_VCM_Admin_Manager_btnDelete_Tooltip": "Force-release the selected claim; the vehicle itself is kept",
+  "IGUI_VCM_ClaimSyncLoading": "Synchronizing vehicle permissions",
   "IGUI_VCM_Vehicle_No_Permission": "No permission",
   "IGUI_VCM_User_Permissions_lblVehiclePermissions": "Vehicle Permission Settings",
   "IGUI_VCM_User_Permissions_lblAllowFactionAccess": "Share full use with same guild",

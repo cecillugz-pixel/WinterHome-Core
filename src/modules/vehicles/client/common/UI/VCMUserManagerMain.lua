@@ -852,8 +852,9 @@ function VCM.UI.UserManagerMain:render()
     if self.emptyList then
         local filters = self.accessFilters or {}
         local isFiltered = filters.personal or filters.safehouse or filters.faction
-        local emptyKey = isFiltered and "IGUI_VCM_User_Manager_FilterEmpty"
-            or "IGUI_VCM_User_Manager_listVehicles_NoVehicle"
+        local emptyKey = not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading"
+            or (isFiltered and "IGUI_VCM_User_Manager_FilterEmpty"
+            or "IGUI_VCM_User_Manager_listVehicles_NoVehicle")
         drawCentered(self, getText(emptyKey), l.listX, l.bodyY + l.headerHeight + math.floor(22 * scale), l.listWidth, UIFont.NewSmall, 0.62, 0.62, 0.62, 1)
     end
 

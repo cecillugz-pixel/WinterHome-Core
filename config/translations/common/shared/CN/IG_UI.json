@@ -23,6 +23,7 @@
   "IGUI_VCM_Admin_Manager_btnViewFaction_Tooltip": "查看公会",
   "IGUI_VCM_Admin_Manager_btnModifyPermissions_Tooltip": "修改车辆权限",
   "IGUI_VCM_Admin_Manager_btnDelete_Tooltip": "强制释放车辆",
+  "IGUI_VCM_ClaimSyncLoading": "车辆权限同步中，请稍候",
   "IGUI_VCM_Vehicle_No_Permission": "没有权限",
   "IGUI_VCM_User_Permissions_lblVehiclePermissions": "车辆权限设置",
   "IGUI_VCM_User_Permissions_lblAllowFactionAccess": "允许同公会成员完整使用",

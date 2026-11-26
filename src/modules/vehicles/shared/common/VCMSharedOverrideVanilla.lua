@@ -19,7 +19,7 @@ function ISUninstallVehiclePart:new(character, part, workTime)
 		return VCM.oISUninstallVehiclePart(self, character, part, workTime)
 	end
 	if isClient() then
-		character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+		character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	end
 	local temp = {
 		ignoreAction = true
@@ -46,7 +46,7 @@ function ISTakeGasolineFromVehicle:new(character, part, item, otherItems)
 		return VCM.oISTakeGasolineFromVehicle(self, character, part, item, otherItems)
 	end
 	if isClient() then
-		character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+		character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	end
 	local temp = {
 		ignoreAction = true
@@ -73,7 +73,7 @@ function ISTakeEngineParts:new(character, part, item, maxTime)
 		return VCM.oISTakeEngineParts(self, character, part, item, maxTime)
 	end
 	if isClient() then
-		character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+		character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	end
 	local temp = {
 		ignoreAction = true
@@ -100,7 +100,7 @@ function ISInflateTire:new(character, part, item, psiTarget)
 		return VCM.oISInflateTire(self, character, part, item, psiTarget)
 	end
 	if isClient() then
-		character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+		character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	end
 	local temp = {
 		ignoreAction = true
@@ -127,7 +127,7 @@ function ISDeflateTire:new(character, part, psiTarget)
 		return VCM.oISDeflateTire(self, character, part, psiTarget)
 	end
 	if isClient() then
-		character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+		character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	end
 	local temp = {
 		ignoreAction = true
@@ -148,7 +148,7 @@ function ISSmashWindow:new(character, window, vehiclePart)
 		return VCM.oISSmashWindow(self, character, window, vehiclePart)
 	end
 	if isClient() then
-		character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+		character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
 	end
 	local temp = {
 		ignoreAction = true
@@ -165,7 +165,7 @@ function ISOpenVehicleDoor:new(character, vehicle, part)
     -- A separate cosmetic cargo lid may not itself own the item container.
     -- Never block passenger doors merely because their ID contains "rear".
     if VCM.isVehicleStoragePart(part) and not VCM.canUseVehicleStorage(character, vehicle) then
-        if isClient() then character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300) end
+        if isClient() then character:setHaloNote(getText(not VCM.dbByVehicleID and "IGUI_VCM_ClaimSyncLoading" or "IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300) end
         return { ignoreAction = true }
     end
     return VCM.oISOpenVehicleDoor(self, character, vehicle, part)
