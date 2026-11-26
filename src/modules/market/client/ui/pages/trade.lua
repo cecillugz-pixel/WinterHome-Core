@@ -239,6 +239,103 @@ local MARKET_CATEGORIES = {
     { "food", "TradeCategoryFood" }, { "other", "TradeCategoryOther" },
 }
 
+-- Local player-market skin; do not change the shared shop or activity theme.
+local function marketColor(r,g,b)
+    return {r=r/255,g=g/255,b=b/255,a=1}
+end
+local MARKET_SKIN = {
+    background=marketColor(18,18,17), panel=marketColor(23,24,23),
+    header=marketColor(38,38,35), line=marketColor(65,64,57),
+    row=marketColor(24,25,24), stripe=marketColor(29,30,28),
+    preview=marketColor(18,19,19),
+    sell={edge=marketColor(219,171,76),text=marketColor(255,225,152),
+        fill=marketColor(56,43,23),bright=marketColor(97,70,27),tint=marketColor(255,220,164)},
+    buy={edge=marketColor(113,188,119),text=marketColor(191,244,182),
+        fill=marketColor(24,47,30),bright=marketColor(40,78,45),tint=marketColor(176,255,180)},
+}
+local SORT_HEADERS = {
+    {key="item",label="TradeFieldItem",align="left"},
+    {key="amount",label="TradeFieldAmount",sort=true},
+    {key="price",label="TradeFieldPrice",sort=true},
+    {key="trader",label="TradeFieldTrader"},
+    {key="expiry",label="TradeFieldExpires",sort=true},
+}
+
+local function fillRect(ui,x,y,w,h,c,alpha)
+    if w>0 and h>0 then ui:drawRect(x,y,w,h,alpha or 1,c.r,c.g,c.b) end
+end
+local function borderRect(ui,x,y,w,h,c,alpha)
+    if w>1 and h>1 then ui:drawRectBorder(x,y,w,h,alpha or 1,c.r,c.g,c.b) end
+end
+local function marketAccent(kind)
+    if kind=="buyOrder" or kind=="buy" then return MARKET_SKIN.buy end
+    return MARKET_SKIN.sell
+end
+local function skinMarketButton(button,context,role,paletteFor,selectedFor)
+    button.marketSkinRole=role
+    function button:prerender()
+        local w,h=self.width,self.height
+        if w<=2 or h<=2 then return end
+        local enabled=self.enable~=false
+        local hover=enabled and self.mouseOver==true and self:isMouseOver()
+        local selected=selectedFor and selectedFor(self)==true
+        local palette=paletteFor(self)
+        local primary=role=="market" or role=="publish" or role=="confirm"
+        if primary then
+            local strong=selected or role=="confirm" or hover
+            local alpha=enabled and 1 or .46
+            fillRect(self,0,0,w,h,palette.fill,alpha)
+            fillRect(self,2,2,w-4,math.floor((h-4)*.48),palette.bright,(strong and .84 or .35)*alpha)
+            context.theme.JournalStyle.skin(self,"JournalQuiet",0,0,w,h,math.min(7,h/5),.34*alpha,palette.tint)
+            borderRect(self,0,0,w,h,palette.edge,(strong and 1 or .78)*alpha)
+            borderRect(self,2,2,w-4,h-4,palette.edge,(strong and .32 or .16)*alpha)
+            if selected then
+                fillRect(self,5,h-3,w-10,2,palette.edge,alpha)
+            end
+        elseif role=="category" then
+            if selected then
+                fillRect(self,0,0,w,h,palette.fill,.95)
+                context.theme.JournalStyle.skin(self,"JournalSelect",0,0,w,h,5,.34,palette.tint)
+                borderRect(self,0,0,w,h,palette.edge,.75)
+                fillRect(self,0,0,3,h,palette.edge,1)
+            elseif hover then
+                fillRect(self,0,0,w,h,palette.fill,.45)
+            else
+                fillRect(self,8,h-1,w-16,1,MARKET_SKIN.line,.36)
+            end
+        else
+            fillRect(self,0,0,w,h,selected and palette.fill or MARKET_SKIN.panel,1)
+            borderRect(self,0,0,w,h,selected and palette.edge or MARKET_SKIN.line,hover and 1 or .75)
+            if selected then fillRect(self,2,h-3,w-4,1,palette.edge,.9) end
+        end
+        if enabled and self.pressed then fillRect(self,1,1,w-2,h-2,MARKET_SKIN.background,.28) end
+        if self.updateTooltip then self:updateTooltip() end
+    end
+    function button:render()
+        local enabled=self.enable~=false
+        local selected=selectedFor and selectedFor(self)==true
+        local palette=paletteFor(self)
+        local primary=role=="market" or role=="publish" or role=="confirm"
+        local color=enabled and ((primary or selected) and palette.text or context.theme.Colors.Text)
+            or context.theme.Colors.TextWeak
+        local font=UIFont.Small
+        local size=math.min(primary and (role=="market" and 21 or 19) or 17,math.max(8,self.height-8))
+        local inset=role=="category" and 13 or 8
+        local title=context.primitives.FitText(self.title or "",font,math.max(0,self.width-inset*2)/context.theme.TextZoom(font,size))
+        local x=role=="category" and inset or self.width/2
+        local align=nil
+        if role~="category" then align="center" end
+        context.theme.Write(self,title,x,(self.height-size)/2,font,color,size,align)
+    end
+end
+
+local function drawSortArrow(host,x,y,up,color,alpha)
+    for i=0,2 do
+        local lineY=up and y+i or y+2-i
+        fillRect(host,x-i,lineY,1+i*2,1,color,alpha)
+    end
+end
+
 local CANDIDATE_COLUMN_SPECS = {
     { key = "item", weight = 76, minWidth = 152 },
     { key = "amount", weight = 24, minWidth = 48 },
@@ -531,6 +628,8 @@ function Page.Create(context)
         local function button(title, callback, variant)
             return initialiseChild(self, context.primitives.CreateButton(0,0,1,1,title,self,callback,variant or "muted"))
         end
+        local function currentPalette() return marketAccent(self.marketFilter) end
+        local function selectedMarket(b) return self.marketFilter==b.marketKind end
         self.marketButtons = {}
         local markets = { {"listing", "TradeMarketListings", "tradeSell"}, {"buyOrder", "TradeMarketBuyOrders", "tradeBuy"} }
         if YeseMarket.IsFullAdmin and YeseMarket.IsFullAdmin(context.player) == true then
@@ -551,6 +650,7 @@ function Page.Create(context)
                 end
             end, spec[3])
             b.marketKind = spec[1]
+            skinMarketButton(b,context,"market",function(clicked) return marketAccent(clicked.marketKind) end,selectedMarket)
             self.marketButtons[#self.marketButtons+1] = b
         end
         self.categoryButtons = {}
@@ -563,18 +663,45 @@ function Page.Create(context)
                 end
             end)
             b.category = spec[1]
+            skinMarketButton(b,context,"category",currentPalette,function(clicked) return self.marketCategory==clicked.category end)
             self.categoryButtons[#self.categoryButtons+1] = b
         end
-        self.sortButtons = {}
-        for _, spec in ipairs({ {"amount", "TradeFieldAmount"}, {"price", "TradeFieldPrice"}, {"expiry", "TradeFieldExpires"} }) do
-            local b = button(text(spec[2]), function(target, clicked)
-                local field = clicked.sortField
-                target.marketSort = target.marketSort == field.."Asc" and field.."Desc" or field.."Asc"
-                target.marketPage = 1
-                target:requestTradePage()
-            end)
-            b.sortField = spec[1]; b.labelKey = spec[2]
-            self.sortButtons[#self.sortButtons+1] = b
+        -- One transparent header panel with native hit-testing, not three button widgets.
+        local owner=self
+        local header=ISPanel:new(0,0,1,1)
+        header.background=false
+        header.border=false
+        self.marketHeader=initialiseChild(self,header)
+        function header:sortFieldAt(x,y)
+            local columns=owner.marketColumns
+            if not columns or not columns.valid or x<0 or y<0 or x>=self.width or y>=self.height then return nil end
+            for _,spec in ipairs(SORT_HEADERS) do
+                local col=columns.byKey[spec.key]
+                if spec.sort and col and x>=col.left and x<col.right then return spec.key end
+            end
+            return nil
+        end
+        function header:onMouseDown(x,y)
+            self.pressedField=self:sortFieldAt(x,y)
+            return self.pressedField~=nil
+        end
+        function header:onMouseUp(x,y)
+            local field=self:sortFieldAt(x,y)
+            local pressed=self.pressedField
+            self.pressedField=nil
+            if not field or field~=pressed then return false end
+            owner.marketSort=owner.marketSort==field.."Asc" and field.."Desc" or field.."Asc"
+            owner.marketPage=1
+            owner:requestTradePage()
+            return true
+        end
+        function header:onMouseUpOutside() self.pressedField=nil end
+        function header:prerender()
+            fillRect(self,0,0,self.width,self.height,MARKET_SKIN.header,1)
+            borderRect(self,0,0,self.width,self.height,MARKET_SKIN.line,.72)
+        end
+        function header:render()
+            owner:renderMarketHeader(self)
         end
         self.pageRetryButton = button(text("TradePageRetry"), function(target) target:requestTradePage() end)
         self.pageRetryButton:setVisible(false)
@@ -591,8 +718,15 @@ function Page.Create(context)
             self.pageButtons[i] = button("", function(target,clicked) target:goToPage(clicked.pageNumber) end)
         end
 
+        skinMarketButton(self.previousPage,context,"page",currentPalette)
+        skinMarketButton(self.nextPage,context,"page",currentPalette)
+        for _,b in ipairs(self.pageButtons) do
+            skinMarketButton(b,context,"page",currentPalette,function(clicked) return clicked.pageNumber==self.marketPage end)
+        end
         self.publishSell = button(text("TradeCreateListing"), function(target) target:openComposer("sell") end, "tradeSell")
         self.publishBuy = button(text("TradeBuyOrderDialogTitle"), function(target) target:openComposer("buy") end, "tradeBuy")
+        skinMarketButton(self.publishSell,context,"publish",function() return MARKET_SKIN.sell end)
+        skinMarketButton(self.publishBuy,context,"publish",function() return MARKET_SKIN.buy end)
         self.detailAmount = initialiseChild(self, context.primitives.CreateTextEntry(0,0,1,"1",{}))
         self.detailAmount:setOnlyNumbers(true)
         self.detailAmount.target = self
@@ -606,6 +740,9 @@ function Page.Create(context)
             end
         end)
         self.detailConfirm = button(text("TradeConfirmBuy"), function(target) target:confirmDetail() end, "tradeSell")
+        skinMarketButton(self.detailConfirm,context,"confirm",function()
+            return marketAccent(self.selectedMarketRow and self.selectedMarketRow.kind or self.marketFilter)
+        end)
         self:updateMarketControls()
         self:updateDetailState(true)
     end
@@ -621,12 +758,6 @@ function Page.Create(context)
         for _, b in ipairs(self.categoryButtons) do
             b.variant = self.marketCategory == b.category and "action" or "muted"
             b.ymTradeActive=self.marketCategory==b.category
-        end
-        for _, b in ipairs(self.sortButtons) do
-            local suffix = self.marketSort == b.sortField.."Asc" and " ↑" or
-                (self.marketSort == b.sortField.."Desc" and " ↓" or "")
-            b:setTitle(text(b.labelKey)..suffix)
-            b.variant = suffix ~= "" and "action" or "muted"
         end
         self:updatePager()
     end
@@ -1043,17 +1174,16 @@ function Page.Create(context)
         local colors = self.context.theme.Colors
         local row = entry.item
         local selected = list.selected == entry.index
-        local kindColor = row.kind=="buyOrder" and colors.TradeBuy or colors.TradeSell
+        local palette=marketAccent(row.kind)
         if selected then
-            self.context.theme.DrawRoundedSurface(list, 2, y + 2, math.max(0, list.width - 4), entry.height - 4, {
-                fill = colors.Selection, border = colors.Action, radius = 6,
-            })
+            fillRect(list,2,y+1,list.width-4,entry.height-2,palette.fill,1)
+            fillRect(list,3,y+2,list.width-6,math.floor((entry.height-4)/2),palette.bright,.38)
+            borderRect(list,2,y+1,list.width-4,entry.height-2,palette.edge,.94)
         else
-            local stripe = (entry.index or 1)%2==0 and colors.RowLight or colors.RowDark
-            list:drawRect(4,y+2,math.max(0,list.width-8),entry.height-4,1,stripe.r,stripe.g,stripe.b)
-            list:drawRect(10, y + entry.height - 1, math.max(0, list.width - 20), 1, 0.25, colors.BorderSoft.r, colors.BorderSoft.g, colors.BorderSoft.b)
+            local stripe=(entry.index or 1)%2==0 and MARKET_SKIN.stripe or MARKET_SKIN.row
+            fillRect(list,1,y,list.width-2,entry.height,stripe,1)
+            fillRect(list,8,y+entry.height-1,list.width-16,1,MARKET_SKIN.line,.38)
         end
-        list:drawRect(4,y+2,3,math.max(0,entry.height-4),.9,kindColor.r,kindColor.g,kindColor.b)
         local columns = self.marketColumns
         if columns == nil or columns.valid ~= true then return y + entry.height end
         local primitives = self.context.primitives
@@ -1068,26 +1198,21 @@ function Page.Create(context)
         local iconGap = 8
         local itemAvailable = math.max(0, itemColumn.contentRight - itemColumn.contentLeft)
         local itemTextAvailable = math.max(0, itemAvailable - iconSize - iconGap)
-        local fullStateText = tostring(row.stateText or "")
-        local stateText = ""
-        local stateGap = 0
-        if fullStateText ~= "" then
-            stateText = primitives.FitText(fullStateText, UIFont.Small, math.floor(itemTextAvailable * 0.48))
-            if stateText ~= "" then stateGap = 8 end
+        local fullStateText=tostring(row.stateText or "")
+        local itemText=primitives.FitText(row.name,UIFont.Small,itemTextAvailable)
+        local stateText=primitives.FitText(fullStateText,UIFont.Small,itemTextAvailable)
+        primitives.SetRowTooltip(entry,tostring(row.name or "").." "..fullStateText,itemText.." "..stateText)
+        local itemX=itemColumn.contentLeft
+        drawItemIcon(list,row.fullType,itemX,primitives.TableContentY(y,entry.height,iconSize),iconSize)
+        local itemTextX=itemX+iconSize+iconGap
+        local stateSize=math.min(15,fontHeight)
+        local itemY=textY
+        if stateText~="" and entry.height>=fontHeight+stateSize+5 then
+            itemY=y+math.floor((entry.height-fontHeight-stateSize-2)/2)
         end
-        local stateWidth = measureText(UIFont.Small, stateText)
-        local itemText = primitives.FitText(row.name, UIFont.Small, math.max(0, itemTextAvailable - stateGap - stateWidth))
-        local fullItemText = tostring(row.name or "") .. (fullStateText ~= "" and ("  " .. fullStateText) or "")
-        local fittedItemText = itemText .. (stateText ~= "" and ("  " .. stateText) or "")
-        primitives.SetRowTooltip(entry, fullItemText, fittedItemText)
-        local itemWidth = iconSize + iconGap + measureText(UIFont.Small, itemText) + stateGap + stateWidth
-        local itemX = primitives.TableContentX(itemColumn, itemWidth, "left")
-        drawItemIcon(list, row.fullType, itemX, primitives.TableContentY(y, entry.height, iconSize), iconSize)
-        local itemTextX = itemX + iconSize + iconGap
-        list:drawText(itemText, itemTextX, textY, colors.Text.r, colors.Text.g, colors.Text.b, 1, UIFont.Small)
-        if stateText ~= "" then
-            list:drawText(stateText, itemTextX + measureText(UIFont.Small, itemText) + stateGap, textY,
-                colors.Action.r, colors.Action.g, colors.Action.b, 1, UIFont.Small)
+        list:drawText(itemText,itemTextX,itemY,colors.Text.r,colors.Text.g,colors.Text.b,1,UIFont.Small)
+        if stateText~="" and itemY~=textY then
+            self.context.theme.Write(list,stateText,itemTextX,itemY+fontHeight+2,UIFont.Small,palette.text,stateSize)
         end
 
         local amountText = primitives.FitText(tostring(row.amount), UIFont.Small, math.max(0, amountColumn.contentRight - amountColumn.contentLeft))
@@ -1388,19 +1513,22 @@ function Page.Create(context)
         self:setX(rect.x);self:setY(rect.y);self:setWidth(rect.w);self:setHeight(rect.h)
         self:buildControls()
         local m=context.theme.Metrics
-        local pad,gap,ch=8,10,m.ControlHeight
+        local pad,gap,ch=8,12,m.ControlHeight
+        local topH=math.max(ch+8,40)
+        local footerH=math.max(ch+8,40)
         local w=math.max(1,self.width-pad*2)
-        local railW=math.max(100,math.floor(w*0.16))
-        local rightW=math.max(190,math.floor(w*0.28))
+        local railW=math.max(110,math.floor(w*0.155))
+        local rightW=math.max(210,math.floor(w*0.285))
         local middleW=math.max(1,w-railW-rightW-gap*2)
         local mx=pad+railW+gap
         local rx=mx+middleW+gap
         local topY=pad
-        local tableY=topY+ch+gap
-        local footerY=self.height-pad-ch
-        local listY=tableY+m.TableHeaderHeight+4
+        local tableY=topY+topH+gap
+        local footerY=self.height-pad-footerH
+        local headerH=math.max(m.TableHeaderHeight,32)
+        local listY=tableY+headerH+2
         local bottom=footerY-gap
-        local rowH=math.max(m.RowHeight,math.floor(m.RowHeight*1.10+0.5))
+        local rowH=math.max(m.RowHeight,m.SmallFontHeight+math.min(15,m.SmallFontHeight)+7)
         local listH=math.max(rowH,bottom-listY)
         local configuredMax=math.max(1,integer((YeseMarket.Config and YeseMarket.Config.TRADE_PAGE_SIZE_MAX)
             or (YeseMarket.Const and YeseMarket.Const.TRADE_PAGE_SIZE_MAX),50))
@@ -1409,12 +1537,12 @@ function Page.Create(context)
             b:setX(x);b:setY(y);b:setWidth(math.max(1,width));b:setHeight(math.max(1,height))
         end
         local searchW=railW+math.min(80,math.floor(middleW*0.12))
-        place(self.marketSearch,pad,topY,searchW,ch)
+        place(self.marketSearch,pad,topY,searchW,topH)
         local n=#self.marketButtons
         local tabsX=pad+searchW+gap
         local tabsW=mx+middleW-tabsX
         local bw=math.floor((tabsW-(n-1)*gap)/n)
-        for i,b in ipairs(self.marketButtons) do place(b,tabsX+(i-1)*(bw+gap),topY,bw,ch) end
+        for i,b in ipairs(self.marketButtons) do place(b,tabsX+(i-1)*(bw+gap),topY,bw,topH) end
         local count=#self.categoryButtons+(self.delayedMarketButton and 1 or 0)
         local catH=math.max(1,math.min(ch+8,math.floor((bottom-tableY-8)/count)-2))
         for i,b in ipairs(self.categoryButtons) do place(b,pad+4,tableY+4+(i-1)*(catH+2),railW-8,catH) end
@@ -1422,32 +1550,27 @@ function Page.Create(context)
             place(self.delayedMarketButton,pad+4,tableY+4+#self.categoryButtons*(catH+2),railW-8,catH)
         end
         self.railRect={x=pad,y=tableY,w=railW,h=math.max(1,bottom-tableY)}
-        self.marketHeaderX=mx;self.marketHeaderY=tableY;self.marketHeaderW=middleW;self.marketHeaderH=m.TableHeaderHeight
+        self.marketHeaderX=mx;self.marketHeaderY=tableY;self.marketHeaderW=middleW;self.marketHeaderH=headerH
         self.marketColumns=context.primitives.ResolveTableColumns(middleW,MARKET_COLUMN_SPECS,{leftInset=8,rightInset=8,cellPadding=4})
-        if self.marketColumns.valid then
-            for _,b in ipairs(self.sortButtons) do
-                local col=self.marketColumns.byKey[b.sortField]
-                place(b,mx+col.left,tableY,col.right-col.left,m.TableHeaderHeight)
-                b:setVisible(true)
-            end
-        else
-            for _,b in ipairs(self.sortButtons) do b:setVisible(false) end
-        end
+        place(self.marketHeader,mx,tableY,middleW,headerH)
+        self.marketHeader:setVisible(true)
         self.marketList.itemheight=rowH
         place(self.marketList,mx,listY,middleW,pageSize*rowH)
         self.marketList:setScrollHeight(self.marketList.height)
         place(self.pageRetryButton,mx+math.max(0,math.floor((middleW-180)/2)),listY+rowH,math.min(180,middleW),ch)
         local step=math.max(20,math.min(ch,math.floor((middleW-100)/9)-2))
         local start=mx+math.max(0,middleW-(step+2)*9)
-        place(self.previousPage,start,footerY,step,ch)
-        for i,b in ipairs(self.pageButtons) do place(b,start+i*(step+2),footerY,step,ch) end
-        place(self.nextPage,start+8*(step+2),footerY,step,ch)
-        self.pageCountX=mx;self.pageCountY=footerY+math.floor((ch-m.SmallFontHeight)/2)
+        local pagerY=footerY+math.floor((footerH-ch)/2)
+        place(self.previousPage,start,pagerY,step,ch)
+        for i,b in ipairs(self.pageButtons) do place(b,start+i*(step+2),pagerY,step,ch) end
+        place(self.nextPage,start+8*(step+2),pagerY,step,ch)
+        self.pageCountX=mx;self.pageCountY=footerY+math.floor((footerH-m.SmallFontHeight)/2)
         self.pageCountW=math.max(1,start-mx-4)
         self.detailRect={x=rx,y=topY,w=rightW,h=math.max(1,bottom-topY)}
         local innerX=rx+12
         local innerW=rightW-24
-        local confirmY=bottom-ch-12
+        local confirmH=math.max(ch+6,38)
+        local confirmY=bottom-confirmH-12
         local amountY=confirmY-ch-12
         local small=math.min(ch,math.floor(innerW/6))
         local maxW=math.max(40,math.floor(innerW*0.24))
@@ -1455,10 +1578,10 @@ function Page.Create(context)
         place(self.detailAmount,innerX+small+4,amountY,math.max(1,innerW-small*2-maxW-12),ch)
         place(self.detailPlus,self.detailAmount:getRight()+4,amountY,small,ch)
         place(self.detailMaximum,self.detailPlus:getRight()+4,amountY,maxW,ch)
-        place(self.detailConfirm,innerX,confirmY,innerW,ch)
+        place(self.detailConfirm,innerX,confirmY,innerW,confirmH)
         local pubW=math.floor((rightW-gap)/2)
-        place(self.publishSell,rx,footerY,pubW,ch)
-        place(self.publishBuy,rx+pubW+gap,footerY,rightW-pubW-gap,ch)
+        place(self.publishSell,rx,footerY,pubW,footerH)
+        place(self.publishBuy,rx+pubW+gap,footerY,rightW-pubW-gap,footerH)
         self.detailAmountY=amountY
         self:updateMarketControls()
         self:updateDetailState(false)
@@ -1469,14 +1592,49 @@ function Page.Create(context)
     end
 
     function root:prerender()
-        local c=context.theme.Colors
-        self:drawRect(0,0,self.width,self.height,c.Shell.a,c.Shell.r,c.Shell.g,c.Shell.b)
-        for _,r in ipairs({self.railRect,self.detailRect}) do
-            if r then context.theme.DrawRoundedSurface(self,r.x,r.y,r.w,r.h,{fill=c.Panel,border=c.BorderSoft,radius=context.theme.Metrics.Radius}) end
+        fillRect(self,0,0,self.width,self.height,MARKET_SKIN.background,1)
+        local rail=self.railRect
+        if rail then
+            fillRect(self,rail.x,rail.y,rail.w,rail.h,MARKET_SKIN.panel,1)
+            borderRect(self,rail.x,rail.y,rail.w,rail.h,MARKET_SKIN.line,.75)
         end
-        if self.marketHeaderY then
-            context.theme.DrawRoundedSurface(self,self.marketHeaderX,self.marketHeaderY,self.marketHeaderW,self.marketHeaderH,
-                {fill=c.PanelRaised,border=c.BorderSoft,radius=0})
+        local detail=self.detailRect
+        if detail then
+            fillRect(self,detail.x,detail.y,detail.w,detail.h,MARKET_SKIN.panel,1)
+            context.theme.JournalStyle.skin(self,"JournalFrame",detail.x,detail.y,detail.w,detail.h,8,.72)
+            borderRect(self,detail.x+2,detail.y+2,detail.w-4,detail.h-4,MARKET_SKIN.line,.64)
+        end
+    end
+
+    function root:renderMarketHeader(header)
+        if not self.marketColumns or not self.marketColumns.valid then return end
+        local c=context.theme.Colors
+        local p=context.primitives
+        local font=UIFont.Small
+        local h=context.theme.Metrics.SmallFontHeight
+        local y=p.TableContentY(0,header.height,h)
+        local hover=header:isMouseOver() and header:sortFieldAt(header:getMouseX(),header:getMouseY()) or nil
+        local accent=marketAccent(self.marketFilter)
+        for _,spec in ipairs(SORT_HEADERS) do
+            local col=self.marketColumns.byKey[spec.key]
+            local asc=spec.sort and self.marketSort==spec.key.."Asc"
+            local desc=spec.sort and self.marketSort==spec.key.."Desc"
+            local color=(asc or desc or hover==spec.key) and accent.text or c.TextMuted
+            local width=math.max(0,col.contentRight-col.contentLeft)
+            local reserve=spec.sort and 10 or 0
+            local title=p.FitText(text(spec.label),font,math.max(0,width-reserve))
+            local titleW=measureText(font,title)
+            local x=p.TableContentX(col,titleW+reserve,spec.align or "center")
+            header:drawText(title,x,y,color.r,color.g,color.b,1,font)
+            if spec.sort and width>=10 then
+                local ax=x+titleW+6
+                local ay=math.floor(header.height/2)
+                drawSortArrow(header,ax,ay-4,true,asc and accent.text or c.TextMuted,asc and 1 or .48)
+                drawSortArrow(header,ax,ay+1,false,desc and accent.text or c.TextMuted,desc and 1 or .48)
+            end
+            if spec.key~="expiry" then
+                fillRect(header,col.right,7,1,header.height-14,MARKET_SKIN.line,.55)
+            end
         end
     end
 
@@ -1500,8 +1658,9 @@ function Page.Create(context)
         local y=r.y+12
         label(row.name,y,c.Text,UIFont.Medium)
         y=y+m.MediumFontHeight+8
-        local iconH=math.min(72,math.max(24,math.floor(r.h*0.16)))
-        context.theme.DrawRoundedSurface(self,x,y,w,iconH+8,{fill=c.Black,border=c.BorderSoft,radius=0})
+        local iconH=math.min(96,math.max(24,math.floor(r.h*0.17)))
+        fillRect(self,x,y,w,iconH+10,MARKET_SKIN.preview,1)
+        borderRect(self,x,y,w,iconH+10,MARKET_SKIN.line,.8)
         local definition=scriptItem(row.fullType)
         if definition then
             local ok,texture=pcall(function() return definition:getNormalTexture() end)
@@ -1514,7 +1673,7 @@ function Page.Create(context)
                 end
             end
         end
-        y=y+iconH+16
+        y=y+iconH+20
         if row.stateText and row.stateText~="" then
             label(row.stateText,y,c.Action)
             y=y+m.SmallFontHeight+5
@@ -1522,9 +1681,10 @@ function Page.Create(context)
             local current=optionalStateNumber(ref.itemStateCurrent)
             local maximum=optionalStateNumber(ref.itemStateMaximum)
             if ref.itemStateKind=="durability" and current and maximum and maximum>0 then
-                self:drawRect(x,y,w,4,1,c.Black.r,c.Black.g,c.Black.b)
-                self:drawRect(x,y,w*math.max(0,math.min(1,current/maximum)),4,1,c.Success.r,c.Success.g,c.Success.b)
-                y=y+10
+                fillRect(self,x,y,w,6,MARKET_SKIN.background,1)
+                fillRect(self,x,y,w*math.max(0,math.min(1,current/maximum)),6,MARKET_SKIN.buy.edge,1)
+                borderRect(self,x,y,w,6,MARKET_SKIN.line,.8)
+                y=y+13
             end
         end
         local lh=m.SmallFontHeight+6
@@ -1536,6 +1696,7 @@ function Page.Create(context)
                 local value=p.FitText(tostring(v),UIFont.Small,math.floor(w*0.52))
                 self:drawText(value,x+w-measureText(UIFont.Small,value),y,c.Text.r,c.Text.g,c.Text.b,1,UIFont.Small)
             end
+            fillRect(self,x,y+lh-2,w,1,MARKET_SKIN.line,.46)
             y=y+lh
         end
         field(row.kind=="buyOrder" and "TradeBuyer" or "TradeSeller",row.trader)
@@ -1548,15 +1709,6 @@ function Page.Create(context)
     function root:render()
         local c=context.theme.Colors
         local p=context.primitives
-        if self.marketColumns and self.marketColumns.valid then
-            local y=p.TableContentY(self.marketHeaderY,self.marketHeaderH,context.theme.Metrics.SmallFontHeight)
-            for _,spec in ipairs({{"item","TradeFieldItem","left"},{"trader","TradeFieldTrader","center"}}) do
-                local col=self.marketColumns.byKey[spec[1]]
-                local v=p.FitText(text(spec[2]),UIFont.Small,math.max(0,col.contentRight-col.contentLeft))
-                local x=self.marketHeaderX+p.TableContentX(col,measureText(UIFont.Small,v),spec[3])
-                self:drawText(v,x,y,c.TextMuted.r,c.TextMuted.g,c.TextMuted.b,1,UIFont.Small)
-            end
-        end
         if self.marketList and #self.marketList.items==0 then
             local msg=self.pagePending and text("TradePageLoading") or (not self.pageError and text("TradeMarketEmptyTitle") or "")
             self:drawText(p.FitText(msg,UIFont.Small,math.max(0,self.marketList.width-20)),

@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Fix redeem-code selection restoration before vanilla list prerender",
+  "source_delivery": "Player market only: clickable text headers, separate gold/green market and publish skins, cleaner rows and details. Exact changed source hash updated; full offline and B42 runtime checks not run in this session.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2149,8 +2149,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/trade.lua",
-      "bytes": 74496,
-      "sha256": "e0724f6546d7829d0e7663e5a3c5103ae2dd70094fb79603aee5f74a6f810f82"
+      "bytes": 81636,
+      "sha256": "695dcdfde5d295d3a8dc05b5b52566386fa835d1af55cbd10cffeb3dcb487334"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/traits.lua",
