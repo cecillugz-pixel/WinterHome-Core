@@ -107,9 +107,21 @@ assert(client.dbByVehicleID[2] == nil and client.dbByVehicleID[1001].AllowSafeho
 local actual=0; for _ in pairs(client.dbByVehicleID) do actual=actual+1 end
 assert(actual == count and refreshes == 1)
 now = now + 60; tick(); assert(#requests == 0, 'idle client resynchronized')
-server.dbByVehicleID = {}
+-- Existing complete cache stays usable during the legacy forced refresh.
+local previous = client.dbByVehicleID
 client.forcesyncClientGlobalModData({})
-assert(client.dbByVehicleID == nil)
+assert(client.dbByVehicleID == previous)
+request(); deliver()
+world[1].AllowDrive = true
+deliver({'updateClientSpecifyVehicleUserPermission',{VehicleID=1,AllowDrive=true}})
+assert(client.dbByVehicleID[1].AllowDrive == true)
+drain()
+assert(client.dbByVehicleID ~= previous and client.dbByVehicleID[1].AllowDrive == true)
+server.dbByVehicleID = {}
+now = now + 4
+previous = client.dbByVehicleID
+client.forcesyncClientGlobalModData({})
+assert(client.dbByVehicleID == previous)
 drain()
 assert(client.dbByVehicleID and next(client.dbByVehicleID) == nil)
 print('claim sync regression: 1000 records, lost first/page two, stale/duplicate/malformed replies, deltas, empty table, idle, no persistence: PASS')

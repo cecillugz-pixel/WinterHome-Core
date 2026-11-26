@@ -92,13 +92,14 @@ function VCM.claimSyncPage(args)
         beginSync()
         return
     end
+    local previous = VCM.dbByVehicleID
     VCM.dbByVehicleID = s.records
     replaying = true
     for _, delta in ipairs(s.deltas) do VCM[delta.command](delta.payload) end
     replaying = false
     if pendingRefresh then
         pendingRefresh = false
-        VCM.dbByVehicleID = nil
+        VCM.dbByVehicleID = previous
         beginSync()
         return
     end
@@ -235,8 +236,8 @@ end
 function VCM.forcesyncClientGlobalModData(arg)
     if not isClient() then return end
     if replaying or sync then pendingRefresh = true; return end
-    VCM.dbByVehicleID = nil
-    refreshWindows()
+    -- As before, keep the last complete cache during an ordinary refresh.
+    -- The server still owns all authorization decisions.
     beginSync()
 end
 
@@ -296,7 +297,7 @@ end
 VCM.OnServerCommand = function(moduleName, command, payloadOrPlayer, args)
     if moduleName == "VCM" and type(VCM[command]) == "function" then
         local payload = args or payloadOrPlayer
-        if deltaCommands[command] and not VCM.dbByVehicleID then
+        if deltaCommands[command] then
             -- Page one is the ordered server-command boundary of the snapshot.
             -- Before it arrives, the new snapshot already includes earlier updates.
             if sync and sync.page > 1 and not pendingRefresh and type(payload) == "table" then
@@ -307,7 +308,7 @@ VCM.OnServerCommand = function(moduleName, command, payloadOrPlayer, args)
                     sync.deltas[#sync.deltas + 1] = { command = command, payload = payload }
                 end
             end
-            return
+            if not VCM.dbByVehicleID then return end
         end
         VCM[command](payload)
     end
