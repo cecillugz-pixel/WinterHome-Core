@@ -56,7 +56,13 @@ end
 local function project(id, rec, broadcast)
     VCM.dbByVehicleID[id] = rec and Json.copy(rec) or nil
     ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
-    if broadcast and isServer() then sendServerCommand("VCM", "forcesyncClientGlobalModData", {}) end
+    if broadcast and isServer() then
+        if rec then
+            sendServerCommand("VCM", "updateClientClaimVehicle", VCM.claimProjection(id, rec))
+        else
+            sendServerCommand("VCM", "updateClientUnclaimVehicle", { VehicleID = id })
+        end
+    end
 end
 local function stateClaim(s, rec)
     s.claim = Json.copy(rec)
@@ -583,7 +589,7 @@ local function rebuild(player, args, mode)
         return fail(player, mode, id, "WRITE_FAILED")
     end
     busy[id] = nil
-    if isServer() then sendServerCommand("VCM", "forcesyncClientGlobalModData", {}) end
+    if isServer() then sendServerCommand("VCM", "updateClientClaimVehicle", VCM.claimProjection(id, s.claim)) end
     M.Fx.broadcast("unpack", { x = updated.LastLocationX, y = updated.LastLocationY, z = updated.LastLocationZ, style = 1 })
     tell(player, mode)
     log(mode == "force" and "FORCE_RECOVERED" or "SUMMONED", id, player:getUsername())

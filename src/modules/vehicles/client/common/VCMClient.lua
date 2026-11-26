@@ -17,7 +17,7 @@ VCM.trackVehicleStateDateTime = VCM.trackVehicleStateDateTime or nil
 local sync
 local sequence = 0
 local retrySeconds = 4
-local pageSize = 24
+local pageSize = VCM.CLAIM_SYNC_PAGE or 24
 local maxDeltas = 8192
 local syncEnabled = false
 local deltaCommands = {
@@ -60,7 +60,7 @@ function VCM.claimSyncPage(args)
     local s = sync
     if not s or type(args) ~= "table" or args.token ~= s.token or args.page ~= s.page
         or type(args.rows) ~= "table" or type(args.total) ~= "number"
-        or args.total < 0 or args.total % 1 ~= 0
+        or args.total ~= args.total or args.total < 0 or math.floor(args.total) ~= args.total
         or args.pages ~= math.max(1, math.ceil(args.total / pageSize)) then return end
     if s.total ~= nil and s.total ~= args.total then return end
     local expected = math.min(pageSize, math.max(0, args.total - (s.page - 1) * pageSize))
@@ -112,7 +112,9 @@ local function claimSyncTick()
         if not VCM.dbByVehicleID then beginSync() end
         return
     end
-    if getTimestamp() - sync.sent >= math.min(30, retrySeconds * (2 ^ sync.retries)) then
+    local now = getTimestamp()
+    if now < sync.sent then sync.sent = now end
+    if now - sync.sent >= math.min(30, retrySeconds * (2 ^ sync.retries)) then
         print("[VCM] CLAIM_SYNC_RETRY page=" .. tostring(sync.page))
         if sync.page == 1 or sync.retries >= 5 then
             -- A lost first page must use a fresh snapshot/token, not an old
@@ -135,8 +137,12 @@ function VCM.fx(args)
     if VCMStorage and VCMStorage.Effects then VCMStorage.Effects.play(args or {}) end
 end
 function VCM.updateClientStorageState(args)
-    local record = VCM.dbByVehicleID and args and VCM.dbByVehicleID[args.VehicleID]
-    if not record then return VCM.forcesyncClientGlobalModData({}) end
+    if type(args) ~= "table" or type(args.VehicleID) ~= "number" then return end
+    local record = VCM.dbByVehicleID and VCM.dbByVehicleID[args.VehicleID]
+    if not record then
+        if not sync then VCM.forcesyncClientGlobalModData({}) end
+        return
+    end
     record.StorageState = args.StorageState == "PACKED" and "PACKED" or nil
     record.StorageUpdatedAt = args.StorageUpdatedAt
     if replaying then return end
@@ -243,6 +249,7 @@ end
 
 function VCM.updateClientSpecifyVehicleUserPermission(arg)
 	if not VCM.checkClientGlobalDbExist() then return end
+	if type(arg) ~= "table" or type(arg.VehicleID) ~= "number" then return end
 
 	if VCM.dbByVehicleID[arg.VehicleID] then
 		for k, v in pairs(arg) do
@@ -255,7 +262,7 @@ function VCM.updateClientSpecifyVehicleUserPermission(arg)
 			end
 		end
 	else
-		VCM.forcesyncClientGlobalModData(nil)
+		if not sync then VCM.forcesyncClientGlobalModData(nil) end
 		return
 	end
 

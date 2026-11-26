@@ -99,6 +99,7 @@ end
 
 -- Network-only projection. The authoritative record and its nested archive
 -- metadata are never changed or included in the initial permission sync.
+VCM.CLAIM_SYNC_PAGE = 24
 local claimSyncFields = {
     "OwnerPlayerID", "ClaimDateTime", "ClaimExpiresAt", "CarModel",
     "LastLocationX", "LastLocationY", "LastLocationZ", "LastLocationUpdateDateTime",

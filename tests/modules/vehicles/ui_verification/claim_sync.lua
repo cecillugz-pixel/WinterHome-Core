@@ -117,11 +117,33 @@ deliver({'updateClientSpecifyVehicleUserPermission',{VehicleID=1,AllowDrive=true
 assert(client.dbByVehicleID[1].AllowDrive == true)
 drain()
 assert(client.dbByVehicleID ~= previous and client.dbByVehicleID[1].AllowDrive == true)
+-- Live storage/permission delta for a record absent from the stale cache must
+-- not abort an already-running refresh; it replays onto the completed snapshot.
+world[1002] = {OwnerPlayerID='other',CarModel='Base.CarNormal',StorageState='PACKED'}
+now = now + 4
+previous = client.dbByVehicleID
+client.forcesyncClientGlobalModData({})
+assert(client.dbByVehicleID == previous)
+request(); deliver()
+world[1002].StorageState = nil
+world[1002].AllowDrive = true
+deliver({'updateClientStorageState',{VehicleID=1002,StorageState='WORLD',StorageUpdatedAt=now}})
+deliver({'updateClientSpecifyVehicleUserPermission',{VehicleID=1002,AllowDrive=true}})
+local refreshesBefore = refreshes
+drain()
+assert(client.dbByVehicleID ~= previous and refreshes == refreshesBefore + 1)
+assert(client.dbByVehicleID[1002] and client.dbByVehicleID[1002].StorageState == nil and client.dbByVehicleID[1002].AllowDrive == true)
+-- Backwards clock adjustment during an active transfer must not stall retries.
 server.dbByVehicleID = {}
 now = now + 4
 previous = client.dbByVehicleID
 client.forcesyncClientGlobalModData({})
 assert(client.dbByVehicleID == previous)
+table.remove(requests, 1) -- simulate lost initial request before clock step
+now = now - 100; tick()
+now = now + 4; tick()
 drain()
-assert(client.dbByVehicleID and next(client.dbByVehicleID) == nil)
+local empty = true
+for _ in pairs(client.dbByVehicleID or {}) do empty = false break end
+assert(client.dbByVehicleID and empty)
 print('claim sync regression: 1000 records, lost first/page two, stale/duplicate/malformed replies, deltas, empty table, idle, no persistence: PASS')

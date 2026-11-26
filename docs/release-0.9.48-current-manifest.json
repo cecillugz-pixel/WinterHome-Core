@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Player market only: clickable text headers, separate gold/green market and publish skins, cleaner rows and details. Exact changed source hash updated; full offline and B42 runtime checks not run in this session.",
+  "source_delivery": "Audit and harden paged vehicle claim sync transport and single-claim storage notifications",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -7389,8 +7389,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserManagerMain.lua",
-      "bytes": 45121,
-      "sha256": "830c495286f108d97b5c9a0c2d51cdba89d946a961184f3d26268f2bce794afa"
+      "bytes": 45192,
+      "sha256": "39a59a6afb8ba0c56d9180ced23c579256a352b22111d01320fd4fe93650adb6"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/UI/VCMUserPermissionPanel.lua",
@@ -7404,8 +7404,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMClient.lua",
-      "bytes": 10678,
-      "sha256": "01a5ee236dfe0641f109816e7ec5b95873275afcbc2d6a13e77299848d622d8c"
+      "bytes": 16179,
+      "sha256": "217dc19f3f55f6a4407464910660885d9373e5dba112df9535a4b1d5c37b9197"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/client/VCMClientOverrideVanilla.lua",
@@ -7449,8 +7449,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServer.lua",
-      "bytes": 27670,
-      "sha256": "6a29fb757a7587c20b02ae35ddeef23d2ba209edf1846429e0392fabc2386535"
+      "bytes": 30048,
+      "sha256": "3c0b6c999cc0e7e870519b844ad255eace38dd300e4c235065f6d7fdc4df4348"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServerOverride.lua",
@@ -7464,8 +7464,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Controller.lua",
-      "bytes": 33862,
-      "sha256": "a8119eea0812c9ce6513a83ef6cbb16fd997ef287d22b84ec8753351d63f687c"
+      "bytes": 34058,
+      "sha256": "9b64502a6a64e00dd228ef6f8c5fee0855ff0d82f8c9b607366a27b0380f349f"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Fx.lua",
@@ -7519,8 +7519,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 11567,
-      "sha256": "9ed8936794c0f94b0c94b1c79b7a64ba4e9ff2ff071060088665830b4813a349"
+      "bytes": 11635,
+      "sha256": "1967d883970fd2cb2c400a360150a669748d1a17f019d46ce75beb26f0fdfc32"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/CN/Tooltip.json",
@@ -7534,8 +7534,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 11384,
-      "sha256": "b912321eee48c95c81648b5e60f04304df736946a3d9cfe4354eb04d9f731811"
+      "bytes": 11452,
+      "sha256": "5175fdce1c3c4d6fc312a748f9e1ff82a3000217f035002f9b6bf337375189d1"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/Translate/EN/Tooltip.json",
@@ -7584,8 +7584,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/VCMShared.lua",
-      "bytes": 19011,
-      "sha256": "f4b69e9b58f7154295d2576752681b6b3c1a5f6092ae1de2d56f326e9423ca47"
+      "bytes": 20011,
+      "sha256": "358fcd5defac963651bca557f9b90e791b13b1e5a2ace6ff69652b51be20b205"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/shared/VCMSharedOverrideVanilla.lua",

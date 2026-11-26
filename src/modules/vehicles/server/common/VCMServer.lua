@@ -41,26 +41,35 @@ require "VCMClaimExpiry"
 require "VCMStorage/Controller"
 
 -- Read-only client projection: never transmit nested archive/part data.
-local CLAIM_SYNC_PAGE = 24
+local CLAIM_SYNC_PAGE = VCM.CLAIM_SYNC_PAGE or 24
 local CLAIM_SYNC_TTL = 120
 local syncSessions = {}
 function VCM.requestClaimSyncPage(player, args)
     if not player or type(args) ~= "table" or type(args.token) ~= "string"
         or #args.token > 80 or #args.token == 0 or type(args.page) ~= "number"
-        or args.page < 1 or args.page % 1 ~= 0 then return end
+        or args.page ~= args.page or args.page < 1 or args.page > 1000000
+        or math.floor(args.page) ~= args.page then return end
     local name = player:getUsername()
     if not name or type(VCM.dbByVehicleID) ~= "table" then return end
     local now = getTimestamp()
-    for key, session in pairs(syncSessions) do
-        if now - session.touched > CLAIM_SYNC_TTL then syncSessions[key] = nil end
-    end
     local s = syncSessions[name]
+    if s and now >= s.touched and now - s.touched > CLAIM_SYNC_TTL then
+        syncSessions[name] = nil
+        s = nil
+    end
     if not s or s.token ~= args.token or not s.rows then
         if args.page ~= 1 then
             sendServerCommand(player, "VCM", "claimSyncReset", { token = args.token })
             return
         end
-        if s and now - s.created < 3 then return end
+        if s and now >= s.created and now - s.created < 3 then return end
+        local expired = {}
+        for key, session in pairs(syncSessions) do
+            if now >= session.touched and now - session.touched > CLAIM_SYNC_TTL then
+                expired[#expired + 1] = key
+            end
+        end
+        for _, key in ipairs(expired) do syncSessions[key] = nil end
         local rows = {}
         for id, rec in pairs(VCM.dbByVehicleID) do
             if type(id) == "number" and type(rec) == "table" and type(rec.OwnerPlayerID) == "string" then
@@ -73,7 +82,7 @@ function VCM.requestClaimSyncPage(player, args)
         writeLog("VCM", "CLAIM_SYNC_START player=" .. name .. " records=" .. tostring(#rows))
     end
     if args.page > s.pages or args.page < s.lastPage or args.page > s.lastPage + 1 then return end
-    if args.page == s.lastPage and now - s.touched < 1 then return end
+    if args.page == s.lastPage and now >= s.touched and now - s.touched < 1 then return end
     s.lastPage = args.page
     s.touched = now
     local rows = {}
