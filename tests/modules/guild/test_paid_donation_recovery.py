@@ -5,6 +5,7 @@ import ctypes.util
 
 ROOT = Path(__file__).resolve().parents[3]
 BACKEND = (ROOT / "src/modules/guild/server/MewrenGuild_Backend.lua").read_text(encoding="utf-8")
+SHARED = (ROOT / "src/modules/guild/shared/MewrenGuild_Shared.lua").read_text(encoding="utf-8")
 CONTRIB = (ROOT / "src/modules/guild/server/MewrenGuild_Contributions.lua").read_text(encoding="utf-8")
 WINDOW = (ROOT / "src/modules/guild/client/MewrenGuild_Window.lua").read_text(encoding="utf-8")
 
@@ -48,6 +49,7 @@ assert "resumePaidDonation(player);reply(player,true,'')" in BACKEND
 assert "m.donationPendingPaid or (not m.dayDonated and enough)" in WINDOW
 
 reputation = extract(BACKEND, "-- Pre-token-schema guild ledgers", "function S.addReputation(")
+level = extract(SHARED, "G.LEVEL_REPUTATION=", "G.LEVEL_BONUS=") + extract(SHARED, "function G.level(", "function G.bonus(")
 credit = extract(CONTRIB, "function M.creditDonation(", "function M.preview(")
 settle = extract(BACKEND, "function S.finishDonation(", "-- Retry only proved-paid receipts")
 resume = extract(BACKEND, "local donationResumeAttempts={}", "local ContributionRecovery=")
@@ -77,6 +79,7 @@ G={
  username=function(p)return p.user end,
  playerFaction=function(p)return {name='test'} end,
 }
+function isServer() return false end
 local function db()return registry end
 local function meta(f)return registry.guilds['test'] end
 local function touch()end
@@ -149,5 +152,5 @@ assert(Store.data.guild_7.reputation==before,'uncertain payment credited')
 print('PASS: old-week replay, two roles, no extra charge, retry after failure, unpaid fail-closed')
 """
 
-run_lua("\n".join((harness, credit, reputation, settle, resume, scenario)))
+run_lua("\n".join((harness, level, credit, reputation, settle, resume, scenario)))
 print("Guild paid donation recovery contract: OK")
