@@ -739,6 +739,7 @@ local function applyTradeState(args)
         total = math.max(0, math.floor(tonumber(args and args.total) or 0)),
         totalPages = math.max(1, math.floor(tonumber(args and args.totalPages) or 1)),
         filter = tostring(args and args.filter or "all"),
+        category = tostring(args and args.category or "all"),
         sort = tostring(args and args.sort or "oldest"),
         query = tostring(args and args.query or ""),
         serverNow = serverNow,

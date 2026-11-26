@@ -415,6 +415,54 @@ local function categoryFor(scriptItem)
     return nil
 end
 
+-- Player-market categories are independent of official-shop eligibility.
+-- Only script metadata is read; unknown items remain discoverable under Other.
+local tradeCategoryCache = {}
+function YeseMarket.TradeDisplayCategory(fullType)
+    fullType = tostring(fullType or "")
+    if tradeCategoryCache[fullType] ~= nil then return tradeCategoryCache[fullType] end
+    local item = YeseMarket.GetScriptItem(fullType)
+    local result = "other"
+    if item ~= nil then
+        local category = lower(safeCall(item, "getDisplayCategory", ""))
+        local kind = lower(safeCall(item, "getTypeString", ""))
+        local itemType = lower(safeCall(item, "getItemType", ""))
+        local id = lower(fullType)
+        local function has(value, needle) return string.find(value, needle, 1, true) ~= nil end
+        local ranged = safeCall(item, "isRanged", false) == true
+        local subCategory=lower(safeCall(item,"getSubCategory",""))
+        local ammo = safeCall(item, "getAmmoType", nil)
+        local weapon = has(kind, "weapon") or has(itemType, "weapon") or category == "weapon"
+        if has(kind, "weaponpart") or has(itemType, "weaponpart") or has(category, "ammo")
+                or has(category, "magazine") or has(category, "weaponpart") or has(category, "weaponmod")
+                or has(kind, "ammo") then
+            result = "ammo"
+        elseif ranged or has(subCategory,"firearm") or has(category, "firearm") or has(category, "gun")
+                or (weapon and ammo ~= nil and tostring(ammo) ~= "" and lower(ammo)~="none") then
+            result = "firearm"
+        elseif weapon or has(category, "melee") then
+            result = "melee"
+        elseif isGoodsAmmoLike(fullType, category, kind) then
+            result = "ammo"
+        elseif has(category, "medical") or has(id, "bandage") or has(id, "pill") then
+            result = "medical"
+        elseif has(category, "food") or has(kind, "food") or has(category, "drink") then
+            result = "food"
+        elseif has(category, "clothing") or has(category, "accessory") or has(kind, "clothing")
+                or isContainerLikeScriptItem(fullType, category, kind, itemType) then
+            result = "equipment"
+        elseif has(category, "growth") or has(category, "research") or has(category, "blueprint")
+                or string.sub(id,1,17)=="winterhomegrowth." then
+            result = "growth"
+        elseif has(category, "material") or has(category, "construction") or has(category, "carpentry")
+                or has(category, "metalwork") or has(category, "craft") then
+            result = "material"
+        end
+    end
+    tradeCategoryCache[fullType] = result
+    return result
+end
+
 local function buildFixedPriceMap(schema)
     local result = {}
     for token in string.gmatch(schema, "%S+") do

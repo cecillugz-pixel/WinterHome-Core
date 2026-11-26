@@ -1,5 +1,6 @@
 require "MewrenTrading/server_settings"
 require "MewrenTrading/protocol"
+require "MewrenTrading/catalog"
 require "MewrenTrading/server_runtime"
 require "MewrenTrading/market_rotation"
 require "MewrenTrading/economy_service"
@@ -795,7 +796,7 @@ local function tradePublicationTime(listedAt, expiresAt)
     return math.max(0, math.floor(tonumber(expiresAt) or 0))
 end
 
-local function tradePageSortKey(sortMode, price, listedAt, expiresAt, name, kind, id)
+local function tradePageSortKey(sortMode, price, listedAt, expiresAt, name, kind, id, amount)
     local timeValue = tradePublicationTime(listedAt, expiresAt)
     local priceValue = math.max(0, math.floor(tonumber(price) or 0))
     local nameKey = lowerTradeText(name)
@@ -812,6 +813,16 @@ local function tradePageSortKey(sortMode, price, listedAt, expiresAt, name, kind
     if sortMode == "priceAsc" or sortMode == "priceDesc" then
         return priceKey .. "\t" .. timeKey .. "\t" .. nameKey .. "\t" .. kindKey .. "\t" .. idKey
     end
+    local value = nil
+    if sortMode == "amountAsc" or sortMode == "amountDesc" then
+        value = math.max(0, math.floor(tonumber(amount) or 0))
+    elseif sortMode == "expiryAsc" or sortMode == "expiryDesc" then
+        value = math.max(0, math.floor(tonumber(expiresAt) or 0))
+    end
+    if value ~= nil then
+        if sortMode == "amountDesc" or sortMode == "expiryDesc" then value = math.max(0, 2147483647 - value) end
+        return string.format("%012d", value) .. "\t" .. timeKey .. "\t" .. nameKey .. "\t" .. kindKey .. "\t" .. idKey
+    end
     return timeKey .. "\t" .. nameKey .. "\t" .. kindKey .. "\t" .. idKey
 end
 
@@ -826,11 +837,17 @@ local function normalizeTradePageArgs(player, args)
         filter = "all"
     end
     local sortMode = tostring(args.sort or "oldest")
-    if sortMode ~= "newest" and sortMode ~= "priceAsc" and sortMode ~= "priceDesc" then
+    if sortMode ~= "newest" and sortMode ~= "priceAsc" and sortMode ~= "priceDesc"
+            and sortMode ~= "amountAsc" and sortMode ~= "amountDesc"
+            and sortMode ~= "expiryAsc" and sortMode ~= "expiryDesc" then
         sortMode = "oldest"
     end
+    local category = tostring(args.category or "all")
+    local categories = { all=true, firearm=true, ammo=true, melee=true, equipment=true,
+        growth=true, material=true, medical=true, food=true, other=true }
+    if not categories[category] then category = "all" end
     local pageSizeMax = tradePageSizeMax()
-    local pageSize = YeseMarketServer.SafeInt(args.pageSize, tradePageSizeDefault(), 10, pageSizeMax)
+    local pageSize = YeseMarketServer.SafeInt(args.pageSize, tradePageSizeDefault(), 1, pageSizeMax)
     local page = YeseMarketServer.SafeInt(args.page, 1, 1, 100000)
     local query = lowerTradeText(trimTradeText(args.query))
     if string.len(query) > TRADE_PAGE_QUERY_MAX then
@@ -838,6 +855,7 @@ local function normalizeTradePageArgs(player, args)
     end
     return {
         filter = filter,
+        category = category,
         sort = sortMode,
         page = page,
         pageSize = pageSize,
@@ -859,6 +877,7 @@ local function rememberTradePageQuery(player, query)
     end
     tradePageQueryByKey[key] = {
         filter = query.filter,
+        category = query.category,
         sort = query.sort,
         page = query.page,
         pageSize = query.pageSize,
@@ -931,7 +950,7 @@ local function tradePageFields(row, kind)
 end
 
 local function tradePageEntries(context, args, viewerAdmin)
-    local cacheKey = args.filter .. "\n" .. args.sort .. "\n" .. tostring(viewerAdmin == true) .. "\n" .. args.query
+    local cacheKey = args.filter .. "\n" .. args.category .. "\n" .. args.sort .. "\n" .. tostring(viewerAdmin == true) .. "\n" .. args.query
     if context.queries[cacheKey] then return context.queries[cacheKey] end
     local trades = context.trades
     local serverNow = context.serverNow
@@ -942,6 +961,9 @@ local function tradePageEntries(context, args, viewerAdmin)
     local includeBuyOrders = args.filter == "all" or args.filter == "buyOrder"
     local includeDelayed = viewerAdmin == true and (args.filter == "all" or args.filter == "delayed")
     local query = args.query
+    local function categoryMatches(item)
+        return args.category == "all" or YeseMarket.TradeDisplayCategory(item) == args.category
+    end
 
     local listingIndex = 1
     while includeListings == true and listingIndex <= #context.listings do
@@ -949,11 +971,11 @@ local function tradePageEntries(context, args, viewerAdmin)
         if row then
             local publicRow = tradePageFields(row, "listing")
             if includeListings == true and tradeRowExpired(publicRow.expiresAt, serverNow) ~= true then
-                if query == "" or tradeQueryMatches(tradeSearchKeys(publicRow.item, publicRow.seller, nil), query) == true then
+                if categoryMatches(publicRow.item) and (query == "" or tradeQueryMatches(tradeSearchKeys(publicRow.item, publicRow.seller, nil), query) == true) then
                     table.insert(entries, {
                         kind = "listing",
                         row = row,
-                        sortKey = tradePageSortKey(args.sort, publicRow.price, publicRow.listedAt, publicRow.expiresAt, tradeItemSearchName(publicRow.item), "listing", publicRow.id),
+                        sortKey = tradePageSortKey(args.sort, publicRow.price, publicRow.listedAt, publicRow.expiresAt, tradeItemSearchName(publicRow.item), "listing", publicRow.id, row.amount),
                     })
                 end
             end
@@ -967,11 +989,11 @@ local function tradePageEntries(context, args, viewerAdmin)
         if type(row) == "table" and row.cancelled ~= true and row.completed ~= true and row.expired ~= true and YeseMarketServer.SafeInt(row.remaining, 0, 0, 10000) > 0 then
             local publicRow = tradePageFields(row, "buyOrder")
             if includeBuyOrders == true and tradeRowExpired(publicRow.expiresAt, serverNow) ~= true then
-                if query == "" or tradeQueryMatches(tradeSearchKeys(publicRow.item, publicRow.buyer, nil), query) == true then
+                if categoryMatches(publicRow.item) and (query == "" or tradeQueryMatches(tradeSearchKeys(publicRow.item, publicRow.buyer, nil), query) == true) then
                     table.insert(entries, {
                         kind = "buyOrder",
                         row = row,
-                        sortKey = tradePageSortKey(args.sort, publicRow.price, publicRow.listedAt, publicRow.expiresAt, tradeItemSearchName(publicRow.item), "buyOrder", publicRow.id),
+                        sortKey = tradePageSortKey(args.sort, publicRow.price, publicRow.listedAt, publicRow.expiresAt, tradeItemSearchName(publicRow.item), "buyOrder", publicRow.id, row.remaining),
                     })
                 end
             end
@@ -985,11 +1007,11 @@ local function tradePageEntries(context, args, viewerAdmin)
         while delayedIndex <= #delayedList do
             local publicDelayed = safeDelayedTradeRow(delayedList[delayedIndex], serverNow)
             if publicDelayed ~= nil then
-                if query == "" or tradeQueryMatches(tradeSearchKeys(publicDelayed.item, publicDelayed.buyer, publicDelayed.seller), query) == true then
+                if categoryMatches(publicDelayed.item) and (query == "" or tradeQueryMatches(tradeSearchKeys(publicDelayed.item, publicDelayed.buyer, publicDelayed.seller), query) == true) then
                     table.insert(entries, {
                         kind = "delayed",
                         row = publicDelayed,
-                        sortKey = tradePageSortKey(args.sort, publicDelayed.paid, publicDelayed.availableAt, publicDelayed.availableAt, tradeItemSearchName(publicDelayed.item), "delayed", publicDelayed.id),
+                        sortKey = tradePageSortKey(args.sort, math.floor((tonumber(publicDelayed.paid) or 0)/math.max(1,tonumber(publicDelayed.amount) or 1)), publicDelayed.availableAt, publicDelayed.availableAt, tradeItemSearchName(publicDelayed.item), "delayed", publicDelayed.id, publicDelayed.amount),
                     })
                 end
             end
@@ -1066,6 +1088,7 @@ local function buildTradesPage(player, args, context)
         total = total,
         totalPages = totalPages,
         filter = args.filter,
+        category = args.category,
         sort = args.sort,
         query = args.query,
         trades = pageTrades,
