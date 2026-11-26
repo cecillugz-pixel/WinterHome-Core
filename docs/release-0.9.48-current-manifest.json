@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Market client sync: bounded fresh-state retry, one-time initial open, strict current-protocol pagination accepting smaller server page sizes. No legacy compatibility layer. Native B42 verification pending.; Safehouse forbidden-room message displays actual first restricted room tag (CN/CH/EN); land validation unchanged. Safehouse room-tag localization: complete CN/CH deny-list labels with case-insensitive client lookup and raw fallback; server rules unchanged. Safehouse room-tag server TXT overrides, startup load and exact admin-only manual reload; no scheduler or asset mutation. Native B42 verification pending. Safehouse expansion selector now uses server snapshot x/y/w/h; legacy native safehouse fallback matches coordinates instead of comparing WinterHome IDs with native IDs. Safehouse room-tag configuration path moved to the dedicated Lua-cache folder safehouse/SafehouseRoomTags.txt; no migration logic.",
+  "source_delivery": "Automated release manifest refresh before workshop build",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2149,8 +2149,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/trade.lua",
-      "bytes": 81667,
-      "sha256": "2f51d87832d4bb698e3a436c72471fae7d1a0cb7e90d8c651940c5dc19b201e2"
+      "bytes": 81901,
+      "sha256": "4f1ebaab9718eab0241bc99fb2f2df433ebb04775eea6eeeee32e9f159bfcb33"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/traits.lua",
@@ -3009,8 +3009,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/state_sync.lua",
-      "bytes": 62260,
-      "sha256": "7435765ca72946b4e05069c2727aabe80c9436cdb0f6e0b3208592720f91c2e4"
+      "bytes": 62382,
+      "sha256": "20d6875454c1cccf61faef6588e48f00ebaf7da126ce69f2a34ad1f65790f868"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/trade_service.lua",
@@ -3569,8 +3569,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/catalog.lua",
-      "bytes": 47012,
-      "sha256": "fb0f7766f134224020888778de8a00de78033db1ffb9968341ba735e4379e934"
+      "bytes": 51403,
+      "sha256": "21ce835d4629c894c12a227e7bd413db2443725f282a8f770e6095919fcfc805"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/furniture_catalog.lua",
@@ -3664,8 +3664,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 306818,
-      "sha256": "e0fd3cd02a519086b378e8558c31ba09d5ecf9b6c987e4b17b000911a1956b58"
+      "bytes": 307106,
+      "sha256": "e6486e6bca840b66302f3baed54c6a2d85f54369fdfa011c0f09792cc2ba3e75"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3699,8 +3699,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 288365,
-      "sha256": "6285612e1ea35be5d8b3c152d3100d4ef85f58239f4ca4caf9c31b6413ea5f6a"
+      "bytes": 288656,
+      "sha256": "be71263c76403e170ed69e3b4fdca006197c1926f49dafcccf6a95c8e761c4bb"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
