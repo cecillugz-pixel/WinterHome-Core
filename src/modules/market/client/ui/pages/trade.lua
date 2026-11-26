@@ -7,6 +7,7 @@ local YeseMarketUIScrollBar = require "MewrenTrading/ui/components/scroll_bar"
 YeseMarket = YeseMarket or {}
 
 local Page = {}
+local unpackArgs = unpack or table.unpack
 local hasPinyin, toPinyin = pcall(require, "pinyin")
 local TRADE_INVENTORY_SCAN_INTERVAL_MS = 500
 
@@ -535,35 +536,15 @@ local function rowFromBuyOrder(context, ref)
     }
 end
 
-local function rowFromDelayed(context, ref)
-    local fullType = tostring(ref and ref.item or "")
-    local name = tradeRowName(context, fullType, nil)
-    local amount = integer(ref and ref.amount)
-    local paid = integer(ref and ref.paid)
-    local unitPrice = amount > 0 and math.floor(paid / amount) or paid
-    local buyer = tostring(ref and ref.buyer or "")
-    local seller = tostring(ref and ref.seller or "")
-    local trader = buyer
-    if seller ~= "" then
-        if trader ~= "" then
-            trader = trader .. " / " .. seller
-        else
-            trader = seller
-        end
-    end
-    local availableAt = integer(ref and ref.availableAt)
-    return {
-        kind = "delayed",
-        ref = ref,
-        fullType = fullType,
-        name = name,
-        amount = amount,
-        price = unitPrice,
-        trader = trader,
-        expiresAt = availableAt,
-        isMine = false,
-    }
-end
+local tradeRequestId = 0
+local tradeSuccessMessages = {
+    ListItem = { ListedWithFee = true, TradeRestockedWithFee = true },
+    CreateBuyOrder = { BuyOrderCreated = true },
+    CancelTrade = { TradeCancelled = true },
+    CancelBuyOrder = { BuyOrderCancelled = true },
+    BuyTrade = { TradeBought = true },
+    FulfillBuyOrder = { BuyOrderFulfilled = true },
+}
 
 function Page.Create(context)
     local root = ISPanel:new(0, 0, 1, 1)
@@ -592,11 +573,7 @@ function Page.Create(context)
     root.saleInventoryItems = nil
     root.saleInventoryNextScanAt = 0
     root.lastSecond = -1
-    root.pendingActionKey = nil
-    root.pendingActionAt = 0
     root.composerModal = nil
-    root.restockConfirmModal = nil
-    root.interceptConfirmModal = nil
     local function text(key, ...)
         return context.text(key, ...)
     end
@@ -609,6 +586,7 @@ function Page.Create(context)
             target.marketSearchDirty = true
             target.marketSearchDirtyAt = nowMs()
             target.selectedMarketRow = nil
+            target.marketList.selected = 0
             target:updateDetailState(true)
             target:updatePager()
         end
@@ -648,7 +626,6 @@ function Page.Create(context)
             skinMarketButton(b,context,"market",function(clicked) return marketAccent(clicked.marketKind) end,selectedMarket)
             self.marketButtons[#self.marketButtons+1] = b
         end
-
         local owner = self
         local rail = ISPanel:new(0, 0, 1, 1)
         rail.background = false
@@ -699,16 +676,6 @@ function Page.Create(context)
             skinMarketButton(b,context,"category",currentPalette,function(clicked) return self.marketCategory==clicked.category end)
             self.categoryButtons[#self.categoryButtons+1] = b
         end
-        if YeseMarket.IsFullAdmin and YeseMarket.IsFullAdmin(context.player) == true then
-            self.delayedMarketButton = railButton(text("TradeFilterDelayed"),function(target)
-                if target.marketFilter~="delayed" then
-                    target.marketFilter="delayed"
-                    target.marketPage=1
-                    target:requestTradePage()
-                end
-            end)
-        end
-
         local railBar = YeseMarketUIScrollBar:new(rail, {
             getContentHeight = function(panel) return panel.contentHeight or 0 end,
             getViewportHeight = function(panel) return math.max(1, panel.height or 1) end,
@@ -801,10 +768,6 @@ function Page.Create(context)
         for _, b in ipairs(self.marketButtons) do
             b.ymTradeActive = self.marketFilter == b.marketKind
         end
-        if self.delayedMarketButton then
-            self.delayedMarketButton.variant=self.marketFilter=="delayed" and "action" or "muted"
-            self.delayedMarketButton.ymTradeActive=self.marketFilter=="delayed"
-        end
         for _, b in ipairs(self.categoryButtons) do
             b.variant = self.marketCategory == b.category and "action" or "muted"
             b.ymTradeActive=self.marketCategory==b.category
@@ -862,10 +825,9 @@ function Page.Create(context)
         local valid = row~=nil and not self.marketSearchDirty and not self.pagePending
             and not self.pageError and not self:isRowExpired(row)
             and (row.kind~="listing" or row.isMine or row.canBuy)
-        local amountMode = row~=nil and row.kind~="delayed" and not row.isMine
+        local amountMode = row~=nil and not row.isMine
         local amount=self:detailReadAmount()
-        local pending = row~=nil and self.pendingActionKey==tostring(row.kind)..":"..tostring(row.ref.id)
-            and nowTimestamp()-integer(self.pendingActionAt)<2
+        local pending = self.pendingTrade ~= nil
         self.detailAmount:setVisible(amountMode)
         self.detailMinus:setVisible(amountMode)
         self.detailPlus:setVisible(amountMode)
@@ -879,7 +841,7 @@ function Page.Create(context)
         if row then
             self.detailConfirm.variant=row.kind=="buyOrder" and "tradeBuy" or "tradeSell"
             local key=row.kind=="listing" and "TradeConfirmBuy" or "TradeConfirmSell"
-            self.detailConfirm:setTitle((row.isMine or row.kind=="delayed" or not valid) and self:rowActionLabel(row) or text(key))
+            self.detailConfirm:setTitle((row.isMine or not valid) and self:rowActionLabel(row) or text(key))
         end
     end
 
@@ -893,7 +855,6 @@ function Page.Create(context)
     function root:confirmDetail()
         local row=self.selectedMarketRow
         if row==nil or self.marketSearchDirty or self.pagePending or self.pageError then return end
-        if row.kind=="delayed" then self:openInterceptConfirm(row); return end
         local amount=self:detailReadAmount()
         if not row.isMine and amount==nil then return end
         self:performMarketAction(row,amount)
@@ -903,11 +864,13 @@ function Page.Create(context)
     function root:closeComposer()
         local modal=self.composerModal
         if modal then
-            self:closeRestockConfirm()
             self.composerModal=nil
             self.context.modalLayer.Close(modal)
         end
         self.selectedCandidate=nil
+        self.composerStatus=nil
+        self.restockRequest=nil
+        self.refreshComposerAfterPublish=nil
         self.saleInventoryStamp=nil
         self.saleInventoryItems=nil
         self.saleCandidates={}
@@ -919,7 +882,7 @@ function Page.Create(context)
     end
 
     function root:openComposer(mode)
-        if self.submitPending then return end
+        if self.pendingTrade then return end
         self:closeComposer()
         self.mode=mode=="buy" and "buy" or "sell"
         local core=getCore and getCore() or nil
@@ -942,7 +905,7 @@ function Page.Create(context)
         self.composerSearch=initialiseChild(modal,context.primitives.CreateTextEntry(x,y+m.SmallFontHeight+6,leftW,"",{}))
         self.composerSearch:setClearButton(true)
         self.composerSearch.target=self
-        self.composerSearch.onTextChangeFunction=function(target) target:rebuildCandidateList() end
+        self.composerSearch.onTextChangeFunction=function(target) target:rebuildCandidateList(true) end
         local listY=y+m.SmallFontHeight+controlH+14
         self.candidateList=initialiseChild(modal,context.primitives.CreateList(x,listY,leftW,h-listY-18))
         self.candidateList.itemheight=m.RowHeight
@@ -955,6 +918,11 @@ function Page.Create(context)
         self.composerAmount:setHeight(controlH);self.composerAmount:setOnlyNumbers(true)
         self.composerPrice=initialiseChild(modal,context.primitives.CreateTextEntry(rightX,y+76+controlH+m.SmallFontHeight+12,rightW,"",{}))
         self.composerPrice:setHeight(controlH);self.composerPrice:setOnlyNumbers(true)
+        local function updateSubmission(target) target:updateComposerState() end
+        self.composerPrice.target = self
+        self.composerAmount.target = self
+        self.composerPrice.onTextChangeFunction = updateSubmission
+        self.composerAmount.onTextChangeFunction = updateSubmission
         self.submitButton=initialiseChild(modal,context.primitives.CreateButton(rightX,h-controlH*2-26,rightW,controlH,
             text(self.mode=="sell" and "TradeCreateListing" or "TradeBuyOrderSubmit"),self,
             function(target) target:submitComposer() end,self.mode=="sell" and "tradeSell" or "tradeBuy"))
@@ -967,7 +935,7 @@ function Page.Create(context)
             if originalRender then originalRender(self) end
             if owner.composerModal==self then owner:renderComposer(self,x,y,rightX,rightW) end
         end
-        self:rebuildCandidateList()
+        self:rebuildCandidateList(true)
         self.context.modalLayer.Open(modal,self)
     end
 
@@ -984,6 +952,10 @@ function Page.Create(context)
         if candidate and candidate.count then label("x"..tostring(candidate.count),rx,y+32) end
         label(text("TradeFieldAmount"),rx,self.composerAmount:getY()-context.theme.Metrics.SmallFontHeight-4)
         label(text("TradeFieldPrice"),rx,self.composerPrice:getY()-context.theme.Metrics.SmallFontHeight-4)
+        if self.composerStatus then
+            local statusY = self.submitButton:getY() - context.theme.Metrics.SmallFontHeight - 6
+            label(self.composerStatus, rx, statusY, c.Text)
+        end
         if not candidate then return end
         local price=tradePrice(self.composerPrice:getText())
         local maxAmount=self.mode=="sell" and candidate.count or (YeseMarket.Config and YeseMarket.Config.MAX_BUY_ORDER_AMOUNT or 100)
@@ -1041,44 +1013,64 @@ function Page.Create(context)
         if self.buyCandidates == nil then self.buyCandidates = buildBuyCandidates() end
     end
 
-    function root:rebuildCandidateList()
-        if self.composerModal==nil or self.candidateList==nil or self.submitButton==nil then return end
-        self.selectedCandidate = nil
+    function root:rebuildCandidateList(selectFirst)
+        if self.composerModal == nil then return end
+        local previous = not selectFirst and self.selectedCandidate or nil
+        local scroll = self.candidateList:getYScroll()
         clearList(self.candidateList)
-        local query = trim(self.composerSearch and self.composerSearch:getText() or "")
-        local source = nil
+        self.selectedCandidate = nil
+        local query = trim(self.composerSearch:getText())
+        local source
         if self.mode == "sell" then
             self:loadSaleCandidates(false)
             source = self.saleCandidates
-        else
-            if query == "" then
-                self:updateComposerState()
-                return
-            end
+        elseif query ~= "" then
             self:loadBuyCandidates()
             source = self.buyCandidates
         end
+        local selected
         for _, row in ipairs(source or {}) do
-            if matchesQuery(row, query) then self.candidateList:addItem(row.name, row) end
+            if matchesQuery(row, query) then
+                self.candidateList:addItem(row.name, row)
+                if previous and previous.fullType == row.fullType and previous.itemId == row.itemId then
+                    selected = #self.candidateList.items
+                    self.selectedCandidate = row
+                end
+            end
         end
-        self.candidateList.selected = 0
+        local retained = selected ~= nil
+        if not retained and #self.candidateList.items > 0 then
+            selected = 1
+            self.selectedCandidate = self.candidateList.items[1].item
+            self.composerAmount:setText("1")
+        end
+        self.candidateList.selected = selected or 0
+        self.candidateList:setYScroll(retained and scroll or 0)
         self:updateComposerState()
     end
 
     function root:onCandidateSelected(row)
         self.selectedCandidate = row
+        self.restockRequest = nil
         self:updateComposerState()
     end
 
     function root:updateComposerState()
-        if self.composerModal==nil then return end
+        if self.composerModal == nil then return end
         local candidate = self.selectedCandidate
         local valid = candidate ~= nil
         if valid and self.mode == "sell" then valid = integer(candidate.itemId) > 0 and integer(candidate.count) > 0 end
         if valid and self.mode == "buy" then valid = tostring(candidate.fullType or "") ~= "" end
-        self.composerAmount:setEditable(valid)
-        self.composerPrice:setEditable(valid)
-        self.submitButton:setEnable(valid)
+        local enabled = valid and self.pendingTrade == nil and not self.refreshComposerAfterPublish
+        self.composerAmount:setEditable(enabled)
+        self.composerPrice:setEditable(enabled)
+        self.submitButton:setEnable(enabled)
+        local restock = self.restockRequest
+        local confirming = restock and candidate and restock.itemId == candidate.itemId
+            and restock.price == tradePrice(self.composerPrice:getText())
+            and restock.amount == positiveInteger(self.composerAmount:getText(), 1, candidate.count)
+        self.submitButton:setTitle(text(confirming and "TradeRestockConfirmYes"
+            or (self.mode == "sell" and "TradeCreateListing" or "TradeBuyOrderSubmit")))
     end
 
     function root:drawCandidateRow(list, y, entry, alt)
@@ -1146,6 +1138,7 @@ function Page.Create(context)
 
     function root:requestTradePage()
         self.marketSearchDirty=false
+        self.selectFirstMarketRow=true
         self.pageError=false
         self.pagePending=self.marketPage
         self.pageLastState=tradeState()
@@ -1176,7 +1169,9 @@ function Page.Create(context)
         self.marketTotalPages=math.max(1,integer(state.totalPages,1))
         self.pagePending=nil
         self.pageError=false
-        local old=self.selectedMarketRow
+        local old=not self.selectFirstMarketRow and self.selectedMarketRow or nil
+        local previousScroll=self.marketList:getYScroll()
+        self.selectFirstMarketRow=false
         local oldKey=old and tostring(old.kind)..":"..tostring(old.ref.id) or nil
         local amount=self:detailReadAmount()
         self.selectedMarketRow=nil
@@ -1186,8 +1181,7 @@ function Page.Create(context)
             local row=nil
             if entry.row then
                 if entry.kind=="listing" then row=rowFromListing(self.context,entry.row)
-                elseif entry.kind=="buyOrder" then row=rowFromBuyOrder(self.context,entry.row)
-                elseif entry.kind=="delayed" then row=rowFromDelayed(self.context,entry.row) end
+                elseif entry.kind=="buyOrder" then row=rowFromBuyOrder(self.context,entry.row) end
             end
             if row and not self:isRowExpired(row) then
                 self.marketRows[#self.marketRows+1]=row
@@ -1199,17 +1193,21 @@ function Page.Create(context)
                 end
             end
         end
+        local retained = self.selectedMarketRow ~= nil
+        if not retained and self.marketRows[1] then
+            self.selectedMarketRow = self.marketRows[1]
+            self.marketList.selected = 1
+        end
         self.marketList:setScrollHeight(self.marketList.height)
-        self.marketList:setYScroll(0)
-        self:updateDetailState(self.selectedMarketRow==nil)
+        self.marketList:setYScroll(retained and previousScroll or 0)
+        self:updateDetailState(not retained)
         self:updateMarketControls()
     end
 
     function root:rowActionLabel(row)
         if row == nil then return "" end
         if self:isRowExpired(row) then return text("TradeTimeExpired") end
-        if row.kind == "delayed" then return text("TradeActionIntercept") end
-        if row.isMine == true then return text("TradeDirectCancel") end
+        if row.isMine == true then return text(row.kind == "listing" and "TradeUnlistOwn" or "TradeCancelOwnBuyOrder") end
         if row.kind == "listing" and row.canBuy ~= true then return text("TradeItemUnavailable") end
         if row.kind == "listing" then return text("TradeActionBuy") end
         return text("TradeActionSell")
@@ -1297,251 +1295,110 @@ function Page.Create(context)
         self:updateDetailState(true)
     end
 
-    function root:closeInterceptConfirm()
-        if self.interceptConfirmModal ~= nil then
-            self.context.modalLayer.Close(self.interceptConfirmModal)
-            self.interceptConfirmModal = nil
+    function root:sendTrade(command, payload, composer)
+        if self.pendingTrade then return end
+        tradeRequestId = (tradeRequestId % 2147483646) + 1
+        payload.tradeRequestId = tradeRequestId
+        local request = { id = tradeRequestId, command = command, payload = payload,
+            modal = composer and self.composerModal or nil, sentAt = nowMs() }
+        self.pendingTrade = request
+        if composer then self.composerStatus = nil end
+        local sent = self.context.actions.Send(command, payload)
+        -- Single player may already have delivered the reply synchronously.
+        if not sent and self.pendingTrade == request then
+            self.pendingTrade = nil
+            if composer then self.composerStatus = text("TradeRequestSendFailed") end
         end
+        self:updateComposerState()
+        self:updateDetailState(false)
     end
 
-    function root:openInterceptConfirm(row)
-        if row == nil or row.kind ~= "delayed" or row.ref == nil or self:isRowExpired(row) then return end
-        self:closeInterceptConfirm()
-        local core = getCore and getCore() or nil
-        local screenW = core and tonumber(core:getScreenWidth()) or 1100
-        local screenH = core and tonumber(core:getScreenHeight()) or 720
-        local width = math.min(460, math.max(320, screenW - 40))
-        local metrics = self.context.theme.Metrics
-        local height = math.min(screenH - 40, metrics.ModalHeaderHeight + metrics.SmallFontHeight * 4 + metrics.ControlHeight + 56)
-        local modal = self.context.primitives.CreateModal(
-            math.floor((screenW - width) / 2),
-            math.floor((screenH - height) / 2),
-            width,
-            height,
-            { title = text("TradeInterceptConfirmTitle") }
-        )
-        modal.context = self.context
-        modal.ownerPage = self
-        modal.row = row
-        modal.message = text(
-            "TradeInterceptConfirmBody",
-            row.name,
-            integer(row.amount),
-            integer(row.ref and row.ref.paid),
-            tostring(row.ref and row.ref.buyer or ""),
-            tostring(row.ref and row.ref.seller or "")
-        )
-        modal:initialise()
-        modal:instantiate()
-        local buttonWidth = math.max(1, math.floor((width - 72) / 2))
-        local buttonY = height - metrics.ControlHeight - 18
-        local function confirm(target)
-            target:closeInterceptConfirm()
-            target:performMarketAction(row, nil)
+    function root:onTradeResult(result)
+        local pending = self.pendingTrade
+        if not pending or result.action ~= pending.command or tonumber(result.tradeRequestId) ~= pending.id then return end
+        self.pendingTrade = nil
+        local succeeded = tradeSuccessMessages[pending.command][result.key] == true
+        if succeeded then
+            self.selectFirstMarketRow = true
         end
-        local function cancel(target) target:closeInterceptConfirm() end
-        modal.confirmButton = initialiseChild(modal, self.context.primitives.CreateButton(24, buttonY, buttonWidth, metrics.ControlHeight, text("TradeActionIntercept"), self, confirm, "danger"))
-        modal.cancelButton = initialiseChild(modal, self.context.primitives.CreateButton(48 + buttonWidth, buttonY, buttonWidth, metrics.ControlHeight, text("Action_Cancel"), self, cancel, "muted"))
-        local originalRender = modal.render
-        modal.render = function(target)
-            originalRender(target)
-            local colors = target.context.theme.Colors
-            local lineY = metrics.ModalHeaderHeight + 8
-            local lineHeight = getTextManager():getFontHeight(UIFont.Small) + 4
-            for line in string.gmatch(tostring(target.message or ""), "[^\r\n]+") do
-                target:drawText(target.context.primitives.FitText(line, UIFont.Small, target.width - 48), 24, lineY, colors.Text.r, colors.Text.g, colors.Text.b, 1, UIFont.Small)
-                lineY = lineY + lineHeight
+        if pending.modal and pending.modal == self.composerModal then
+            self.composerStatus = text(result.key, unpackArgs(result.params or {}))
+            if succeeded then
+                self.restockRequest = nil
+                self.refreshComposerAfterPublish = true
+            elseif pending.command == "ListItem" and result.key == "TradeRestockNeedsConfirm" then
+                self.restockRequest = pending.payload
+            else
+                self.restockRequest = nil
             end
         end
-        self.interceptConfirmModal = modal
-        self.context.modalLayer.Open(modal, self)
+        self:updateComposerState()
+        self:updateDetailState(false)
     end
 
     function root:performMarketAction(row, requestedAmount)
-        if row == nil or row.ref == nil then return end
-        if self:isRowExpired(row) then return end
+        if row == nil or row.ref == nil or self:isRowExpired(row) then return end
         if row.kind == "listing" and row.isMine ~= true and row.canBuy ~= true then return end
-        local actionKey = tostring(row.kind or "") .. ":" .. tostring(row.ref.id or "")
-        local actionNow = nowTimestamp()
-        if self.pendingActionKey == actionKey and actionNow - integer(self.pendingActionAt) < 2 then return end
-        self.pendingActionKey = actionKey
-        self.pendingActionAt = actionNow
-        if row.kind == "delayed" then
-            return self.context.actions.Send("AdminInterceptDelayedTrade", { id = row.ref.id })
-        end
         if row.isMine == true then
-            if row.kind == "listing" then
-                return self.context.actions.Send("CancelTrade", { id = row.ref.id })
-            else
-                return self.context.actions.Send("CancelBuyOrder", { id = row.ref.id })
-            end
-        end
-        local amount = positiveInteger(requestedAmount, 1, row.amount)
-        if row.kind == "listing" then
-            return self.context.actions.Send("BuyTrade", { id = row.ref.id, amount = amount })
+            self:sendTrade(row.kind == "listing" and "CancelTrade" or "CancelBuyOrder", { id = row.ref.id })
         else
-            return self.context.actions.Send("FulfillBuyOrder", { id = row.ref.id, amount = amount })
+            local amount = positiveInteger(requestedAmount, 1, row.amount)
+            self:sendTrade(row.kind == "listing" and "BuyTrade" or "FulfillBuyOrder", { id = row.ref.id, amount = amount })
         end
-    end
-
-    function root:findExistingListing(candidate)
-        if candidate == nil then return nil end
-        local state = tradeState()
-        local listings = type(state.mineListings) == "table" and state.mineListings or nil
-        if listings == nil or #listings == 0 then
-            listings = type(state.list) == "table" and state.list or {}
-        end
-        for _, listing in ipairs(listings) do
-            if listing ~= nil and listing.isMine == true
-                    and tostring(listing.item or "") == tostring(candidate.fullType or "")
-                    and signedInteger(listing.recordedMediaIndex, -1) == signedInteger(candidate.recordedMediaIndex, -1)
-                    and integer(listing.amount) > 0 then
-                return listing
-            end
-        end
-        return nil
-    end
-
-    function root:sendSale(confirmRestock)
-        if self.submitPending == true then return end
-        local candidate = self.selectedCandidate
-        if candidate == nil or integer(candidate.itemId) <= 0 then return end
-        local amount = positiveInteger(self.composerAmount:getText(), 1, candidate.count)
-        local price = tradePrice(self.composerPrice:getText())
-        if price == nil then return end
-        local payload = { itemId = candidate.itemId, amount = amount, price = price }
-        if confirmRestock == true then payload.confirmRestock = true end
-        local sent = self.context.actions.Send("ListItem", payload)
-        self.submitPending = sent == true
-        self.submitPendingAt = nowMs()
-        if sent then self:closeComposer() end
-    end
-
-    function root:closeRestockConfirm()
-        if self.restockConfirmModal ~= nil then
-            self.context.modalLayer.Close(self.restockConfirmModal)
-            self.restockConfirmModal = nil
-        end
-    end
-
-    function root:confirmRestock(existing)
-        local candidate = self.selectedCandidate
-        local price = tradePrice(self.composerPrice:getText())
-        if price == nil or integer(existing and existing.price) ~= price then
-            if YeseMarket.Say ~= nil then YeseMarket.Say(self.context.player, "TradePriceChangeRequiresRelist") end
-            return
-        end
-        local message = string.format(text("TradeRestockConfirmBody"), candidate.name, integer(existing.price), price)
-        self:closeRestockConfirm()
-        local core = getCore and getCore() or nil
-        local screenW = core and tonumber(core:getScreenWidth()) or 1100
-        local screenH = core and tonumber(core:getScreenHeight()) or 720
-        local width = math.min(430, math.max(320, screenW - 40))
-        local metrics = self.context.theme.Metrics
-        local height = math.min(screenH - 40, metrics.ModalHeaderHeight + metrics.SmallFontHeight * 3 + metrics.ControlHeight + 48)
-        local modal = self.context.primitives.CreateModal(
-            math.floor((screenW - width) / 2),
-            math.floor((screenH - height) / 2),
-            width,
-            height,
-            { title = text("TradeRestockConfirmYes") }
-        )
-        modal.context = self.context
-        modal.ownerPage = self
-        modal.message = message
-        modal:initialise()
-        modal:instantiate()
-        local buttonWidth = math.max(1, math.floor((width - 72) / 2))
-        local buttonY = height - metrics.ControlHeight - 18
-        local function confirm(target)
-            target:closeRestockConfirm()
-            target:sendSale(true)
-        end
-        local function cancel(target) target:closeRestockConfirm() end
-        modal.confirmButton = initialiseChild(modal, self.context.primitives.CreateButton(24, buttonY, buttonWidth, metrics.ControlHeight, text("TradeRestockConfirmYes"), self, confirm, "action"))
-        modal.cancelButton = initialiseChild(modal, self.context.primitives.CreateButton(48 + buttonWidth, buttonY, buttonWidth, metrics.ControlHeight, text("TradeRestockConfirmCancel"), self, cancel, "muted"))
-        local originalRender = modal.render
-        modal.render = function(target)
-            originalRender(target)
-            local colors = target.context.theme.Colors
-            local lineY = metrics.ModalHeaderHeight + 8
-            local lineHeight = getTextManager():getFontHeight(UIFont.Small) + 4
-            for line in string.gmatch(tostring(target.message or ""), "[^\r\n]+") do
-                target:drawText(target.context.primitives.FitText(line, UIFont.Small, target.width - 48), 24, lineY, colors.Text.r, colors.Text.g, colors.Text.b, 1, UIFont.Small)
-                lineY = lineY + lineHeight
-            end
-        end
-        self.restockConfirmModal = modal
-        self.context.modalLayer.Open(modal, self)
     end
 
     function root:submitComposer()
-        if self.submitPending == true then return end
+        if self.pendingTrade or self.refreshComposerAfterPublish then return end
         local candidate = self.selectedCandidate
-        if candidate == nil then return end
         local price = tradePrice(self.composerPrice:getText())
-        if price == nil then return end
+        if candidate == nil or price == nil then return end
         if self.mode == "sell" then
-            local existing = self:findExistingListing(candidate)
-            if existing ~= nil then
-                self:confirmRestock(existing)
-            else
-                self:sendSale(false)
-            end
-            return
+            if integer(candidate.itemId) <= 0 then return end
+            local amount = positiveInteger(self.composerAmount:getText(), 1, candidate.count)
+            local restock = self.restockRequest
+            local confirm = restock and restock.itemId == candidate.itemId and restock.price == price and restock.amount == amount
+            self:sendTrade("ListItem", { itemId = candidate.itemId, amount = amount, price = price,
+                confirmRestock = confirm == true }, true)
+        else
+            local fullType = tostring(candidate.fullType or "")
+            if fullType == "" then return end
+            local maximum = YeseMarket.Config and YeseMarket.Config.MAX_BUY_ORDER_AMOUNT or 100
+            local amount = positiveInteger(self.composerAmount:getText(), 1, maximum)
+            self:sendTrade("CreateBuyOrder", { item = fullType, amount = amount, price = price }, true)
         end
-        local fullType = tostring(candidate.fullType or "")
-        if fullType == "" then return end
-        local maximum = YeseMarket.Config and YeseMarket.Config.MAX_BUY_ORDER_AMOUNT or 100
-        local amount = positiveInteger(self.composerAmount:getText(), 1, maximum)
-        local sent = self.context.actions.Send("CreateBuyOrder", { item = fullType, amount = amount, price = price })
-        self.submitPending = sent == true
-        self.submitPendingAt = nowMs()
-        if sent then self:closeComposer() end
     end
 
     function root:refresh(domains)
         domains=domains or {full=true}
         if domains.full~=true and domains.trades~=true and domains.player~=true then return end
         self:buildControls()
-        if domains.full then
-            self.pendingActionKey=nil;self.pendingActionAt=0
-            self.submitPending=false
-            self:requestTradePage()
-        elseif domains.trades then
-            self.pendingActionKey=nil;self.pendingActionAt=0
-            self.submitPending=false
-            self:rebuildMarketList()
-        end
-        if domains.player then
-            self.submitPending=false
-            if self.composerModal and self.mode=="sell" then
-                self.saleInventoryStamp=nil
-                self:loadSaleCandidates(true)
-                self:rebuildCandidateList()
-            end
+        if domains.full or domains.trades then self:rebuildMarketList() end
+        if domains.player and self.composerModal and self.mode == "sell" and not self.refreshComposerAfterPublish then
+            self.saleInventoryStamp = nil
+            self:loadSaleCandidates(true)
+            self:rebuildCandidateList(false)
         end
     end
 
     function root:activate(params)
         self.active = true
+        YeseMarket.ActiveTradePage = self
         self:setVisible(true)
         self:buildControls()
         self.selectedMarketRow = nil
         self.selectedCandidate = nil
         self.marketPage = 1
-        self:refresh({ full = true })
+        self:requestTradePage()
     end
 
     function root:deactivate()
         self.active = false
+        if YeseMarket.ActiveTradePage == self then YeseMarket.ActiveTradePage = nil end
         self.pagePending = nil
         self.pageQueued = nil
         self.pageInFlight = nil
-        self.submitPending = false
+        self.pendingTrade = nil
         self:closeComposer()
-        self:closeRestockConfirm()
-        self:closeInterceptConfirm()
         self.selectedMarketRow = nil
         self.selectedCandidate = nil
         self:setVisible(false)
@@ -1561,9 +1418,7 @@ function Page.Create(context)
     function root:layoutCategoryRail()
         local rail = self.categoryRail
         if rail == nil then return end
-        local buttons = {}
-        for _, b in ipairs(self.categoryButtons or {}) do buttons[#buttons + 1] = b end
-        if self.delayedMarketButton then buttons[#buttons + 1] = self.delayedMarketButton end
+        local buttons = self.categoryButtons
         local catH = math.max(28, tonumber(rail.buttonHeight) or 34)
         local catGap = math.max(2, tonumber(rail.buttonGap) or 4)
         local topPad = math.max(2, tonumber(rail.topPad) or 4)
@@ -1593,12 +1448,12 @@ function Page.Create(context)
         self:setX(rect.x);self:setY(rect.y);self:setWidth(rect.w);self:setHeight(rect.h)
         self:buildControls()
         local m=context.theme.Metrics
-        local pad,gap,ch=8,12,m.ControlHeight
+        local pad,gap,ch=3,10,m.ControlHeight
         local topH=math.max(ch+8,40)
         local footerH=math.max(ch+8,40)
         local w=math.max(1,self.width-pad*2)
-        local railW=math.max(110,math.floor(w*0.155))
-        local rightW=math.max(210,math.floor(w*0.285))
+        local railW=math.max(110,math.floor(w*0.145))
+        local rightW=math.max(210,math.floor(w*0.29))
         local middleW=math.max(1,w-railW-rightW-gap*2)
         local mx=pad+railW+gap
         local rx=mx+middleW+gap
@@ -1674,7 +1529,6 @@ function Page.Create(context)
     end
 
     function root:prerender()
-        fillRect(self,0,0,self.width,self.height,MARKET_SKIN.background,1)
         local rail=self.railRect
         if rail then
             fillRect(self,rail.x,rail.y,rail.w,rail.h,MARKET_SKIN.panel,1)
@@ -1784,7 +1638,7 @@ function Page.Create(context)
         field(row.kind=="buyOrder" and "TradeBuyer" or "TradeSeller",row.trader)
         field("TradeFieldAmount",row.amount)
         field("TradeFieldPrice",row.price,true)
-        if not row.isMine and row.kind~="delayed" then field("TradeTotal",row.price*(self:detailReadAmount() or 0),true) end
+        if not row.isMine then field("TradeTotal",row.price*(self:detailReadAmount() or 0),true) end
         field("TradeFieldExpires",formatRemaining(row.expiresAt-self:serverNow(),text))
     end
 
@@ -1805,7 +1659,25 @@ function Page.Create(context)
 
     function root:update()
         if not self.active then return end
-        if self.submitPending and nowMs()-integer(self.submitPendingAt)>=5000 then self.submitPending=false end
+        local pending = self.pendingTrade
+        if pending and nowMs() - pending.sentAt >= MARKET_REQUEST_TIMEOUT_MS then
+            self.pendingTrade = nil
+            self.restockRequest = nil
+            if pending.modal and pending.modal == self.composerModal then
+                self.composerStatus = text("TradeRequestTimedOut")
+            elseif YeseMarket.Say then
+                YeseMarket.Say(self.context.player, "TradeRequestTimedOut")
+            end
+            self:requestTradePage()
+            self:updateComposerState()
+        end
+        if self.refreshComposerAfterPublish and self.composerModal then
+            self.refreshComposerAfterPublish = nil
+            if self.mode == "sell" then self:loadSaleCandidates(true) end
+            self.composerAmount:setText("1")
+            self.composerPrice:setText("")
+            self:rebuildCandidateList(true)
+        end
         if self.marketSearchDirty and nowMs()-integer(self.marketSearchDirtyAt)>=MARKET_SEARCH_DEBOUNCE_MS then
             self.marketPage=1;self:requestTradePage()
         end
