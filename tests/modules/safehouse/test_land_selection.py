@@ -194,15 +194,15 @@ local row={id="whsh_42",x=100,y=200,w=6,h=8}
 local old=C.safehouseBounds(row)
 assert(old and old.x==100 and old.y==200 and old.w==6 and old.h==8,
     "server snapshot bounds are usable without a native SafeHouse object")
-local selector={
+local selector=setmetatable({
     mode="expand",oldBounds=old,
     dragRect=function() return rect(106,200,5,8) end
-}
+},{__index=Selector})
 local final=selector:selection()
 assert(final.x==100 and final.y==200 and final.w==11 and final.h==8,
     "expand selection unions the drag rectangle with the authoritative old bounds")
 assert(selector:isValid(),"valid primary snapshot enables expansion")
-local missing={mode="expand",oldBounds=nil,dragRect=function()return rect(106,200,5,8)end}
+local missing=setmetatable({mode="expand",oldBounds=nil,dragRect=function()return rect(106,200,5,8)end},{__index=Selector})
 assert(not missing:isValid(),"missing bounds fail closed")
 assert(C.safehouseBounds({x=100.5,y=200,w=6,h=8})==nil,"fractional x rejected")
 assert(C.safehouseBounds({x=100,y=200,w=0,h=8})==nil,"zero width rejected")
