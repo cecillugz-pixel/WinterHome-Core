@@ -231,12 +231,15 @@ local MARKET_COLUMN_SPECS = {
     { key = "trader", weight = 15, minWidth = 55 },
     { key = "expiry", weight = 16, minWidth = 58 },
 }
-local MARKET_CATEGORIES = {
+local MARKET_CATEGORIES = YeseMarket.TRADE_CATEGORIES or {
     { "all", "TradeCategoryAll" }, { "firearm", "TradeCategoryFirearm" },
     { "ammo", "TradeCategoryAmmo" }, { "melee", "TradeCategoryMelee" },
-    { "equipment", "TradeCategoryEquipment" }, { "growth", "TradeCategoryGrowth" },
-    { "material", "TradeCategoryMaterial" }, { "medical", "TradeCategoryMedical" },
-    { "food", "TradeCategoryFood" }, { "other", "TradeCategoryOther" },
+    { "vehicle", "TradeCategoryVehicle" }, { "equipment", "TradeCategoryEquipment" },
+    { "medical", "TradeCategoryMedical" }, { "food", "TradeCategoryFood" },
+    { "material", "TradeCategoryMaterial" }, { "tool", "TradeCategoryTool" },
+    { "farming", "TradeCategoryFarming" }, { "electronics", "TradeCategoryElectronics" },
+    { "book", "TradeCategoryBook" }, { "growth", "TradeCategoryGrowth" },
+    { "other", "TradeCategoryOther" },
 }
 
 -- Local player-market skin; do not change the shared shop or activity theme.

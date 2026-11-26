@@ -416,49 +416,238 @@ local function categoryFor(scriptItem)
 end
 
 -- Player-market categories are independent of official-shop eligibility.
--- Only script metadata is read; unknown items remain discoverable under Other.
+-- Maps B42.22.2 vanilla ItemDisplayCategory values directly to the 14 trade categories.
+YeseMarket.TRADE_CATEGORIES = {
+    { "all", "TradeCategoryAll" },
+    { "firearm", "TradeCategoryFirearm" },
+    { "ammo", "TradeCategoryAmmo" },
+    { "melee", "TradeCategoryMelee" },
+    { "vehicle", "TradeCategoryVehicle" },
+    { "equipment", "TradeCategoryEquipment" },
+    { "medical", "TradeCategoryMedical" },
+    { "food", "TradeCategoryFood" },
+    { "material", "TradeCategoryMaterial" },
+    { "tool", "TradeCategoryTool" },
+    { "farming", "TradeCategoryFarming" },
+    { "electronics", "TradeCategoryElectronics" },
+    { "book", "TradeCategoryBook" },
+    { "growth", "TradeCategoryGrowth" },
+    { "other", "TradeCategoryOther" },
+}
+
+YeseMarket.TRADE_CATEGORY_SET = {}
+for _, spec in ipairs(YeseMarket.TRADE_CATEGORIES) do
+    YeseMarket.TRADE_CATEGORY_SET[spec[1]] = true
+end
+
+-- Complete B42.22.2 vanilla ItemDisplayCategory mapping (81 static + "weapon" split by isRanged = 82 total).
+-- Keys are normalized to lowercase for case-insensitive lookup.
+YeseMarket.TRADE_DISPLAY_CATEGORY_MAP = {
+    -- Ammo, weapon parts & explosives
+    ammo = "ammo",
+    weaponpart = "ammo",
+    explosives = "ammo",
+
+    -- Melee weapons (vanilla "weapon" with isRanged == false also resolves here)
+    weaponcrafted = "melee",
+    weaponimprovised = "melee",
+    brokenweapon = "melee",
+    sportsweapon = "melee",
+
+    -- Vehicles & mechanics
+    vehiclemaintenance = "vehicle",
+    vehiclemaintenanceweapon = "vehicle",
+
+    -- Equipment & clothing
+    clothing = "equipment",
+    protectivegear = "equipment",
+    bag = "equipment",
+    accessory = "equipment",
+    appearance = "equipment",
+    ears = "equipment",
+    tail = "equipment",
+
+    -- Medical
+    firstaid = "medical",
+    firstaidweapon = "medical",
+    bandage = "medical",
+
+    -- Food & water
+    food = "food",
+    water = "food",
+    watercontainer = "food",
+
+    -- Building & crafting materials
+    material = "material",
+    materialweapon = "material",
+    reciperesource = "material",
+    paint = "material",
+
+    -- Tools & survival
+    tool = "tool",
+    toolweapon = "tool",
+    camping = "tool",
+    lightsource = "tool",
+    firesource = "tool",
+    security = "tool",
+
+    -- Farming, ranching & foraging
+    gardening = "farming",
+    gardeningweapon = "farming",
+    animal = "farming",
+    animalpart = "farming",
+    animalpartweapon = "farming",
+    fishing = "farming",
+    fishingweapon = "farming",
+    trapping = "farming",
+    bug = "farming",
+
+    -- Electronics & communications
+    electronics = "electronics",
+    communications = "electronics",
+
+    -- Books, maps & recipes
+    literature = "book",
+    skillbook = "book",
+    cartography = "book",
+
+    -- WinterHome custom growth & research display categories
+    growth = "growth",
+    research = "growth",
+    blueprint = "growth",
+
+    -- Other (household, furniture, cooking, entertainment, collectibles, plushies, junk & internal layers)
+    furniture = "other",
+    container = "other",
+    household = "other",
+    householdweapon = "other",
+    cooking = "other",
+    cookingweapon = "other",
+    entertainment = "other",
+    instrument = "other",
+    instrumentweapon = "other",
+    sports = "other",
+    memento = "other",
+    badger = "other",
+    bear = "other",
+    beaver = "other",
+    bunny = "other",
+    dog = "other",
+    duck = "other",
+    eye = "other",
+    fox = "other",
+    frog = "other",
+    goblin = "other",
+    hedgehog = "other",
+    mole = "other",
+    raccoon = "other",
+    spider = "other",
+    squirrel = "other",
+    ["teddy bear"] = "other",
+    generic = "other",
+    junk = "other",
+    junkweapon = "other",
+    hidden = "other",
+    corpse = "other",
+    malebody = "other",
+    wound = "other",
+    zeddmg = "other",
+}
+
+-- Fallback mapping strictly for items whose DisplayCategory is empty/missing.
+local TRADE_ITEM_TYPE_FALLBACK = {
+    weaponpart = "ammo",
+    clothing = "equipment",
+    alarmclockclothing = "equipment",
+    food = "food",
+    literature = "book",
+    map = "book",
+    radio = "electronics",
+    alarmclock = "electronics",
+    animal = "farming",
+    key = "tool",
+    keyring = "tool",
+    ["key ring"] = "tool",
+    container = "other",
+    moveable = "other",
+    normal = "other",
+    drainable = "other",
+    item = "other",
+}
+
+-- Explicit WinterHome vehicle management items whose script DisplayCategory is generic Tool.
+local WINTERHOME_TRADE_ITEM_OVERRIDES = {
+    ["yesemarket.vehicleticket"] = "vehicle",
+    ["yesemarket.vehiclerepairtool"] = "vehicle",
+    ["yesemarket.vehicleskintool"] = "vehicle",
+}
+
+local function normalizeTradeToken(value)
+    value = lower(value)
+    value = string.gsub(value, "^%s+", "")
+    value = string.gsub(value, "%s+$", "")
+    return value
+end
+
+local function normalizeItemTypeToken(value)
+    value = normalizeTradeToken(value)
+    local colon = string.find(value, ":", 1, true)
+    if colon ~= nil then
+        value = string.sub(value, colon + 1)
+    end
+    return value
+end
+
+local function isRangedTradeWeapon(scriptItem)
+    if safeCall(scriptItem, "isRanged", false) == true then
+        return true
+    end
+    if normalizeTradeToken(safeCall(scriptItem, "getSubCategory", "")) == "firearm" then
+        return true
+    end
+    return false
+end
+
 local tradeCategoryCache = {}
+
+function YeseMarket.ResetTradeDisplayCategoryCache()
+    tradeCategoryCache = {}
+end
+
 function YeseMarket.TradeDisplayCategory(fullType)
     fullType = tostring(fullType or "")
     if tradeCategoryCache[fullType] ~= nil then return tradeCategoryCache[fullType] end
-    local item = YeseMarket.GetScriptItem(fullType)
+
+    local id = lower(fullType)
     local result = "other"
-    if item ~= nil then
-        local category = lower(safeCall(item, "getDisplayCategory", ""))
-        local kind = lower(safeCall(item, "getTypeString", ""))
-        local itemType = lower(safeCall(item, "getItemType", ""))
-        local id = lower(fullType)
-        local function has(value, needle) return string.find(value, needle, 1, true) ~= nil end
-        local ranged = safeCall(item, "isRanged", false) == true
-        local subCategory=lower(safeCall(item,"getSubCategory",""))
-        local ammo = safeCall(item, "getAmmoType", nil)
-        local weapon = has(kind, "weapon") or has(itemType, "weapon") or category == "weapon"
-        if has(kind, "weaponpart") or has(itemType, "weaponpart") or has(category, "ammo")
-                or has(category, "magazine") or has(category, "weaponpart") or has(category, "weaponmod")
-                or has(kind, "ammo") then
-            result = "ammo"
-        elseif ranged or has(subCategory,"firearm") or has(category, "firearm") or has(category, "gun")
-                or (weapon and ammo ~= nil and tostring(ammo) ~= "" and lower(ammo)~="none") then
-            result = "firearm"
-        elseif weapon or has(category, "melee") then
-            result = "melee"
-        elseif isGoodsAmmoLike(fullType, category, kind) then
-            result = "ammo"
-        elseif has(category, "medical") or has(id, "bandage") or has(id, "pill") then
-            result = "medical"
-        elseif has(category, "food") or has(kind, "food") or has(category, "drink") then
-            result = "food"
-        elseif has(category, "clothing") or has(category, "accessory") or has(kind, "clothing")
-                or isContainerLikeScriptItem(fullType, category, kind, itemType) then
-            result = "equipment"
-        elseif has(category, "growth") or has(category, "research") or has(category, "blueprint")
-                or string.sub(id,1,17)=="winterhomegrowth." then
-            result = "growth"
-        elseif has(category, "material") or has(category, "construction") or has(category, "carpentry")
-                or has(category, "metalwork") or has(category, "craft") then
-            result = "material"
+
+    if string.sub(id, 1, 17) == "winterhomegrowth." then
+        result = "growth"
+    elseif WINTERHOME_TRADE_ITEM_OVERRIDES[id] ~= nil then
+        result = WINTERHOME_TRADE_ITEM_OVERRIDES[id]
+    else
+        local item = YeseMarket.GetScriptItem(fullType)
+        if item ~= nil then
+            local displayCategory = normalizeTradeToken(safeCall(item, "getDisplayCategory", ""))
+            if displayCategory == "weapon" then
+                result = isRangedTradeWeapon(item) and "firearm" or "melee"
+            elseif displayCategory ~= "" then
+                result = YeseMarket.TRADE_DISPLAY_CATEGORY_MAP[displayCategory] or "other"
+            else
+                -- DisplayCategory is missing: fall back to vanilla ItemType / TypeString only.
+                local itemType = normalizeItemTypeToken(safeCall(item, "getItemType", ""))
+                if itemType == "" then
+                    itemType = normalizeItemTypeToken(safeCall(item, "getTypeString", ""))
+                end
+                if itemType == "weapon" then
+                    result = isRangedTradeWeapon(item) and "firearm" or "melee"
+                else
+                    result = TRADE_ITEM_TYPE_FALLBACK[itemType] or "other"
+                end
+            end
         end
     end
+
     tradeCategoryCache[fullType] = result
     return result
 end

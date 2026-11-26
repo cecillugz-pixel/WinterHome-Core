@@ -843,8 +843,11 @@ local function normalizeTradePageArgs(player, args)
         sortMode = "oldest"
     end
     local category = tostring(args.category or "all")
-    local categories = { all=true, firearm=true, ammo=true, melee=true, equipment=true,
-        growth=true, material=true, medical=true, food=true, other=true }
+    local categories = YeseMarket.TRADE_CATEGORY_SET or {
+        all=true, firearm=true, ammo=true, melee=true, vehicle=true,
+        equipment=true, medical=true, food=true, material=true, tool=true,
+        farming=true, electronics=true, book=true, growth=true, other=true,
+    }
     if not categories[category] then category = "all" end
     local pageSizeMax = tradePageSizeMax()
     local pageSize = YeseMarketServer.SafeInt(args.pageSize, tradePageSizeDefault(), 1, pageSizeMax)
