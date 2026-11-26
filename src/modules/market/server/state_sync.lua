@@ -36,161 +36,6 @@ local function pendingSourceGroup(row)
     return "buy_order"
 end
 
-local function delayedTradesList(trades)
-    if type(trades) ~= "table" then
-        return {}
-    end
-    if type(trades.delayedTrades) ~= "table" then
-        trades.delayedTrades = {}
-    end
-    return trades.delayedTrades
-end
-
-local function nextDelayedTradeId(trades)
-    trades.delayedNextId = YeseMarketServer.SafeInt(trades.delayedNextId, 1, 1, 2147483647)
-    local id = tostring(trades.delayedNextId)
-    trades.delayedNextId = trades.delayedNextId + 1
-    if trades.delayedNextId > 2147483647 then
-        trades.delayedNextId = 1
-    end
-    return id
-end
-
-function YeseMarketServer.UnregisterDelayedTrade(delayTradeId)
-    delayTradeId = YeseMarketServer.SafeTrimmedString(delayTradeId, 64)
-    if delayTradeId == "" then
-        return
-    end
-    local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
-    local list = delayedTradesList(trades)
-    local removed = false
-    local index = #list
-    while index >= 1 do
-        local entry = list[index]
-        if entry and tostring(entry.id or "") == delayTradeId then
-            table.remove(list, index)
-            removed = true
-        end
-        index = index - 1
-    end
-    if removed == true then
-        YeseMarketServer.Transmit(C.TRADE_KEY)
-    end
-end
-
-function YeseMarketServer.FindDelayedTrade(delayTradeId)
-    delayTradeId = YeseMarketServer.SafeTrimmedString(delayTradeId, 64)
-    if delayTradeId == "" then
-        return nil, nil
-    end
-    local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
-    local list = delayedTradesList(trades)
-    local index = 1
-    while index <= #list do
-        local entry = list[index]
-        if entry and tostring(entry.id or "") == delayTradeId then
-            return entry, index
-        end
-        index = index + 1
-    end
-    return nil, nil
-end
-
-local function registerDelayedTrade(ownerKey, row, reversal)
-    ownerKey = YeseMarketServer.SafeTrimmedString(ownerKey, 128)
-    if ownerKey == "" or type(row) ~= "table" or type(reversal) ~= "table" then
-        return false
-    end
-    local kind = YeseMarketServer.SafeTrimmedString(reversal.kind, 32)
-    if kind ~= "purchased_listing" and kind ~= "buy_order" then
-        return false
-    end
-    local buyerKey = YeseMarketServer.SafeTrimmedString(reversal.buyerKey, 128)
-    local sellerKey = YeseMarketServer.SafeTrimmedString(reversal.sellerKey, 128)
-    if buyerKey == "" or sellerKey == "" then
-        return false
-    end
-    local paid = YeseMarketServer.SafeInt(reversal.paid, 0, 0, 2147483647)
-    local payout = YeseMarketServer.SafeInt(reversal.payout, 0, 0, 2147483647)
-    local fee = YeseMarketServer.SafeInt(reversal.fee, 0, 0, 2147483647)
-    if paid <= 0 or payout < 0 then
-        return false
-    end
-    local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
-    local list = delayedTradesList(trades)
-    local delayTradeId = YeseMarketServer.SafeTrimmedString(row.delayTradeId, 64)
-    if delayTradeId == "" then
-        delayTradeId = nextDelayedTradeId(trades)
-    end
-    row.delayTradeId = delayTradeId
-    row.delayKind = kind
-    row.buyerKey = buyerKey
-    row.sellerKey = sellerKey
-    row.buyerName = YeseMarketServer.SafeTrimmedString(reversal.buyerName, 64)
-    row.sellerName = YeseMarketServer.SafeTrimmedString(reversal.sellerName, 64)
-    row.paid = paid
-    row.payout = payout
-    row.fee = fee
-    if reversal.orderId ~= nil then
-        row.orderId = reversal.orderId
-    end
-    local entry = {
-        id = delayTradeId,
-        ownerKey = ownerKey,
-        kind = kind,
-        item = tostring(row.item or ""),
-        amount = YeseMarketServer.SafeInt(row.amount, 0, 0, maxPendingClaimAmount()),
-        paid = paid,
-        payout = payout,
-        fee = fee,
-        buyerKey = buyerKey,
-        sellerKey = sellerKey,
-        buyerName = row.buyerName,
-        sellerName = row.sellerName,
-        availableAt = YeseMarketServer.SafeInt(row.availableAt, 0, 0, 2147483647),
-    }
-    if row.orderId ~= nil then
-        entry.orderId = row.orderId
-    end
-    table.insert(list, entry)
-    YeseMarketServer.Transmit(C.TRADE_KEY)
-    return true
-end
-
-local function safeDelayedTradeRow(entry, serverNow)
-    if type(entry) ~= "table" then
-        return nil
-    end
-    local id = YeseMarketServer.SafeTrimmedString(entry.id, 64)
-    local item = YeseMarketServer.SafeTrimmedString(entry.item, 128)
-    local amount = YeseMarketServer.SafeInt(entry.amount, 0, 0, maxPendingClaimAmount())
-    local paid = YeseMarketServer.SafeInt(entry.paid, 0, 0, 2147483647)
-    local availableAt = YeseMarketServer.SafeInt(entry.availableAt, 0, 0, 2147483647)
-    if id == "" or item == "" or amount <= 0 or paid <= 0 or availableAt <= 0 then
-        return nil
-    end
-    serverNow = math.floor(tonumber(serverNow) or 0)
-    if serverNow > 0 and availableAt <= serverNow then
-        return nil
-    end
-    local kind = YeseMarketServer.SafeTrimmedString(entry.kind, 32)
-    if kind ~= "purchased_listing" and kind ~= "buy_order" then
-        return nil
-    end
-    return {
-        id = id,
-        kind = kind,
-        item = item,
-        amount = amount,
-        paid = paid,
-        payout = YeseMarketServer.SafeInt(entry.payout, 0, 0, 2147483647),
-        fee = YeseMarketServer.SafeInt(entry.fee, 0, 0, 2147483647),
-        buyer = YeseMarketServer.SafeTrimmedString(entry.buyerName, 64),
-        seller = YeseMarketServer.SafeTrimmedString(entry.sellerName, 64),
-        availableAt = availableAt,
-    }
-end
-
 local function pendingRealTimeSeconds()
     if YeseMarketServer.RealTimeSeconds then
         local value = tonumber(YeseMarketServer.RealTimeSeconds())
@@ -219,6 +64,7 @@ local function pendingRealTimeSeconds()
     return 0
 end
 
+-- Honor the maturity of already queued items from older saves without rewriting their records.
 local function pendingAvailableAt(row)
     return YeseMarketServer.SafeInt(row and row.availableAt, 0, 0, 2147483647)
 end
@@ -233,10 +79,6 @@ local function isPendingClaimable(row, now)
         return true
     end
     return availableAt <= now
-end
-
-function YeseMarketServer.IsPendingClaimable(row, now)
-    return isPendingClaimable(row, now) == true
 end
 
 local function forEachOnlinePlayer(exceptPlayer, callback)
@@ -826,14 +668,10 @@ local function tradePageSortKey(sortMode, price, listedAt, expiresAt, name, kind
     return timeKey .. "\t" .. nameKey .. "\t" .. kindKey .. "\t" .. idKey
 end
 
-local function normalizeTradePageArgs(player, args)
+local function normalizeTradePageArgs(args)
     args = type(args) == "table" and args or {}
-    local viewerAdmin = YeseMarketServer.IsFullAdmin and YeseMarketServer.IsFullAdmin(player) == true
     local filter = tostring(args.filter or "all")
-    if filter ~= "listing" and filter ~= "buyOrder" and filter ~= "delayed" then
-        filter = "all"
-    end
-    if filter == "delayed" and viewerAdmin ~= true then
+    if filter ~= "listing" and filter ~= "buyOrder" then
         filter = "all"
     end
     local sortMode = tostring(args.sort or "oldest")
@@ -902,7 +740,7 @@ end
 
 local function tradePageContext()
     local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
-    local context = { trades = trades, listings = {}, mineByKey = {}, queries = {}, serverNow = tradeServerNow() }
+    local context = { listings = {}, mineByKey = {}, queries = {}, serverNow = tradeServerNow() }
     for _, row in ipairs(trades.list or {}) do
         if type(row) == "table" and row.sold ~= true and row.cancelled ~= true and YeseMarketServer.SafeInt(row.amount, 0, 0, 10000) > 0 then
             context.listings[#context.listings + 1] = row
@@ -931,7 +769,6 @@ local function buildTradesSummary(player, context)
         buyOrders = {},
         pageRows = {},
         mineListings = {},
-        delayedTrades = {},
         tradeActiveListings = active,
         tradeMineListings = mine,
         serverNow = tradeServerNow(),
@@ -955,14 +792,12 @@ end
 local function tradePageEntries(context, args, viewerAdmin)
     local cacheKey = args.filter .. "\n" .. args.category .. "\n" .. args.sort .. "\n" .. tostring(viewerAdmin == true) .. "\n" .. args.query
     if context.queries[cacheKey] then return context.queries[cacheKey] end
-    local trades = context.trades
     local serverNow = context.serverNow
     local buyOrders = YeseMarketServer.DataBucket(C.BUY_ORDER_KEY)
     buyOrders.list = buyOrders.list or {}
     local entries = {}
     local includeListings = args.filter == "all" or args.filter == "listing"
     local includeBuyOrders = args.filter == "all" or args.filter == "buyOrder"
-    local includeDelayed = viewerAdmin == true and (args.filter == "all" or args.filter == "delayed")
     local query = args.query
     local function categoryMatches(item)
         return args.category == "all" or YeseMarket.TradeDisplayCategory(item) == args.category
@@ -1004,24 +839,6 @@ local function tradePageEntries(context, args, viewerAdmin)
         buyIndex = buyIndex + 1
     end
 
-    if includeDelayed == true then
-        local delayedList = delayedTradesList(trades)
-        local delayedIndex = 1
-        while delayedIndex <= #delayedList do
-            local publicDelayed = safeDelayedTradeRow(delayedList[delayedIndex], serverNow)
-            if publicDelayed ~= nil then
-                if categoryMatches(publicDelayed.item) and (query == "" or tradeQueryMatches(tradeSearchKeys(publicDelayed.item, publicDelayed.buyer, publicDelayed.seller), query) == true) then
-                    table.insert(entries, {
-                        kind = "delayed",
-                        row = publicDelayed,
-                        sortKey = tradePageSortKey(args.sort, math.floor((tonumber(publicDelayed.paid) or 0)/math.max(1,tonumber(publicDelayed.amount) or 1)), publicDelayed.availableAt, publicDelayed.availableAt, tradeItemSearchName(publicDelayed.item), "delayed", publicDelayed.id, publicDelayed.amount),
-                    })
-                end
-            end
-            delayedIndex = delayedIndex + 1
-        end
-    end
-
     YeseMarketServer.SortRowsByTextKey(entries, function(entry)
         return entry.sortKey
     end)
@@ -1034,7 +851,7 @@ local function tradePageEntries(context, args, viewerAdmin)
 end
 
 local function buildTradesPage(player, args, context)
-    args = normalizeTradePageArgs(player, args)
+    args = normalizeTradePageArgs(args)
     context = context or tradePageContext()
     local viewerKey = YeseMarketServer.PlayerKey(player)
     local viewerAdmin = YeseMarketServer.IsFullAdmin and YeseMarketServer.IsFullAdmin(player) == true
@@ -1059,25 +876,21 @@ local function buildTradesPage(player, args, context)
     local pageRows = {}
     local pageTrades = {}
     local pageBuyOrders = {}
-    local pageDelayed = {}
     if startIndex <= endIndex then
         local index = startIndex
         while index <= endIndex do
             local entry = entries[index]
             local publicRow
             if entry.kind == "listing" then publicRow = safeTradeRow(entry.row, viewerKey, viewerAdmin)
-            elseif entry.kind == "buyOrder" then publicRow = safeBuyOrderRow(entry.row, viewerKey, viewerAdmin)
-            else publicRow = entry.row end
+            else publicRow = safeBuyOrderRow(entry.row, viewerKey, viewerAdmin) end
             table.insert(pageRows, {
                 kind = entry.kind,
                 row = publicRow,
             })
             if entry.kind == "listing" then
                 table.insert(pageTrades, publicRow)
-            elseif entry.kind == "buyOrder" then
-                table.insert(pageBuyOrders, publicRow)
             else
-                table.insert(pageDelayed, publicRow)
+                table.insert(pageBuyOrders, publicRow)
             end
             index = index + 1
         end
@@ -1098,14 +911,13 @@ local function buildTradesPage(player, args, context)
         buyOrders = pageBuyOrders,
         pageRows = pageRows,
         mineListings = mineListings,
-        delayedTrades = pageDelayed,
         tradeActiveListings = #context.listings,
         serverNow = context.serverNow,
     }
 end
 
 function YeseMarketServer.RequestTradePage(player, args)
-    args = normalizeTradePageArgs(player, args)
+    args = normalizeTradePageArgs(args)
     rememberTradePageQuery(player, args)
     YeseMarketServer.SendTradeState(player, buildTradesPage(player, args))
 end
@@ -1359,6 +1171,7 @@ function YeseMarketServer.Reply(player, key, params, sync)
         key = key,
         params = params or {},
         action = sync.messageAction,
+        tradeRequestId = sync.tradeRequestId,
     })
     if sync.full then
         YeseMarketServer.SendScopedState(player)
@@ -1437,7 +1250,7 @@ function YeseMarketServer.BroadcastPlayerState(exceptPlayer)
     end)
 end
 
-function YeseMarketServer.QueueReturnedItems(targetKey, itemType, amount, snapshots, displayName, source, availableAt, reversal)
+function YeseMarketServer.QueueReturnedItems(targetKey, itemType, amount, snapshots, displayName, source)
     targetKey = YeseMarketServer.SafeTrimmedString(targetKey, 128)
     itemType = YeseMarketServer.SafeTrimmedString(itemType, 128)
     if targetKey == "" or itemType == "" or not YeseMarketServer.GetScriptItem or not YeseMarketServer.GetScriptItem(itemType) then
@@ -1452,17 +1265,10 @@ function YeseMarketServer.QueueReturnedItems(targetKey, itemType, amount, snapsh
         item = itemType,
         amount = YeseMarketServer.SafeInt(amount, 1, 1, maxPendingClaimAmount()),
         source = YeseMarketServer.SafeTrimmedString(source or "buy_order", 64),
-        availableAt = YeseMarketServer.SafeInt(availableAt, 0, 0, 2147483647),
     }
     row.snapshots = snapshots
     row.amount = math.min(#snapshots, maxPendingClaimAmount())
     table.insert(data.returns, row)
-    if pendingAvailableAt(row) > 0 and type(reversal) == "table" then
-        if registerDelayedTrade(targetKey, row, reversal) ~= true then
-            table.remove(data.returns, #data.returns)
-            return false
-        end
-    end
     YeseMarketServer.Transmit(targetKey)
     return true
 end
@@ -1538,10 +1344,6 @@ local function claimReturnedItems(player, requestedIndex, requestedAmount, reque
             table.insert(remaining, row)
         else
             claimed = claimed + claimCount
-            local delayTradeId = YeseMarketServer.SafeTrimmedString(row.delayTradeId, 64)
-            if delayTradeId ~= "" then
-                YeseMarketServer.UnregisterDelayedTrade(delayTradeId)
-            end
             local left = count - claimCount
             if left > 0 then
                 local nextRow = {

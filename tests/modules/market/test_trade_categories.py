@@ -277,7 +277,6 @@ local function tradePageSizeDefault() return 10 end
 local function lowerTradeText(s) return string.lower(tostring(s or "")) end
 local function trimTradeText(s) return (string.gsub(tostring(s or ""), "^%s*(.-)%s*$", "%1")) end
 YeseMarketServer = {
-    IsFullAdmin = function() return false end,
     SafeInt = function(v, fb, lo, hi)
         local n = tonumber(v) or fb
         return math.max(lo, math.min(hi, math.floor(n)))
@@ -285,11 +284,12 @@ YeseMarketServer = {
 }
 """ + norm_fn + """
 for _, spec in ipairs(YeseMarket.TRADE_CATEGORIES) do
-    local parsed = normalizeTradePageArgs(nil, { category = spec[1], filter = "all", page = 1, pageSize = 10 })
+    local parsed = normalizeTradePageArgs({ category = spec[1], filter = "all", page = 1, pageSize = 10 })
     assert(parsed.category == spec[1], "Server rejected valid category: " .. spec[1])
 end
-local invalid = normalizeTradePageArgs(nil, { category = "nonexistent_cat" })
+local invalid = normalizeTradePageArgs({ category = "nonexistent_cat" })
 assert(invalid.category == "all")
+assert(normalizeTradePageArgs({filter = "delayed"}).filter == "all")
 """
         run_lua(script)
 

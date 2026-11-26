@@ -109,10 +109,6 @@ local itemParamNoticeKeys = {
     TradeCancelledBroadcast = 2,
     AdminTradeDelistedOwner = 1,
     AdminBuyOrderDelistedOwner = 1,
-    BuyOrderItemDelayed = 1,
-    AdminDelayedTradeInterceptedBuyer = 1,
-    AdminDelayedTradeInterceptedBuyerOrder = 1,
-    AdminDelayedTradeInterceptedSeller = 1,
     AuctionCreatedBroadcast = 2,
     AuctionCreatedBroadcastMore = 2,
     AuctionOutbid = 1,
@@ -130,7 +126,6 @@ local itemParamNoticeKeys = {
 local itemParamMessageKeys = {
     AdminTradeDelisted = 2,
     AdminBuyOrderDelisted = 2,
-    AdminDelayedTradeIntercepted = 1,
     MysteryBoxOpened = 1,
 }
 
@@ -739,7 +734,6 @@ local function applyTradeState(args)
         existing.buyOrders = existing.buyOrders or {}
         existing.pageRows = existing.pageRows or {}
         existing.mineListings = existing.mineListings or {}
-        existing.delayedTrades = existing.delayedTrades or {}
         existing.tradeGroups = existing.tradeGroups or {}
         existing.buyOrderGroups = existing.buyOrderGroups or {}
         YeseMarket.ClientTrades = existing
@@ -753,7 +747,6 @@ local function applyTradeState(args)
         tradeGroups = {},
         buyOrderGroups = {},
         tradeActiveListings = math.max(0, math.floor(tonumber(args and args.tradeActiveListings) or 0)),
-        delayedTrades = (args and args.delayedTrades) or {},
         paged = true,
         pageReady = true,
         page = math.max(1, math.floor(tonumber(args and args.page) or 1)),
@@ -1014,6 +1007,8 @@ function YeseMarket.HandleServerCommand(command, args, player)
     elseif command == S2C.RepairToolUses and YeseMarket.ApplyVehicleRepairToolUses then
         YeseMarket.ApplyVehicleRepairToolUses(player, args or {})
     elseif command == S2C.Message and args and args.key then
+        local tradePage = YeseMarket.ActiveTradePage
+        if tradePage and args.tradeRequestId then tradePage:onTradeResult(args) end
         local params = type(args.params) == "table" and args.params or {}
         params = localizedItemParams(params, itemParamMessageKeys[tostring(args.key or "")])
         -- 批量操作回执：经全局注册表转发给当前活跃的管理页（替代页面级 wrapper，杜绝链式失效）

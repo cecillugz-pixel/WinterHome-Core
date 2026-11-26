@@ -56,12 +56,11 @@ end
 
 function YeseMarket.DataBucket(key)
     if key == C.TRADE_KEY then
-        YeseMarket.ClientTrades = YeseMarket.ClientTrades or { list = {}, buyOrders = {}, tradeGroups = {}, buyOrderGroups = {}, tradeActiveListings = 0, delayedTrades = {}, pageRows = {}, mineListings = {}, paged = true, pageReady = false, page = 1, pageSize = 20, total = 0, totalPages = 1 }
+        YeseMarket.ClientTrades = YeseMarket.ClientTrades or { list = {}, buyOrders = {}, tradeGroups = {}, buyOrderGroups = {}, tradeActiveListings = 0, pageRows = {}, mineListings = {}, paged = true, pageReady = false, page = 1, pageSize = 20, total = 0, totalPages = 1 }
         YeseMarket.ClientTrades.list = YeseMarket.ClientTrades.list or {}
         YeseMarket.ClientTrades.buyOrders = YeseMarket.ClientTrades.buyOrders or {}
         YeseMarket.ClientTrades.tradeGroups = YeseMarket.ClientTrades.tradeGroups or {}
         YeseMarket.ClientTrades.buyOrderGroups = YeseMarket.ClientTrades.buyOrderGroups or {}
-        YeseMarket.ClientTrades.delayedTrades = YeseMarket.ClientTrades.delayedTrades or {}
         YeseMarket.ClientTrades.pageRows = YeseMarket.ClientTrades.pageRows or {}
         YeseMarket.ClientTrades.mineListings = YeseMarket.ClientTrades.mineListings or {}
         YeseMarket.ClientTrades.tradeActiveListings = math.max(0, math.floor(tonumber(YeseMarket.ClientTrades.tradeActiveListings) or 0))

@@ -391,26 +391,6 @@ option YeseMarket.ListingFeeRate
     translation = YeseMarket_ListingFeeRate,
 }
 
-option YeseMarket.ListingItemDelaySeconds
-{
-    type = integer,
-    min = 0,
-    max = 86400,
-    default = 0,
-    page = YeseMarket,
-    translation = YeseMarket_ListingItemDelaySeconds,
-}
-
-option YeseMarket.BuyOrderItemDelaySeconds
-{
-    type = integer,
-    min = 0,
-    max = 86400,
-    default = 0,
-    page = YeseMarket,
-    translation = YeseMarket_BuyOrderItemDelaySeconds,
-}
-
 option YeseMarket.TradeListingExpiryHours
 {
     type = integer,
