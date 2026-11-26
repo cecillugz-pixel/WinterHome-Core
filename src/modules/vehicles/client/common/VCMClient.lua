@@ -18,6 +18,8 @@ local sync
 local sequence = 0
 local retrySeconds = 4
 local pageSize = 24
+local maxDeltas = 8192
+local syncEnabled = false
 local deltaCommands = {
     updateClientClaimVehicle = true, updateClientUnclaimVehicle = true,
     updateClientSpecifyVehicleUserPermission = true, updateClientClaimExpiry = true,
@@ -33,10 +35,10 @@ local function requestPage()
     sendClientCommand(player, "VCM", "requestClaimSyncPage", { token = sync.token, page = sync.page })
 end
 local function beginSync()
-    if not isClient() or not getPlayer() or sync then return end
+    if not syncEnabled or not isClient() or not getPlayer() or sync then return end
     sequence = sequence + 1
     sync = { token = tostring(getTimestamp()) .. "_" .. tostring(ZombRand(1000000000))
-        .. "_" .. tostring(sequence), page = 1, records = {}, count = 0, deltas = {} }
+        .. "_" .. tostring(sequence), page = 1, records = {}, count = 0, deltas = {}, retries = 0 }
     requestPage()
 end
 local function refreshWindows()
@@ -73,6 +75,7 @@ function VCM.claimSyncPage(args)
         page[row.VehicleID] = rec
     end
     s.total = args.total
+    s.retries = 0
     for id, rec in pairs(page) do s.records[id] = rec end
     s.count = s.count + expected
     if s.page < args.pages then
@@ -93,12 +96,14 @@ function VCM.claimSyncPage(args)
     replaying = true
     for _, delta in ipairs(s.deltas) do VCM[delta.command](delta.payload) end
     replaying = false
-    refreshWindows()
-    print("[VCM] CLAIM_SYNC_DONE records=" .. tostring(s.count) .. " pages=" .. tostring(args.pages))
     if pendingRefresh then
         pendingRefresh = false
+        VCM.dbByVehicleID = nil
         beginSync()
+        return
     end
+    refreshWindows()
+    print("[VCM] CLAIM_SYNC_DONE records=" .. tostring(s.count) .. " pages=" .. tostring(args.pages))
 end
 local function claimSyncTick()
     if not getPlayer() then return end
@@ -106,9 +111,20 @@ local function claimSyncTick()
         if not VCM.dbByVehicleID then beginSync() end
         return
     end
-    if getTimestamp() - sync.sent >= retrySeconds then
+    if getTimestamp() - sync.sent >= math.min(30, retrySeconds * (2 ^ sync.retries)) then
         print("[VCM] CLAIM_SYNC_RETRY page=" .. tostring(sync.page))
-        requestPage()
+        if sync.page == 1 or sync.retries >= 5 then
+            -- A lost first page must use a fresh snapshot/token, not an old
+            -- snapshot with no known delta boundary. Later pages are immutable.
+            local retries = math.min(5, sync.retries + 1)
+            sync = nil
+            pendingRefresh = false
+            beginSync()
+            if sync then sync.retries = retries end
+        else
+            sync.retries = sync.retries + 1
+            requestPage()
+        end
     end
 end
 
@@ -122,6 +138,7 @@ function VCM.updateClientStorageState(args)
     if not record then return VCM.forcesyncClientGlobalModData({}) end
     record.StorageState = args.StorageState == "PACKED" and "PACKED" or nil
     record.StorageUpdatedAt = args.StorageUpdatedAt
+    if replaying then return end
     if VCM.UI.UserInstance and VCM.UI.UserInstance.updateListVehicles then
         VCM.UI.UserInstance:updateListVehicles(args.VehicleID)
     end
@@ -158,6 +175,7 @@ function VCM.updateClientClaimVehicle(arg)
     local record = {}
     for k, v in pairs(arg) do if k ~= "VehicleID" then record[k] = v end end
     VCM.dbByVehicleID[arg.VehicleID] = record
+    if replaying then return end
 
 	if VCM.UI.UserInstance and VCM.UI.UserInstance.listVehicles then
 		VCM.UI.UserInstance:updateListVehicles(arg.VehicleID)
@@ -176,6 +194,7 @@ function VCM.updateClientClaimExpiry(args)
             if record then record.ClaimExpiresAt = update.ClaimExpiresAt end
         end
     end
+    if replaying then return end
     if VCM.UI.UserInstance and VCM.UI.UserInstance.selectedVehicleID then
         VCM.UI.UserInstance:setVehiclePreview(VCM.UI.UserInstance.selectedVehicleID)
     end
@@ -187,6 +206,7 @@ function VCM.updateClientUnclaimVehicle(arg)
 	-- The server's vehicle ID is sufficient. This also repairs a client whose
 	-- previous claim event or legacy owner index was incomplete.
 	VCM.dbByVehicleID[arg.VehicleID] = nil
+    if replaying then return end
 
 	if VCM.UI.UserInstance and VCM.UI.UserInstance.listVehicles then
 		VCM.UI.UserInstance:updateListVehicles()
@@ -199,7 +219,9 @@ end
 function VCM.updateClientVehicleState(arg)
 	if not VCM.checkClientGlobalDbExist() then return end
 
-	if VCM.updateVehicleState(arg) and VCM.UI.UserInstance and VCM.UI.UserInstance.listVehicles then
+    local updated = VCM.updateVehicleState(arg)
+    if replaying then return end
+	if updated and VCM.UI.UserInstance and VCM.UI.UserInstance.listVehicles then
 		local selected = VCM.UI.UserInstance.listVehicles.items[VCM.UI.UserInstance.listVehicles.selected]
 		if selected and selected.item == arg.VehicleID then
 			VCM.UI.UserInstance:setVehiclePreview(arg.VehicleID)
@@ -211,7 +233,10 @@ function VCM.updateClientVehicleState(arg)
 end
 
 function VCM.forcesyncClientGlobalModData(arg)
+    if not isClient() then return end
     if replaying or sync then pendingRefresh = true; return end
+    VCM.dbByVehicleID = nil
+    refreshWindows()
     beginSync()
 end
 
@@ -233,6 +258,7 @@ function VCM.updateClientSpecifyVehicleUserPermission(arg)
 		return
 	end
 
+    if replaying then return end
 	-- Keep an open faction/safehouse list in sync when a vehicle is shared or
 	-- unshared. Personal lists are harmlessly rebuilt as well.
 	if VCM.UI.UserInstance and VCM.UI.UserInstance.listVehicles then
@@ -270,9 +296,18 @@ end
 VCM.OnServerCommand = function(moduleName, command, payloadOrPlayer, args)
     if moduleName == "VCM" and type(VCM[command]) == "function" then
         local payload = args or payloadOrPlayer
-        if sync and deltaCommands[command] then
-            sync.deltas[#sync.deltas + 1] = { command = command, payload = payload }
-            if not VCM.dbByVehicleID then return end
+        if deltaCommands[command] and not VCM.dbByVehicleID then
+            -- Page one is the ordered server-command boundary of the snapshot.
+            -- Before it arrives, the new snapshot already includes earlier updates.
+            if sync and sync.page > 1 and not pendingRefresh and type(payload) == "table" then
+                if #sync.deltas >= maxDeltas then
+                    pendingRefresh = true
+                    sync.deltas = {}
+                else
+                    sync.deltas[#sync.deltas + 1] = { command = command, payload = payload }
+                end
+            end
+            return
         end
         VCM[command](payload)
     end
@@ -340,6 +375,7 @@ function VCM.onEnterVehicle(player)
 end
 
 function VCM.trackVehicleStateTick()
+    if syncEnabled then claimSyncTick() end
 	local player = getPlayer()
 	if not player or not VCM.trackVehicleStateDateTime then return end
 	if player:isDriving() and getTimestamp() - VCM.trackVehicleStateDateTime >= VCM.getSetting("VehicleCoordinateUpdateThrottle") then
@@ -355,9 +391,10 @@ end
 function VCM.AfterGameStart()
     Events.OnServerCommand.Add(VCM.OnServerCommand)
     if isClient() then
+        sync, pendingRefresh, replaying = nil, false, false
+        syncEnabled = true
         VCM.dbByVehicleID = nil
         beginSync()
-        Events.OnTick.Add(claimSyncTick)
     end
     VCM.requestClaimQuota()
 	VCM.trackVehicleStateDateTime = getTimestamp()

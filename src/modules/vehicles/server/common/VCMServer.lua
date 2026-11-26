@@ -44,24 +44,6 @@ require "VCMStorage/Controller"
 local CLAIM_SYNC_PAGE = 24
 local CLAIM_SYNC_TTL = 120
 local syncSessions = {}
-local syncFields = {
-    "OwnerPlayerID", "ClaimDateTime", "ClaimExpiresAt", "CarModel",
-    "LastLocationX", "LastLocationY", "LastLocationZ", "LastLocationUpdateDateTime",
-    "LastConditionPercent", "LastFuelAmount", "LastFuelCapacity", "LastFuelPercent",
-    "LastStatusUpdateDateTime", "StorageState", "StorageUpdatedAt",
-    "AllowFactionAccess", "AllowSafehouseAccess", "AllowDrive", "AllowPassenger",
-    "AllowSiphonFuel", "AllowUninstallParts", "AllowAttachVehicle", "AllowDetechVehicle",
-    "AllowTakeEngineParts", "AllowInflatTires", "AllowDeflatTires"
-}
-local function claimProjection(id, rec)
-    local row = { VehicleID = id }
-    for _, key in ipairs(syncFields) do
-        local v = rec[key]
-        local t = type(v)
-        if t == "number" or t == "boolean" or t == "string" then row[key] = v end
-    end
-    return row
-end
 function VCM.requestClaimSyncPage(player, args)
     if not player or type(args) ~= "table" or type(args.token) ~= "string"
         or #args.token > 80 or #args.token == 0 or type(args.page) ~= "number"
@@ -82,15 +64,17 @@ function VCM.requestClaimSyncPage(player, args)
         local rows = {}
         for id, rec in pairs(VCM.dbByVehicleID) do
             if type(id) == "number" and type(rec) == "table" and type(rec.OwnerPlayerID) == "string" then
-                rows[#rows + 1] = claimProjection(id, rec)
+                rows[#rows + 1] = VCM.claimProjection(id, rec)
             end
         end
         s = { token = args.token, rows = rows, created = now, touched = now,
-            pages = math.max(1, math.ceil(#rows / CLAIM_SYNC_PAGE)) }
+            pages = math.max(1, math.ceil(#rows / CLAIM_SYNC_PAGE)), lastPage = 0 }
         syncSessions[name] = s
         writeLog("VCM", "CLAIM_SYNC_START player=" .. name .. " records=" .. tostring(#rows))
     end
-    if args.page > s.pages then return end
+    if args.page > s.pages or args.page < s.lastPage or args.page > s.lastPage + 1 then return end
+    if args.page == s.lastPage and now - s.touched < 1 then return end
+    s.lastPage = args.page
     s.touched = now
     local rows = {}
     local first = (args.page - 1) * CLAIM_SYNC_PAGE + 1
@@ -105,7 +89,7 @@ function VCM.finishClaimSync(player, args)
     if not player or type(args) ~= "table" then return end
     local name = player:getUsername()
     local s = syncSessions[name]
-    if s and s.rows and s.token == args.token then
+    if s and s.rows and s.token == args.token and s.lastPage == s.pages then
         writeLog("VCM", "CLAIM_SYNC_DONE player=" .. name .. " records=" .. tostring(#s.rows))
         s.rows = nil
         s.touched = getTimestamp()
@@ -230,7 +214,7 @@ function VCM.claimVehicle(playerObj, args)
 	VCM.dbByVehicleID[vehicleID] = vehicleRecord
 	ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
 
-	sendServerCommand("VCM", "updateClientClaimVehicle", claimProjection(vehicleID, vehicleRecord))
+	sendServerCommand("VCM", "updateClientClaimVehicle", VCM.claimProjection(vehicleID, vehicleRecord))
 
 	return true
 end
@@ -289,7 +273,7 @@ function VCM.requestVehicleClaimState(playerObj, args)
 	if not record then
 		sendServerCommand(playerObj, "VCM", "updateClientUnclaimVehicle", { VehicleID = vehicleID })
 	else
-		local payload = claimProjection(vehicleID, record)
+		local payload = VCM.claimProjection(vehicleID, record)
 		sendServerCommand(playerObj, "VCM", "updateClientClaimVehicle", payload)
 	end
 	return true
@@ -683,6 +667,7 @@ VCM.onClientCommand = function(moduleName, command, playerObj, arg)
 end
 
 function VCM.OnServerInitGlobalModData(isNewGame)
+    syncSessions = {}
 	-- Set global variable as this is frequently accessed
 	VCM.dbByVehicleID = ModData.getOrCreate("VCMByVehicleID")
     if VCMStorage and VCMStorage.Play then VCMStorage.Play.initialize() end

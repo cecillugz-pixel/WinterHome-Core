@@ -97,6 +97,29 @@ function VCM.isVehiclePermissionField(field)
 	return VCM.PUBLIC_PERMISSION_KEYS[field] == true or VCM.GROUP_SHARING_KEYS[field] == true
 end
 
+-- Network-only projection. The authoritative record and its nested archive
+-- metadata are never changed or included in the initial permission sync.
+local claimSyncFields = {
+    "OwnerPlayerID", "ClaimDateTime", "ClaimExpiresAt", "CarModel",
+    "LastLocationX", "LastLocationY", "LastLocationZ", "LastLocationUpdateDateTime",
+    "LastConditionPercent", "LastFuelAmount", "LastFuelCapacity", "LastFuelPercent",
+    "LastStatusUpdateDateTime", "StorageState", "StorageUpdatedAt"
+}
+function VCM.claimProjection(id, rec)
+    local row = { VehicleID = id }
+    for _, key in ipairs(claimSyncFields) do
+        local v = rec[key]
+        local t = type(v)
+        if t == "number" or t == "boolean" or t == "string" then row[key] = v end
+    end
+    for _, keys in ipairs({ VCM.PUBLIC_PERMISSION_KEYS, VCM.GROUP_SHARING_KEYS }) do
+        for key in pairs(keys) do
+            if type(rec[key]) == "boolean" then row[key] = rec[key] end
+        end
+    end
+    return row
+end
+
 function VCM.getVehicleID(vehicleObj, create)
     if not vehicleObj then return nil end
 
