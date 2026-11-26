@@ -319,5 +319,55 @@ assert(invalid.category == "all")
             self.assertTrue(bool(en.get(key)), f"Missing EN key: {key}")
 
 
+
+    def test_category_rail_keeps_fixed_button_height_and_scrolls(self):
+        start = TRADE.index("    function root:layoutCategoryRail()")
+        end = TRADE.index("    function root:relayout(rect)", start)
+        fn_src = TRADE[start:end]
+        script = """
+local context = { theme = { Metrics = { ScrollBarWidth = 9 } } }
+local root = {}
+local function makeBtn()
+    local b = { x = 0, y = 0, w = 0, h = 0, visible = true }
+    function b:setX(v) self.x = v end
+    function b:setY(v) self.y = v end
+    function b:setWidth(v) self.w = v end
+    function b:setHeight(v) self.h = v end
+    function b:setVisible(v) self.visible = v end
+    return b
+end
+root.categoryButtons = {}
+for i = 1, 15 do root.categoryButtons[i] = makeBtn() end
+local refreshed = 0
+root.categoryRail = {
+    width = 160,
+    height = 320,
+    buttonHeight = 36,
+    buttonGap = 4,
+    topPad = 4,
+    scrollOffset = 0,
+    vscroll = { refresh = function() refreshed = refreshed + 1 end },
+}
+""" + fn_src + """
+root:layoutCategoryRail()
+-- Fixed height preserved (no compression); 15 * 36 + 14 * 4 + 8 = 604 > 320
+assert(root.categoryRail.contentHeight == 604, "Expected 604, got " .. tostring(root.categoryRail.contentHeight))
+assert(root.categoryButtons[1].h == 36)
+assert(root.categoryButtons[15].h == 36)
+assert(root.categoryButtons[1].w == 160 - 6 - 11) -- scrollbar space reserved
+assert(root.categoryButtons[1].visible == true)
+assert(root.categoryButtons[15].visible == false)
+assert(refreshed == 1)
+
+-- Scroll to bottom and verify clamping + visibility flip
+root.categoryRail.scrollOffset = 9999
+root:layoutCategoryRail()
+assert(root.categoryRail.scrollOffset == 604 - 320)
+assert(root.categoryButtons[1].visible == false)
+assert(root.categoryButtons[15].visible == true)
+"""
+        run_lua(script)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@ require "ISUI/ISPanel"
 require "MewrenTrading/catalog"
 require "MewrenTrading/client_api"
 require "MewrenTrading/ui/page_registry"
+local YeseMarketUIScrollBar = require "MewrenTrading/ui/components/scroll_bar"
 
 YeseMarket = YeseMarket or {}
 
@@ -635,15 +636,6 @@ function Page.Create(context)
         local function selectedMarket(b) return self.marketFilter==b.marketKind end
         self.marketButtons = {}
         local markets = { {"listing", "TradeMarketListings", "tradeSell"}, {"buyOrder", "TradeMarketBuyOrders", "tradeBuy"} }
-        if YeseMarket.IsFullAdmin and YeseMarket.IsFullAdmin(context.player) == true then
-            self.delayedMarketButton = button(text("TradeFilterDelayed"),function(target)
-                if target.marketFilter~="delayed" then
-                    target.marketFilter="delayed"
-                    target.marketPage=1
-                    target:requestTradePage()
-                end
-            end)
-        end
         for _, spec in ipairs(markets) do
             local b = button(text(spec[2]), function(target, clicked)
                 if target.marketFilter ~= clicked.marketKind then
@@ -656,9 +648,47 @@ function Page.Create(context)
             skinMarketButton(b,context,"market",function(clicked) return marketAccent(clicked.marketKind) end,selectedMarket)
             self.marketButtons[#self.marketButtons+1] = b
         end
+
+        local owner = self
+        local rail = ISPanel:new(0, 0, 1, 1)
+        rail.background = false
+        rail.border = false
+        rail.clip = true
+        rail.scrollOffset = 0
+        rail.contentHeight = 0
+        rail.itemStep = 38
+        self.categoryRail = initialiseChild(self, rail)
+        function rail:setScrollOffset(value)
+            local overflow = math.max(0, (self.contentHeight or 0) - math.max(1, self.height or 1))
+            local clamped = math.max(0, math.min(overflow, tonumber(value) or 0))
+            if clamped ~= self.scrollOffset then
+                self.scrollOffset = clamped
+                owner:layoutCategoryRail()
+            end
+        end
+        function rail:onMouseWheel(del)
+            local overflow = math.max(0, (self.contentHeight or 0) - math.max(1, self.height or 1))
+            if overflow <= 0 then return false end
+            self:setScrollOffset((self.scrollOffset or 0) + (tonumber(del) or 0) * (self.itemStep or 38))
+            if self.vscroll and self.vscroll.refresh then self.vscroll:refresh() end
+            return true
+        end
+        function rail:prerender()
+            self:setStencilRect(0, 0, self.width, self.height)
+        end
+        function rail:render()
+            self:clearStencilRect()
+        end
+
+        local function railButton(title, callback, variant)
+            local b = initialiseChild(rail, context.primitives.CreateButton(0,0,1,1,title,self,callback,variant or "muted"))
+            b.onMouseWheel = function(_, del) return rail:onMouseWheel(del) end
+            return b
+        end
+
         self.categoryButtons = {}
         for _, spec in ipairs(MARKET_CATEGORIES) do
-            local b = button(text(spec[2]), function(target, clicked)
+            local b = railButton(text(spec[2]), function(target, clicked)
                 if target.marketCategory ~= clicked.category then
                     target.marketCategory = clicked.category
                     target.marketPage = 1
@@ -669,6 +699,23 @@ function Page.Create(context)
             skinMarketButton(b,context,"category",currentPalette,function(clicked) return self.marketCategory==clicked.category end)
             self.categoryButtons[#self.categoryButtons+1] = b
         end
+        if YeseMarket.IsFullAdmin and YeseMarket.IsFullAdmin(context.player) == true then
+            self.delayedMarketButton = railButton(text("TradeFilterDelayed"),function(target)
+                if target.marketFilter~="delayed" then
+                    target.marketFilter="delayed"
+                    target.marketPage=1
+                    target:requestTradePage()
+                end
+            end)
+        end
+
+        local railBar = YeseMarketUIScrollBar:new(rail, {
+            getContentHeight = function(panel) return panel.contentHeight or 0 end,
+            getViewportHeight = function(panel) return math.max(1, panel.height or 1) end,
+            getOffset = function(panel) return panel.scrollOffset or 0 end,
+            setOffset = function(panel, offset) panel:setScrollOffset(offset) end,
+        })
+        rail.vscroll = initialiseChild(rail, railBar)
         -- One transparent header panel with native hit-testing, not three button widgets.
         local owner=self
         local header=ISPanel:new(0,0,1,1)
@@ -1511,6 +1558,36 @@ function Page.Create(context)
         self.buyCandidates = nil
     end
 
+    function root:layoutCategoryRail()
+        local rail = self.categoryRail
+        if rail == nil then return end
+        local buttons = {}
+        for _, b in ipairs(self.categoryButtons or {}) do buttons[#buttons + 1] = b end
+        if self.delayedMarketButton then buttons[#buttons + 1] = self.delayedMarketButton end
+        local catH = math.max(28, tonumber(rail.buttonHeight) or 34)
+        local catGap = math.max(2, tonumber(rail.buttonGap) or 4)
+        local topPad = math.max(2, tonumber(rail.topPad) or 4)
+        local count = #buttons
+        local contentH = topPad * 2 + (count > 0 and (count * catH + (count - 1) * catGap) or 0)
+        local viewportH = math.max(1, rail.height or 1)
+        local overflow = math.max(0, contentH - viewportH)
+        rail.contentHeight = contentH
+        rail.scrollOffset = math.max(0, math.min(overflow, tonumber(rail.scrollOffset) or 0))
+        local barW = overflow > 0 and (context.theme.Metrics.ScrollBarWidth + 2) or 0
+        local btnW = math.max(1, (rail.width or 1) - 6 - barW)
+        for i, b in ipairs(buttons) do
+            local y = topPad + (i - 1) * (catH + catGap) - rail.scrollOffset
+            b:setX(3)
+            b:setY(y)
+            b:setWidth(btnW)
+            b:setHeight(catH)
+            b:setVisible(y + catH > 0 and y < viewportH)
+        end
+        if rail.vscroll and rail.vscroll.refresh then
+            rail.vscroll:refresh()
+        end
+    end
+
     function root:relayout(rect)
         if rect==nil then return end
         self:setX(rect.x);self:setY(rect.y);self:setWidth(rect.w);self:setHeight(rect.h)
@@ -1546,13 +1623,15 @@ function Page.Create(context)
         local tabsW=mx+middleW-tabsX
         local bw=math.floor((tabsW-(n-1)*gap)/n)
         for i,b in ipairs(self.marketButtons) do place(b,tabsX+(i-1)*(bw+gap),topY,bw,topH) end
-        local count=#self.categoryButtons+(self.delayedMarketButton and 1 or 0)
-        local catH=math.max(1,math.min(ch+8,math.floor((bottom-tableY-8)/count)-2))
-        for i,b in ipairs(self.categoryButtons) do place(b,pad+4,tableY+4+(i-1)*(catH+2),railW-8,catH) end
-        if self.delayedMarketButton then
-            place(self.delayedMarketButton,pad+4,tableY+4+#self.categoryButtons*(catH+2),railW-8,catH)
-        end
         self.railRect={x=pad,y=tableY,w=railW,h=math.max(1,bottom-tableY)}
+        if self.categoryRail then
+            place(self.categoryRail,pad+1,tableY+1,math.max(1,railW-2),math.max(1,bottom-tableY-2))
+            self.categoryRail.buttonHeight=math.max(ch+4,34)
+            self.categoryRail.buttonGap=4
+            self.categoryRail.topPad=4
+            self.categoryRail.itemStep=self.categoryRail.buttonHeight+self.categoryRail.buttonGap
+            self:layoutCategoryRail()
+        end
         self.marketHeaderX=mx;self.marketHeaderY=tableY;self.marketHeaderW=middleW;self.marketHeaderH=headerH
         self.marketColumns=context.primitives.ResolveTableColumns(middleW,MARKET_COLUMN_SPECS,{leftInset=8,rightInset=8,cellPadding=4})
         place(self.marketHeader,mx,tableY,middleW,headerH)
