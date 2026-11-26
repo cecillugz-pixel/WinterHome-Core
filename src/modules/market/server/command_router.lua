@@ -134,7 +134,6 @@ local handlers = {
     [C2S.AdjustAdminBalance] = YeseMarketServer.AdjustAdminBalance,
     [C2S.AdminDelistTrade] = YeseMarketServer.AdminDelistTrade,
     [C2S.AdminDelistBuyOrder] = YeseMarketServer.AdminDelistBuyOrder,
-    [C2S.AdminInterceptDelayedTrade] = YeseMarketServer.AdminInterceptDelayedTrade,
     [C2S.DepositMoney] = YeseMarketServer.DepositMoney,
     [C2S.TransferCoins] = YeseMarketServer.TransferCoins,
     [C2S.FuelPumpPrepay] = YeseMarketServer.FuelPumpPrepay,

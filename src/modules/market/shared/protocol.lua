@@ -69,7 +69,6 @@ YeseMarket.Protocol = {
         AdjustAdminBalance = "AdjustAdminBalance",
         AdminDelistTrade = "AdminDelistTrade",
         AdminDelistBuyOrder = "AdminDelistBuyOrder",
-        AdminInterceptDelayedTrade = "AdminInterceptDelayedTrade",
         DepositMoney = "DepositMoney",
         TransferCoins = "TransferCoins",
         FuelPumpPrepay = "FuelPumpPrepay",

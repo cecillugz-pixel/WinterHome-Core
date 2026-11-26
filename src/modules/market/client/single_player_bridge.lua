@@ -148,7 +148,6 @@ local function buildHandlers()
         [C2S.OpenMysteryBox] = YeseMarketServer.OpenMysteryBox,
         [C2S.ClaimPendingItems] = YeseMarketServer.ClaimPendingItems,
         [C2S.ClaimAllPendingItems] = YeseMarketServer.ClaimAllPendingItems,
-        [C2S.AdminInterceptDelayedTrade] = YeseMarketServer.AdminInterceptDelayedTrade,
     }
     return handlers
 end

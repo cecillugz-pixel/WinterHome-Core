@@ -240,7 +240,6 @@ local function buildManual(owner)
         paragraph(owner, "Guide_Admin_Vehicles"),
         paragraph(owner, "Guide_Admin_Furniture"),
         paragraph(owner, "Guide_Admin_Accounts"),
-        paragraph(owner, "Guide_Admin_DelayedIntercept"),
     }
     adminParagraphs[#adminParagraphs + 1] = paragraph(owner, "Guide_Admin_TransferFiles")
     blocks[#blocks + 1] = {

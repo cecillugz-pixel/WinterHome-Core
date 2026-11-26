@@ -169,38 +169,6 @@ function YeseMarketServer.RecycleQuotaPlayerState(player)
     }
 end
 
-local function tradeItemDelayMax()
-    return YeseMarketServer.SafeInt(C.TRADE_ITEM_DELAY_SECONDS_MAX or 86400, 86400, 0, 86400)
-end
-
-local function listingItemDelaySeconds()
-    return YeseMarketServer.SafeInt(C.LISTING_ITEM_DELAY_SECONDS or 0, 0, 0, tradeItemDelayMax())
-end
-
-local function buyOrderItemDelaySeconds()
-    return YeseMarketServer.SafeInt(C.BUY_ORDER_ITEM_DELAY_SECONDS or 0, 0, 0, tradeItemDelayMax())
-end
-
-function YeseMarketServer.ListingItemDelaySeconds()
-    return listingItemDelaySeconds()
-end
-
-function YeseMarketServer.BuyOrderItemDelaySeconds()
-    return buyOrderItemDelaySeconds()
-end
-
-function YeseMarketServer.PendingItemAvailableAt(delaySeconds, now)
-    delaySeconds = YeseMarketServer.SafeInt(delaySeconds, 0, 0, tradeItemDelayMax())
-    if delaySeconds <= 0 then
-        return 0
-    end
-    now = math.floor(tonumber(now) or realTimeSeconds())
-    if now <= 0 then
-        return 0
-    end
-    return now + delaySeconds
-end
-
 local function storedListingAmount(value)
     return YeseMarketServer.SafeInt(value, 0, 0, 10000)
 end
@@ -374,12 +342,22 @@ local function sameListingUsedDelta(listing, expectedUsedDelta)
     return comparableUsedDelta(listing and listing.usedDelta) == comparableUsedDelta(expectedUsedDelta)
 end
 
+local function tradeAction(command, args)
+    return {
+        command = command,
+        requestId = YeseMarketServer.SafeInt(args and args.tradeRequestId, 0, 0, 2147483647),
+    }
+end
+
 local function tradeReply(player, action, key, params, sync)
     local taggedSync = {}
     for field, value in pairs(sync or { player = true }) do
         taggedSync[field] = value
     end
-    taggedSync.messageAction = action
+    taggedSync.messageAction = action.command
+    if action.requestId > 0 then
+        taggedSync.tradeRequestId = action.requestId
+    end
     YeseMarketServer.Reply(player, key, params, taggedSync)
 end
 
@@ -1880,8 +1858,8 @@ function YeseMarketServer.BuyVehicle(player, args)
 end
 
 function YeseMarketServer.ListItem(player, args)
-    local action = "ListItem"
     args = YeseMarketServer.CommandArgs(args)
+    local action = tradeAction("ListItem", args)
     YeseMarketServer.ExpireTradeListings()
     local itemId = YeseMarketServer.SafeInt(args.itemId, 0, 0, MAX_COMMAND_NUMBER)
     local amount = YeseMarketServer.SafeInt(args.amount, 1, 1, maxTradeAmount())
@@ -2069,8 +2047,8 @@ function YeseMarketServer.ListItem(player, args)
 end
 
 function YeseMarketServer.BuyTrade(player, args)
-    local action = "BuyTrade"
     args = YeseMarketServer.CommandArgs(args)
+    local action = tradeAction("BuyTrade", args)
     YeseMarketServer.ExpireTradeListings()
     local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
     trades.list = trades.list or {}
@@ -2102,61 +2080,27 @@ function YeseMarketServer.BuyTrade(player, args)
     end
     if not YeseMarketServer.Pay(player, total) then tradeReply(player, action, "NoMoney"); return end
 
-    local delay = listingItemDelaySeconds()
-    local delayItems = delay > 0
-    local availableAt = delayItems and YeseMarketServer.PendingItemAvailableAt(delay) or 0
     local added = {}
     local deliveredSnapshots = {}
     local hasStoredSnapshots = snapshotList(listing) ~= nil
-    if delayItems == true then
-        for _ = 1, amount do
-            local snapshot = takeListingSnapshot(listing)
+    for _ = 1, amount do
+        local snapshot = takeListingSnapshot(listing)
+        if hasStoredSnapshots then
             table.insert(deliveredSnapshots, snapshot)
         end
-        if not YeseMarketServer.QueueReturnedItems(
-                YeseMarketServer.PlayerKey(player),
-                listing.item,
-                amount,
-                deliveredSnapshots,
-                nil,
-                "purchased_listing",
-                availableAt,
-                {
-                    kind = "purchased_listing",
-                    buyerKey = YeseMarketServer.PlayerKey(player),
-                    sellerKey = listing.sellerKey,
-                    buyerName = YeseMarketServer.PlayerName(player),
-                    sellerName = listing.seller,
-                    paid = total,
-                    payout = total,
-                    fee = 0,
-                }
-            ) then
-            restoreSnapshotsToFront(listing, deliveredSnapshots)
+        local addedItem, addFailure = addInventoryItemFromSnapshot(player, snapshot, listing.item)
+        if not addedItem then
+            for _, rollbackItem in ipairs(added) do
+                YeseMarketServer.RemoveInventoryItem(player, rollbackItem)
+            end
+            if hasStoredSnapshots then
+                restoreSnapshotsToFront(listing, deliveredSnapshots)
+            end
             YeseMarketServer.AddCoins(player, total)
-            replyDeliveryFailed(player, "buy_trade.queue_returned_items", listing.item, "listingId=" .. tostring(listing.id or ""), action)
+            replyDeliveryFailed(player, "buy_trade.restore_snapshot", listing.item, addFailure, action)
             return
         end
-    else
-        for _ = 1, amount do
-            local snapshot = takeListingSnapshot(listing)
-            if hasStoredSnapshots then
-                table.insert(deliveredSnapshots, snapshot)
-            end
-            local addedItem, addFailure = addInventoryItemFromSnapshot(player, snapshot, listing.item)
-            if not addedItem then
-                for _, rollbackItem in ipairs(added) do
-                    YeseMarketServer.RemoveInventoryItem(player, rollbackItem)
-                end
-                if hasStoredSnapshots then
-                    restoreSnapshotsToFront(listing, deliveredSnapshots)
-                end
-                YeseMarketServer.AddCoins(player, total)
-                replyDeliveryFailed(player, "buy_trade.restore_snapshot", listing.item, addFailure, action)
-                return
-            end
-            table.insert(added, addedItem)
-        end
+        table.insert(added, addedItem)
     end
 
     listing.amount = stock - amount
@@ -2181,18 +2125,14 @@ function YeseMarketServer.BuyTrade(player, args)
     YeseMarketServer.Transmit(C.TRADE_KEY)
     YeseMarketServer.Transmit(listing.sellerKey)
     YeseMarketServer.SendPlayerStateByPlayerKey(listing.sellerKey)
-    if delayItems == true then
-        tradeReply(player, action, "TradeBoughtDelayed", { delay }, { player = true, trades = true, stats = true })
-    else
-        tradeReply(player, action, "TradeBought", nil, { player = true, trades = true, stats = true })
-    end
+    tradeReply(player, action, "TradeBought", nil, { player = true, trades = true, stats = true })
     YeseMarketServer.BroadcastTradeState(player)
     YeseMarketServer.BroadcastStatsState(player)
 end
 
 function YeseMarketServer.CancelTrade(player, args)
-    local action = "CancelTrade"
     args = YeseMarketServer.CommandArgs(args)
+    local action = tradeAction("CancelTrade", args)
     YeseMarketServer.ExpireTradeListings()
     local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
     trades.list = trades.list or {}
@@ -2439,8 +2379,8 @@ local function findBuyOrder(orders, id)
 end
 
 function YeseMarketServer.CreateBuyOrder(player, args)
-    local action = "CreateBuyOrder"
     args = YeseMarketServer.CommandArgs(args)
+    local action = tradeAction("CreateBuyOrder", args)
     local fullType = YeseMarketServer.SafeTrimmedString(args.item, 128)
     local amount = YeseMarketServer.SafeInt(args.amount, 1, 1, maxTradeAmount())
     local unitPrice = safeTradePrice(args.price)
@@ -2490,8 +2430,8 @@ function YeseMarketServer.CreateBuyOrder(player, args)
 end
 
 function YeseMarketServer.CancelBuyOrder(player, args)
-    local action = "CancelBuyOrder"
     args = YeseMarketServer.CommandArgs(args)
+    local action = tradeAction("CancelBuyOrder", args)
     YeseMarketServer.ExpireTradeListings()
     local orders = YeseMarketServer.DataBucket(C.BUY_ORDER_KEY)
     orders.list = orders.list or {}
@@ -2579,8 +2519,8 @@ function YeseMarketServer.AdminDelistBuyOrder(player, args)
 end
 
 function YeseMarketServer.FulfillBuyOrder(player, args)
-    local action = "FulfillBuyOrder"
     args = YeseMarketServer.CommandArgs(args)
+    local action = tradeAction("FulfillBuyOrder", args)
     YeseMarketServer.ExpireTradeListings()
     local orders = YeseMarketServer.DataBucket(C.BUY_ORDER_KEY)
     orders.list = orders.list or {}
@@ -2667,23 +2607,7 @@ function YeseMarketServer.FulfillBuyOrder(player, args)
 
     -- 入队失败必须中止结算并把已删物品按快照放回卖家背包，
     -- 否则卖家物品已删、买家 escrow 与 payout 照走、双方都拿不到货（对照 CancelTrade 的检查）
-    local delay = buyOrderItemDelaySeconds()
-    local availableAt = YeseMarketServer.PendingItemAvailableAt(delay)
-    local reversal = nil
-    if delay > 0 then
-        reversal = {
-            kind = "buy_order",
-            buyerKey = order.buyerKey,
-            sellerKey = sellerKey,
-            buyerName = order.buyer,
-            sellerName = YeseMarketServer.PlayerName(player),
-            paid = total,
-            payout = payout,
-            fee = fee,
-            orderId = order.id,
-        }
-    end
-    if not YeseMarketServer.QueueReturnedItems(order.buyerKey, fullType, amount, snapshots, nil, "buy_order", availableAt, reversal) then
+    if not YeseMarketServer.QueueReturnedItems(order.buyerKey, fullType, amount, snapshots, nil, "buy_order") then
         for _, snapshot in ipairs(removedSnapshots) do
             addInventoryItemFromSnapshot(player, snapshot, fullType)
         end
@@ -2711,248 +2635,7 @@ function YeseMarketServer.FulfillBuyOrder(player, args)
     YeseMarketServer.Transmit(order.buyerKey)
     YeseMarketServer.SendPlayerState(player)
     YeseMarketServer.SendPlayerStateByPlayerKey(order.buyerKey)
-    if delay > 0 then
-        local buyer = YeseMarketServer.GetOnlinePlayerByKey and YeseMarketServer.GetOnlinePlayerByKey(order.buyerKey) or nil
-        if buyer and YeseMarketServer.SendNotice then
-            YeseMarketServer.SendNotice(buyer, "BuyOrderItemDelayed", { fullType, amount, delay }, YeseMarketServer.NOTICE_COLOR_RADIO)
-        end
-    end
     tradeReply(player, action, "BuyOrderFulfilled", { payout, fee }, { player = true, trades = true, stats = true })
     YeseMarketServer.BroadcastTradeState(player)
     YeseMarketServer.BroadcastStatsState(player)
-end
-
-local function findPendingDelayRow(data, delayTradeId)
-    if type(data) ~= "table" or type(data.returns) ~= "table" then
-        return nil, nil
-    end
-    delayTradeId = tostring(delayTradeId or "")
-    if delayTradeId == "" then
-        return nil, nil
-    end
-    local index = 1
-    while index <= #data.returns do
-        local row = data.returns[index]
-        if row and tostring(row.delayTradeId or "") == delayTradeId then
-            return row, index
-        end
-        index = index + 1
-    end
-    return nil, nil
-end
-
-local function canRestoreInterceptedBuyOrder(order)
-    return type(order) == "table"
-            and order.cancelled ~= true
-            and order.expired ~= true
-            and order.adminDelisted ~= true
-end
-
-function YeseMarketServer.AdminInterceptDelayedTrade(player, args)
-    if not YeseMarketServer.IsFullAdmin(player) then
-        YeseMarketServer.Reply(player, "AdminOnly")
-        return
-    end
-    args = YeseMarketServer.CommandArgs(args)
-    local delayTradeId = YeseMarketServer.SafeTrimmedString(args.id, 64)
-    if delayTradeId == "" then
-        YeseMarketServer.Reply(player, "AdminDelayedTradeNotFound", nil, { trades = true })
-        return
-    end
-
-    local entry = YeseMarketServer.FindDelayedTrade and YeseMarketServer.FindDelayedTrade(delayTradeId) or nil
-    if type(entry) ~= "table" then
-        YeseMarketServer.Reply(player, "AdminDelayedTradeNotFound", nil, { trades = true })
-        return
-    end
-
-    local ownerKey = YeseMarketServer.SafeTrimmedString(entry.ownerKey or entry.buyerKey, 128)
-    local sellerKey = YeseMarketServer.SafeTrimmedString(entry.sellerKey, 128)
-    if ownerKey == "" or sellerKey == ""
-            or not YeseMarketServer.HasExistingPlayerAccount
-            or not YeseMarketServer.HasExistingPlayerAccount(ownerKey)
-            or not YeseMarketServer.HasExistingPlayerAccount(sellerKey) then
-        YeseMarketServer.Reply(player, "AdminDelayedTradeNotFound", nil, { trades = true })
-        return
-    end
-
-    local ownerData = YeseMarketServer.PlayerDataByKey(ownerKey)
-    local row, rowIndex = findPendingDelayRow(ownerData, delayTradeId)
-    if row == nil or rowIndex == nil then
-        if YeseMarketServer.UnregisterDelayedTrade then
-            YeseMarketServer.UnregisterDelayedTrade(delayTradeId)
-        end
-        YeseMarketServer.Reply(player, "AdminDelayedTradeNotFound", nil, { trades = true })
-        return
-    end
-
-    local now = realTimeSeconds()
-    if YeseMarketServer.IsPendingClaimable and YeseMarketServer.IsPendingClaimable(row, now) == true then
-        YeseMarketServer.Reply(player, "AdminDelayedTradeAlreadyClaimable", nil, { trades = true })
-        return
-    end
-
-    local snapshots = type(row.snapshots) == "table" and row.snapshots or nil
-    local amount = snapshots and #snapshots or 0
-    local itemType = YeseMarketServer.SafeTrimmedString(row.item or entry.item, 128)
-    local paid = YeseMarketServer.SafeInt(row.paid or entry.paid, 0, 0, MAX_COMMAND_NUMBER)
-    local payout = YeseMarketServer.SafeInt(row.payout or entry.payout, 0, 0, MAX_COMMAND_NUMBER)
-    local kind = YeseMarketServer.SafeTrimmedString(row.delayKind or entry.kind, 32)
-    if itemType == "" or amount <= 0 or paid <= 0 or payout < 0 or snapshots == nil then
-        YeseMarketServer.Reply(player, "AdminDelayedTradeNotFound", nil, { trades = true })
-        return
-    end
-    if kind ~= "purchased_listing" and kind ~= "buy_order" then
-        YeseMarketServer.Reply(player, "AdminDelayedTradeNotFound", nil, { trades = true })
-        return
-    end
-    if not YeseMarketServer.GetScriptItem or not YeseMarketServer.GetScriptItem(itemType) then
-        YeseMarketServer.Reply(player, "AdminDelayedTradeNotFound", nil, { trades = true })
-        return
-    end
-
-    local sellerData = YeseMarketServer.PlayerDataByKey(sellerKey)
-    local sellerCoins = YeseMarketServer.ClampCoins(sellerData.coins or 0)
-    if payout > 0 and sellerCoins < payout then
-        YeseMarketServer.Reply(player, "AdminDelayedTradeSellerBroke", nil, { trades = true })
-        return
-    end
-
-    local order = nil
-    local restoreOrder = false
-    if kind == "buy_order" then
-        local orders = YeseMarketServer.DataBucket(C.BUY_ORDER_KEY)
-        orders.list = orders.list or {}
-        order = findBuyOrder(orders, row.orderId or entry.orderId)
-        if canRestoreInterceptedBuyOrder(order) then
-            restoreOrder = true
-            local remaining = YeseMarketServer.SafeInt(order.remaining, 0, 0, maxTradeAmount())
-            local escrow = YeseMarketServer.SafeInt(order.escrow, 0, 0, MAX_COMMAND_NUMBER)
-            if remaining + amount > maxTradeAmount() or escrow + paid > MAX_COMMAND_NUMBER then
-                YeseMarketServer.Reply(player, "AdminDelayedTradeFailed", nil, { trades = true })
-                return
-            end
-        end
-    end
-
-    local buyerData = YeseMarketServer.PlayerDataByKey(ownerKey)
-    if restoreOrder ~= true then
-        if YeseMarketServer.CoinRoomByKey(ownerKey) < paid then
-            YeseMarketServer.Reply(player, "AdminDelayedTradeBuyerFull", nil, { trades = true })
-            return
-        end
-    end
-
-    local savedRemaining = order and order.remaining or nil
-    local savedEscrow = order and order.escrow or nil
-    local savedCompleted = order and order.completed or nil
-    local savedBuyerCoins = YeseMarketServer.ClampCoins(buyerData.coins or 0)
-
-    table.remove(ownerData.returns, rowIndex)
-
-    sellerData.coins = YeseMarketServer.ClampCoins(sellerCoins - payout)
-    if restoreOrder == true then
-        order.remaining = YeseMarketServer.SafeInt(order.remaining, 0, 0, maxTradeAmount()) + amount
-        order.escrow = YeseMarketServer.SafeInt(order.escrow, 0, 0, MAX_COMMAND_NUMBER) + paid
-        order.completed = false
-        resetBuyOrderExpiry(order)
-        YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
-    else
-        buyerData.coins = YeseMarketServer.ClampCoins(savedBuyerCoins + paid)
-    end
-
-    local sellerPlayer = YeseMarketServer.GetOnlinePlayerByKey and YeseMarketServer.GetOnlinePlayerByKey(sellerKey) or nil
-    local delivered = false
-    if sellerPlayer then
-        delivered = true
-        local added = {}
-        local snapshotIndex = 1
-        while snapshotIndex <= amount do
-            local addedItem = addInventoryItemFromSnapshot(sellerPlayer, snapshots[snapshotIndex], itemType)
-            if not addedItem then
-                delivered = false
-                break
-            end
-            table.insert(added, addedItem)
-            snapshotIndex = snapshotIndex + 1
-        end
-        if delivered ~= true then
-            local addedIndex = 1
-            while addedIndex <= #added do
-                if YeseMarketServer.RemoveInventoryItem then
-                    YeseMarketServer.RemoveInventoryItem(sellerPlayer, added[addedIndex])
-                end
-                addedIndex = addedIndex + 1
-            end
-        end
-    end
-
-    if delivered ~= true then
-        local returnSource = "intercepted_listing"
-        if kind == "buy_order" then
-            returnSource = "intercepted_buy_order"
-        end
-        if not YeseMarketServer.QueueReturnedItems(sellerKey, itemType, amount, snapshots, nil, returnSource, 0) then
-            table.insert(ownerData.returns, rowIndex, row)
-            sellerData.coins = sellerCoins
-            if restoreOrder == true then
-                order.remaining = savedRemaining
-                order.escrow = savedEscrow
-                order.completed = savedCompleted
-                YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
-            else
-                buyerData.coins = savedBuyerCoins
-            end
-            YeseMarketServer.Transmit(ownerKey)
-            YeseMarketServer.Transmit(sellerKey)
-            YeseMarketServer.Reply(player, "AdminDelayedTradeFailed", nil, { trades = true })
-            return
-        end
-    end
-
-    if YeseMarketServer.UnregisterDelayedTrade then
-        YeseMarketServer.UnregisterDelayedTrade(delayTradeId)
-    end
-    YeseMarketServer.Transmit(ownerKey)
-    YeseMarketServer.Transmit(sellerKey)
-    YeseMarketServer.Transmit(C.TRADE_KEY)
-    YeseMarketServer.SendPlayerStateByPlayerKey(ownerKey)
-    YeseMarketServer.SendPlayerStateByPlayerKey(sellerKey)
-
-    if YeseMarketServer.RecordPlayerFlowByKey then
-        if payout > 0 then
-            YeseMarketServer.RecordPlayerFlowByKey(sellerKey, "out", "trade_intercept", itemType, amount, payout)
-        end
-        if restoreOrder ~= true and paid > 0 then
-            YeseMarketServer.RecordPlayerFlowByKey(ownerKey, "in", "trade_intercept", itemType, amount, paid)
-        end
-    end
-
-    local owner = YeseMarketServer.GetOnlinePlayerByKey and YeseMarketServer.GetOnlinePlayerByKey(ownerKey) or nil
-    if owner and YeseMarketServer.SendNotice then
-        if restoreOrder == true then
-            YeseMarketServer.SendNotice(owner, "AdminDelayedTradeInterceptedBuyerOrder", { itemType, amount }, YeseMarketServer.NOTICE_COLOR_RADIO)
-        else
-            YeseMarketServer.SendNotice(owner, "AdminDelayedTradeInterceptedBuyer", { itemType, amount }, YeseMarketServer.NOTICE_COLOR_RADIO)
-        end
-    end
-    if sellerPlayer and YeseMarketServer.SendNotice then
-        YeseMarketServer.SendNotice(sellerPlayer, "AdminDelayedTradeInterceptedSeller", { itemType, amount }, YeseMarketServer.NOTICE_COLOR_RADIO)
-    end
-
-    YeseMarketServer.Reply(player, "AdminDelayedTradeIntercepted", { itemType, amount, paid }, { trades = true })
-    YeseMarketServer.BroadcastTradeState(player)
-    print(string.format(
-        "[YeseMarket] admin intercepted delayed trade admin=%s id=%s kind=%s item=%s amount=%d paid=%d payout=%d buyer=%s seller=%s restoreOrder=%s",
-        tostring(YeseMarketServer.PlayerName(player)),
-        tostring(delayTradeId),
-        tostring(kind),
-        tostring(itemType),
-        amount,
-        paid,
-        payout,
-        tostring(entry.buyerName or ownerKey),
-        tostring(entry.sellerName or sellerKey),
-        tostring(restoreOrder)
-    ))
 end
