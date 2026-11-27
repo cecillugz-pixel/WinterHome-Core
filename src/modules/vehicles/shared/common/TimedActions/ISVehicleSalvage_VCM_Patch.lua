@@ -63,14 +63,16 @@ local removeVehicle = commands.removeVehicle
 VCM.Compatibility.originalVROVehicleRemoval = removeVehicle
 
 local function closeEnough(player, vehicle)
-    local px, py, pz = player:getX(), player:getY(), player:getZ()
-    local vx, vy, vz = vehicle:getX(), vehicle:getY(), vehicle:getZ()
-    if type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number"
-        or type(vx) ~= "number" or type(vy) ~= "number" or type(vz) ~= "number" then
+    local px, py = player:getX(), player:getY()
+    local vx, vy = vehicle:getX(), vehicle:getY()
+    if type(px) ~= "number" or type(py) ~= "number"
+        or type(vx) ~= "number" or type(vy) ~= "number" then
         return false
     end
+    -- Match VRO's own server-side guard (10 tiles); do not narrow its
+    -- interaction range or add a z-level restriction.
     local dx, dy = px - vx, py - vy
-    return math.abs(pz - vz) <= 0.5 and dx * dx + dy * dy <= 25
+    return dx * dx + dy * dy <= 100
 end
 
 function commands.removeVehicle(player, args)
