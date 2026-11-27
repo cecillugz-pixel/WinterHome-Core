@@ -216,8 +216,7 @@ if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
         local vehicle = self.vehicle
         local wasPresent = vehicle and not vehicle:isRemovedFromWorld()
         local play = VCMStorage and VCMStorage.Play
-        if play and wasPresent then
-            if not play.canInteract(vehicle) then return false end
+        if wasPresent then
             local vehicleID = vehicle:getModData() and vehicle:getModData().VCMVehicleID
             local claim = vehicleID and VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
             if claim and (not self.character or not VCM.canManageVehiclePermissions
@@ -227,6 +226,9 @@ if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
                 end
                 return false
             end
+        end
+        if play and wasPresent then
+            if not play.canInteract(vehicle) then return false end
             if not play.beginMutation(vehicle) then return false end
         end
 
