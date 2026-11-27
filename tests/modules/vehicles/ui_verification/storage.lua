@@ -36,7 +36,13 @@ local player = {
     getAccessLevel = function() return 'none' end,
 }
 local admin = { getUsername = function() return 'admin' end, getAccessLevel = function() return 'admin' end }
-local loadedVehicles = {}
+local loadedVehicles, salvageTarget = {}, nil
+function getVehicleById(id)
+    if salvageTarget and salvageTarget:getId() == id then return salvageTarget end
+    for _, vehicle in ipairs(loadedVehicles) do
+        if vehicle:getId() == id then return vehicle end
+    end
+end
 function getCell()
     return {
         getGridSquare = function(_, x, y, z) return square(x, y, z) end,
@@ -201,14 +207,65 @@ assert(Play.retire(101, true))
 restart({ [101] = oldClaim })
 assert(not VCM.dbByVehicleID[101] and Store.read(101).scrapped)
 assert(Play.isStaleVehicle(spawned) and not force(101))
+assert(Store.read(101).parts.TireFrontLeft.item == 'Base.NormalTire1')
+assert(Store.read(101).claim == nil)
 local released = claim(102, car(102))
 local rec = M.Json.copy(VCM.dbByVehicleID[102])
 assert(Play.retire(102, false))
 restart({ [102] = rec })
 assert(not VCM.dbByVehicleID[102] and not Play.isStaleVehicle(released))
 assert(not force(102))
+assert(Store.read(102).claim == nil and Store.read(102).parts.TireFrontLeft.item == 'Base.NormalTire1')
 claim(102, released)
 assert(Store.read(102).claim.OwnerPlayerID == 'owner')
+
+-- Exercise the real VRO integration boundary: a client-side permission bypass
+-- must still be rejected by the server before the original destructive command.
+local salvageOriginalCalls, salvageAllowRemoval = 0, true
+function getActivatedMods()
+    return { contains = function(_, id) return id == 'VehicleSalvageOverhaulB42' end }
+end
+package.preload['TimedActions/ISVehicleSalvage'] = function()
+    ISVehicleSalvage = { new = function() return {} end }
+    return ISVehicleSalvage
+end
+package.preload['VRO_SalvageCommands'] = function()
+    VRO_SalvageCommands = {
+        removeVehicle = function(actualPlayer, args)
+            salvageOriginalCalls = salvageOriginalCalls + 1
+            local target = getVehicleById(args.vehicle)
+            if salvageAllowRemoval and target then target.removed = true end
+            return 'original removal result'
+        end
+    }
+    return VRO_SalvageCommands
+end
+require 'TimedActions/ISVehicleSalvage_VCM_Patch'
+
+local intruder = {
+    getUsername = function() return 'intruder' end,
+    getX = function() return 0 end, getY = function() return 0 end, getZ = function() return 0 end,
+    getAccessLevel = function() return 'none' end,
+}
+local salvageCar = claim(105, car(105))
+salvageTarget = salvageCar
+local oldSalvageClaim = M.Json.copy(VCM.dbByVehicleID[105])
+assert(VRO_SalvageCommands.removeVehicle(intruder, { vehicle = salvageCar:getId() }) == false)
+assert(salvageOriginalCalls == 0 and not salvageCar.removed)
+assert(VCM.dbByVehicleID[105].OwnerPlayerID == 'owner')
+assert(not Store.read(105).mutationPending)
+assert(VRO_SalvageCommands.removeVehicle(player, { vehicle = salvageCar:getId() }) == 'original removal result')
+assert(salvageOriginalCalls == 1 and salvageCar.removed)
+local detached = Store.read(105)
+assert(detached.scrapped and detached.claim == nil)
+assert(detached.parts.TireFrontLeft.item == 'Base.NormalTire1')
+assert(VCM.dbByVehicleID[105] == nil and not force(105))
+restart({ [105] = oldSalvageClaim })
+assert(VCM.dbByVehicleID[105] == nil)
+assert(Store.read(105).scrapped and Store.read(105).claim == nil)
+assert(Store.read(105).parts.TireFrontLeft.item == 'Base.NormalTire1')
+assert(not force(105))
+salvageTarget = nil
 
 -- Legacy orphan is preserved, but packedBy is not proof of ownership.
 local orphan = car(103)
@@ -233,12 +290,17 @@ assert(Store.read(104).parts.TireFrontLeft.item == 'Base.NormalTire1')
 loadedVehicles = {}
 assert(force(104))
 
--- A/B tombstones persist and do not retain recoverable parts.
+-- Both A/B copies retain the complete historical body but no player link.
 assert(Play.retire(104, true))
+local detachedArchive = Store.read(104)
+assert(detachedArchive.scrapped and detachedArchive.claim == nil)
+assert(detachedArchive.parts.TireFrontLeft.item == 'Base.NormalTire1')
 local b = Store.bucketOf(104)
 for _, side in ipairs({ 'a', 'b' }) do
     local text = files[Store.path(b, side)]
     assert(text and text:find('"scrapped":true', 1, true))
+    assert(text:find('"parts"', 1, true))
+    assert(not text:find('"OwnerPlayerID"', 1, true))
 end
 -- Reproduce the production Kahlua overflow with exact historical ID and
 -- A/B layout. Newest copy is the bad migration's claim-only placeholder.
@@ -281,4 +343,4 @@ rawBucket(noBodyBucket, "b", 2, noBody, bad)
 restart({ [noBody] = claimRecord })
 assert(VCM.dbByVehicleID[noBody].StorageState == "PACKED")
 assert(Store.read(noBody).state == "RECOVERING" and not force(noBody))
-print('PASS permanent archive, production overflow, A/B repair, canonical restart, tombstones, missing-body preservation')
+print('PASS permanent archive, detached ownership, VRO server authorization, full snapshot retention, A/B repair, canonical restart, missing-body preservation')

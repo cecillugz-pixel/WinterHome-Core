@@ -24,10 +24,19 @@ if type(VCM.checkPermission) == "function" and type(VCM.getSimpleBooleanPermissi
             return VCM.Compatibility.originalISVehicleSalvageNew(self, character, vehicle)
         end
 
-        local checkResult = VCM.checkPermission(character, vehicle)
-        checkResult = VCM.getSimpleBooleanPermission(checkResult)
+        local vehicleID = vehicle:getModData() and vehicle:getModData().VCMVehicleID
+        local claim = vehicleID and VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
+        local allowed
+        if claim then
+            -- Whole-vehicle dismantling is an ownership mutation, not shared use.
+            allowed = VCM.canManageVehiclePermissions
+                and VCM.canManageVehiclePermissions(character, vehicleID) == true
+        else
+            local checkResult = VCM.checkPermission(character, vehicle)
+            allowed = VCM.getSimpleBooleanPermission(checkResult)
+        end
 
-        if checkResult then
+        if allowed then
             return VCM.Compatibility.originalISVehicleSalvageNew(self, character, vehicle)
         else
             character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
@@ -39,27 +48,78 @@ if type(VCM.checkPermission) == "function" and type(VCM.getSimpleBooleanPermissi
     end
 end
 
--- Observe the original server removal. Salvage materials, tool use and XP
--- stay with Vehicle Salvage Overhaul.
+-- The server is the authority for dismantling and ownership detachment.
+-- Never trust the client-side timed-action permission check.
 if isClient() or VCM.Compatibility.originalVROVehicleRemoval then return end
-local serverLoaded = pcall(require, "VRO_SalvageCommands")
+
+local serverLoaded, serverLoadError = pcall(require, "VRO_SalvageCommands")
 local commands = VRO_SalvageCommands
-if not serverLoaded or not commands or type(commands.removeVehicle) ~= "function" then return end
+if not serverLoaded or not commands or type(commands.removeVehicle) ~= "function" then
+    print("[VCM] VRO salvage integration unavailable: " .. tostring(serverLoadError or "removeVehicle missing"))
+    return
+end
 
 local removeVehicle = commands.removeVehicle
 VCM.Compatibility.originalVROVehicleRemoval = removeVehicle
+
+local function closeEnough(player, vehicle)
+    local px, py, pz = player:getX(), player:getY(), player:getZ()
+    local vx, vy, vz = vehicle:getX(), vehicle:getY(), vehicle:getZ()
+    if type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number"
+        or type(vx) ~= "number" or type(vy) ~= "number" or type(vz) ~= "number" then
+        return false
+    end
+    local dx, dy = px - vx, py - vy
+    return math.abs(pz - vz) <= 0.5 and dx * dx + dy * dy <= 25
+end
+
 function commands.removeVehicle(player, args)
-    local id = type(args) == "table" and tonumber(args.vehicle) or nil
-    local vehicle = id and getVehicleById(id) or nil
-    local wasPresent = vehicle and not vehicle:isRemovedFromWorld()
-    local play = VCMStorage and VCMStorage.Play
-    if play and wasPresent and not play.beginMutation(vehicle) then return false end
-    local result = removeVehicle(player, args)
+    local id = type(args) == "table" and args.vehicle or nil
+    if not player or type(id) ~= "number" or id ~= math.floor(id)
+        or type(getVehicleById) ~= "function" then return false end
+
+    local vehicle = getVehicleById(id)
+    if not vehicle or vehicle:getId() ~= id or vehicle:isRemovedFromWorld()
+        or not closeEnough(player, vehicle) then return false end
+
+    local modData = vehicle:getModData()
+    local claimID = modData and modData.VCMVehicleID
+    local claim = claimID and VCM.dbByVehicleID and VCM.dbByVehicleID[claimID]
     local storage = VCMStorage and VCMStorage.Play
+
+    if storage and not storage.canInteract(vehicle) then return false end
+    if claim then
+        -- Only the actual owner or an administrator may destroy a claimed car.
+        -- Faction/safehouse sharing is deliberately not destructive authority.
+        if not storage or not VCM.canManageVehiclePermissions
+            or not VCM.canManageVehiclePermissions(player, claimID) then
+            print("[VCM] VRO salvage rejected: ownership check failed vehicle=" .. tostring(claimID)
+                .. " player=" .. tostring(player:getUsername()))
+            return false
+        end
+    end
+
+    if storage and not storage.beginMutation(vehicle) then return false end
+    local wasPresent = not vehicle:isRemovedFromWorld()
+    local ok, result = pcall(removeVehicle, player, args)
+
     if storage and wasPresent and vehicle:isRemovedFromWorld() then
-        storage.retireSalvagedClaim(vehicle, player)
+        if not storage.retireSalvagedClaim(vehicle, player) then
+            print("[VCM] VRO salvage detached archive write failed vehicle=" .. tostring(claimID))
+        end
     elseif storage and wasPresent then
-        VCM.refreshVehicleState(vehicle, true)
+        -- Removal failed or was cancelled: capture the live state and clear the
+        -- mutation fence so the owner can continue using the still-existing car.
+        if type(VCM.refreshVehicleState) == "function" then
+            VCM.refreshVehicleState(vehicle, true)
+        end
+    end
+
+    if not ok then
+        print("[VCM] VRO salvage command failed: " .. tostring(result))
+        return false
     end
     return result
 end
+
+print("[VCM] VRO server salvage ownership hook installed")

@@ -134,6 +134,12 @@ end
 local function migrateRecord(id, s, world, mustWrite, recovered)
     local rec = world[id]
     if s.scrapped or s.released then
+        -- A detached archive is historical data, never an ownership source.
+        -- Sanitize older records that may still contain an embedded claim.
+        if s.claim ~= nil or s.packedBy ~= nil or s.mutationPending ~= nil or s.legacyNeedsSample ~= nil then
+            s.claim, s.packedBy, s.mutationPending, s.legacyNeedsSample = nil, nil, nil, nil
+            mustWrite = true
+        end
         if mustWrite and not write(id, s) then return false end
         world[id] = nil
         indexOrigin(id, s)
@@ -602,19 +608,46 @@ function Play.hasPackedSnapshot(id)
     return st and not st.scrapped and not st.released and (st.state == "PACKED" or st.state == "RECOVERING") or false
 end
 
--- Keep a tiny durable tombstone after release/scrap, not recoverable parts.
+-- Detach the player relationship without deleting the vehicle archive.
+-- The snapshot body remains available for historical/admin diagnostics only;
+-- scrapped/released flags and the missing claim make it non-recoverable.
 function Play.retire(id, scrapped)
     local s, why = Store.read(id)
     if not s then return false, why end
-    if s.scrapped or (s.released and not scrapped) then return true end
-    local tomb = { archiveVersion = 1, state = scrapped and "SCRAPPED" or "RELEASED",
-        scrapped = scrapped and true or nil, released = not scrapped and true or nil,
-        settled = true, recoveryGeneration = tonumber(s.recoveryGeneration) or 0,
-        revision = tonumber(s.revision) or 0, entitySql = s.entitySql,
-        originSql = s.originSql, originScript = s.originScript, originKey = s.originKey }
-    local ok, err = write(id, tomb)
+
+    local detachAsScrapped = s.scrapped == true or scrapped == true
+    local event = detachAsScrapped and "SCRAPPED" or "RELEASED"
+    local now = getTimestampMs()
+
+    s.archiveVersion = 1
+    s.state = event
+    if detachAsScrapped then
+        s.scrapped, s.released = true, nil
+    else
+        s.scrapped, s.released = nil, true
+    end
+    s.settled = true
+    s.mutationPending = nil
+    s.legacyNeedsSample = nil
+
+    -- claim is the active ownership link. Remove it; retain parts, condition,
+    -- model, position, and prior history in the durable archive.
+    s.claim = nil
+    s.packedBy = nil
+    s.detachedAt = s.detachedAt or now
+    s.detachedReason = event
+    s.history = type(s.history) == "table" and s.history or {}
+    local last = s.history[#s.history]
+    if not last or last.ev ~= event then
+        s.history[#s.history + 1] = { t = now, ev = event, car = s.entitySql }
+    end
+
+    local ok, err = write(id, s)
     if not ok then return false, err end
-    if not write(id, tomb) then log("TOMBSTONE_MIRROR_FAILED", id, "-", "WRITE_FAILED") end
+    -- Mirror the detached archive to both A/B copies. A failed mirror is
+    -- logged; the newest verified copy still fences all recovery operations.
+    local mirrored, mirrorWhy = write(id, s)
+    if not mirrored then log("ARCHIVE_MIRROR_FAILED", id, "-", mirrorWhy or "WRITE_FAILED") end
     mutations[id] = nil
     return true
 end
