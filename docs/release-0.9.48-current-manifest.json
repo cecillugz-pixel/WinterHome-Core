@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits",
+  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2899,8 +2899,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Transactions.lua",
-      "bytes": 55907,
-      "sha256": "0e9969704da25ef2b5e1a228b5c2353913ec536b319348d3ee1ab33d7fc0c564"
+      "bytes": 55896,
+      "sha256": "16ac1a07b497c212a10e06272a2ee24b4e995570387a9ecaed9446d5716d70c5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua",

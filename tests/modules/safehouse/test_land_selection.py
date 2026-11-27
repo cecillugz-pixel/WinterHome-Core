@@ -108,6 +108,8 @@ function getFileWriter(path,create,append)
 end
 local ok,count=H.ReloadRoomTags(true,"startup")
 assert(ok and count==286 and writes==1 and config:find("office = true",1,true),"seed exact defaults")
+assert(not config:find("[^\32-\126\n\r\t]"),"generated config must be printable ASCII")
+assert(config:find("# true = restricted; false = allowed.",1,true),"English configuration help")
 config="office = false # allowed\nCustomTag = true\n"
 ok,count=H.ReloadRoomTags(false,"admin")
 assert(ok and count==286 and writes==1,"manual override")

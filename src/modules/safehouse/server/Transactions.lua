@@ -706,7 +706,7 @@ local forbiddenRooms = {
     motelroom = "汽车旅馆客房",
     motelroomoccupied = "汽车旅馆客房",
 }
--- Default labels double as human-readable comments in the generated server file.
+-- Default labels are retained for room-tag localization consistency.
 -- Only the cached boolean map is used by the actual land validation.
 local defaultRoomLabels=forbiddenRooms
 local function defaultRoomRules()
@@ -762,8 +762,9 @@ local function seedRoomTags()
     local tags={}
     for tag in pairs(defaultRoomLabels) do tags[#tags+1]=tag end
     table.sort(tags)
-    local lines={"# true = 禁止圈选，false = 解除该标签限制","# 保留英文标签，可新增标签；未列出的默认标签仍保持禁止。","# 修改后由 admin 在安全屋首页手动重载，或重启服务器。"}
-    for _,tag in ipairs(tags) do lines[#lines+1]=tag.." = true # "..defaultRoomLabels[tag] end
+    -- PZ Lua file writers may not preserve non-ASCII text across platforms.
+    local lines={"# true = restricted; false = allowed.","# Keep English room tags. Omitted default tags remain restricted.","# Edit and reload room tags as admin, or restart the server."}
+    for _,tag in ipairs(tags) do lines[#lines+1]=tag.." = true" end
     local writer=getFileWriter(roomTagsPath,true,false)
     if not writer then error("cannot create room-tag file") end
     local ok,err=pcall(function()writer:write(table.concat(lines,"\n").."\n")end)
