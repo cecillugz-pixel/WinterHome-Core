@@ -311,23 +311,29 @@ local function sendMarketSafehouseSync(safehouse, previousBounds)
     return sendMarketSafehouseSyncPayload(nil, publicPayload)
 end
 
+local function sendNativeSafehouseSync(safehouse, player)
+    if not safehouse then return false end
+    if T.isLocal() then return true end
+    local packet = packetType("SafehouseSync")
+    if not packet or not INetworkPacket then return false end
+    local ok,result = pcall(function()
+        if player then
+            if not INetworkPacket.send then return false end
+            return INetworkPacket.send(player, packet, safehouse)
+        end
+        if not INetworkPacket.sendToAll then return false end
+        return INetworkPacket.sendToAll(packet, safehouse)
+    end)
+    return ok and result~=false
+end
+
 local function sendSafehouseSync(safehouse, previousBounds)
-    -- Local client and service share the native object; there are no peers to
-    -- synchronize. The normal MarkPurchased/HouseChanged snapshot updates UI.
+    -- Metadata updates may move existing native objects, but never create them.
     if T.isLocal() then return safehouse ~= nil end
     if previousBounds then
         return sendMarketSafehouseSync(safehouse, previousBounds)
     end
-
-    local packet = packetType("SafehouseSync")
-    local packetOk = false
-    if packet and INetworkPacket and INetworkPacket.sendToAll then
-        local ok = pcall(function()
-            INetworkPacket.sendToAll(packet, safehouse)
-        end)
-        packetOk = ok == true
-    end
-    if packetOk then return true end
+    if sendNativeSafehouseSync(safehouse) then return true end
     return sendMarketSafehouseSync(safehouse)
 end
 
@@ -1053,7 +1059,13 @@ function H.BuySafehouse(player, args)
         safehouse:setTitle(title)
     end)
 
-    if not sendSafehouseSync(safehouse) then
+    -- Refresh native online-member state before publishing a new claim.
+    -- A metadata-only packet cannot create a missing native SafeHouse.
+    local syncOk,sent=pcall(function()
+        SafeHouse.updateSafehousePlayersConnected()
+        return sendNativeSafehouseSync(safehouse)
+    end)
+    if not syncOk or not sent then
         removeSafehouse(safehouse)
         H.AddCoins(player, cost)
         H.Reply(player, "SafehouseCreateFailed", nil, { player = true })
@@ -1485,5 +1497,6 @@ function H.RedrawSafehouse(player,args)
 end
 
 H.SyncHouse = sendSafehouseSync
+H.SyncNativeHouse = sendNativeSafehouseSync
 H.SyncChat = syncSafehouseChat
 H.SnapshotNative = safehouseSnapshot

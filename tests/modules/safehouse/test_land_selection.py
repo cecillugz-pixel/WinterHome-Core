@@ -211,6 +211,76 @@ assert(C.safehouseBounds({x=100,y=200,w=0,h=8})==nil,"zero width rejected")
 assert(C.safehouseBounds({x=100,y=200,w=6,h=8})~=nil,"valid snapshot accepted")
 """;
 
+# New purchases must publish native objects, never a successful metadata-only fallback.
+native_sync = source[source.index("local function sendNativeSafehouseSync("):source.index("local function removeSafehouse(")]
+buy = source[source.index("function H.BuySafehouse("):source.index("local function resizeInPlace(")]
+assert buy.index("SafeHouse.updateSafehousePlayersConnected()") < buy.index("return sendNativeSafehouseSync(safehouse)") < buy.index("H.MarkPurchased(player, safehouse)")
+assert "if not syncOk or not sent then" in buy
+assert "if not sendSafehouseSync(safehouse)" not in buy
+server_source = (ROOT / "src/modules/safehouse/server/Server.lua").read_text(encoding="utf-8")
+core_source = (ROOT / "src/modules/safehouse/server/ServerCore.lua").read_text(encoding="utf-8")
+assert "H.Index(h);H.Save();H.Push(h,false,true)" in core_source
+assert "purchased=purchased==true" in core_source
+assert "command~='ResyncNative'" in server_source
+resend = server_source[server_source.index("local nativeResyncRate="):server_source.index("handlers.Detail=")]
+request = client_source[client_source.index("local lastPurchaseSyncRevision="):client_source.index("local function applyPolicy(")]
+lua_source += r"""
+do
+    local T={isLocal=function()return false end}
+    local house={getOwner=function()return 'owner'end}
+    local player={}
+    local sent,fallback=0,0
+    local function packetType()return 17 end
+    local function sendMarketSafehouseSync(h)
+        assert(h==house);fallback=fallback+1;return true
+    end
+    INetworkPacket={
+        sendToAll=function(packet,h) assert(packet==17 and h==house);sent=sent+1 end,
+        send=function(p,packet,h) assert(p==player and packet==17 and h==house);sent=sent+1 end,
+    }
+""" + native_sync + r"""
+    assert(sendNativeSafehouseSync(house) and sent==1 and fallback==0)
+    assert(sendNativeSafehouseSync(house,player) and sent==2 and fallback==0)
+    INetworkPacket.sendToAll=function()error('native failure')end
+    assert(not sendNativeSafehouseSync(house) and fallback==0)
+    assert(sendSafehouseSync(house) and fallback==1)
+    INetworkPacket.send=nil
+    assert(not sendNativeSafehouseSync(house,player))
+    local H={live=true,SyncNativeHouse=function(h,p)assert(h==house and p==player);sent=sent+1;return true end}
+    local handlers={}
+    local clock=1000
+    local function getTimestampMs()return clock end
+""" + resend + r"""
+    handlers.ResyncNative(player,{},nil)
+    assert(sent==2)
+    for i=1,5 do handlers.ResyncNative(player,{},house)end
+    assert(sent==6,'bounded resend')
+    clock=3000
+    handlers.ResyncNative(player,{},house)
+    assert(sent==7,'rate window reset')
+    local requests=0
+    local current=nil
+    local C={safehouseBounds=function(row)return row.x==1 end,
+        native=function()return current end,
+        send=function(cmd,args)assert(cmd=='ResyncNative' and args.houseId=='whsh_1');requests=requests+1 end}
+""" + request + r"""
+    local row={id='whsh_1',owner='owner',x=1}
+    requestPurchasedNative({id=row.id,house=row,revision=1})
+    assert(requests==0,'ordinary change does not request creation')
+    local delta={id=row.id,house=row,revision=2,purchased=true}
+    current=house
+    requestPurchasedNative(delta)
+    assert(requests==0,'native object already present')
+    current=nil;delta.revision=3
+    requestPurchasedNative(delta)
+    requestPurchasedNative(delta)
+    assert(requests==1,'missing object requests native resend once')
+    delta.revision=4;delta.removed=true
+    requestPurchasedNative(delta)
+    assert(requests==1,'removed objects never requested')
+end
+"""
+
 def run():
     lib=ctypes.util.find_library("lua5.4") or ctypes.util.find_library("lua5.3")
     if not lib:

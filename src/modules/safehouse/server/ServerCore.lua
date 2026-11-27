@@ -216,7 +216,7 @@ function H.MarkPurchased(p,h)
     local name,key=H.Actor(p);if not key then error('invalid market identity') end
     db().primary[key]=H.Id(h);local m=H.Meta(h);local t=now()
     m.purchasedAt=t;m.purchaseKey=key;m.renewedAt=math.max(tonumber(h:getLastVisited()) or 0,t)
-    H.Index(h);H.Save();H.Push(h)
+    H.Index(h);H.Save();H.Push(h,false,true)
 end
 function H.HouseChanged(h) H.Index(h);H.Meta(h);H.Save();H.Push(h) end
 function H.RemoveChat(h)
@@ -394,11 +394,11 @@ function H.Policies(p)
     local rows={};for id,h in pairs(H.byId) do rows[#rows+1]=H.Public(h,'') end
     H.SendToPlayer(p,'Policies',{houses=rows})
 end
-function H.Push(h,removed)
+function H.Push(h,removed,purchased)
     db().revision=db().revision+1
     local row=not removed and H.Public(h,'') or nil
     -- A single small public delta is required for protection rules, not a repeated full roster broadcast.
-    local delta={id=H.Id(h),removed=removed==true,house=row,revision=db().revision}
+    local delta={id=H.Id(h),removed=removed==true,purchased=purchased==true,house=row,revision=db().revision}
     if T.isLocal() then
         local players=T.players();for i=0,players:size()-1 do H.SendToPlayer(players:get(i),'Changed',delta)end
     else sendServerCommand(S.Protocol.Module,'Changed',delta)end

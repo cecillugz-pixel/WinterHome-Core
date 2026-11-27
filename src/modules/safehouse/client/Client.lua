@@ -63,6 +63,20 @@ function C.native(row)
     if not row then return nil end
     return SafeHouse.getSafeHouse(row.x,row.y,row.w,row.h)
 end
+-- Only a committed purchase delta can request a missing native object.
+-- Native packet processing remains the sole creator; no client-side claim.
+local lastPurchaseSyncRevision=0
+local function requestPurchasedNative(a)
+    if a.purchased~=true or a.removed or T.isLocal() then return end
+    local revision=tonumber(a.revision)
+    local row=a.house
+    if not revision or revision<=lastPurchaseSyncRevision or not row
+        or type(a.id)~='string' or a.id~=row.id or not C.safehouseBounds(row) then return end
+    lastPurchaseSyncRevision=revision
+    local native=C.native(row)
+    if native and native:getOwner()==row.owner then return end
+    C.send('ResyncNative',{houseId=a.id})
+end
 local function applyPolicy(row)
     if row then Animals.update(row) end
     if row and row.policy and S.engine() then
@@ -120,6 +134,7 @@ local function receive(module,command,a)
         C.refresh()
     elseif command=='Policies' then Animals.replace(a.houses);for _,r in ipairs(a.houses or {}) do applyPolicy(r) end
     elseif command=='Changed' then
+        requestPurchasedNative(a)
         if a.removed then
             C.details[a.id]=nil
             Animals.update(nil,true,a.id)

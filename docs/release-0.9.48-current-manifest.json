@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.",
+  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1919,8 +1919,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Client.lua",
-      "bytes": 8998,
-      "sha256": "ec4337a6ba376912cc8e3089f9a76f4847ef8a6cef6348a8f88df54975f1da7b"
+      "bytes": 9726,
+      "sha256": "2f57e9db36a85c1c73423bafe0d6761320136c6e721c0afc6d2c64c9b80d2dc9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/HUD.lua",
@@ -2889,18 +2889,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Server.lua",
-      "bytes": 17288,
-      "sha256": "a56f696eea071f816a656355ecef5516cabe080e7402da1d972291b40f2e2b01"
+      "bytes": 17945,
+      "sha256": "5c13432aa6e009b6f45fca2d66db3684a88fa6b044b1e3acbd7261bbdc7ca179"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/ServerCore.lua",
-      "bytes": 30660,
-      "sha256": "eb991ef12afaf94fada7c0b03db5f6a3c39ae0912eeb4e3ef02665198e9d005f"
+      "bytes": 30707,
+      "sha256": "c21fe55393e4c666457b5e4349a854356a3c20ec6877bec25fd78fad6c75c2f5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Transactions.lua",
-      "bytes": 55896,
-      "sha256": "16ac1a07b497c212a10e06272a2ee24b4e995570387a9ecaed9446d5716d70c5"
+      "bytes": 56507,
+      "sha256": "de03877e176bdc270f67b08c8e252b7bca75028b52f3910c0be33220f998dfd4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua",

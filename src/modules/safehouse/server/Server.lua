@@ -35,6 +35,20 @@ handlers.State=function(p)
     if not policySent[p] then H.Policies(p);policySent[p]=true end
 end
 handlers.Close=function(p) H.watchers[p]=nil end
+local nativeResyncRate=setmetatable({},{__mode='k'})
+handlers.ResyncNative=function(p,a,h)
+    if not H.live or T.isLocal() or not h then return end
+    -- The native packet already goes to every online client. Only resend the
+    -- indexed, server-owned object to the requesting authenticated connection.
+    local t=getTimestampMs()
+    local r=nativeResyncRate[p]
+    if not r or t-r.at>=2000 then r={at=t,count=0};nativeResyncRate[p]=r end
+    if r.count>=4 then return end
+    r.count=r.count+1
+    if not H.SyncNativeHouse(h,p) then
+        print('[MewrenSafehouse] native safehouse resend failed: '..H.Id(h))
+    end
+end
 handlers.Detail=function(p,a,h) active(h);if not H.IsMember(h,H.Actor(p)) then denied() end;H.watchers[p]=H.Id(h);H.Detail(p,h) end
 handlers.Invite=function(p,a,h)
     active(h);local name=H.Actor(p);local m=H.Meta(h)
@@ -177,7 +191,7 @@ function H.Route(module,command,p,a)
     r.count=r.count+1;if r.count>15 then return end
     local handler=handlers[command];local transaction=transactions[command]
     if not handler and not transaction then return end
-    local mutation=transaction~=nil and command~='PreviewSafehousePurchase' or (handler and command~='State' and command~='Detail' and command~='Close')
+    local mutation=transaction~=nil and command~='PreviewSafehousePurchase' or (handler and command~='State' and command~='Detail' and command~='Close' and command~='ResyncNative')
     local token=S.name(a.opToken,96)
     if mutation and not token then return end
     recent[key]=recent[key] or {order={},seen={}};local cache=recent[key]
