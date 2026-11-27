@@ -152,16 +152,11 @@ function Control:setScrollWithParent() end
 
 ISPanel = Control
 ISUIElement = Control
-ISTickBox = {}
-function ISTickBox:new(x,y,w,h,_,target,callback)
-    local tick = Control:new(x,y,w,h)
-    tick.callback = function(_,selected) callback(target,1,selected) end
-    tick.addOption = function(self,label) self.label=label end
-    return tick
-end
 UIElement = {new = function() return Control:new() end}
 local theme = {Metrics = {ScrollBarWidth = 9, ScrollThumbMinHeight = 14, ControlHeight=34,
-    SmallFontHeight=16, MediumFontHeight=20, TableHeaderHeight=35, RowHeight=34}}
+    SmallFontHeight=16, MediumFontHeight=20, TableHeaderHeight=35, RowHeight=34},
+    Colors = {Text = {r=1,g=1,b=1}, TextWeak = {r=.6,g=.6,b=.6}}}
+UIFont = {Small = "Small"}
 YeseMarket.UITheme = theme
 local scrollBar = dofile("src/modules/market/client/ui/components/scroll_bar.lua")
 require = function(module)
@@ -170,11 +165,13 @@ end
 YeseMarket.PlayerData = function() return {} end
 local root, outgoing, respondImmediately
 local primitives = {}
-function primitives.CreateButton(x, y, w, h, _, _, callback)
+function primitives.CreateButton(x, y, w, h, title, _, callback)
     local button = Control:new(x, y, w, h)
+    button.title = title
     button.callback = callback
     return button
 end
+function primitives.FitText(text) return text end
 function primitives.CreateList() return Control:new() end
 function primitives.CreateTextEntry(x,y,w,default)
     local control = Control:new(x,y,w,1)
@@ -260,6 +257,23 @@ local function click(button) button.callback(root,button) end
 root:relayout({x=0,y=0,w=1450,h=730})
 assert(root.categoryButtons[1].height>=42 and root.categoryButtons[15].height==root.categoryButtons[1].height)
 assert(root.categoryRail.width>=158 and root.mineToggle.visible and root.mineToggle.y>root.categoryRail:getY())
+local mineToggle = root.mineToggle
+local fills, borders, label = 0, 0, nil
+mineToggle.drawRect = function(_, x, y, w, h)
+    assert(x >= 0 and y >= 0 and x+w <= mineToggle.width and y+h <= mineToggle.height)
+    fills = fills + 1
+end
+mineToggle.drawRectBorder = function() borders = borders + 1 end
+mineToggle.drawText = function(_, text) label = text end
+mineToggle:render()
+assert(fills == 1 and borders == 1 and label == "TradeMineOnly")
+click(mineToggle)
+assert(root:pageArgs().mineOnly and root.marketPage == 1)
+fills, borders = 0, 0
+mineToggle:render()
+assert(fills > 1 and borders == 1)
+click(mineToggle)
+assert(not root:pageArgs().mineOnly)
 click(root.publishSell)
 local composer = root.composerPanel
 assert(composer.parent==root and root.composerListPanel.parent==root and root.candidateList.parent==root.composerListPanel)
@@ -310,7 +324,7 @@ assert(root.mode=="buy" and root.selectedCandidate.fullType=="Base.Knife" and ou
 respondImmediately = nil
 click(root.marketButtons[2])
 assert(root.marketFilter=="buyOrder" and root.marketList.visible and root.mineToggle.visible)
-root.mineToggle:callback(true)
+click(root.mineToggle)
 assert(root:pageArgs().mineOnly)
 local wrongScope=page(21)
 wrongScope.mineOnly=false
