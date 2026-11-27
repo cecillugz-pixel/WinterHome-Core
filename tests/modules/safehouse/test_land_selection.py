@@ -211,15 +211,12 @@ assert(C.safehouseBounds({x=100,y=200,w=0,h=8})==nil,"zero width rejected")
 assert(C.safehouseBounds({x=100,y=200,w=6,h=8})~=nil,"valid snapshot accepted")
 """;
 
-# New purchases must publish native objects, never a successful metadata-only fallback.
-native_sync = source[source.index("local function sendNativeSafehouseSync("):source.index("local function removeSafehouse(")]
+# New purchases publish the native object after the server records the claim.
+native_sync = source[source.index("local function sendNativeSafehouseSync("):source.index("local function syncSafehouseChat(")]
+native_add = source[source.index("local function addSafehouse("):source.index("local function boundsFullyContain(")]
 buy = source[source.index("function H.BuySafehouse("):source.index("local function resizeInPlace(")]
-assert buy.index("SafeHouse.updateSafehousePlayersConnected()") < buy.index("return sendNativeSafehouseSync(safehouse)") < buy.index("H.MarkPurchased(player, safehouse)")
-assert "if not syncOk or not sent then" in buy
-assert "if not sendSafehouseSync(safehouse)" not in buy
 server_source = (ROOT / "src/modules/safehouse/server/Server.lua").read_text(encoding="utf-8")
 core_source = (ROOT / "src/modules/safehouse/server/ServerCore.lua").read_text(encoding="utf-8")
-assert "H.Index(h);H.Save();H.Push(h,false,true)" in core_source
 assert "purchased=purchased==true" in core_source
 assert "command~='ResyncNative'" in server_source
 resend = server_source[server_source.index("local nativeResyncRate="):server_source.index("handlers.Detail=")]
@@ -278,6 +275,76 @@ do
     delta.revision=4;delta.removed=true
     requestPurchasedNative(delta)
     assert(requests==1,'removed objects never requested')
+end
+"""
+
+lua_source += r"""
+do
+    local H={}
+    local T={isLocal=function()return false end}
+    local player={}
+    local house={setTitle=function()end}
+    local paid,refund,removed,committed,posted,broadcasts,resends,reply
+    local function packetType()return 17 end
+    local function cleanTitle()return "Residence" end
+    local function resolveSafehousePurchaseCandidate(_,args)
+        return {x=6316,y=5475,w=args.w,h=args.h,area=args.w*args.h,
+            cost=args.w*args.h*4,pricing={tilePrice=4}}
+    end
+    local function sendMarketSafehouseSync()error("purchase must send the native object")end
+    local function syncSafehouseChat()assert(committed)end
+    function H.CommandArgs(args)return args end
+    function H.PlayerName()return "owner" end
+    function H.Pay(_,cost)paid=paid+cost;return true end
+    function H.AddCoins(_,cost)refund=refund+cost end
+    function H.MarkPurchased(p,h)assert(p==player and h==house);committed=true end
+    function H.Id(h)assert(h==house);return "whsh_1" end
+    function H.Reply(_,key)reply=key end
+    function H.BroadcastStatsState()end
+""" + native_sync + native_add + buy + r"""
+    local function attempt(w,h,create,refresh,broadcast,resend,notify)
+        paid,refund,removed,broadcasts,resends=0,0,0,0,0
+        committed,posted,reply=false,false,nil
+        SafeHouse={
+            addSafeHouse=create,
+            removeSafeHouse=function()removed=removed+1 end,
+            updateSafehousePlayersConnected=refresh,
+        }
+        INetworkPacket={
+            sendToAll=function(packet,native)
+                assert(committed and packet==17 and native==house)
+                broadcasts=broadcasts+1;return broadcast()
+            end,
+            send=function(p,packet,native)
+                assert(committed and p==player and packet==17 and native==house)
+                resends=resends+1;return resend()
+            end,
+        }
+        function H.Push(native,deleted,purchased)
+            assert(committed and native==house and not deleted and purchased)
+            posted=true
+            if notify then notify() end
+        end
+        H.BuySafehouse(player,{w=w,h=h})
+        assert(paid==w*h*4 and removed==0)
+    end
+    local function makeHouse()return house end
+    local function ok()end
+    local function fail()error("simulated API error")end
+    attempt(13,16,makeHouse,nil,ok,fail)
+    assert(committed and posted and reply=="SafehouseBought" and refund==0 and broadcasts==1 and resends==0,
+        "unavailable member refresh must still send the native house")
+    attempt(16,17,makeHouse,fail,function()return false end,ok)
+    assert(committed and posted and reply=="SafehouseBought" and refund==0 and broadcasts==1 and resends==1,
+        "failed broadcast retries the native send to the buyer")
+    attempt(16,17,makeHouse,ok,fail,fail,fail)
+    assert(committed and posted and reply=="SafehouseBought" and refund==0 and broadcasts==1 and resends==1,
+        "delivery failures must not revoke the committed purchase")
+    for _,create in ipairs({ok,fail}) do
+        attempt(13,16,create,ok,ok,ok)
+        assert(not committed and not posted and reply=="SafehouseCreateFailed" and refund==832 and broadcasts==0 and resends==0,
+            "actual native creation failures still refund the charge once")
+    end
 end
 """
 

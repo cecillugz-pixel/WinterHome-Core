@@ -38,15 +38,15 @@ handlers.Close=function(p) H.watchers[p]=nil end
 local nativeResyncRate=setmetatable({},{__mode='k'})
 handlers.ResyncNative=function(p,a,h)
     if not H.live or T.isLocal() or not h then return end
-    -- The native packet already goes to every online client. Only resend the
-    -- indexed, server-owned object to the requesting authenticated connection.
+    -- Resend the indexed, server-owned object to the requesting connection.
     local t=getTimestampMs()
     local r=nativeResyncRate[p]
     if not r or t-r.at>=2000 then r={at=t,count=0};nativeResyncRate[p]=r end
     if r.count>=4 then return end
     r.count=r.count+1
-    if not H.SyncNativeHouse(h,p) then
-        print('[MewrenSafehouse] native safehouse resend failed: '..H.Id(h))
+    local sent,err=H.SyncNativeHouse(h,p)
+    if not sent then
+        print('[MewrenSafehouse] native safehouse resend failed for '..H.Id(h)..': '..tostring(err))
     end
 end
 handlers.Detail=function(p,a,h) active(h);if not H.IsMember(h,H.Actor(p)) then denied() end;H.watchers[p]=H.Id(h);H.Detail(p,h) end

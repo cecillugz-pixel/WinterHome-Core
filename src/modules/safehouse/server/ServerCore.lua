@@ -216,7 +216,7 @@ function H.MarkPurchased(p,h)
     local name,key=H.Actor(p);if not key then error('invalid market identity') end
     db().primary[key]=H.Id(h);local m=H.Meta(h);local t=now()
     m.purchasedAt=t;m.purchaseKey=key;m.renewedAt=math.max(tonumber(h:getLastVisited()) or 0,t)
-    H.Index(h);H.Save();H.Push(h,false,true)
+    H.Index(h);H.Save()
 end
 function H.HouseChanged(h) H.Index(h);H.Meta(h);H.Save();H.Push(h) end
 function H.RemoveChat(h)

@@ -312,19 +312,22 @@ local function sendMarketSafehouseSync(safehouse, previousBounds)
 end
 
 local function sendNativeSafehouseSync(safehouse, player)
-    if not safehouse then return false end
+    if not safehouse then return false, "missing safehouse" end
     if T.isLocal() then return true end
-    local packet = packetType("SafehouseSync")
-    if not packet or not INetworkPacket then return false end
     local ok,result = pcall(function()
+        local packet = packetType("SafehouseSync")
+        if not packet then error("SafehouseSync packet type unavailable", 0) end
+        if not INetworkPacket then error("INetworkPacket unavailable", 0) end
         if player then
-            if not INetworkPacket.send then return false end
+            if not INetworkPacket.send then error("INetworkPacket.send unavailable", 0) end
             return INetworkPacket.send(player, packet, safehouse)
         end
-        if not INetworkPacket.sendToAll then return false end
+        if not INetworkPacket.sendToAll then error("INetworkPacket.sendToAll unavailable", 0) end
         return INetworkPacket.sendToAll(packet, safehouse)
     end)
-    return ok and result~=false
+    if not ok then return false, result end
+    if result==false then return false, "native send returned false" end
+    return true
 end
 
 local function sendSafehouseSync(safehouse, previousBounds)
@@ -335,14 +338,6 @@ local function sendSafehouseSync(safehouse, previousBounds)
     end
     if sendNativeSafehouseSync(safehouse) then return true end
     return sendMarketSafehouseSync(safehouse)
-end
-
-local function removeSafehouse(safehouse)
-    if safehouse and SafeHouse and SafeHouse.removeSafeHouse then
-        pcall(function()
-            SafeHouse.removeSafeHouse(safehouse)
-        end)
-    end
 end
 
 local function syncSafehouseChat(safehouse)
@@ -408,11 +403,14 @@ end
 
 local function addSafehouse(x, y, w, h, owner)
     if not SafeHouse or not SafeHouse.addSafeHouse then
-        return nil
+        return nil, "SafeHouse.addSafeHouse unavailable"
     end
-    return safeCall(function()
+    local ok, result = pcall(function()
         return SafeHouse.addSafeHouse(x, y, w, h, owner)
     end)
+    if not ok then return nil, result end
+    if not result then return nil, "SafeHouse.addSafeHouse returned no safehouse" end
+    return result
 end
 
 local function boundsFullyContain(outer, inner)
@@ -1048,8 +1046,9 @@ function H.BuySafehouse(player, args)
 
     local title = cleanTitle(player, args.title)
     local username = H.PlayerName(player)
-    local safehouse = addSafehouse(x, y, w, h, username)
+    local safehouse, createError = addSafehouse(x, y, w, h, username)
     if not safehouse then
+        print("[MewrenSafehouse] purchase creation failed at "..x..","..y.." "..w.."x"..h..": "..tostring(createError))
         H.AddCoins(player, cost)
         H.Reply(player, "SafehouseCreateFailed", nil, { player = true })
         return
@@ -1059,20 +1058,30 @@ function H.BuySafehouse(player, args)
         safehouse:setTitle(title)
     end)
 
-    -- Refresh native online-member state before publishing a new claim.
-    -- A metadata-only packet cannot create a missing native SafeHouse.
-    local syncOk,sent=pcall(function()
+    H.MarkPurchased(player, safehouse)
+    local id = H.Id(safehouse)
+    -- The purchase is committed. Refresh and deliver the native object independently.
+    local refreshed, refreshError = pcall(function()
         SafeHouse.updateSafehousePlayersConnected()
-        return sendNativeSafehouseSync(safehouse)
     end)
-    if not syncOk or not sent then
-        removeSafehouse(safehouse)
-        H.AddCoins(player, cost)
-        H.Reply(player, "SafehouseCreateFailed", nil, { player = true })
-        return
+    if not refreshed then
+        print("[MewrenSafehouse] purchase member refresh failed for "..id..": "..tostring(refreshError))
+    end
+    local sent, syncError = sendNativeSafehouseSync(safehouse)
+    if not sent then
+        print("[MewrenSafehouse] purchase native broadcast failed for "..id..": "..tostring(syncError))
+        local resent, resendError = sendNativeSafehouseSync(safehouse, player)
+        if not resent then
+            print("[MewrenSafehouse] purchase native send to buyer failed for "..id..": "..tostring(resendError))
+        end
     end
 
     syncSafehouseChat(safehouse)
+    -- Clients missing the object can request the indexed native house again.
+    local pushed, pushError = pcall(H.Push, safehouse, false, true)
+    if not pushed then
+        print("[MewrenSafehouse] purchase state broadcast failed for "..id..": "..tostring(pushError))
+    end
 
     if H.RecordPlayerFlow then
         H.RecordPlayerFlow(player, "out", "safehouse_buy", "YeseMarket.Safehouse", area, cost, {
@@ -1084,7 +1093,6 @@ function H.BuySafehouse(player, args)
         H.RecordMarketEvent("safehouse", player, "YeseMarket.Safehouse", area, cost)
     end
 
-    H.MarkPurchased(player, safehouse)
     if H.Audit then
         H.Audit.safehouse("CREATE", {
             houseId = H.Id(safehouse),
