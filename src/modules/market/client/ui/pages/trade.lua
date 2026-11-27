@@ -1,5 +1,4 @@
 require "ISUI/ISPanel"
-require "ISUI/ISTickBox"
 require "MewrenTrading/catalog"
 require "MewrenTrading/client_api"
 require "MewrenTrading/ui/page_registry"
@@ -685,15 +684,36 @@ function Page.Create(context)
             return b
         end
 
-        self.mineToggle = initialiseChild(self, ISTickBox:new(0, 0, 1, 1, "", self,
-            function(target, _, selected)
-                target.mineOnly = selected == true
-                target.marketPage = 1
-                target:requestTradePage()
-            end))
-        self.mineToggle:addOption(text("TradeMineOnly"))
-        self.mineToggle.tooltip = text("TradeMineOnly")
-        self.mineToggle.textGap = 8
+        self.mineToggle = button(text("TradeMineOnly"), function(target)
+            target.mineOnly = not target.mineOnly
+            target.marketPage = 1
+            target:requestTradePage()
+        end)
+        self.mineToggle:setTooltip(text("TradeMineOnly"))
+        function self.mineToggle:prerender()
+            if self.updateTooltip then self:updateTooltip() end
+        end
+        function self.mineToggle:render()
+            local palette = currentPalette()
+            local checked = owner.mineOnly
+            local x, size = 4, 18
+            local y = math.floor((self.height - size) / 2)
+            fillRect(self, x, y, size, size, checked and palette.fill or MARKET_SKIN.background)
+            borderRect(self, x, y, size, size, checked and palette.edge or context.theme.Colors.TextWeak)
+            if checked then
+                for step = 0, 3 do
+                    fillRect(self, x + 4 + step, y + 8 + step, 2, 2, palette.text)
+                end
+                for step = 0, 6 do
+                    fillRect(self, x + 7 + step, y + 11 - step, 2, 2, palette.text)
+                end
+            end
+            local labelX = x + size + 8
+            local title = context.primitives.FitText(self.title, UIFont.Small, self.width - labelX)
+            local color = context.theme.Colors.Text
+            local labelY = math.floor((self.height - context.theme.Metrics.SmallFontHeight) / 2)
+            self:drawText(title, labelX, labelY, color.r, color.g, color.b, 1, UIFont.Small)
+        end
 
         self.categoryButtons = {}
         for _, spec in ipairs(MARKET_CATEGORIES) do
@@ -1652,7 +1672,6 @@ function Page.Create(context)
         local tabsW=mx+middleW-tabsX
         local bw=math.floor((tabsW-(n-1)*gap)/n)
         for i,b in ipairs(self.marketButtons) do place(b,tabsX+(i-1)*(bw+gap),topY,bw,topH) end
-        self.mineToggle.itemHgt = ch
         place(self.mineToggle, pad+3, footerY+math.floor((footerH-ch)/2), railW-6, ch)
         self.railRect={x=pad,y=tableY,w=railW,h=math.max(1,bottom-tableY)}
         if self.categoryRail then
