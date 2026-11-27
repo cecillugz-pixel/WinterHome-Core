@@ -74,7 +74,7 @@ local function closeEnough(player, vehicle)
 end
 
 function commands.removeVehicle(player, args)
-    local id = type(args) == "table" and args.vehicle or nil
+    local id = type(args) == "table" and tonumber(args.vehicle) or nil
     if not player or type(id) ~= "number" or id ~= math.floor(id)
         or type(getVehicleById) ~= "function" then return false end
 
