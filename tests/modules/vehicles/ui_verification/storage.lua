@@ -267,6 +267,45 @@ assert(Store.read(105).parts.TireFrontLeft.item == 'Base.NormalTire1')
 assert(not force(105))
 salvageTarget = nil
 
+-- The vanilla burnt-wreck removal path must enforce the same ownership
+-- rule and detach the claim only after the authoritative removal succeeds.
+local function stubAction()
+    return {
+        new = function() return {} end,
+        complete = function() return true end,
+    }
+end
+ISUninstallVehiclePart = stubAction()
+ISTakeGasolineFromVehicle = stubAction()
+ISTakeEngineParts = stubAction()
+ISInflateTire = stubAction()
+ISDeflateTire = stubAction()
+ISSmashWindow = stubAction()
+ISOpenVehicleDoor = stubAction()
+ISAddGasolineToVehicle = stubAction()
+ISInstallVehiclePart = stubAction()
+ISRepairEngine = stubAction()
+ISRepairLightbar = stubAction()
+local burntRemovalCalls = 0
+ISRemoveBurntVehicle = {
+    complete = function(action)
+        burntRemovalCalls = burntRemovalCalls + 1
+        action.vehicle.removed = true
+        return true
+    end
+}
+require 'VCMSharedOverrideVanilla'
+
+local burntWreck = claim(106, car(106))
+assert(ISRemoveBurntVehicle.complete({ vehicle = burntWreck, character = intruder }) == false)
+assert(burntRemovalCalls == 0 and not burntWreck.removed)
+assert(not Store.read(106).mutationPending)
+assert(ISRemoveBurntVehicle.complete({ vehicle = burntWreck, character = player }) == true)
+assert(burntRemovalCalls == 1 and burntWreck.removed)
+assert(VCM.dbByVehicleID[106] == nil and not force(106))
+assert(Store.read(106).scrapped and Store.read(106).claim == nil)
+assert(Store.read(106).parts.TireFrontLeft.item == 'Base.NormalTire1')
+
 -- Legacy orphan is preserved, but packedBy is not proof of ownership.
 local orphan = car(103)
 local legacy = M.Snapshot.capture(orphan)
