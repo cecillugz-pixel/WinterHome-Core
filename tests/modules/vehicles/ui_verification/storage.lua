@@ -250,6 +250,10 @@ local intruder = {
 local salvageCar = claim(105, car(105))
 salvageTarget = salvageCar
 local oldSalvageClaim = M.Json.copy(VCM.dbByVehicleID[105])
+local deniedSalvageAction = ISVehicleSalvage:new(intruder, salvageCar)
+assert(deniedSalvageAction.ignoreAction == true)
+local ownerSalvageAction = ISVehicleSalvage:new(player, salvageCar)
+assert(ownerSalvageAction.ignoreAction ~= true)
 assert(VRO_SalvageCommands.removeVehicle(intruder, { vehicle = salvageCar:getId() }) == false)
 assert(salvageOriginalCalls == 0 and not salvageCar.removed)
 assert(VCM.dbByVehicleID[105].OwnerPlayerID == 'owner')
@@ -265,6 +269,18 @@ assert(VCM.dbByVehicleID[105] == nil)
 assert(Store.read(105).scrapped and Store.read(105).claim == nil)
 assert(Store.read(105).parts.TireFrontLeft.item == 'Base.NormalTire1')
 assert(not force(105))
+
+-- A failed/cancelled VRO removal must keep the claim and clear its mutation
+-- fence so the vehicle remains usable rather than becoming a false scrap.
+local cancelledCar = claim(107, car(107))
+salvageTarget = cancelledCar
+salvageAllowRemoval = false
+assert(VRO_SalvageCommands.removeVehicle(player, { vehicle = cancelledCar:getId() }) == 'original removal result')
+assert(not cancelledCar.removed and not Store.read(107).scrapped)
+assert(not Store.read(107).mutationPending)
+salvageAllowRemoval = true
+assert(VRO_SalvageCommands.removeVehicle(player, { vehicle = cancelledCar:getId() }) == 'original removal result')
+assert(cancelledCar.removed and Store.read(107).scrapped and VCM.dbByVehicleID[107] == nil)
 salvageTarget = nil
 
 -- The vanilla burnt-wreck removal path must enforce the same ownership
