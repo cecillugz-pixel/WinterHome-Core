@@ -1,4 +1,4 @@
--- One durable archive per claimed vehicle. The world ModData is a projection.
+-- One durable archive per vehicle identity. World ModData projects active claims only.
 if isClient() then return end
 require "VCMStorage/Core"
 require "VCMStorage/Json"
@@ -12,7 +12,8 @@ local M = VCMStorage
 local Store, Snapshot, Footprint, Json = M.Store, M.Snapshot, M.Footprint, M.Json
 local Play = {}
 M.Play = Play
-local intents, busy, origins, originSqls, mutations = {}, {}, {}, {}, {}
+local intents, busy, origins, originSqls, mutations, pendingScraps = {}, {}, {}, {}, {}, {}
+local SCRAP_RETRY_INTERVAL_MS = 5000
 local ready = false
 
 local function tell(player, mode, why)
@@ -125,18 +126,54 @@ local function changedInstalledParts(a, b)
 end
 local function owner(player, id, admin)
     local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
-    if rec and player and (rec.OwnerPlayerID == player:getUsername() or (admin and VCM.isFullAdmin(player))) then return rec end
+    if rec and not rec.PendingScrapConfirmed and not pendingScraps[id] and player
+        and (rec.OwnerPlayerID == player:getUsername() or (admin and VCM.isFullAdmin(player))) then return rec end
 end
 
 -- A single startup migration: first canonical records, then the existing
 -- claim IDs which can locate old overflow buckets exactly. No filesystem scan
 -- or recurring migration. Preserve the old A/B copies as read-only evidence.
+local function queuePendingScrap(id, rec, who, why)
+    pendingScraps[id] = { at = getTimestampMs(), by = who or (rec and rec.OwnerPlayerID) or "-" }
+    if rec then
+        rec.PendingScrapConfirmed = true
+        rec.PendingScrapAt = rec.PendingScrapAt or getTimestamp()
+        rec.StorageState = nil
+    end
+    log("SCRAP_RETRY_QUEUED", id, who or (rec and rec.OwnerPlayerID) or "-", why or "WRITE_FAILED")
+end
+
 local function migrateRecord(id, s, world, mustWrite, recovered)
     local rec = world[id]
+    if rec and rec.PendingScrapConfirmed and not s.scrapped then
+        -- The server previously confirmed physical dismantling before a Store
+        -- write failure/restart. Finalize SCRAPPED now instead of resurrecting.
+        local ok, why = Play.retire(id, true)
+        if ok then
+            world[id] = nil
+            indexOrigin(id, s)
+            log("PENDING_SCRAP_FINALIZED", id, rec.OwnerPlayerID or "-")
+            return true
+        end
+        if why ~= "CORRUPT" then
+            queuePendingScrap(id, rec, rec.OwnerPlayerID, why)
+        else
+            log("PENDING_SCRAP_CORRUPT", id, rec.OwnerPlayerID or "-", why)
+        end
+        indexOrigin(id, s)
+        return false
+    end
     if s.scrapped or s.released then
-        if mustWrite and not write(id, s) then return false end
+        -- A detached archive is historical data, never an ownership source.
+        -- Always drop any stale world ModData projection first, and sanitize
+        -- older records that may still contain an embedded claim or flag.
         world[id] = nil
         indexOrigin(id, s)
+        if s.claim ~= nil or s.packedBy ~= nil or s.mutationPending ~= nil or s.legacyNeedsSample ~= nil then
+            s.claim, s.packedBy, s.mutationPending, s.legacyNeedsSample = nil, nil, nil, nil
+            mustWrite = true
+        end
+        if mustWrite and not write(id, s) then return false end
         return true
     end
     if not s.archiveVersion then
@@ -190,8 +227,13 @@ local function migrateRecord(id, s, world, mustWrite, recovered)
     end
     indexOrigin(id, s)
     world[id] = Json.copy(s.claim)
+    if s.mutationPending then
+        world[id].MutationPending = true
+        log("MUTATION_RECONCILE_REQUIRED", id, s.claim and s.claim.OwnerPlayerID or "-", "INTERRUPTED_ACTION")
+    else
+        world[id].MutationPending = nil
+    end
     if recovered then log("LEGACY_AB_RECOVERED", id, s.claim.OwnerPlayerID, s.state) end
-    if s.mutationPending then log("MUTATION_RECONCILE_REQUIRED", id, "-", "INTERRUPTED_ACTION") end
     if not complete(s) and s.claim.StorageState == "PACKED" then
         log("PACKED_BODY_MISSING", id, s.claim.OwnerPlayerID, "NO_SNAPSHOT")
     end
@@ -200,7 +242,7 @@ end
 
 function Play.initialize()
     ready = false
-    origins, originSqls, mutations = {}, {}, {}
+    origins, originSqls, mutations, pendingScraps = {}, {}, {}, {}
     local world = VCM.dbByVehicleID
     local seen, migrated, recovered = {}, 0, 0
     for b = 0, Store.BUCKETS - 1 do
@@ -228,14 +270,24 @@ function Play.initialize()
                 if fixed then recovered = recovered + 1 end
             end
         elseif why == "NO_SNAPSHOT" then
-            local packed = rec.StorageState == "PACKED"
-            local s = { archiveVersion = 1, state = packed and "RECOVERING" or "UNPACKED",
-                settled = not packed, recoveryGeneration = 0, revision = 0,
-                claim = Json.copy(rec), legacyNeedsSample = true }
-            stateClaim(s, rec)
-            if write(id, s) then world[id] = Json.copy(s.claim)
-            else log("CLAIM_MIGRATION_FAILED", id, rec.OwnerPlayerID, "WRITE_FAILED") end
-            if packed then log("PACKED_BODY_MISSING", id, rec.OwnerPlayerID, "NO_SNAPSHOT") end
+            if rec.PendingScrapConfirmed then
+                local ok, rwhy = Play.retire(id, true)
+                if ok then
+                    world[id] = nil
+                    log("PENDING_SCRAP_FINALIZED", id, rec.OwnerPlayerID or "-")
+                elseif rwhy ~= "CORRUPT" then
+                    queuePendingScrap(id, rec, rec.OwnerPlayerID, rwhy)
+                end
+            else
+                local packed = rec.StorageState == "PACKED"
+                local s = { archiveVersion = 1, state = packed and "RECOVERING" or "UNPACKED",
+                    settled = not packed, recoveryGeneration = 0, revision = 0,
+                    claim = Json.copy(rec), legacyNeedsSample = true }
+                stateClaim(s, rec)
+                if write(id, s) then world[id] = Json.copy(s.claim)
+                else log("CLAIM_MIGRATION_FAILED", id, rec.OwnerPlayerID, "WRITE_FAILED") end
+                if packed then log("PACKED_BODY_MISSING", id, rec.OwnerPlayerID, "NO_SNAPSHOT") end
+            end
         else
             log("LEGACY_ARCHIVE_UNREADABLE", id, rec.OwnerPlayerID, why)
         end
@@ -243,12 +295,23 @@ function Play.initialize()
     Store.finishIndex()
     ModData.add("VCMByVehicleID", world)
     ready = true
-    log("ARCHIVE_MIGRATION_DONE", "-", "-", "legacy=" .. tostring(migrated) .. " abRecovered=" .. tostring(recovered))
+    local pendingReconcile = 0
+    for _, rec in pairs(world) do
+        if type(rec) == "table" and rec.MutationPending == true then
+            pendingReconcile = pendingReconcile + 1
+        end
+    end
+    log("ARCHIVE_MIGRATION_DONE", "-", "-", "legacy=" .. tostring(migrated)
+        .. " abRecovered=" .. tostring(recovered)
+        .. " pendingReconcile=" .. tostring(pendingReconcile))
 end
 
 function Play.persistClaim(id, rec)
+    if pendingScraps[id] or (VCM.dbByVehicleID and VCM.dbByVehicleID[id] and VCM.dbByVehicleID[id].PendingScrapConfirmed) then
+        return false, "SCRAP_PENDING"
+    end
     local s, why = Store.read(id)
-    if not s or s.scrapped or s.released or not s.archiveVersion or not s.claim
+    if not s or s.scrapped or s.released or s.mutationPending or not s.archiveVersion or not s.claim
         or s.claim.OwnerPlayerID ~= rec.OwnerPlayerID then return false, why or "STORAGE_CONFLICT" end
     local claim = Json.copy(rec)
     claim.StorageState = s.claim and s.claim.StorageState or nil
@@ -263,6 +326,29 @@ local function matchingOrigin(vehicle)
     local sql = vehicle:getSqlId()
     if not originSqls[sql] or not vehicle.getKeyId or not vehicle.getScriptName then return nil end
     return origins[identity(sql, vehicle:getScriptName(), vehicle:getKeyId()) or ""]
+end
+function Play.hasOriginConflict(vehicle)
+    if not vehicle then return false end
+    local md = vehicle:getModData()
+    if type(md and md.VCMVehicleID) == "number" then return false end
+    return matchingOrigin(vehicle) == false
+end
+function Play.resolveClaimID(vehicle)
+    if not vehicle then return nil end
+    local md = vehicle:getModData()
+    local id = md and md.VCMVehicleID
+    if type(id) == "number" then return id end
+    local origin = matchingOrigin(vehicle)
+    if type(origin) == "number" then return origin end
+    return nil
+end
+function Play.isMutationPending(id)
+    if type(id) ~= "number" then return false end
+    if pendingScraps[id] then return true end
+    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    if rec and (rec.PendingScrapConfirmed or rec.MutationPending) then return true end
+    local st = Store.status(id)
+    return st and st.mutationPending == true or false
 end
 function Play.isStaleVehicle(vehicle)
     if not ready or not vehicle then return false end
@@ -345,7 +431,7 @@ end
 function Play.refresh(vehicle, includeStatus, changedPart)
     local id = vehicle:getModData().VCMVehicleID
     local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
-    if not ready or not rec or busy[id] or not Play.canInteract(vehicle) then return false end
+    if not ready or not rec or rec.PendingScrapConfirmed or pendingScraps[id] or busy[id] or not Play.canInteract(vehicle) then return false end
     local prev = Store.read(id)
     if not prev or prev.scrapped or prev.released or not prev.archiveVersion or prev.state ~= "UNPACKED"
         or not prev.claim or prev.claim.OwnerPlayerID ~= rec.OwnerPlayerID then return false end
@@ -392,20 +478,84 @@ end
 
 -- Only actions which can move recoverable assets out of the car need a durable
 -- pre-operation marker. After a process crash, never guess whether transfer committed.
-function Play.beginMutation(vehicle)
+function Play.beginMutation(vehicle, allowMissingSnapshot)
     if not vehicle or not Play.canInteract(vehicle) then return false end
-    local id = vehicle:getModData().VCMVehicleID
-    if not id or not VCM.dbByVehicleID[id] then return true end
-    local s = Store.read(id)
+    if Play.hasOriginConflict(vehicle) then
+        log("MUTATION_BLOCKED_ORIGIN_CONFLICT", "-", "-", tostring(vehicle.getSqlId and vehicle:getSqlId() or "-"))
+        return false
+    end
+    local id = Play.resolveClaimID(vehicle)
+    local rec = id and VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    if not id or not rec then return true end
+    if rec.PendingScrapConfirmed or pendingScraps[id] or busy[id] then return false end
+
+    local s, why = Store.read(id)
+    if not s then
+        if why == "CORRUPT" then
+            log("MUTATION_BLOCKED_CORRUPT", id, rec.OwnerPlayerID or "-", "CORRUPT")
+            return false
+        end
+        if not allowMissingSnapshot or why ~= "NO_SNAPSHOT" then
+            return false
+        end
+        -- Destructive salvage on a genuinely missing-archive legacy claim:
+        -- try capturing a fresh snapshot first; if capture fails, fence with a
+        -- minimal UNPACKED placeholder so dismantling is not permanently blocked.
+        local captured = capture(vehicle, id, nil)
+        if captured then
+            s = captured
+            s.state, s.settled = "UNPACKED", true
+        else
+            s = {
+                archiveVersion = 1,
+                state = "UNPACKED",
+                settled = true,
+                recoveryGeneration = tonumber(vehicle:getModData().VCMRecoveryGeneration) or 0,
+                revision = tonumber(vehicle:getModData().VCMArchiveRevision) or 0,
+                entitySql = vehicle.getSqlId and vehicle:getSqlId() or nil,
+                legacyNeedsSample = true,
+            }
+        end
+        stateClaim(s, rec)
+        s.mutationPending = true
+        if not write(id, s) then return false end
+        mutations[id] = true
+        return true
+    end
+
     if not complete(s) or s.legacyNeedsSample then
         Play.refresh(vehicle, true)
-        s = Store.read(id)
+        s, why = Store.read(id)
+        if not s then
+            if why == "CORRUPT" then log("MUTATION_BLOCKED_CORRUPT", id, rec.OwnerPlayerID or "-", "CORRUPT") end
+            return false
+        end
     end
-    if not complete(s) or s.state ~= "UNPACKED" or s.mutationPending or busy[id] or not s.claim
-        or s.claim.OwnerPlayerID ~= VCM.dbByVehicleID[id].OwnerPlayerID then return false end
+
+    if s.scrapped or s.released or s.state ~= "UNPACKED" or s.mutationPending or not s.claim
+        or s.claim.OwnerPlayerID ~= rec.OwnerPlayerID then
+        return false
+    end
+    if not complete(s) and not allowMissingSnapshot then
+        return false
+    end
+
     s.mutationPending = true
     if not write(id, s) then return false end
     mutations[id] = true
+    return true
+end
+
+function Play.abortMutation(vehicle)
+    if not vehicle then return false end
+    local id = Play.resolveClaimID(vehicle)
+    if type(id) ~= "number" or not mutations[id] then return false end
+    local s = Store.read(id)
+    if s and not s.scrapped and not s.released and s.mutationPending then
+        s.mutationPending = nil
+        if not write(id, s) then return false end
+    end
+    mutations[id] = nil
     return true
 end
 
@@ -439,6 +589,14 @@ local function currentlyLoaded(id)
         end
     end
     return matched
+end
+local function hasLiveLoadedVehicle(id)
+    for _, vehicle in ipairs(currentlyLoaded(id)) do
+        if not Play.isStaleVehicle(vehicle) then
+            return true
+        end
+    end
+    return false
 end
 local function safeRemove(vehicle)
     for seat = 0, vehicle:getMaxPassengers() - 1 do if vehicle:getCharacter(seat) then return false, "OCCUPIED" end end
@@ -602,32 +760,201 @@ function Play.hasPackedSnapshot(id)
     return st and not st.scrapped and not st.released and (st.state == "PACKED" or st.state == "RECOVERING") or false
 end
 
--- Keep a tiny durable tombstone after release/scrap, not recoverable parts.
+-- Detach the player relationship without deleting the vehicle archive.
+-- The snapshot body remains available for historical/admin diagnostics only;
+-- scrapped/released flags and the missing claim make it non-recoverable.
 function Play.retire(id, scrapped)
     local s, why = Store.read(id)
-    if not s then return false, why end
-    if s.scrapped or (s.released and not scrapped) then return true end
-    local tomb = { archiveVersion = 1, state = scrapped and "SCRAPPED" or "RELEASED",
-        scrapped = scrapped and true or nil, released = not scrapped and true or nil,
-        settled = true, recoveryGeneration = tonumber(s.recoveryGeneration) or 0,
-        revision = tonumber(s.revision) or 0, entitySql = s.entitySql,
-        originSql = s.originSql, originScript = s.originScript, originKey = s.originKey }
-    local ok, err = write(id, tomb)
+    local now = getTimestampMs()
+    if not s then
+        if why == "NO_SNAPSHOT" and scrapped then
+            s = {
+                archiveVersion = 1,
+                recoveryGeneration = 0,
+                revision = 0,
+                history = {},
+            }
+        else
+            return false, why
+        end
+    end
+
+    -- Never let an ordinary RELEASED unclaim (player or expiry) overwrite an
+    -- active mutationPending reconciliation or a confirmed pending scrap.
+    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    if not scrapped and (s.mutationPending or pendingScraps[id] or (rec and (rec.PendingScrapConfirmed or rec.MutationPending))) then
+        return false, "UNCERTAIN"
+    end
+
+    -- SCRAPPED is an irreversible terminal state; never downgrade to RELEASED.
+    local detachAsScrapped = s.scrapped == true or scrapped == true
+    local event = detachAsScrapped and "SCRAPPED" or "RELEASED"
+
+    local alreadyClean = s.archiveVersion == 1
+        and s.state == event
+        and ((detachAsScrapped and s.scrapped == true and s.released == nil)
+            or (not detachAsScrapped and s.scrapped == nil and s.released == true))
+        and s.settled == true
+        and s.claim == nil
+        and s.packedBy == nil
+        and s.mutationPending == nil
+        and s.legacyNeedsSample == nil
+    if alreadyClean then
+        mutations[id] = nil
+        return true
+    end
+
+    s.archiveVersion = 1
+    s.state = event
+    if detachAsScrapped then
+        s.scrapped, s.released = true, nil
+    else
+        s.scrapped, s.released = nil, true
+    end
+    s.settled = true
+    s.mutationPending = nil
+    s.legacyNeedsSample = nil
+
+    -- claim is the active ownership link. Remove it; retain parts, condition,
+    -- model, position, and prior history in the durable archive.
+    s.claim = nil
+    s.packedBy = nil
+    s.detachedAt = s.detachedAt or now
+    s.detachedReason = event
+    s.history = type(s.history) == "table" and s.history or {}
+    local last = s.history[#s.history]
+    if not last or last.ev ~= event then
+        s.history[#s.history + 1] = { t = now, ev = event, car = s.entitySql }
+    end
+
+    local ok, err = write(id, s)
     if not ok then return false, err end
-    if not write(id, tomb) then log("TOMBSTONE_MIRROR_FAILED", id, "-", "WRITE_FAILED") end
+    -- Store.write alternates A/B copies with read-back verification and
+    -- monotonic generation numbers; a second write mirrors the detached
+    -- archive to the other copy. Even if the mirror fails, the newest
+    -- verified copy already fences all recovery operations on restart.
+    local mirrored, mirrorWhy = write(id, s)
+    if not mirrored then log("ARCHIVE_MIRROR_FAILED", id, "-", mirrorWhy or "WRITE_FAILED") end
     mutations[id] = nil
     return true
 end
-function Play.retireSalvagedClaim(vehicle, player)
-    if not vehicle:isRemovedFromWorld() then return false end
-    local id = vehicle:getModData().VCMVehicleID
+function Play.retireSalvagedClaim(vehicle, player, preIdentity)
+    if not vehicle or not vehicle:isRemovedFromWorld() then return false end
+    if Play.hasOriginConflict(vehicle) then
+        log("SCRAP_REJECTED_ORIGIN_CONFLICT", "-", player and player:getUsername() or "-")
+        return false
+    end
+    local md = vehicle:getModData()
+    local id = Play.resolveClaimID(vehicle)
     if type(id) ~= "number" then return true end
-    local rec = VCM.dbByVehicleID[id]
-    if not rec and not Store.status(id) then return true end
-    if not Play.retire(id, true) then log("SCRAP_RECORD_FAILED", id, "-", "WRITE_FAILED"); return false end
+    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    local st = Store.status(id)
+    if not rec and not st then return true end
+    local who = player and player:getUsername() or (rec and rec.OwnerPlayerID) or "-"
+
+    -- Verify pre- and post-removal vehicle identity & recovery generation so a
+    -- stale previous-generation entity (e.g., left behind after forceRestore)
+    -- can never scrap or detach a newer active incarnation of the same claim ID.
+    if type(preIdentity) ~= "table" or preIdentity.wasPresent ~= true then
+        log("SCRAP_REJECTED_NO_PRE_PROOF", id, who)
+        return false
+    end
+    local postGen = tonumber(md and md.VCMRecoveryGeneration) or 0
+    local postSql = vehicle.getSqlId and vehicle:getSqlId() or nil
+    if type(preIdentity) == "table" then
+        if preIdentity.runtimeId ~= nil and vehicle.getId and vehicle:getId() ~= preIdentity.runtimeId then
+            log("SCRAP_REJECTED_IDENTITY_MISMATCH", id, who, "RUNTIME_ID")
+            return false
+        end
+        if preIdentity.claimId ~= nil and id ~= preIdentity.claimId then
+            log("SCRAP_REJECTED_IDENTITY_MISMATCH", id, who, "CLAIM_ID")
+            return false
+        end
+        if preIdentity.generation ~= nil and postGen ~= preIdentity.generation then
+            log("SCRAP_REJECTED_IDENTITY_MISMATCH", id, who, "GENERATION")
+            return false
+        end
+        if preIdentity.entitySql ~= nil and postSql ~= nil and postSql ~= preIdentity.entitySql then
+            log("SCRAP_REJECTED_IDENTITY_MISMATCH", id, who, "ENTITY_SQL")
+            return false
+        end
+    end
+
+    if st and st.archiveVersion and not st.scrapped then
+        if st.state == "PACKED" or st.state == "RECOVERING" or (rec and rec.StorageState == "PACKED") then
+            log("SCRAP_REJECTED_STORED", id, who, st.state or "PACKED")
+            return false
+        end
+        if postGen ~= (st.recoveryGeneration or 0) and not (st.legacyNeedsSample and not st.hasSnapshot) then
+            log("SCRAP_REJECTED_STALE_GENERATION", id, who, tostring(postGen) .. "!=" .. tostring(st.recoveryGeneration or 0))
+            return false
+        end
+        if st.entitySql and postSql and postSql ~= st.entitySql then
+            log("SCRAP_REJECTED_STALE_ENTITY", id, who, tostring(postSql) .. "!=" .. tostring(st.entitySql))
+            return false
+        end
+    end
+
+    if hasLiveLoadedVehicle(id) then
+        log("SCRAP_REJECTED_LIVE_ENTITY_EXISTS", id, who)
+        return false
+    end
+
+    local ok, why = Play.retire(id, true)
+    if not ok then
+        log("SCRAP_RECORD_FAILED", id, who, why or "WRITE_FAILED")
+        if rec and why ~= "CORRUPT" then
+            -- Entity removal is already confirmed. Persist the confirmed-scrap
+            -- marker in ModData so restart finalizes it, hide it from clients
+            -- immediately, and retry the Store write automatically in OnTick.
+            queuePendingScrap(id, rec, who, why)
+            ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
+            if isServer() then
+                sendServerCommand("VCM", "updateClientUnclaimVehicle", {
+                    VehicleID = id,
+                    OwnerPlayerID = rec.OwnerPlayerID,
+                })
+            end
+        end
+        return false
+    end
+    pendingScraps[id] = nil
     if not rec then return true end
+    rec.PendingScrapConfirmed = nil
+    rec.PendingScrapAt = nil
     rec.StorageState = nil
     return VCM.unclaimVehicle(nil, id, true)
+end
+
+function Play.retryPendingScraps(forceNow)
+    if not ready then return 0 end
+    local now = getTimestampMs()
+    local ids = {}
+    for id in pairs(pendingScraps) do ids[#ids + 1] = id end
+    local finalized = 0
+    for _, id in ipairs(ids) do
+        local entry = pendingScraps[id]
+        if entry and (forceNow or now - (entry.lastTry or 0) >= SCRAP_RETRY_INTERVAL_MS) then
+            entry.lastTry = now
+            local ok, why = Play.retire(id, true)
+            if ok then
+                pendingScraps[id] = nil
+                local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+                if rec then
+                    rec.PendingScrapConfirmed = nil
+                    rec.PendingScrapAt = nil
+                    rec.StorageState = nil
+                    VCM.unclaimVehicle(nil, id, true)
+                end
+                finalized = finalized + 1
+                log("SCRAP_RETRY_SUCCEEDED", id, entry.by or "-")
+            elseif why == "CORRUPT" then
+                pendingScraps[id] = nil
+                log("SCRAP_RETRY_ABORTED_CORRUPT", id, entry.by or "-", why)
+            end
+        end
+    end
+    return finalized
 end
 
 -- Administrator verifies an old orphan against historical claim logs.
@@ -656,6 +983,25 @@ function Play.adoptLegacy(player, args)
     return true
 end
 
+-- Unified server-side safety guard for both admin SCRAPPED entry points.
+-- Never scrap a vehicle that still has a live loaded entity or is normally
+-- PACKED / RECOVERING. Absence of a loaded entity alone is only one signal;
+-- human verification of dismantling evidence is still required.
+local function validateAdminScrap(id, rec, s, player)
+    if busy[id] then return false, "BUSY" end
+    if hasLiveLoadedVehicle(id) then
+        log("ADMIN_SCRAP_REJECTED_LOADED", id, player:getUsername())
+        return false, "VEHICLE_LOADED"
+    end
+    if (rec and rec.StorageState == "PACKED")
+        or (s and (s.state == "PACKED" or s.state == "RECOVERING"))
+        or Play.hasPackedSnapshot(id) then
+        log("ADMIN_SCRAP_REJECTED_STORED", id, player:getUsername(), s and s.state or "PACKED")
+        return false, "VEHICLE_PACKED"
+    end
+    return true
+end
+
 -- Only an administrator may resolve an interrupted transfer, after checking
 -- the actual vehicle/player inventories. This cannot be called by its owner.
 function Play.resolveMutation(player, args)
@@ -678,14 +1024,81 @@ function Play.resolveMutation(player, args)
         if not ok then mutations[id] = nil; return false end
     elseif args.Resolution == "useArchive" then
         s.mutationPending = nil
+        if s.claim then s.claim.MutationPending = nil end
         if not write(id, s) then return false end
         mutations[id] = nil
+        rec.MutationPending = nil
+        project(id, rec, true)
     elseif args.Resolution == "scrapped" then
+        if not validateAdminScrap(id, rec, s, player) then return false end
         if not Play.retire(id, true) then return false end
+        rec.MutationPending = nil
+        rec.PendingScrapConfirmed = nil
+        rec.PendingScrapAt = nil
         rec.StorageState = nil
         VCM.unclaimVehicle(nil, id, true)
     else return false end
+    if args.Resolution == "captureLive" then
+        local current = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+        if current then current.MutationPending = nil; project(id, current, true) end
+    end
     log("MUTATION_RESOLVED", id, player:getUsername(), args.Resolution)
+    return true
+end
+
+-- List vehicles currently fenced in interrupted-mutation reconciliation state
+-- (e.g., crash before world ModData saved). Never auto-scraps unloaded cars.
+function Play.listPendingMutations(player)
+    if player and not VCM.isFullAdmin(player) then return nil end
+    local out = {}
+    for id, rec in pairs(VCM.dbByVehicleID or {}) do
+        if type(id) == "number" and type(rec) == "table" then
+            local st = Store.status(id)
+            if rec.MutationPending == true or (st and st.mutationPending == true) then
+                out[#out + 1] = {
+                    VehicleID = id,
+                    OwnerPlayerID = rec.OwnerPlayerID,
+                    CarModel = rec.CarModel,
+                    LastLocationX = rec.LastLocationX,
+                    LastLocationY = rec.LastLocationY,
+                    LastLocationZ = rec.LastLocationZ,
+                }
+            end
+        end
+    end
+    return out
+end
+
+-- Explicit admin-only SCRAPPED finalization for vehicles verified as dismantled
+-- (e.g., pre-fix historical claims or post-crash pending reconciliations).
+-- Applies the same server-side guard as resolveMutation("scrapped"): rejects
+-- live loaded entities, PACKED/RECOVERING vehicles, and CORRUPT archives.
+function Play.adminMarkScrapped(player, args)
+    if not player or not VCM.isFullAdmin(player) or type(args) ~= "table" then return false end
+    local id = args.VehicleID
+    if type(id) ~= "number" or busy[id] then return false end
+    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+    if not rec and not Store.status(id) then return false end
+    local s, readWhy = Store.read(id)
+    if not s and readWhy == "CORRUPT" then
+        log("ADMIN_SCRAP_REJECTED_CORRUPT", id, player:getUsername(), "CORRUPT")
+        return false
+    end
+    if not validateAdminScrap(id, rec, s, player) then return false end
+    local ok, why = Play.retire(id, true)
+    if not ok then
+        log("ADMIN_SCRAP_FAILED", id, player:getUsername(), why or "WRITE_FAILED")
+        return false
+    end
+    pendingScraps[id] = nil
+    if rec then
+        rec.MutationPending = nil
+        rec.PendingScrapConfirmed = nil
+        rec.PendingScrapAt = nil
+        rec.StorageState = nil
+        VCM.unclaimVehicle(nil, id, true)
+    end
+    log("ADMIN_MARKED_SCRAPPED", id, player:getUsername())
     return true
 end
 
@@ -731,5 +1144,6 @@ Events.OnTick.Add(function()
     if now - last < 1000 then return end
     last = now
     if loadedChunkPending then loadedChunkPending = false; reconcileLoaded() end
+    Play.retryPendingScraps(false)
 end)
 return Play

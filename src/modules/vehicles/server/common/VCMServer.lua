@@ -72,7 +72,8 @@ function VCM.requestClaimSyncPage(player, args)
         for _, key in ipairs(expired) do syncSessions[key] = nil end
         local rows = {}
         for id, rec in pairs(VCM.dbByVehicleID) do
-            if type(id) == "number" and type(rec) == "table" and type(rec.OwnerPlayerID) == "string" then
+            if type(id) == "number" and type(rec) == "table" and type(rec.OwnerPlayerID) == "string"
+                and not rec.PendingScrapConfirmed then
                 rows[#rows + 1] = VCM.claimProjection(id, rec)
             end
         end
@@ -231,6 +232,12 @@ end
 -- vehicleID is record ID
 function VCM.unclaimVehicle(playerObj, vehicleID, alreadyRetired)
     local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
+    if not alreadyRetired and rec and (rec.PendingScrapConfirmed or rec.MutationPending
+        or (VCMStorage and VCMStorage.Play and VCMStorage.Play.isMutationPending(vehicleID))) then
+        if playerObj then sendServerCommand(playerObj, "VCM", "storageResult",
+            { mode = "pack", ok = false, why = "UNCERTAIN" }) end
+        return false
+    end
     if not alreadyRetired and rec and (rec.StorageState == "PACKED" or VCMStorage.Play.hasPackedSnapshot(vehicleID)) then
         if playerObj then sendServerCommand(playerObj, "VCM", "storageResult",
             { mode = "pack", ok = false, why = "UNCLAIM_WHILE_PACKED" }) end
@@ -279,7 +286,7 @@ function VCM.requestVehicleClaimState(playerObj, args)
 	local vehicleID = vehicleObj:getModData().VCMVehicleID
 	if type(vehicleID) ~= "number" then return false end
 	local record = VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
-	if not record then
+	if not record or record.PendingScrapConfirmed then
 		sendServerCommand(playerObj, "VCM", "updateClientUnclaimVehicle", { VehicleID = vehicleID })
 	else
 		local payload = VCM.claimProjection(vehicleID, record)
@@ -649,6 +656,13 @@ VCM.onClientCommand = function(moduleName, command, playerObj, arg)
         VCMStorage.Play.adoptLegacy(playerObj, arg)
     elseif moduleName == "VCM" and command == "storageResolveMutation" then
         VCMStorage.Play.resolveMutation(playerObj, arg)
+    elseif moduleName == "VCM" and command == "storageAdminMarkScrapped" then
+        VCMStorage.Play.adminMarkScrapped(playerObj, arg)
+    elseif moduleName == "VCM" and command == "storageListPendingMutations" then
+        local rows = VCMStorage.Play.listPendingMutations(playerObj)
+        if rows and playerObj then
+            sendServerCommand(playerObj, "VCM", "pendingMutations", { records = rows })
+        end
     elseif moduleName == "VCM" and command == "buyClaimSlot" then
         VCM.buyClaimSlot(playerObj, arg)
     elseif moduleName == "VCM" and command == "claimVehicle" then

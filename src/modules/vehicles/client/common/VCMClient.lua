@@ -153,6 +153,21 @@ function VCM.updateClientStorageState(args)
         VCM.UI.AdminInstance:reloadData(args.VehicleID)
     end
 end
+function VCM.pendingMutations(args)
+    local records = type(args) == "table" and type(args.records) == "table" and args.records or {}
+    print("[VCM] Pending mutation reconciliations count=" .. tostring(#records))
+    for _, row in ipairs(records) do
+        print("[VCM]   VehicleID=" .. tostring(row.VehicleID)
+            .. " Owner=" .. tostring(row.OwnerPlayerID)
+            .. " Model=" .. tostring(row.CarModel)
+            .. " Loc=" .. tostring(row.LastLocationX) .. "," .. tostring(row.LastLocationY) .. "," .. tostring(row.LastLocationZ))
+    end
+    local player = getPlayer()
+    if player and player.setHaloNote then
+        player:setHaloNote("VCM Pending Reconcile: " .. tostring(#records), 250, 220, 140, 300)
+    end
+end
+
 function VCM.storageResult(args)
     local player = getPlayer()
     if not player or type(args) ~= "table" then return end

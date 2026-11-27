@@ -146,7 +146,7 @@ end
 function VCM.getOwnClaimCount(username)
     local count = 0
     for _, record in pairs(VCM.dbByVehicleID or {}) do
-        if record and record.OwnerPlayerID == username then count = count + 1 end
+        if record and not record.PendingScrapConfirmed and record.OwnerPlayerID == username then count = count + 1 end
     end
     return count
 end
@@ -328,7 +328,9 @@ end
 
 function VCM.canUnclaimVehicle(playerObj, vehicleID)
     local record = VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
-    return record and record.StorageState ~= "PACKED" and canManageClaim(playerObj, vehicleID) or false
+    return record and record.StorageState ~= "PACKED"
+        and not record.PendingScrapConfirmed and not record.MutationPending
+        and canManageClaim(playerObj, vehicleID) or false
 end
 
 -- Faction and safehouse sharing grants use of a vehicle, not the right to

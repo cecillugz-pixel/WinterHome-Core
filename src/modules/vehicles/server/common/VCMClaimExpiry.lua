@@ -106,8 +106,11 @@ function VCM.initializeClaimActivity(vehicleID, record)
 end
 
 local function releaseExpired(vehicleID, record, now)
-    -- A stored vehicle remains claimed until physically summoned and released.
-    if record and record.StorageState == "PACKED" then return end
+    -- A stored vehicle, pending-reconciliation record, or confirmed pending scrap
+    -- must never be downgraded to RELEASED by inactivity expiry.
+    if not record or record.StorageState == "PACKED"
+        or record.PendingScrapConfirmed or record.MutationPending
+        or (VCMStorage and VCMStorage.Play and VCMStorage.Play.isMutationPending(vehicleID)) then return end
     writeLog("VCM", "[" .. tostring(now) .. "] Claim expired vehicleID=" .. tostring(vehicleID)
         .. " owner=" .. tostring(record.OwnerPlayerID) .. " deadline=" .. tostring(record.ClaimExpiresAt))
     -- Clears the whole claim, including sharing and public permission fields,

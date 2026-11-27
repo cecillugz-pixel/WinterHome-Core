@@ -1,0 +1,1339 @@
+diff --git a/src/modules/vehicles/client/common/VCMClient.lua b/src/modules/vehicles/client/common/VCMClient.lua
+index f33a472..a6a79e5 100644
+--- a/src/modules/vehicles/client/common/VCMClient.lua
++++ b/src/modules/vehicles/client/common/VCMClient.lua
+@@ -153,6 +153,21 @@ function VCM.updateClientStorageState(args)
+         VCM.UI.AdminInstance:reloadData(args.VehicleID)
+     end
+ end
++function VCM.pendingMutations(args)
++    local records = type(args) == "table" and type(args.records) == "table" and args.records or {}
++    print("[VCM] Pending mutation reconciliations count=" .. tostring(#records))
++    for _, row in ipairs(records) do
++        print("[VCM]   VehicleID=" .. tostring(row.VehicleID)
++            .. " Owner=" .. tostring(row.OwnerPlayerID)
++            .. " Model=" .. tostring(row.CarModel)
++            .. " Loc=" .. tostring(row.LastLocationX) .. "," .. tostring(row.LastLocationY) .. "," .. tostring(row.LastLocationZ))
++    end
++    local player = getPlayer()
++    if player and player.setHaloNote then
++        player:setHaloNote("VCM Pending Reconcile: " .. tostring(#records), 250, 220, 140, 300)
++    end
++end
++
+ function VCM.storageResult(args)
+     local player = getPlayer()
+     if not player or type(args) ~= "table" then return end
+diff --git a/src/modules/vehicles/server/common/VCMClaimExpiry.lua b/src/modules/vehicles/server/common/VCMClaimExpiry.lua
+index f9f1413..25e5787 100644
+--- a/src/modules/vehicles/server/common/VCMClaimExpiry.lua
++++ b/src/modules/vehicles/server/common/VCMClaimExpiry.lua
+@@ -106,8 +106,11 @@ function VCM.initializeClaimActivity(vehicleID, record)
+ end
+ 
+ local function releaseExpired(vehicleID, record, now)
+-    -- A stored vehicle remains claimed until physically summoned and released.
+-    if record and record.StorageState == "PACKED" then return end
++    -- A stored vehicle, pending-reconciliation record, or confirmed pending scrap
++    -- must never be downgraded to RELEASED by inactivity expiry.
++    if not record or record.StorageState == "PACKED"
++        or record.PendingScrapConfirmed or record.MutationPending
++        or (VCMStorage and VCMStorage.Play and VCMStorage.Play.isMutationPending(vehicleID)) then return end
+     writeLog("VCM", "[" .. tostring(now) .. "] Claim expired vehicleID=" .. tostring(vehicleID)
+         .. " owner=" .. tostring(record.OwnerPlayerID) .. " deadline=" .. tostring(record.ClaimExpiresAt))
+     -- Clears the whole claim, including sharing and public permission fields,
+diff --git a/src/modules/vehicles/server/common/VCMServer.lua b/src/modules/vehicles/server/common/VCMServer.lua
+index 95ae21b..cbccc7a 100644
+--- a/src/modules/vehicles/server/common/VCMServer.lua
++++ b/src/modules/vehicles/server/common/VCMServer.lua
+@@ -72,7 +72,8 @@ function VCM.requestClaimSyncPage(player, args)
+         for _, key in ipairs(expired) do syncSessions[key] = nil end
+         local rows = {}
+         for id, rec in pairs(VCM.dbByVehicleID) do
+-            if type(id) == "number" and type(rec) == "table" and type(rec.OwnerPlayerID) == "string" then
++            if type(id) == "number" and type(rec) == "table" and type(rec.OwnerPlayerID) == "string"
++                and not rec.PendingScrapConfirmed then
+                 rows[#rows + 1] = VCM.claimProjection(id, rec)
+             end
+         end
+@@ -231,6 +232,12 @@ end
+ -- vehicleID is record ID
+ function VCM.unclaimVehicle(playerObj, vehicleID, alreadyRetired)
+     local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
++    if not alreadyRetired and rec and (rec.PendingScrapConfirmed or rec.MutationPending
++        or (VCMStorage and VCMStorage.Play and VCMStorage.Play.isMutationPending(vehicleID))) then
++        if playerObj then sendServerCommand(playerObj, "VCM", "storageResult",
++            { mode = "pack", ok = false, why = "UNCERTAIN" }) end
++        return false
++    end
+     if not alreadyRetired and rec and (rec.StorageState == "PACKED" or VCMStorage.Play.hasPackedSnapshot(vehicleID)) then
+         if playerObj then sendServerCommand(playerObj, "VCM", "storageResult",
+             { mode = "pack", ok = false, why = "UNCLAIM_WHILE_PACKED" }) end
+@@ -279,7 +286,7 @@ function VCM.requestVehicleClaimState(playerObj, args)
+ 	local vehicleID = vehicleObj:getModData().VCMVehicleID
+ 	if type(vehicleID) ~= "number" then return false end
+ 	local record = VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
+-	if not record then
++	if not record or record.PendingScrapConfirmed then
+ 		sendServerCommand(playerObj, "VCM", "updateClientUnclaimVehicle", { VehicleID = vehicleID })
+ 	else
+ 		local payload = VCM.claimProjection(vehicleID, record)
+@@ -649,6 +656,13 @@ VCM.onClientCommand = function(moduleName, command, playerObj, arg)
+         VCMStorage.Play.adoptLegacy(playerObj, arg)
+     elseif moduleName == "VCM" and command == "storageResolveMutation" then
+         VCMStorage.Play.resolveMutation(playerObj, arg)
++    elseif moduleName == "VCM" and command == "storageAdminMarkScrapped" then
++        VCMStorage.Play.adminMarkScrapped(playerObj, arg)
++    elseif moduleName == "VCM" and command == "storageListPendingMutations" then
++        local rows = VCMStorage.Play.listPendingMutations(playerObj)
++        if rows and playerObj then
++            sendServerCommand(playerObj, "VCM", "pendingMutations", { records = rows })
++        end
+     elseif moduleName == "VCM" and command == "buyClaimSlot" then
+         VCM.buyClaimSlot(playerObj, arg)
+     elseif moduleName == "VCM" and command == "claimVehicle" then
+diff --git a/src/modules/vehicles/server/common/VCMStorage/Controller.lua b/src/modules/vehicles/server/common/VCMStorage/Controller.lua
+index 6a9b72e..bf0558d 100644
+--- a/src/modules/vehicles/server/common/VCMStorage/Controller.lua
++++ b/src/modules/vehicles/server/common/VCMStorage/Controller.lua
+@@ -1,4 +1,4 @@
+--- One durable archive per claimed vehicle. The world ModData is a projection.
++-- One durable archive per vehicle identity. World ModData projects active claims only.
+ if isClient() then return end
+ require "VCMStorage/Core"
+ require "VCMStorage/Json"
+@@ -12,7 +12,8 @@ local M = VCMStorage
+ local Store, Snapshot, Footprint, Json = M.Store, M.Snapshot, M.Footprint, M.Json
+ local Play = {}
+ M.Play = Play
+-local intents, busy, origins, originSqls, mutations = {}, {}, {}, {}, {}
++local intents, busy, origins, originSqls, mutations, pendingScraps = {}, {}, {}, {}, {}, {}
++local SCRAP_RETRY_INTERVAL_MS = 5000
+ local ready = false
+ 
+ local function tell(player, mode, why)
+@@ -125,18 +126,54 @@ local function changedInstalledParts(a, b)
+ end
+ local function owner(player, id, admin)
+     local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+-    if rec and player and (rec.OwnerPlayerID == player:getUsername() or (admin and VCM.isFullAdmin(player))) then return rec end
++    if rec and not rec.PendingScrapConfirmed and not pendingScraps[id] and player
++        and (rec.OwnerPlayerID == player:getUsername() or (admin and VCM.isFullAdmin(player))) then return rec end
+ end
+ 
+ -- A single startup migration: first canonical records, then the existing
+ -- claim IDs which can locate old overflow buckets exactly. No filesystem scan
+ -- or recurring migration. Preserve the old A/B copies as read-only evidence.
++local function queuePendingScrap(id, rec, who, why)
++    pendingScraps[id] = { at = getTimestampMs(), by = who or (rec and rec.OwnerPlayerID) or "-" }
++    if rec then
++        rec.PendingScrapConfirmed = true
++        rec.PendingScrapAt = rec.PendingScrapAt or getTimestamp()
++        rec.StorageState = nil
++    end
++    log("SCRAP_RETRY_QUEUED", id, who or (rec and rec.OwnerPlayerID) or "-", why or "WRITE_FAILED")
++end
++
+ local function migrateRecord(id, s, world, mustWrite, recovered)
+     local rec = world[id]
++    if rec and rec.PendingScrapConfirmed and not s.scrapped then
++        -- The server previously confirmed physical dismantling before a Store
++        -- write failure/restart. Finalize SCRAPPED now instead of resurrecting.
++        local ok, why = Play.retire(id, true)
++        if ok then
++            world[id] = nil
++            indexOrigin(id, s)
++            log("PENDING_SCRAP_FINALIZED", id, rec.OwnerPlayerID or "-")
++            return true
++        end
++        if why ~= "CORRUPT" then
++            queuePendingScrap(id, rec, rec.OwnerPlayerID, why)
++        else
++            log("PENDING_SCRAP_CORRUPT", id, rec.OwnerPlayerID or "-", why)
++        end
++        indexOrigin(id, s)
++        return false
++    end
+     if s.scrapped or s.released then
+-        if mustWrite and not write(id, s) then return false end
++        -- A detached archive is historical data, never an ownership source.
++        -- Always drop any stale world ModData projection first, and sanitize
++        -- older records that may still contain an embedded claim or flag.
+         world[id] = nil
+         indexOrigin(id, s)
++        if s.claim ~= nil or s.packedBy ~= nil or s.mutationPending ~= nil or s.legacyNeedsSample ~= nil then
++            s.claim, s.packedBy, s.mutationPending, s.legacyNeedsSample = nil, nil, nil, nil
++            mustWrite = true
++        end
++        if mustWrite and not write(id, s) then return false end
+         return true
+     end
+     if not s.archiveVersion then
+@@ -190,8 +227,13 @@ local function migrateRecord(id, s, world, mustWrite, recovered)
+     end
+     indexOrigin(id, s)
+     world[id] = Json.copy(s.claim)
++    if s.mutationPending then
++        world[id].MutationPending = true
++        log("MUTATION_RECONCILE_REQUIRED", id, s.claim and s.claim.OwnerPlayerID or "-", "INTERRUPTED_ACTION")
++    else
++        world[id].MutationPending = nil
++    end
+     if recovered then log("LEGACY_AB_RECOVERED", id, s.claim.OwnerPlayerID, s.state) end
+-    if s.mutationPending then log("MUTATION_RECONCILE_REQUIRED", id, "-", "INTERRUPTED_ACTION") end
+     if not complete(s) and s.claim.StorageState == "PACKED" then
+         log("PACKED_BODY_MISSING", id, s.claim.OwnerPlayerID, "NO_SNAPSHOT")
+     end
+@@ -200,7 +242,7 @@ end
+ 
+ function Play.initialize()
+     ready = false
+-    origins, originSqls, mutations = {}, {}, {}
++    origins, originSqls, mutations, pendingScraps = {}, {}, {}, {}
+     local world = VCM.dbByVehicleID
+     local seen, migrated, recovered = {}, 0, 0
+     for b = 0, Store.BUCKETS - 1 do
+@@ -228,14 +270,24 @@ function Play.initialize()
+                 if fixed then recovered = recovered + 1 end
+             end
+         elseif why == "NO_SNAPSHOT" then
+-            local packed = rec.StorageState == "PACKED"
+-            local s = { archiveVersion = 1, state = packed and "RECOVERING" or "UNPACKED",
+-                settled = not packed, recoveryGeneration = 0, revision = 0,
+-                claim = Json.copy(rec), legacyNeedsSample = true }
+-            stateClaim(s, rec)
+-            if write(id, s) then world[id] = Json.copy(s.claim)
+-            else log("CLAIM_MIGRATION_FAILED", id, rec.OwnerPlayerID, "WRITE_FAILED") end
+-            if packed then log("PACKED_BODY_MISSING", id, rec.OwnerPlayerID, "NO_SNAPSHOT") end
++            if rec.PendingScrapConfirmed then
++                local ok, rwhy = Play.retire(id, true)
++                if ok then
++                    world[id] = nil
++                    log("PENDING_SCRAP_FINALIZED", id, rec.OwnerPlayerID or "-")
++                elseif rwhy ~= "CORRUPT" then
++                    queuePendingScrap(id, rec, rec.OwnerPlayerID, rwhy)
++                end
++            else
++                local packed = rec.StorageState == "PACKED"
++                local s = { archiveVersion = 1, state = packed and "RECOVERING" or "UNPACKED",
++                    settled = not packed, recoveryGeneration = 0, revision = 0,
++                    claim = Json.copy(rec), legacyNeedsSample = true }
++                stateClaim(s, rec)
++                if write(id, s) then world[id] = Json.copy(s.claim)
++                else log("CLAIM_MIGRATION_FAILED", id, rec.OwnerPlayerID, "WRITE_FAILED") end
++                if packed then log("PACKED_BODY_MISSING", id, rec.OwnerPlayerID, "NO_SNAPSHOT") end
++            end
+         else
+             log("LEGACY_ARCHIVE_UNREADABLE", id, rec.OwnerPlayerID, why)
+         end
+@@ -243,12 +295,23 @@ function Play.initialize()
+     Store.finishIndex()
+     ModData.add("VCMByVehicleID", world)
+     ready = true
+-    log("ARCHIVE_MIGRATION_DONE", "-", "-", "legacy=" .. tostring(migrated) .. " abRecovered=" .. tostring(recovered))
++    local pendingReconcile = 0
++    for _, rec in pairs(world) do
++        if type(rec) == "table" and rec.MutationPending == true then
++            pendingReconcile = pendingReconcile + 1
++        end
++    end
++    log("ARCHIVE_MIGRATION_DONE", "-", "-", "legacy=" .. tostring(migrated)
++        .. " abRecovered=" .. tostring(recovered)
++        .. " pendingReconcile=" .. tostring(pendingReconcile))
+ end
+ 
+ function Play.persistClaim(id, rec)
++    if pendingScraps[id] or (VCM.dbByVehicleID and VCM.dbByVehicleID[id] and VCM.dbByVehicleID[id].PendingScrapConfirmed) then
++        return false, "SCRAP_PENDING"
++    end
+     local s, why = Store.read(id)
+-    if not s or s.scrapped or s.released or not s.archiveVersion or not s.claim
++    if not s or s.scrapped or s.released or s.mutationPending or not s.archiveVersion or not s.claim
+         or s.claim.OwnerPlayerID ~= rec.OwnerPlayerID then return false, why or "STORAGE_CONFLICT" end
+     local claim = Json.copy(rec)
+     claim.StorageState = s.claim and s.claim.StorageState or nil
+@@ -264,6 +327,29 @@ local function matchingOrigin(vehicle)
+     if not originSqls[sql] or not vehicle.getKeyId or not vehicle.getScriptName then return nil end
+     return origins[identity(sql, vehicle:getScriptName(), vehicle:getKeyId()) or ""]
+ end
++function Play.hasOriginConflict(vehicle)
++    if not vehicle then return false end
++    local md = vehicle:getModData()
++    if type(md and md.VCMVehicleID) == "number" then return false end
++    return matchingOrigin(vehicle) == false
++end
++function Play.resolveClaimID(vehicle)
++    if not vehicle then return nil end
++    local md = vehicle:getModData()
++    local id = md and md.VCMVehicleID
++    if type(id) == "number" then return id end
++    local origin = matchingOrigin(vehicle)
++    if type(origin) == "number" then return origin end
++    return nil
++end
++function Play.isMutationPending(id)
++    if type(id) ~= "number" then return false end
++    if pendingScraps[id] then return true end
++    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
++    if rec and (rec.PendingScrapConfirmed or rec.MutationPending) then return true end
++    local st = Store.status(id)
++    return st and st.mutationPending == true or false
++end
+ function Play.isStaleVehicle(vehicle)
+     if not ready or not vehicle then return false end
+     local md = vehicle:getModData()
+@@ -345,7 +431,7 @@ end
+ function Play.refresh(vehicle, includeStatus, changedPart)
+     local id = vehicle:getModData().VCMVehicleID
+     local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
+-    if not ready or not rec or busy[id] or not Play.canInteract(vehicle) then return false end
++    if not ready or not rec or rec.PendingScrapConfirmed or pendingScraps[id] or busy[id] or not Play.canInteract(vehicle) then return false end
+     local prev = Store.read(id)
+     if not prev or prev.scrapped or prev.released or not prev.archiveVersion or prev.state ~= "UNPACKED"
+         or not prev.claim or prev.claim.OwnerPlayerID ~= rec.OwnerPlayerID then return false end
+@@ -392,23 +478,87 @@ end
+ 
+ -- Only actions which can move recoverable assets out of the car need a durable
+ -- pre-operation marker. After a process crash, never guess whether transfer committed.
+-function Play.beginMutation(vehicle)
++function Play.beginMutation(vehicle, allowMissingSnapshot)
+     if not vehicle or not Play.canInteract(vehicle) then return false end
+-    local id = vehicle:getModData().VCMVehicleID
+-    if not id or not VCM.dbByVehicleID[id] then return true end
+-    local s = Store.read(id)
++    if Play.hasOriginConflict(vehicle) then
++        log("MUTATION_BLOCKED_ORIGIN_CONFLICT", "-", "-", tostring(vehicle.getSqlId and vehicle:getSqlId() or "-"))
++        return false
++    end
++    local id = Play.resolveClaimID(vehicle)
++    local rec = id and VCM.dbByVehicleID and VCM.dbByVehicleID[id]
++    if not id or not rec then return true end
++    if rec.PendingScrapConfirmed or pendingScraps[id] or busy[id] then return false end
++
++    local s, why = Store.read(id)
++    if not s then
++        if why == "CORRUPT" then
++            log("MUTATION_BLOCKED_CORRUPT", id, rec.OwnerPlayerID or "-", "CORRUPT")
++            return false
++        end
++        if not allowMissingSnapshot or why ~= "NO_SNAPSHOT" then
++            return false
++        end
++        -- Destructive salvage on a genuinely missing-archive legacy claim:
++        -- try capturing a fresh snapshot first; if capture fails, fence with a
++        -- minimal UNPACKED placeholder so dismantling is not permanently blocked.
++        local captured = capture(vehicle, id, nil)
++        if captured then
++            s = captured
++            s.state, s.settled = "UNPACKED", true
++        else
++            s = {
++                archiveVersion = 1,
++                state = "UNPACKED",
++                settled = true,
++                recoveryGeneration = tonumber(vehicle:getModData().VCMRecoveryGeneration) or 0,
++                revision = tonumber(vehicle:getModData().VCMArchiveRevision) or 0,
++                entitySql = vehicle.getSqlId and vehicle:getSqlId() or nil,
++                legacyNeedsSample = true,
++            }
++        end
++        stateClaim(s, rec)
++        s.mutationPending = true
++        if not write(id, s) then return false end
++        mutations[id] = true
++        return true
++    end
++
+     if not complete(s) or s.legacyNeedsSample then
+         Play.refresh(vehicle, true)
+-        s = Store.read(id)
++        s, why = Store.read(id)
++        if not s then
++            if why == "CORRUPT" then log("MUTATION_BLOCKED_CORRUPT", id, rec.OwnerPlayerID or "-", "CORRUPT") end
++            return false
++        end
++    end
++
++    if s.scrapped or s.released or s.state ~= "UNPACKED" or s.mutationPending or not s.claim
++        or s.claim.OwnerPlayerID ~= rec.OwnerPlayerID then
++        return false
+     end
+-    if not complete(s) or s.state ~= "UNPACKED" or s.mutationPending or busy[id] or not s.claim
+-        or s.claim.OwnerPlayerID ~= VCM.dbByVehicleID[id].OwnerPlayerID then return false end
++    if not complete(s) and not allowMissingSnapshot then
++        return false
++    end
++
+     s.mutationPending = true
+     if not write(id, s) then return false end
+     mutations[id] = true
+     return true
+ end
+ 
++function Play.abortMutation(vehicle)
++    if not vehicle then return false end
++    local id = Play.resolveClaimID(vehicle)
++    if type(id) ~= "number" or not mutations[id] then return false end
++    local s = Store.read(id)
++    if s and not s.scrapped and not s.released and s.mutationPending then
++        s.mutationPending = nil
++        if not write(id, s) then return false end
++    end
++    mutations[id] = nil
++    return true
++end
++
+ local function placement(player, args, scriptName)
+     local x, y, z, dir = args.x, args.y, args.z, args.dir
+     if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number"
+@@ -440,6 +590,14 @@ local function currentlyLoaded(id)
+     end
+     return matched
+ end
++local function hasLiveLoadedVehicle(id)
++    for _, vehicle in ipairs(currentlyLoaded(id)) do
++        if not Play.isStaleVehicle(vehicle) then
++            return true
++        end
++    end
++    return false
++end
+ local function safeRemove(vehicle)
+     for seat = 0, vehicle:getMaxPassengers() - 1 do if vehicle:getCharacter(seat) then return false, "OCCUPIED" end end
+     if vehicle:getVehicleTowing() or vehicle:getVehicleTowedBy() then return false, "TOWING" end
+@@ -602,34 +760,203 @@ function Play.hasPackedSnapshot(id)
+     return st and not st.scrapped and not st.released and (st.state == "PACKED" or st.state == "RECOVERING") or false
+ end
+ 
+--- Keep a tiny durable tombstone after release/scrap, not recoverable parts.
++-- Detach the player relationship without deleting the vehicle archive.
++-- The snapshot body remains available for historical/admin diagnostics only;
++-- scrapped/released flags and the missing claim make it non-recoverable.
+ function Play.retire(id, scrapped)
+     local s, why = Store.read(id)
+-    if not s then return false, why end
+-    if s.scrapped or (s.released and not scrapped) then return true end
+-    local tomb = { archiveVersion = 1, state = scrapped and "SCRAPPED" or "RELEASED",
+-        scrapped = scrapped and true or nil, released = not scrapped and true or nil,
+-        settled = true, recoveryGeneration = tonumber(s.recoveryGeneration) or 0,
+-        revision = tonumber(s.revision) or 0, entitySql = s.entitySql,
+-        originSql = s.originSql, originScript = s.originScript, originKey = s.originKey }
+-    local ok, err = write(id, tomb)
++    local now = getTimestampMs()
++    if not s then
++        if why == "NO_SNAPSHOT" and scrapped then
++            s = {
++                archiveVersion = 1,
++                recoveryGeneration = 0,
++                revision = 0,
++                history = {},
++            }
++        else
++            return false, why
++        end
++    end
++
++    -- Never let an ordinary RELEASED unclaim (player or expiry) overwrite an
++    -- active mutationPending reconciliation or a confirmed pending scrap.
++    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
++    if not scrapped and (s.mutationPending or pendingScraps[id] or (rec and (rec.PendingScrapConfirmed or rec.MutationPending))) then
++        return false, "UNCERTAIN"
++    end
++
++    -- SCRAPPED is an irreversible terminal state; never downgrade to RELEASED.
++    local detachAsScrapped = s.scrapped == true or scrapped == true
++    local event = detachAsScrapped and "SCRAPPED" or "RELEASED"
++
++    local alreadyClean = s.archiveVersion == 1
++        and s.state == event
++        and ((detachAsScrapped and s.scrapped == true and s.released == nil)
++            or (not detachAsScrapped and s.scrapped == nil and s.released == true))
++        and s.settled == true
++        and s.claim == nil
++        and s.packedBy == nil
++        and s.mutationPending == nil
++        and s.legacyNeedsSample == nil
++    if alreadyClean then
++        mutations[id] = nil
++        return true
++    end
++
++    s.archiveVersion = 1
++    s.state = event
++    if detachAsScrapped then
++        s.scrapped, s.released = true, nil
++    else
++        s.scrapped, s.released = nil, true
++    end
++    s.settled = true
++    s.mutationPending = nil
++    s.legacyNeedsSample = nil
++
++    -- claim is the active ownership link. Remove it; retain parts, condition,
++    -- model, position, and prior history in the durable archive.
++    s.claim = nil
++    s.packedBy = nil
++    s.detachedAt = s.detachedAt or now
++    s.detachedReason = event
++    s.history = type(s.history) == "table" and s.history or {}
++    local last = s.history[#s.history]
++    if not last or last.ev ~= event then
++        s.history[#s.history + 1] = { t = now, ev = event, car = s.entitySql }
++    end
++
++    local ok, err = write(id, s)
+     if not ok then return false, err end
+-    if not write(id, tomb) then log("TOMBSTONE_MIRROR_FAILED", id, "-", "WRITE_FAILED") end
++    -- Store.write alternates A/B copies with read-back verification and
++    -- monotonic generation numbers; a second write mirrors the detached
++    -- archive to the other copy. Even if the mirror fails, the newest
++    -- verified copy already fences all recovery operations on restart.
++    local mirrored, mirrorWhy = write(id, s)
++    if not mirrored then log("ARCHIVE_MIRROR_FAILED", id, "-", mirrorWhy or "WRITE_FAILED") end
+     mutations[id] = nil
+     return true
+ end
+-function Play.retireSalvagedClaim(vehicle, player)
+-    if not vehicle:isRemovedFromWorld() then return false end
+-    local id = vehicle:getModData().VCMVehicleID
++function Play.retireSalvagedClaim(vehicle, player, preIdentity)
++    if not vehicle or not vehicle:isRemovedFromWorld() then return false end
++    if Play.hasOriginConflict(vehicle) then
++        log("SCRAP_REJECTED_ORIGIN_CONFLICT", "-", player and player:getUsername() or "-")
++        return false
++    end
++    local md = vehicle:getModData()
++    local id = Play.resolveClaimID(vehicle)
+     if type(id) ~= "number" then return true end
+-    local rec = VCM.dbByVehicleID[id]
+-    if not rec and not Store.status(id) then return true end
+-    if not Play.retire(id, true) then log("SCRAP_RECORD_FAILED", id, "-", "WRITE_FAILED"); return false end
++    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
++    local st = Store.status(id)
++    if not rec and not st then return true end
++    local who = player and player:getUsername() or (rec and rec.OwnerPlayerID) or "-"
++
++    -- Verify pre- and post-removal vehicle identity & recovery generation so a
++    -- stale previous-generation entity (e.g., left behind after forceRestore)
++    -- can never scrap or detach a newer active incarnation of the same claim ID.
++    if type(preIdentity) ~= "table" or preIdentity.wasPresent ~= true then
++        log("SCRAP_REJECTED_NO_PRE_PROOF", id, who)
++        return false
++    end
++    local postGen = tonumber(md and md.VCMRecoveryGeneration) or 0
++    local postSql = vehicle.getSqlId and vehicle:getSqlId() or nil
++    if type(preIdentity) == "table" then
++        if preIdentity.runtimeId ~= nil and vehicle.getId and vehicle:getId() ~= preIdentity.runtimeId then
++            log("SCRAP_REJECTED_IDENTITY_MISMATCH", id, who, "RUNTIME_ID")
++            return false
++        end
++        if preIdentity.claimId ~= nil and id ~= preIdentity.claimId then
++            log("SCRAP_REJECTED_IDENTITY_MISMATCH", id, who, "CLAIM_ID")
++            return false
++        end
++        if preIdentity.generation ~= nil and postGen ~= preIdentity.generation then
++            log("SCRAP_REJECTED_IDENTITY_MISMATCH", id, who, "GENERATION")
++            return false
++        end
++        if preIdentity.entitySql ~= nil and postSql ~= nil and postSql ~= preIdentity.entitySql then
++            log("SCRAP_REJECTED_IDENTITY_MISMATCH", id, who, "ENTITY_SQL")
++            return false
++        end
++    end
++
++    if st and st.archiveVersion and not st.scrapped then
++        if st.state == "PACKED" or st.state == "RECOVERING" or (rec and rec.StorageState == "PACKED") then
++            log("SCRAP_REJECTED_STORED", id, who, st.state or "PACKED")
++            return false
++        end
++        if postGen ~= (st.recoveryGeneration or 0) and not (st.legacyNeedsSample and not st.hasSnapshot) then
++            log("SCRAP_REJECTED_STALE_GENERATION", id, who, tostring(postGen) .. "!=" .. tostring(st.recoveryGeneration or 0))
++            return false
++        end
++        if st.entitySql and postSql and postSql ~= st.entitySql then
++            log("SCRAP_REJECTED_STALE_ENTITY", id, who, tostring(postSql) .. "!=" .. tostring(st.entitySql))
++            return false
++        end
++    end
++
++    if hasLiveLoadedVehicle(id) then
++        log("SCRAP_REJECTED_LIVE_ENTITY_EXISTS", id, who)
++        return false
++    end
++
++    local ok, why = Play.retire(id, true)
++    if not ok then
++        log("SCRAP_RECORD_FAILED", id, who, why or "WRITE_FAILED")
++        if rec and why ~= "CORRUPT" then
++            -- Entity removal is already confirmed. Persist the confirmed-scrap
++            -- marker in ModData so restart finalizes it, hide it from clients
++            -- immediately, and retry the Store write automatically in OnTick.
++            queuePendingScrap(id, rec, who, why)
++            ModData.add("VCMByVehicleID", VCM.dbByVehicleID)
++            if isServer() then
++                sendServerCommand("VCM", "updateClientUnclaimVehicle", {
++                    VehicleID = id,
++                    OwnerPlayerID = rec.OwnerPlayerID,
++                })
++            end
++        end
++        return false
++    end
++    pendingScraps[id] = nil
+     if not rec then return true end
++    rec.PendingScrapConfirmed = nil
++    rec.PendingScrapAt = nil
+     rec.StorageState = nil
+     return VCM.unclaimVehicle(nil, id, true)
+ end
+ 
++function Play.retryPendingScraps(forceNow)
++    if not ready then return 0 end
++    local now = getTimestampMs()
++    local ids = {}
++    for id in pairs(pendingScraps) do ids[#ids + 1] = id end
++    local finalized = 0
++    for _, id in ipairs(ids) do
++        local entry = pendingScraps[id]
++        if entry and (forceNow or now - (entry.lastTry or 0) >= SCRAP_RETRY_INTERVAL_MS) then
++            entry.lastTry = now
++            local ok, why = Play.retire(id, true)
++            if ok then
++                pendingScraps[id] = nil
++                local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
++                if rec then
++                    rec.PendingScrapConfirmed = nil
++                    rec.PendingScrapAt = nil
++                    rec.StorageState = nil
++                    VCM.unclaimVehicle(nil, id, true)
++                end
++                finalized = finalized + 1
++                log("SCRAP_RETRY_SUCCEEDED", id, entry.by or "-")
++            elseif why == "CORRUPT" then
++                pendingScraps[id] = nil
++                log("SCRAP_RETRY_ABORTED_CORRUPT", id, entry.by or "-", why)
++            end
++        end
++    end
++    return finalized
++end
++
+ -- Administrator verifies an old orphan against historical claim logs.
+ function Play.adoptLegacy(player, args)
+     if not player or not VCM.isFullAdmin(player) or type(args) ~= "table" then return false end
+@@ -656,6 +983,25 @@ function Play.adoptLegacy(player, args)
+     return true
+ end
+ 
++-- Unified server-side safety guard for both admin SCRAPPED entry points.
++-- Never scrap a vehicle that still has a live loaded entity or is normally
++-- PACKED / RECOVERING. Absence of a loaded entity alone is only one signal;
++-- human verification of dismantling evidence is still required.
++local function validateAdminScrap(id, rec, s, player)
++    if busy[id] then return false, "BUSY" end
++    if hasLiveLoadedVehicle(id) then
++        log("ADMIN_SCRAP_REJECTED_LOADED", id, player:getUsername())
++        return false, "VEHICLE_LOADED"
++    end
++    if (rec and rec.StorageState == "PACKED")
++        or (s and (s.state == "PACKED" or s.state == "RECOVERING"))
++        or Play.hasPackedSnapshot(id) then
++        log("ADMIN_SCRAP_REJECTED_STORED", id, player:getUsername(), s and s.state or "PACKED")
++        return false, "VEHICLE_PACKED"
++    end
++    return true
++end
++
+ -- Only an administrator may resolve an interrupted transfer, after checking
+ -- the actual vehicle/player inventories. This cannot be called by its owner.
+ function Play.resolveMutation(player, args)
+@@ -678,17 +1024,84 @@ function Play.resolveMutation(player, args)
+         if not ok then mutations[id] = nil; return false end
+     elseif args.Resolution == "useArchive" then
+         s.mutationPending = nil
++        if s.claim then s.claim.MutationPending = nil end
+         if not write(id, s) then return false end
+         mutations[id] = nil
++        rec.MutationPending = nil
++        project(id, rec, true)
+     elseif args.Resolution == "scrapped" then
++        if not validateAdminScrap(id, rec, s, player) then return false end
+         if not Play.retire(id, true) then return false end
++        rec.MutationPending = nil
++        rec.PendingScrapConfirmed = nil
++        rec.PendingScrapAt = nil
+         rec.StorageState = nil
+         VCM.unclaimVehicle(nil, id, true)
+     else return false end
++    if args.Resolution == "captureLive" then
++        local current = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
++        if current then current.MutationPending = nil; project(id, current, true) end
++    end
+     log("MUTATION_RESOLVED", id, player:getUsername(), args.Resolution)
+     return true
+ end
+ 
++-- List vehicles currently fenced in interrupted-mutation reconciliation state
++-- (e.g., crash before world ModData saved). Never auto-scraps unloaded cars.
++function Play.listPendingMutations(player)
++    if player and not VCM.isFullAdmin(player) then return nil end
++    local out = {}
++    for id, rec in pairs(VCM.dbByVehicleID or {}) do
++        if type(id) == "number" and type(rec) == "table" then
++            local st = Store.status(id)
++            if rec.MutationPending == true or (st and st.mutationPending == true) then
++                out[#out + 1] = {
++                    VehicleID = id,
++                    OwnerPlayerID = rec.OwnerPlayerID,
++                    CarModel = rec.CarModel,
++                    LastLocationX = rec.LastLocationX,
++                    LastLocationY = rec.LastLocationY,
++                    LastLocationZ = rec.LastLocationZ,
++                }
++            end
++        end
++    end
++    return out
++end
++
++-- Explicit admin-only SCRAPPED finalization for vehicles verified as dismantled
++-- (e.g., pre-fix historical claims or post-crash pending reconciliations).
++-- Applies the same server-side guard as resolveMutation("scrapped"): rejects
++-- live loaded entities, PACKED/RECOVERING vehicles, and CORRUPT archives.
++function Play.adminMarkScrapped(player, args)
++    if not player or not VCM.isFullAdmin(player) or type(args) ~= "table" then return false end
++    local id = args.VehicleID
++    if type(id) ~= "number" or busy[id] then return false end
++    local rec = VCM.dbByVehicleID and VCM.dbByVehicleID[id]
++    if not rec and not Store.status(id) then return false end
++    local s, readWhy = Store.read(id)
++    if not s and readWhy == "CORRUPT" then
++        log("ADMIN_SCRAP_REJECTED_CORRUPT", id, player:getUsername(), "CORRUPT")
++        return false
++    end
++    if not validateAdminScrap(id, rec, s, player) then return false end
++    local ok, why = Play.retire(id, true)
++    if not ok then
++        log("ADMIN_SCRAP_FAILED", id, player:getUsername(), why or "WRITE_FAILED")
++        return false
++    end
++    pendingScraps[id] = nil
++    if rec then
++        rec.MutationPending = nil
++        rec.PendingScrapConfirmed = nil
++        rec.PendingScrapAt = nil
++        rec.StorageState = nil
++        VCM.unclaimVehicle(nil, id, true)
++    end
++    log("ADMIN_MARKED_SCRAPPED", id, player:getUsername())
++    return true
++end
++
+ -- Reuse the original chunk-triggered loaded-vehicle pass. No separate poll.
+ local loadedChunkPending = true
+ if Events.LoadChunk then Events.LoadChunk.Add(function() loadedChunkPending = true end) end
+@@ -731,5 +1144,6 @@ Events.OnTick.Add(function()
+     if now - last < 1000 then return end
+     last = now
+     if loadedChunkPending then loadedChunkPending = false; reconcileLoaded() end
++    Play.retryPendingScraps(false)
+ end)
+ return Play
+diff --git a/src/modules/vehicles/shared/common/TimedActions/ISVehicleSalvage_VCM_Patch.lua b/src/modules/vehicles/shared/common/TimedActions/ISVehicleSalvage_VCM_Patch.lua
+index d588e68..c3cc7f6 100644
+--- a/src/modules/vehicles/shared/common/TimedActions/ISVehicleSalvage_VCM_Patch.lua
++++ b/src/modules/vehicles/shared/common/TimedActions/ISVehicleSalvage_VCM_Patch.lua
+@@ -1,65 +1,416 @@
+ require "VCMShared"
+ 
+--- The locally supplied Build 42 compatibility patch targets only this Mod ID
+--- and this timed-action constructor. Do not load or override anything when the
+--- external salvage mod is absent.
+-local activatedMods = getActivatedMods and getActivatedMods() or nil
+-if not activatedMods or not activatedMods:contains("VehicleSalvageOverhaulB42") then
+-    return
++-- Support both VehicleSalvageOverhaulB42 and VehicleRepairOverhaul, including
++-- Build 42's leading-backslash mod ID format in getActivatedMods().
++local function hasSalvageMod()
++    local mods = getActivatedMods and getActivatedMods() or nil
++    if not mods or type(mods.contains) ~= "function" then
++        return false
++    end
++    local ids = {
++        "VehicleSalvageOverhaulB42", "\\VehicleSalvageOverhaulB42",
++        "VehicleRepairOverhaul", "\\VehicleRepairOverhaul",
++    }
++    for _, id in ipairs(ids) do
++        if mods:contains(id) then
++            return true
++        end
++    end
++    return false
+ end
+ 
+-local loaded = pcall(require, "TimedActions/ISVehicleSalvage")
+-if not loaded or not ISVehicleSalvage or type(ISVehicleSalvage.new) ~= "function" then
++if not hasSalvageMod() then
+     return
+ end
+ 
+ VCM.Compatibility = VCM.Compatibility or {}
+ 
+-if type(VCM.checkPermission) == "function" and type(VCM.getSimpleBooleanPermission) == "function"
+-    and not VCM.Compatibility.originalISVehicleSalvageNew then
+-	VCM.Compatibility.originalISVehicleSalvageNew = ISVehicleSalvage.new
++local function logSalvage(message)
++    print("[VCM] " .. tostring(message))
++    if type(writeLog) == "function" then
++        writeLog("VCM", tostring(message))
++    end
++end
++
++local function resolveClaimID(vehicle)
++    local md = vehicle and vehicle:getModData()
++    local id = md and md.VCMVehicleID
++    if type(id) == "number" then return id end
++    local storage = VCMStorage and VCMStorage.Play
++    if storage and type(storage.resolveClaimID) == "function" then
++        return storage.resolveClaimID(vehicle)
++    end
++    return nil
++end
++
++local function canSalvageVehicle(player, vehicle)
++    if not player or not vehicle then return false end
++    local claimID = resolveClaimID(vehicle)
++    local claim = claimID and VCM.dbByVehicleID and VCM.dbByVehicleID[claimID]
++    if claim then
++        -- Whole-vehicle dismantling is an ownership mutation, not shared use.
++        return VCM.canManageVehiclePermissions
++            and VCM.canManageVehiclePermissions(player, claimID) == true
++    end
++    if type(VCM.checkPermission) == "function" and type(VCM.getSimpleBooleanPermission) == "function" then
++        return VCM.getSimpleBooleanPermission(VCM.checkPermission(player, vehicle)) == true
++    end
++    return true
++end
++
++local function closeEnough(player, vehicle)
++    local px, py = player:getX(), player:getY()
++    local vx, vy = vehicle:getX(), vehicle:getY()
++    if type(px) ~= "number" or type(py) ~= "number"
++        or type(vx) ~= "number" or type(vy) ~= "number" then
++        return false
++    end
++    -- Match VRO's own server-side guard (10 tiles); do not narrow its
++    -- interaction range or add a z-level restriction.
++    local dx, dy = px - vx, py - vy
++    return dx * dx + dy * dy <= 100
++end
++
++local function snapshotVehicleIdentity(vehicle)
++    local md = vehicle and vehicle:getModData()
++    return {
++        wasPresent = vehicle ~= nil and not vehicle:isRemovedFromWorld(),
++        runtimeId = vehicle and vehicle.getId and vehicle:getId() or nil,
++        claimId = resolveClaimID(vehicle),
++        generation = tonumber(md and md.VCMRecoveryGeneration) or 0,
++        revision = tonumber(md and md.VCMArchiveRevision) or 0,
++        entitySql = vehicle and vehicle.getSqlId and vehicle:getSqlId() or nil,
++    }
++end
++
++-- Weak-keyed transient tables so standalone calls or dropped references never leak.
++local activeRemovals = setmetatable({}, { __mode = "k" })
++local pendingCommandRemovals = setmetatable({}, { __mode = "k" })
++local blockedCommandArgs = setmetatable({}, { __mode = "k" })
++local handledByStandaloneWrapper = setmetatable({}, { __mode = "k" })
++
++local function authorizeServerSalvage(player, vehicle)
++    local storage = VCMStorage and VCMStorage.Play
++    if storage and type(storage.hasOriginConflict) == "function" and storage.hasOriginConflict(vehicle) then
++        logSalvage("VRO salvage rejected: origin identity conflict player="
++            .. tostring(player and player:getUsername() or "-"))
++        return false, nil
++    end
++    local claimID = resolveClaimID(vehicle)
++    local claim = claimID and VCM.dbByVehicleID and VCM.dbByVehicleID[claimID]
+ 
+-    function ISVehicleSalvage:new(character, vehicle)
+-        if not character or not vehicle then
+-            return VCM.Compatibility.originalISVehicleSalvageNew(self, character, vehicle)
++    if storage and not storage.canInteract(vehicle) then
++        return false, claimID
++    end
++    if claim then
++        -- Only the actual owner or an administrator may destroy a claimed car.
++        -- Faction/safehouse sharing is deliberately not destructive authority.
++        if not storage or not VCM.canManageVehiclePermissions
++            or not VCM.canManageVehiclePermissions(player, claimID) then
++            logSalvage("VRO salvage rejected: ownership check failed vehicle=" .. tostring(claimID)
++                .. " player=" .. tostring(player and player:getUsername() or "-"))
++            return false, claimID
+         end
++    end
++    return true, claimID
++end
+ 
+-        local checkResult = VCM.checkPermission(character, vehicle)
+-        checkResult = VCM.getSimpleBooleanPermission(checkResult)
+-
+-        if checkResult then
+-            return VCM.Compatibility.originalISVehicleSalvageNew(self, character, vehicle)
+-        else
+-            character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+-            local temp = {
+-                ignoreAction = true
+-            }
+-            return temp
++-- Release mutationPending only when live state can be freshly captured, or on a
++-- clean non-exception cancellation of a no-snapshot legacy vehicle. If the
++-- handler threw an exception AND live capture fails, keep mutationPending armed
++-- so an uncertain partial asset transfer cannot be exploited via snapshot restore.
++local function releaseFailedMutation(storage, vehicle, hadError)
++    local refreshed = false
++    if type(VCM.refreshVehicleState) == "function" then
++        refreshed = VCM.refreshVehicleState(vehicle, true) == true
++    end
++    if not refreshed then
++        if hadError then
++            logSalvage("VRO salvage failed with error and refresh failed; keeping mutationPending vehicle="
++                .. tostring(resolveClaimID(vehicle)))
++        elseif storage and type(storage.abortMutation) == "function" then
++            storage.abortMutation(vehicle)
+         end
+     end
+ end
+ 
+--- Observe the original server removal. Salvage materials, tool use and XP
+--- stay with Vehicle Salvage Overhaul.
+-if isClient() or VCM.Compatibility.originalVROVehicleRemoval then return end
+-local serverLoaded = pcall(require, "VRO_SalvageCommands")
+-local commands = VRO_SalvageCommands
+-if not serverLoaded or not commands or type(commands.removeVehicle) ~= "function" then return end
++local function runAuthoritativeSalvage(player, vehicle, invokeOriginal, commandArgs)
++    local allowed, claimID = authorizeServerSalvage(player, vehicle)
++    if not allowed then return false end
+ 
+-local removeVehicle = commands.removeVehicle
+-VCM.Compatibility.originalVROVehicleRemoval = removeVehicle
+-function commands.removeVehicle(player, args)
+-    local id = type(args) == "table" and tonumber(args.vehicle) or nil
+-    local vehicle = id and getVehicleById(id) or nil
+-    local wasPresent = vehicle and not vehicle:isRemovedFromWorld()
+-    local play = VCMStorage and VCMStorage.Play
+-    if play and wasPresent and not play.beginMutation(vehicle) then return false end
+-    local result = removeVehicle(player, args)
+     local storage = VCMStorage and VCMStorage.Play
+-    if storage and wasPresent and vehicle:isRemovedFromWorld() then
+-        storage.retireSalvagedClaim(vehicle, player)
+-    elseif storage and wasPresent then
+-        VCM.refreshVehicleState(vehicle, true)
++    local ownedByCommandObserver = commandArgs ~= nil and pendingCommandRemovals[commandArgs] ~= nil
++    local preIdentity = snapshotVehicleIdentity(vehicle)
++
++    local acquiredMutation = false
++    if storage and not activeRemovals[vehicle] then
++        if not storage.beginMutation(vehicle, true) then return false end
++        acquiredMutation = true
++    end
++
++    local wasPresent = preIdentity.wasPresent
++    local prevActive = activeRemovals[vehicle]
++    activeRemovals[vehicle] = true
++    local ok, result = pcall(invokeOriginal)
++    activeRemovals[vehicle] = prevActive
++
++    if ownedByCommandObserver then
++        if not ok then
++            pendingCommandRemovals[commandArgs].hadError = true
++        end
++    else
++        -- Standalone calls (not dispatched through beforeVROClientCommand)
++        -- finalize immediately based on the resulting entity state.
++        if storage and wasPresent and vehicle:isRemovedFromWorld() then
++            if not storage.retireSalvagedClaim(vehicle, player, preIdentity) then
++                logSalvage("VRO salvage detached archive write failed vehicle=" .. tostring(claimID))
++            end
++        elseif storage and wasPresent and acquiredMutation then
++            releaseFailedMutation(storage, vehicle, not ok)
++        end
++    end
++
++    if not ok then
++        logSalvage("VRO salvage execution failed: " .. tostring(result))
++        return false
+     end
+     return result
+ end
++
++local function installTimedActionHook()
++    pcall(require, "TimedActions/ISVehicleSalvage")
++    if not ISVehicleSalvage then return end
++
++    if type(ISVehicleSalvage.new) == "function"
++        and ISVehicleSalvage.new ~= VCM.Compatibility.wrappedISVehicleSalvageNew then
++        local originalNew = ISVehicleSalvage.new
++        VCM.Compatibility.originalISVehicleSalvageNew = originalNew
++        local function wrappedNew(self, character, vehicle)
++            if not character or not vehicle then
++                return originalNew(self, character, vehicle)
++            end
++            if canSalvageVehicle(character, vehicle) then
++                return originalNew(self, character, vehicle)
++            end
++            if character.setHaloNote then
++                character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
++            end
++            return { ignoreAction = true }
++        end
++        VCM.Compatibility.wrappedISVehicleSalvageNew = wrappedNew
++        ISVehicleSalvage.new = wrappedNew
++    end
++
++    -- Cover Build 42 server-side TimedAction complete() if VRO removes the
++    -- vehicle directly inside ISVehicleSalvage:complete() instead of via RPC.
++    if not isClient() and type(ISVehicleSalvage.complete) == "function"
++        and ISVehicleSalvage.complete ~= VCM.Compatibility.wrappedISVehicleSalvageComplete then
++        local originalComplete = ISVehicleSalvage.complete
++        VCM.Compatibility.originalISVehicleSalvageComplete = originalComplete
++        local function wrappedComplete(self, ...)
++            local vehicle = self and self.vehicle
++            local player = self and self.character
++            if not vehicle or vehicle:isRemovedFromWorld() then
++                return originalComplete(self, ...)
++            end
++            local args = { ... }
++            return runAuthoritativeSalvage(player, vehicle, function()
++                return originalComplete(self, unpack(args))
++            end)
++        end
++        VCM.Compatibility.wrappedISVehicleSalvageComplete = wrappedComplete
++        ISVehicleSalvage.complete = wrappedComplete
++    end
++end
++
++local function beforeVROClientCommand(moduleName, command, player, args)
++    if moduleName ~= "vro_salvage" or command ~= "removeVehicle" then return end
++    if type(args) ~= "table" or type(getVehicleById) ~= "function" then return end
++    if handledByStandaloneWrapper[args] then return end
++
++    local id = tonumber(args.vehicle)
++    if not player or type(id) ~= "number" or id ~= math.floor(id) then
++        args.vehicle = nil
++        blockedCommandArgs[args] = true
++        return
++    end
++    local vehicle = getVehicleById(id)
++    if not vehicle or vehicle:getId() ~= id or not closeEnough(player, vehicle) then
++        args.vehicle = nil
++        blockedCommandArgs[args] = true
++        return
++    end
++
++    if vehicle:isRemovedFromWorld() then
++        -- Never auto-scrap without a trusted pre-removal observation.
++        -- Ignore stale previous-generation incarnations; for a matching active
++        -- incarnation, log for operator reconciliation while preserving claim & snapshot.
++        local storage = VCMStorage and VCMStorage.Play
++        local claimID = resolveClaimID(vehicle)
++        local claim = claimID and VCM.dbByVehicleID and VCM.dbByVehicleID[claimID]
++        if storage and claim and not storage.isStaleVehicle(vehicle) then
++            local md = vehicle:getModData()
++            logSalvage("VRO_UNVERIFIED_PRE_REMOVED_ENTITY reconcile required vehicle="
++                .. tostring(claimID) .. " player=" .. tostring(player:getUsername())
++                .. " gen=" .. tostring(tonumber(md and md.VCMRecoveryGeneration) or 0)
++                .. " sql=" .. tostring(vehicle.getSqlId and vehicle:getSqlId() or "-"))
++        end
++        args.vehicle = nil
++        blockedCommandArgs[args] = true
++        return
++    end
++
++    -- Enforce owner/admin authorization BEFORE any downstream VRO handler
++    -- (whether global VRO_SalvageCommands or a local OnClientCommand closure)
++    -- can remove the vehicle entity.
++    local allowed = authorizeServerSalvage(player, vehicle)
++    if not allowed then
++        args.vehicle = nil
++        blockedCommandArgs[args] = true
++        return
++    end
++
++    -- Capture verified pre-removal identity and persist mutationPending BEFORE
++    -- any downstream handler runs. Downstream wrappers see activeRemovals[vehicle]
++    -- and defer finalization to afterVROClientCommand.
++    local preIdentity = snapshotVehicleIdentity(vehicle)
++    local storage = VCMStorage and VCMStorage.Play
++    local acquiredMutation = false
++    if storage and not activeRemovals[vehicle] then
++        if not storage.beginMutation(vehicle, true) then
++            args.vehicle = nil
++            blockedCommandArgs[args] = true
++            return
++        end
++        acquiredMutation = true
++        activeRemovals[vehicle] = true
++    end
++
++    pendingCommandRemovals[args] = {
++        vehicle = vehicle,
++        player = player,
++        preIdentity = preIdentity,
++        acquiredMutation = acquiredMutation,
++        hadError = false,
++    }
++end
++
++local function afterVROClientCommand(moduleName, command, player, args)
++    if moduleName ~= "vro_salvage" or command ~= "removeVehicle" then return end
++    if type(args) ~= "table" then return end
++    if handledByStandaloneWrapper[args] then
++        handledByStandaloneWrapper[args] = nil
++        blockedCommandArgs[args] = nil
++        pendingCommandRemovals[args] = nil
++        return
++    end
++    if blockedCommandArgs[args] then
++        blockedCommandArgs[args] = nil
++        pendingCommandRemovals[args] = nil
++        return
++    end
++    local sample = pendingCommandRemovals[args]
++    pendingCommandRemovals[args] = nil
++
++    if sample and sample.vehicle and sample.acquiredMutation then
++        activeRemovals[sample.vehicle] = nil
++    end
++
++    local storage = VCMStorage and VCMStorage.Play
++    if storage and sample and sample.vehicle then
++        if sample.vehicle:isRemovedFromWorld() then
++            if not storage.retireSalvagedClaim(sample.vehicle, sample.player or player, sample.preIdentity) then
++                logSalvage("VRO command finalization archive detach failed vehicle="
++                    .. tostring(sample.preIdentity and sample.preIdentity.claimId))
++            end
++        elseif sample.acquiredMutation then
++            releaseFailedMutation(storage, sample.vehicle, sample.hadError == true)
++        end
++    end
++end
++
++local function installBeforeCommandObserver()
++    if isClient() or not Events or not Events.OnClientCommand then return end
++    if not VCM.Compatibility.vroBeforeObserverInstalled then
++        Events.OnClientCommand.Add(beforeVROClientCommand)
++        VCM.Compatibility.vroBeforeObserverInstalled = true
++    end
++end
++
++local function installAfterCommandObserver()
++    if isClient() or not Events or not Events.OnClientCommand then return end
++    if VCM.Compatibility.vroAfterObserverInstalled then
++        Events.OnClientCommand.Remove(afterVROClientCommand)
++    end
++    Events.OnClientCommand.Add(afterVROClientCommand)
++    VCM.Compatibility.vroAfterObserverInstalled = true
++end
++
++local function installServerCommandHook()
++    if isClient() then return end
++
++    local serverLoaded, serverResult = pcall(require, "VRO_SalvageCommands")
++    local commands = VRO_SalvageCommands
++        or (serverLoaded and type(serverResult) == "table" and serverResult or nil)
++    if not commands or type(commands.removeVehicle) ~= "function" then
++        if not VCM.Compatibility.vroMissingLogged then
++            VCM.Compatibility.vroMissingLogged = true
++            logSalvage("VRO salvage command table not ready yet: "
++                .. tostring((not serverLoaded and serverResult) or "removeVehicle missing"))
++        end
++        return
++    end
++
++    if commands.removeVehicle == VCM.Compatibility.wrappedVROVehicleRemoval then
++        return
++    end
++
++    local removeVehicle = commands.removeVehicle
++    VCM.Compatibility.originalVROVehicleRemoval = removeVehicle
++    local function wrappedRemoveVehicle(player, args)
++        if type(args) == "table" and blockedCommandArgs[args] then
++            return false
++        end
++        local ownedByCommandObserver = type(args) == "table" and pendingCommandRemovals[args] ~= nil
++        if type(args) == "table" and not ownedByCommandObserver then
++            handledByStandaloneWrapper[args] = true
++        end
++        local id = type(args) == "table" and tonumber(args.vehicle) or nil
++        if not player or type(id) ~= "number" or id ~= math.floor(id)
++            or type(getVehicleById) ~= "function" then
++            return false
++        end
++
++        local vehicle = getVehicleById(id)
++        if not vehicle or vehicle:getId() ~= id or vehicle:isRemovedFromWorld()
++            or not closeEnough(player, vehicle) then
++            return false
++        end
++
++        return runAuthoritativeSalvage(player, vehicle, function()
++            return removeVehicle(player, args)
++        end, args)
++    end
++    VCM.Compatibility.wrappedVROVehicleRemoval = wrappedRemoveVehicle
++    commands.removeVehicle = wrappedRemoveVehicle
++    logSalvage("VRO server salvage ownership hook installed")
++end
++
++local function installAllHooks()
++    -- CRITICAL ORDER: register beforeVROClientCommand BEFORE require("VRO_SalvageCommands")
++    -- so any local OnClientCommand listener registered during VRO's require() runs
++    -- AFTER beforeVROClientCommand and BEFORE afterVROClientCommand.
++    installBeforeCommandObserver()
++    installTimedActionHook()
++    installServerCommandHook()
++    installAfterCommandObserver()
++end
++
++installAllHooks()
++
++if Events and not VCM.Compatibility.vroLifecycleRegistered then
++    VCM.Compatibility.vroLifecycleRegistered = true
++    if Events.OnGameBoot then Events.OnGameBoot.Add(installAllHooks) end
++    if Events.OnServerStarted then Events.OnServerStarted.Add(installAllHooks) end
++    if Events.OnGameStart then Events.OnGameStart.Add(installAllHooks) end
++end
+diff --git a/src/modules/vehicles/shared/common/VCMShared.lua b/src/modules/vehicles/shared/common/VCMShared.lua
+index 9b1d741..877cc07 100644
+--- a/src/modules/vehicles/shared/common/VCMShared.lua
++++ b/src/modules/vehicles/shared/common/VCMShared.lua
+@@ -146,7 +146,7 @@ end
+ function VCM.getOwnClaimCount(username)
+     local count = 0
+     for _, record in pairs(VCM.dbByVehicleID or {}) do
+-        if record and record.OwnerPlayerID == username then count = count + 1 end
++        if record and not record.PendingScrapConfirmed and record.OwnerPlayerID == username then count = count + 1 end
+     end
+     return count
+ end
+@@ -328,7 +328,9 @@ end
+ 
+ function VCM.canUnclaimVehicle(playerObj, vehicleID)
+     local record = VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
+-    return record and record.StorageState ~= "PACKED" and canManageClaim(playerObj, vehicleID) or false
++    return record and record.StorageState ~= "PACKED"
++        and not record.PendingScrapConfirmed and not record.MutationPending
++        and canManageClaim(playerObj, vehicleID) or false
+ end
+ 
+ -- Faction and safehouse sharing grants use of a vehicle, not the right to
+diff --git a/src/modules/vehicles/shared/common/VCMSharedOverrideVanilla.lua b/src/modules/vehicles/shared/common/VCMSharedOverrideVanilla.lua
+index 1483bf2..c5ea57c 100644
+--- a/src/modules/vehicles/shared/common/VCMSharedOverrideVanilla.lua
++++ b/src/modules/vehicles/shared/common/VCMSharedOverrideVanilla.lua
+@@ -207,7 +207,49 @@ wrapVehicleStateRefresh(ISInflateTire, "oISInflateTireComplete")
+ wrapVehicleStateRefresh(ISDeflateTire, "oISDeflateTireComplete")
+ wrapVehicleStateRefresh(ISSmashWindow, "oISSmashWindowComplete")
+ 
+--- Vanilla wreck dismantling can also reach a claim after a vehicle became a wreck.
++-- Vanilla wreck dismantling is another destructive path. Apply the same
++-- owner/admin boundary as VRO on both action construction and authoritative
++-- completion, and retire the archive only after removal succeeds.
++local function resolveDismantleClaimID(vehicle)
++    local modData = vehicle and vehicle:getModData()
++    local vehicleID = modData and modData.VCMVehicleID
++    if type(vehicleID) == "number" then return vehicleID end
++    local play = VCMStorage and VCMStorage.Play
++    if play and type(play.resolveClaimID) == "function" then
++        return play.resolveClaimID(vehicle)
++    end
++    return nil
++end
++
++local function canDismantleClaimedVehicle(character, vehicle)
++    local play = VCMStorage and VCMStorage.Play
++    if play and type(play.hasOriginConflict) == "function" and play.hasOriginConflict(vehicle) then
++        return false, nil
++    end
++    local vehicleID = resolveDismantleClaimID(vehicle)
++    local claim = vehicleID and VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
++    if not claim then return true, vehicleID end
++    if character and VCM.canManageVehiclePermissions
++        and VCM.canManageVehiclePermissions(character, vehicleID) then
++        return true, vehicleID
++    end
++    return false, vehicleID
++end
++
++if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.new) == "function"
++    and not VCM.oISRemoveBurntVehicleNew then
++    VCM.oISRemoveBurntVehicleNew = ISRemoveBurntVehicle.new
++    function ISRemoveBurntVehicle:new(character, vehicle)
++        if vehicle and not canDismantleClaimedVehicle(character, vehicle) then
++            if isClient() and character and character.setHaloNote then
++                character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
++            end
++            return { ignoreAction = true }
++        end
++        return VCM.oISRemoveBurntVehicleNew(self, character, vehicle)
++    end
++end
++
+ if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
+     and not VCM.oISRemoveBurntVehicleComplete then
+     VCM.oISRemoveBurntVehicleComplete = ISRemoveBurntVehicle.complete
+@@ -215,12 +257,49 @@ if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
+         local vehicle = self.vehicle
+         local wasPresent = vehicle and not vehicle:isRemovedFromWorld()
+         local play = VCMStorage and VCMStorage.Play
+-        if play and wasPresent and not play.beginMutation(vehicle) then return false end
+-        local result = VCM.oISRemoveBurntVehicleComplete(self)
++        if wasPresent then
++            local allowed = canDismantleClaimedVehicle(self.character, vehicle)
++            if not allowed then
++                if isClient() and self.character and self.character.setHaloNote then
++                    self.character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
++                end
++                return false
++            end
++        end
++        if play and wasPresent then
++            if not play.canInteract(vehicle) then return false end
++            if not play.beginMutation(vehicle, true) then return false end
++        end
++
++        local md = wasPresent and vehicle:getModData() or nil
++        local preIdentity = wasPresent and {
++            wasPresent = true,
++            runtimeId = vehicle.getId and vehicle:getId() or nil,
++            claimId = resolveDismantleClaimID(vehicle),
++            generation = tonumber(md and md.VCMRecoveryGeneration) or 0,
++            revision = tonumber(md and md.VCMArchiveRevision) or 0,
++            entitySql = vehicle.getSqlId and vehicle:getSqlId() or nil,
++        } or nil
++        local ok, result = pcall(VCM.oISRemoveBurntVehicleComplete, self)
+         if play and wasPresent and vehicle:isRemovedFromWorld() then
+-            play.retireSalvagedClaim(vehicle, self.character)
++            if not play.retireSalvagedClaim(vehicle, self.character, preIdentity) then
++                if type(writeLog) == "function" then
++                    writeLog("VCM", "Burnt vehicle removed but claim/archive retirement failed vehicleID="
++                        .. tostring(vehicle:getModData() and vehicle:getModData().VCMVehicleID))
++                end
++            end
+         elseif play and wasPresent then
+-            VCM.refreshVehicleState(vehicle, true)
++            local refreshed = type(VCM.refreshVehicleState) == "function"
++                and VCM.refreshVehicleState(vehicle, true) == true
++            if not refreshed and ok and type(play.abortMutation) == "function" then
++                play.abortMutation(vehicle)
++            end
++        end
++        if not ok then
++            if type(writeLog) == "function" then
++                writeLog("VCM", "Burnt vehicle removal action failed: " .. tostring(result))
++            end
++            return false
+         end
+         return result
+     end
