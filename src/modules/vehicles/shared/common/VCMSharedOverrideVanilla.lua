@@ -207,7 +207,8 @@ wrapVehicleStateRefresh(ISInflateTire, "oISInflateTireComplete")
 wrapVehicleStateRefresh(ISDeflateTire, "oISDeflateTireComplete")
 wrapVehicleStateRefresh(ISSmashWindow, "oISSmashWindowComplete")
 
--- Vanilla wreck dismantling can also reach a claim after a vehicle became a wreck.
+-- Vanilla wreck dismantling is another destructive path. Apply the same
+-- owner/admin boundary as VRO and retire the archive only after removal.
 if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
     and not VCM.oISRemoveBurntVehicleComplete then
     VCM.oISRemoveBurntVehicleComplete = ISRemoveBurntVehicle.complete
@@ -215,12 +216,32 @@ if ISRemoveBurntVehicle and type(ISRemoveBurntVehicle.complete) == "function"
         local vehicle = self.vehicle
         local wasPresent = vehicle and not vehicle:isRemovedFromWorld()
         local play = VCMStorage and VCMStorage.Play
-        if play and wasPresent and not play.beginMutation(vehicle) then return false end
-        local result = VCM.oISRemoveBurntVehicleComplete(self)
+        if play and wasPresent then
+            if not play.canInteract(vehicle) then return false end
+            local vehicleID = vehicle:getModData() and vehicle:getModData().VCMVehicleID
+            local claim = vehicleID and VCM.dbByVehicleID and VCM.dbByVehicleID[vehicleID]
+            if claim and (not self.character or not VCM.canManageVehiclePermissions
+                or not VCM.canManageVehiclePermissions(self.character, vehicleID)) then
+                if isClient() and self.character then
+                    self.character:setHaloNote(getText("IGUI_VCM_Vehicle_No_Permission"), 250, 250, 250, 300)
+                end
+                return false
+            end
+            if not play.beginMutation(vehicle) then return false end
+        end
+
+        local ok, result = pcall(VCM.oISRemoveBurntVehicleComplete, self)
         if play and wasPresent and vehicle:isRemovedFromWorld() then
-            play.retireSalvagedClaim(vehicle, self.character)
-        elseif play and wasPresent then
+            if not play.retireSalvagedClaim(vehicle, self.character) then
+                writeLog("VCM", "Burnt vehicle removed but claim/archive retirement failed vehicleID="
+                    .. tostring(vehicle:getModData() and vehicle:getModData().VCMVehicleID))
+            end
+        elseif play and wasPresent and type(VCM.refreshVehicleState) == "function" then
             VCM.refreshVehicleState(vehicle, true)
+        end
+        if not ok then
+            writeLog("VCM", "Burnt vehicle removal action failed: " .. tostring(result))
+            return false
         end
         return result
     end
