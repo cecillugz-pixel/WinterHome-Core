@@ -1,4 +1,4 @@
--- One durable archive per claimed vehicle. The world ModData is a projection.
+-- One durable archive per vehicle identity. World ModData projects active claims only.
 if isClient() then return end
 require "VCMStorage/Core"
 require "VCMStorage/Json"
