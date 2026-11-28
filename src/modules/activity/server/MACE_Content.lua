@@ -279,11 +279,17 @@ function C.commit(value,notices)
         row._noticeSource=nil
     end
     revision=tostring(getTimestampMs())..":"..tostring(serial)
-    -- Descriptions in either page share the reused notice image pipeline.
-    if MNC_Server and MNC_Server.eventImagesChanged then
-        local ok,err=pcall(MNC_Server.eventImagesChanged)
-        if not ok then print("[MewrenActivityEvents] Image sync unavailable: "..tostring(err)) end
+    local names={}
+    for _,row in ipairs(catalog) do
+        if row.visible~=false then
+            local body=type(row.body)=="table" and row.body.CN or row.body
+            for _,name in ipairs(MNC_Core.imageNames(body or "")) do names[#names+1]=name end
+            for _,slot in ipairs({"image","listImage","detailImage"}) do
+                if row.images and row.images[slot] then names[#names+1]=row.images[slot] end
+            end
+        end
     end
+    require("MewrenAssets/AssetServer").setReferences("activities","activity",names)
 end
 function C.revision() return revision end
 function C.get() return catalog end

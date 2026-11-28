@@ -28,7 +28,7 @@ local function reload()
     if not candidate then S.configError=nil;return false end
     local changed=signature~=sig
     pool,signature=candidate,sig;S.configError=nil
-    if changed and MNC_Server and MNC_Server.eventImagesChanged then pcall(MNC_Server.eventImagesChanged) end
+    if changed and S.refreshImageReferences then pcall(S.refreshImageReferences) end
     return true
 end
 local function initialize()
@@ -225,6 +225,14 @@ function S.imageBodies()
     for _,d in ipairs(pool and pool.tasks or {}) do add(d) end
     for _,row in pairs(cache) do if row then for _,task in ipairs(row.tasks) do add(task.definition) end end end
     return bodies
+end
+function S.refreshImageReferences()
+    local names={}
+    local K=require "MewrenNotice/MNC_Core"
+    for _,body in ipairs(S.imageBodies()) do
+        for _,name in ipairs(K.imageNames(body)) do names[#names+1]=name end
+    end
+    require("MewrenAssets/AssetServer").setReferences("tasks","notice",names)
 end
 function S.hasBehaviorInterest(kind,id)
     if kind~="CRAFT_RECIPE" and kind~="VEHICLE_REPAIR" then return false end

@@ -26,18 +26,6 @@ local S = MACE_Server
 S.loaded=true
 S.banners={intervalMs=7000,slides={}}
 local Content=require "MewrenActivity/Events/MACE_Content"
-function S.activityImageNames()
-    local result,seen={},{}
-    for _,row in ipairs(Content.get()) do
-        if row.visible~=false and row.images then
-            for _,slot in ipairs({"image","listImage","detailImage"}) do
-                local name=row.images[slot]
-                if name and not seen[name] then result[#result+1]=name;seen[name]=true end
-            end
-        end
-    end
-    return result
-end
 local Effects=require "MewrenActivity/Events/MACE_Effects"
 local nextBridgeCheck=0
 local eventsById, order = {}, {}

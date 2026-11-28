@@ -3,9 +3,10 @@ require "MewrenNotice/MNC_Core"
 require "MewrenNotice/MNC_JSON"
 MNC_Server=MNC_Server or {}
 local S=MNC_Server;local K=MNC_Core
-local Image=require "MewrenNotice/Legacy/MNC_LegacyImage"
+local Assets=require "MewrenAssets/AssetServer"
+local AssetCore=require "MewrenAssets/AssetCore"
 if S.loaded then return end
-S.loaded=true;S.imageEntries={};S.clients={};S.cursor=0;S.lastPoll=0;S.serial=0
+S.loaded=true;S.clients={};S.cursor=0;S.lastPoll=0;S.serial=0
 local finishRefreshes
 local function read(path,limit,bundled)
     local reader
@@ -51,7 +52,7 @@ function S.bootstrap()
         local legacy=getFileReader(K.nativePath("MewrenNotice/index.json"),false)
         if legacy then
             pcall(function()legacy:close()end)
-            K.ROOT="MewrenNotice"
+            K.ROOT="MewrenNotice";AssetCore.ROOT.notice=K.ROOT.."/images"
             print("[MewrenNotice] Using legacy data in MewrenNotice; copy it to MewrenActivityCenter/notices to migrate")
         end
     end
@@ -113,8 +114,8 @@ function S.startScan()
     S.lastPoll=K.now()
     if not ok then log(result);return false,"config_error" end
     local categories,categoryIDs=K.noticeNavigation(result.index.categories)
-    S.scan={index=result.index,categories=categories,categoryIDs=categoryIDs,docs={},images={},imageNames={},imageSeen={},docCursor=1,
-        categoryCursor=1,fileCursor=1,textBytes=0,imageBytes=0,imageCursor=1,signature={result.signature}}
+    S.scan={index=result.index,categories=categories,categoryIDs=categoryIDs,docs={},imageNames={},imageSeen={},docCursor=1,
+        categoryCursor=1,fileCursor=1,textBytes=0,signature={result.signature}}
     return true
 end
 local function reply(player,command,args)
@@ -140,79 +141,21 @@ finishRefreshes=function(code)
         end
     end
 end
-local function imageDescriptors(images)
-    local result={}
-    for _,img in ipairs(images) do result[#result+1]={name=img.name,hash=img.hash,bytes=img.bytes,width=img.width,height=img.height} end
-    return result
-end
-local function availableImages(scan)
-    local result={}
-    for _,name in ipairs(scan.imageNames) do
-        local image=S.imageEntries[name]
-        if image then result[#result+1]=image end
-    end
-    return result
-end
-local function publish(scan,images,imagesOnly)
-    local signature={}
-    for _,part in ipairs(scan.signature) do signature[#signature+1]=part end
-    local textRev=K.hash(table.concat(signature,"|"))
-    for _,img in ipairs(images) do signature[#signature+1]=img.name..":"..img.hash end
-    local revision=K.hash(table.concat(signature,"|"))
+local function publish(scan)
+    local revision=K.hash(table.concat(scan.signature,"|"))
     if S.snapshot and S.snapshot.rev==revision then return end
-    S.imageSeq=(S.imageSeq or 0)+1
-    local snap={sid=S.sid,rev=revision,imageSeq=S.imageSeq,textRev=textRev,categories=scan.categories,recent=scan.index.recent,
-        docs=scan.docs,images=images}
-    snap.descriptors={};snap.byId={};snap.imageByHash={}
+    local snap={sid=S.sid,rev=revision,categories=scan.categories,recent=scan.index.recent,docs=scan.docs}
+    snap.descriptors={};snap.byId={}
     for _,doc in ipairs(snap.docs) do
         snap.byId[doc.id]=doc
         snap.descriptors[#snap.descriptors+1]={id=doc.id,title=doc.title,category=doc.category,hash=doc.hash,parts=#doc.chunks}
     end
-    for _,img in ipairs(snap.images) do snap.imageByHash[img.hash]=img end
     S.snapshot=snap;S.index=scan.index;S.lastError=nil
-    for _,state in pairs(S.clients) do
-        if imagesOnly then
-            -- Original NBServer.publishImageManifest rule: an image update
-            -- must never replace a full text job that is still in flight.
-            state.manifest={sid=snap.sid,rev=snap.rev,imageSeq=snap.imageSeq,textRev=snap.textRev,images=imageDescriptors(images)}
-        else state.manifest=nil;S.queueSnapshot(state) end
-    end
-    if not imagesOnly then print("[MewrenNotice] Notices updated: "..tostring(#snap.docs).." documents") end
+    for _,state in pairs(S.clients) do S.queueSnapshot(state) end
+    print("[MewrenNotice] Notices updated: "..tostring(#snap.docs).." documents")
 end
 local function appendImageName(scan,name)
-    if scan.imageSeen[name] then return end
-    scan.imageSeen[name]=true
-    if #scan.imageNames<20 then scan.imageNames[#scan.imageNames+1]=name
-    else log("Notice image count exceeded; image skipped: "..name) end
-end
-local function appendEventImages(scan)
-    for _,row in ipairs(MACE_Content and MACE_Content.get and MACE_Content.get() or {}) do
-        if row.visible~=false then
-            local body=type(row.body)=="table" and row.body.CN or row.body
-            for _,name in ipairs(K.imageNames(body or "")) do appendImageName(scan,name) end
-        end
-    end
-    if MAT_Server and MAT_Server.imageBodies then
-        for _,body in ipairs(MAT_Server.imageBodies()) do
-            for _,name in ipairs(K.imageNames(body)) do appendImageName(scan,name) end
-        end
-    end
-    -- Preserve the priority of pre-existing articles and tasks when close to
-    -- the 20-image shared cap; posters are additional image consumers.
-    if MACE_Server and MACE_Server.bannerImageNames then
-        for _,name in ipairs(MACE_Server.bannerImageNames()) do appendImageName(scan,name) end
-    end
-end
-function S.eventImagesChanged()
-    if not S.textScan then return end
-    local prior=S.textScan
-    local scan={index=prior.index,categories=prior.categories,docs=prior.docs,signature=prior.signature,
-        noticeImageNames=prior.noticeImageNames,imageNames={},imageSeen={},imageCursor=1,imageBytes=0}
-    for _,name in ipairs(prior.noticeImageNames or {}) do appendImageName(scan,name) end
-    appendEventImages(scan)
-    S.textScan=scan
-    publish(scan,availableImages(scan),true)
-    if not S.imageScan then S.imageScan=scan else S.nextImageScan=scan end
+    if not scan.imageSeen[name] then scan.imageSeen[name]=true;scan.imageNames[#scan.imageNames+1]=name end
 end
 local function stepScan()
     local scan=S.scan;if not scan then return end
@@ -232,200 +175,22 @@ local function stepScan()
         for _,image in ipairs(K.imageNames(text)) do appendImageName(scan,image) end
         scan.fileCursor=scan.fileCursor+1;return
     end
-    -- Original refreshSnapshot publishes text independently of image encoding.
-    -- The current index/four-card navigation is the adapter around that flow.
-    scan.noticeImageNames={}
-    for _,name in ipairs(scan.imageNames) do scan.noticeImageNames[#scan.noticeImageNames+1]=name end
-    appendEventImages(scan)
-    S.textScan=scan
-    publish(scan,availableImages(scan),false)
+    Assets.setReferences("notices","notice",scan.imageNames)
+    if MAT_Server and MAT_Server.refreshImageReferences then MAT_Server.refreshImageReferences() end
+    publish(scan)
     S.scan=nil
-    if not S.imageScan then S.imageScan=scan else S.nextImageScan=scan end
     if S.refreshAgain then
         S.refreshAgain=nil
         local ok,started,reason=pcall(S.startScan)
         if not ok or not started then finishRefreshes(ok and reason or "config_error") end
     else finishRefreshes() end
 end
-local function callReadInt(input)
-    return input:readInt()
-end
-
--- 一批讀取：優先用 readInt()（一次呼叫吃 4 bytes，反射呼叫數少 4 倍），
--- 不可用時退回 read()（回傳 0..255，EOF 為 -1，是安全的逐位元組原語）。
--- 探測只做一次（第一次呼叫、且尚未消耗任何位元組時），之後迴圈內不再 pcall——
--- 錯誤直接往上拋給 pumpImageEncode 的 pcall 收。
-local function readImageBatch(job, target, maxBytes)
-    local remaining = job.size - job.read
-    if maxBytes < remaining then
-        remaining = maxBytes
-    end
-    if remaining <= 0 then
-        return 0
-    end
-
-    local state = MNC_Server
-    local input = job.input
-    local produced = #target
-    local got = 0
-
-    if job.method == nil then
-        if state.readIntUsable == false or job.size < 4 then
-            job.method = "read"
-        else
-            local ok, value = pcall(callReadInt, input)
-            if ok and type(value) == "number" then
-                state.readIntUsable = true
-                job.method = "readInt"
-                if value < 0 then
-                    value = value + 4294967296
-                end
-                target[produced + 1] = math.floor(value / 16777216)
-                target[produced + 2] = math.floor(value / 65536) % 256
-                target[produced + 3] = math.floor(value / 256) % 256
-                target[produced + 4] = value % 256
-                produced = produced + 4
-                got = 4
-            else
-                -- method 不存在時 Kahlua 在讀取前就拋錯，串流位置未動，可安全降級。
-                state.readIntUsable = false
-                job.method = "read"
-            end
-        end
-    end
-
-    if job.method == "readInt" then
-        while remaining - got >= 4 do
-            local value = input:readInt()
-            if value < 0 then
-                value = value + 4294967296
-            end
-            target[produced + 1] = math.floor(value / 16777216)
-            target[produced + 2] = math.floor(value / 65536) % 256
-            target[produced + 3] = math.floor(value / 256) % 256
-            target[produced + 4] = value % 256
-            produced = produced + 4
-            got = got + 4
-        end
-    end
-
-    while got < remaining do
-        local value = input:read()
-        if type(value) ~= "number" then
-            error("read returned " .. tostring(value) .. " at byte "
-                .. tostring(job.read + got + 1))
-        end
-        if value < 0 then
-            break
-        end
-        produced = produced + 1
-        target[produced] = value % 256
-        got = got + 1
-    end
-
-    job.read = job.read + got
-    return got
-end
-
-
--- DJB2 over raw PNG bytes, used only for detecting whether a file changed.
--- Existing image.hash remains the hash of Base64 (wire compatibility).
-local function rawHashUpdate(hash,bytes)
-    for i=1,#bytes do hash=(hash*33+bytes[i])%4294967296 end
-    return hash
-end
-local function finishImage(scan)
-    local job=scan.imageJob
-    if job.input then job.input:close();job.input=nil end
-    Image.flushChunks(job.pending,job.chunks)
-    local head=job.header
-    local function number(at) return ((head[at]*256+head[at+1])*256+head[at+2])*256+head[at+3] end
-    local png={137,80,78,71,13,10,26,10}
-    local valid=#head>=24
-    for i=1,8 do if head[i]~=png[i] then valid=false end end
-    if valid then
-        local width,height=number(17),number(21)
-        if width>0 and height>0 and width<=4096 and height<=4096 then
-            S.imageEntries[job.name]={name=job.name,hash=Image.hashHex(job.hash),bytes=job.read,
-                width=width,height=height,chunks=job.chunks,
-                rawHash=Image.hashHex(job.rawHash)}
-        else valid=false end
-    end
-    if not valid then S.imageEntries[job.name]=nil;log("Invalid PNG: "..job.name) end
-    scan.imageJob=nil;scan.imageCursor=scan.imageCursor+1
-end
-local function openImageJob(scan,name,mode,previous)
-    local input=getFileInput(K.nativePath(K.ROOT.."/images/"..name))
-    if not input then S.imageEntries[name]=nil;scan.imageCursor=scan.imageCursor+1;log("Missing image: "..name);return nil end
-    local size=input:available()
-    if size<=0 or size>K.MAX_IMAGE or scan.imageBytes+size>K.MAX_TOTAL_IMAGES then
-        input:close();S.imageEntries[name]=nil;scan.imageCursor=scan.imageCursor+1;log("Image size limit exceeded: "..name);return nil
-    end
-    scan.imageBytes=scan.imageBytes+size
-    -- Reuse cached base64 only after reading the actual bytes. Same filename
-    -- and same byte count are NOT sufficient to determine cache validity.
-    local job={input=input,name=name,size=size,read=0,rawHash=Image.hashInit(),
-        mode=mode or "encode",previous=previous}
-    if job.mode=="encode" then
-        job.hash=Image.hashInit();job.pending="";job.chunks={};job.header={}
-    end
-    scan.imageJob=job
-    return job
-end
-local function pumpImageEncode()
-    local scan=S.imageScan;if not scan then return end
-    local name=scan.imageNames[scan.imageCursor]
-    if not name then
-        if S.textScan then publish(S.textScan,availableImages(S.textScan),true) end
-        S.imageScan=S.nextImageScan;S.nextImageScan=nil;return
-    end
-    local job=scan.imageJob
-    if not job then
-        local previous=S.imageEntries[name]
-        local shouldVerify=previous and previous.rawHash~=nil
-        job=openImageJob(scan,name,shouldVerify and "verify" or "encode",previous)
-        if not job then return end
-        -- If the image size changed, there is no use in verifying an old hash.
-        if shouldVerify and job.size~=previous.bytes then
-            job.mode="encode";job.hash=Image.hashInit();job.pending="";job.chunks={};job.header={}
-        end
-    end
-    local count=math.min(1536,job.size-job.read)
-    local bytes={}
-    local got=readImageBatch(job,bytes,count)
-    assert(got==count,"Image read interrupted: "..job.name)
-    job.rawHash=rawHashUpdate(job.rawHash,bytes)
-    if job.mode=="encode" then
-        for i=1,math.min(got,24-#job.header) do job.header[#job.header+1]=bytes[i] end
-        local produced=Image.encodeBytes(bytes,1,got,job.read==job.size)
-        job.hash=Image.hashUpdate(job.hash,produced)
-        job.pending=Image.pushChunks(job.pending,produced,job.chunks,K.IMAGE_CHUNK)
-        if job.read==job.size then finishImage(scan) end
-    elseif job.read==job.size then
-        local previous=job.previous
-        local same=previous and previous.bytes==job.size
-            and previous.rawHash==Image.hashHex(job.rawHash)
-        job.input:close();job.input=nil
-        if same then
-            -- Content unchanged: zero base64 re-encode and zero manifest churn.
-            scan.imageJob=nil;scan.imageCursor=scan.imageCursor+1
-        else
-            -- Changed PNG: a second pass encodes the verified new content. This
-            -- is intentionally done only on changed/new pictures.
-            scan.imageBytes=scan.imageBytes-job.size
-            scan.imageJob=nil
-            openImageJob(scan,job.name,"encode",nil)
-        end
-    end
-end
 local function nextText(state)
     local job=state.text;if not job then return false end
     local snap=job.snapshot
     if job.phase=="begin" then
-        local images={}
-        for _,img in ipairs(snap.images) do images[#images+1]={name=img.name,hash=img.hash,bytes=img.bytes,width=img.width,height=img.height} end
-        reply(state.player,"begin",{token=job.token,sequence=job.sequence,sid=snap.sid,rev=snap.rev,imageSeq=snap.imageSeq,textRev=snap.textRev,categories=snap.categories,
-            recent=snap.recent,docs=snap.descriptors,images=images,refreshId=job.refreshId})
+        reply(state.player,"begin",{token=job.token,sequence=job.sequence,sid=snap.sid,rev=snap.rev,categories=snap.categories,
+            recent=snap.recent,docs=snap.descriptors,refreshId=job.refreshId})
         job.phase="docs";return true
     end
     local doc=snap.docs[job.doc]
@@ -437,24 +202,10 @@ local function nextText(state)
     end
     reply(state.player,"end",{token=job.token});state.text=nil;return true
 end
-local function nextImage(state)
-    if state.manifest then reply(state.player,"images",state.manifest);state.manifest=nil;return true end
-    local jobs=state.images or {};local job=jobs[1];if not job then return false end
-    local img=job.image
-    if not job.began then
-        reply(state.player,"imageBegin",{sid=S.sid,hash=img.hash,bytes=img.bytes,parts=#img.chunks,codec="base64"})
-        job.began=true;return true
-    end
-    if job.part<=#img.chunks then
-        reply(state.player,"imagePart",{sid=S.sid,hash=img.hash,part=job.part,data=img.chunks[job.part]})
-        job.part=job.part+1
-    else reply(state.player,"imageEnd",{sid=S.sid,hash=img.hash});table.remove(jobs,1) end
-    return true
-end
 function S.request(player,command,args)
     args=type(args)=="table" and args or {}
     local user=username(player);local state=S.clients[user]
-    if not state then state={player=player,images={}};S.clients[user]=state end
+    if not state then state={player=player};S.clients[user]=state end
     state.player=player
     if command=="get" then
         if state.lastGet and K.now()-state.lastGet<1000 then return end
@@ -488,14 +239,9 @@ function S.request(player,command,args)
             if not S.bootstrap() then reply(player,"error",{code="storage_unavailable"});return end
             S.startScan()
         end
-    elseif command=="image" and S.snapshot and type(args.hash)=="string" then
-        local img=S.snapshot.imageByHash[args.hash];if not img or #state.images>=4 then return end
-        for _,job in ipairs(state.images) do if job.image.hash==img.hash then return end end
-        local from=tonumber(args.from) or 1
-        if from~=math.floor(from) or from<1 or from>#img.chunks then return end
-        state.images[#state.images+1]={image=img,part=from}
     end
 end
+
 function S.tick()
     if not S.started then return end
     -- Incremental scan execution stays here; the common scheduler starts scans.
@@ -504,19 +250,9 @@ function S.tick()
         for step=1,8 do
             local ok,err=pcall(stepScan)
             if not ok then
-                if S.scan and S.scan.imageJob and S.scan.imageJob.input then pcall(function()S.scan.imageJob.input:close()end) end
                 S.scan=nil;S.refreshAgain=nil;log(err);finishRefreshes("config_error");break
             end
             if not S.scan or K.now()-began>=2 then break end
-        end
-    end
-    if S.imageScan then
-        local ok,err=pcall(pumpImageEncode)
-        if not ok then
-            local job=S.imageScan and S.imageScan.imageJob
-            if job and job.input then pcall(function()job.input:close()end) end
-            if job then S.imageEntries[job.name]=nil;S.imageScan.imageCursor=S.imageScan.imageCursor+1;S.imageScan.imageJob=nil end
-            log(err)
         end
     end
     if isServer and isServer() and getOnlinePlayers and (not S.lastCleanup or K.now()-S.lastCleanup>=10000) then
@@ -525,7 +261,7 @@ function S.tick()
         if players then for i=0,players:size()-1 do online[username(players:get(i))]=true end end
         for user in pairs(S.clients) do if not online[user] then S.clients[user]=nil end end
     end
-    local users={};for user,state in pairs(S.clients) do if state.text or state.manifest or #state.images>0 then users[#users+1]=user end end
+    local users={};for user,state in pairs(S.clients) do if state.text then users[#users+1]=user end end
     -- No sorting when there are zero/one pending clients; preserve the exact
     -- alphabetical round-robin order for 2+ active transfers.
     if #users==0 then return end
@@ -537,9 +273,9 @@ function S.tick()
         for packet=1,math.min(4,budget) do
             budget=budget-1
             local refreshId=state.text and state.text.refreshId
-            local ok,sent=pcall(function()if nextText(state) then return true end;return nextImage(state) end)
+            local ok,sent=pcall(nextText,state)
             if not ok then
-                state.text=nil;state.images={}
+                state.text=nil
                 if refreshId then reply(state.player,"refreshResult",{requestId=refreshId,code="sync_failed"}) end
                 break
             end
