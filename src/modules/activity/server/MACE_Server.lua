@@ -46,6 +46,7 @@ local Actions=require "MewrenActivity/MAC_ActionCore"
 local Inventory=Actions.inventory
 local KILL_SAMPLE_INTERVAL_MS = 2000
 local lastKillSampleAt = 0
+local lastRateCleanupAt = 0
 local behaviorTargets = {}
 local behaviorIdentifiers = {}
 
@@ -483,6 +484,7 @@ local function rejectConfig(reason, readingCatalog)
     -- All execution is disabled; the error appears at the live mechanic marker.
     if readingCatalog then Content.commit(readingCatalog, data.noticeVersions)
     elseif not loadedText then Content.commit({}) end
+    S.banners = {intervalMs = 7000, slides = {}}
     Effects.configure({})
     eventsById, order = {}, {}
     behaviorTargets = {}
@@ -494,7 +496,13 @@ end
 local function refreshConfig(bootstrap, force)
     local readOk, definitions, fingerprint, source = pcall(MACE_ConfigFiles.load, bootstrap)
     if not readOk then return rejectConfig(tostring(definitions)) end
-    if configValid and fingerprint == loadedText then return true, "unchanged" end
+    if configValid and fingerprint == loadedText then
+        if force then
+            local assets=require("MewrenAssets/AssetServer")
+            if assets and assets.invalidateScope then assets.invalidateScope("activity") end
+        end
+        return true, "unchanged"
+    end
     local contentOK, catalog = pcall(Content.prepare, definitions)
     if not contentOK then
         return rejectConfig(tostring(catalog), Content.readOnly(definitions))
@@ -874,7 +882,7 @@ local function externalState(row,now)
     local out={code=value.code}
     for _,k in ipairs({"startAt","endAt","nextAt"}) do
         local n=value[k]
-        if type(n)=="number" and n==n and n>=0 and n<=4102444800 then out[k]=n end
+        if type(n)=="number" and n==n and n>=0 and n<=4102444800 then out[k]=math.floor(n) end
     end
     local s=value.schedule
     if type(s)=="table" then
@@ -905,16 +913,8 @@ local function publicStates(now)
                 if not e then result={code="unknown"}
                 else
                     result={code=e.code,startAt=e.startAt,endAt=e.endAt}
-                    local h=e.dailyHours
-                    if h then
-                        local offset=(e.utcOffsetMinutes or 480)*60
-                        local day=math.floor((now+offset)/86400)*86400-offset
-                        result.schedule={type="DAILY",hour=math.floor(h.startMinute/60),minute=h.startMinute%60,
-                            durationSeconds=(h.endMinute-h.startMinute)*60,utcOffsetMinutes=e.utcOffsetMinutes}
-                        if e.code=="active" or e.code=="outside_hours" then
-                            result.startAt=day+h.startMinute*60;result.endAt=day+h.endMinute*60
-                            result.code=phase(true,result.startAt,result.endAt,now)
-                        end
+                    if e.dailyHours then
+                        result=C.effectDailyWindow(e,now)
                     end
                 end
             elseif row.kind=="activity" then
@@ -1378,6 +1378,12 @@ local function onTick()
         lastKillSampleAt = now
         sampleProgress()
         MACE_Campaign.tick(getTimestamp())
+    end
+    if now - lastRateCleanupAt >= 60000 then
+        lastRateCleanupAt = now
+        for k, at in pairs(lastRequest) do
+            if now < at or now - at > 600000 then lastRequest[k] = nil end
+        end
     end
     -- Disk checks are scheduled independently from live progress/boundary ticks.
 end

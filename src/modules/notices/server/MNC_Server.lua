@@ -237,6 +237,7 @@ function S.request(player,command,args)
         if not state.lastReload or K.now()-state.lastReload>=10000 then
             state.lastReload=K.now();S.bootstrapAttempt=nil
             if not S.bootstrap() then reply(player,"error",{code="storage_unavailable"});return end
+            if Assets and Assets.invalidateScope then Assets.invalidateScope("notice") end
             S.startScan()
         end
     end

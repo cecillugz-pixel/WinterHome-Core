@@ -3,6 +3,10 @@ local A=require "MewrenAssets/AssetCore"
 local Image=require "MewrenNotice/Legacy/MNC_LegacyImage"
 local S={sources={},entries={},clients={},cursor=0,cacheBytes=0}
 WinterHomeAssetServer=S
+local ENCODE_BATCH_BYTES=6144 -- multiple of 3 (6144 bytes -> 8192 base64 chars), bounded by time slice below
+local ENCODE_BUDGET_MS=2
+local CACHE_BUDGET_BYTES=32*1024*1024
+local CMD_RATE_MS=50
 local function user(p) return p and p.getUsername and p:getUsername() or "local" end
 local function reply(p,cmd,args)
     if isServer and isServer() then sendServerCommand(p,A.MODULE,cmd,args)
@@ -17,14 +21,51 @@ local function allowed(key)
     for _,refs in pairs(S.sources) do if refs[key] then return true end end
     return false
 end
+local function inActiveTransfer(key)
+    for _,s in pairs(S.clients) do
+        for _,t in ipairs(s.transfers) do
+            if t.e and t.e.key==key then return true end
+        end
+    end
+    return false
+end
 local function drop(key)
     local e=S.entries[key];if not e then return end
     S.cacheBytes=S.cacheBytes-(e.cost or 0);S.entries[key]=nil
 end
+-- Invalidate cached metadata/chunks for a scope after hot-reload so replaced
+-- same-name PNGs are re-read immediately without waiting for TTL expiry.
+local function broadcast(cmd,args)
+    if isServer and isServer() then
+        local players=getOnlinePlayers and getOnlinePlayers() or nil
+        if players then
+            for i=0,players:size()-1 do
+                local p=players:get(i)
+                if p then sendServerCommand(p,A.MODULE,cmd,args) end
+            end
+        end
+    elseif WinterHomeAssetClient then
+        WinterHomeAssetClient.receive(cmd,args)
+    end
+end
+function S.invalidateScope(scope)
+    if type(scope)~="string" or not A.ROOT[scope] then return end
+    local prefix=scope.."/"
+    for key in pairs(S.entries) do
+        if key:sub(1,#prefix)==prefix then drop(key) end
+    end
+    if S.job and S.job.key:sub(1,#prefix)==prefix then
+        if S.job.input then pcall(function() S.job.input:close() end) end
+        S.job=nil
+    end
+    broadcast("invalidate",{scope=scope})
+end
 local function evict()
-    while S.cacheBytes>32*1024*1024 do
+    while S.cacheBytes>CACHE_BUDGET_BYTES do
         local oldest,at
-        for key,e in pairs(S.entries) do if e.cost and (not at or e.used<at) then oldest,at=key,e.used end end
+        for key,e in pairs(S.entries) do
+            if e.cost and not inActiveTransfer(key) and (not at or e.used<at) then oldest,at=key,e.used end
+        end
         if not oldest then break end
         drop(oldest)
     end
@@ -33,10 +74,7 @@ local function callReadInt(input)
     return input:readInt()
 end
 
--- 一批讀取：優先用 readInt()（一次呼叫吃 4 bytes，反射呼叫數少 4 倍），
--- 不可用時退回 read()（回傳 0..255，EOF 為 -1，是安全的逐位元組原語）。
--- 探測只做一次（第一次呼叫、且尚未消耗任何位元組時），之後迴圈內不再 pcall——
--- 錯誤直接往上拋給 pumpImageEncode 的 pcall 收。
+-- Batch read: prefer readInt() (4 bytes per JNI/Kahlua call), fallback to read().
 local function readImageBatch(job, target, maxBytes)
     local remaining = job.size - job.read
     if maxBytes < remaining then
@@ -69,7 +107,6 @@ local function readImageBatch(job, target, maxBytes)
                 produced = produced + 4
                 got = 4
             else
-                -- method 不存在時 Kahlua 在讀取前就拋錯，串流位置未動，可安全降級。
                 state.readIntUsable = false
                 job.method = "read"
             end
@@ -109,8 +146,6 @@ local function readImageBatch(job, target, maxBytes)
     return got
 end
 
-
-
 local function failJob(key,why)
     drop(key)
     S.entries[key]={error=why,checked=A.now(),used=A.now()}
@@ -124,16 +159,16 @@ local function open(key)
     if not A.integer(size,24,A.MAX_IMAGE) then input:close();failJob(key,"invalid file size");return end
     S.job={key=key,input=input,size=size,read=0,header={},chunks={},pending="",hash=Image.hashInit(),rawHash=Image.hashInit()}
 end
-local function pump()
-    local j=S.job;if not j then return end
-    local bytes={};local count=math.min(1536,j.size-j.read)
+local function pumpOnce()
+    local j=S.job;if not j then return false end
+    local bytes={};local count=math.min(ENCODE_BATCH_BYTES,j.size-j.read)
     assert(readImageBatch(j,bytes,count)==count,"short read")
     for i=1,#bytes do j.rawHash=(j.rawHash*33+bytes[i])%4294967296 end
     for i=1,math.min(#bytes,24-#j.header) do j.header[#j.header+1]=bytes[i] end
     local encoded=Image.encodeBytes(bytes,1,count,j.read==j.size)
     j.hash=Image.hashUpdate(j.hash,encoded)
     j.pending=Image.pushChunks(j.pending,encoded,j.chunks,A.CHUNK)
-    if j.read~=j.size then return end
+    if j.read~=j.size then return true end
     j.input:close();j.input=nil
     Image.flushChunks(j.pending,j.chunks)
     local h=j.header
@@ -146,19 +181,31 @@ local function pump()
     S.entries[j.key]={key=j.key,hash=Image.hashHex(j.hash)..Image.hashHex(j.rawHash),bytes=j.size,
         width=u(17),height=u(21),chunks=j.chunks,checked=A.now(),used=A.now(),cost=cost}
     S.cacheBytes=S.cacheBytes+cost;S.job=nil;evict()
+    return false
 end
 local function stateFor(p)
     local id=user(p);local s=S.clients[id]
-    if not s then s={player=p,requests={},transfers={},last=0};S.clients[id]=s end
+    if not s then s={player=p,requests={},transfers={},lastCmd={}};S.clients[id]=s end
     s.player=p;s.used=A.now();return s
 end
 function S.request(p,cmd,args)
-    if type(args)~="table" or not A.path(args.key) or not allowed(args.key) then return end
+    if type(args)~="table" or not A.path(args.key) then return end
+    if cmd~="describe" and cmd~="get" then return end
     local s=stateFor(p);local now=A.now()
-    if now-s.last<100 then return end;s.last=now
+    local last=s.lastCmd[cmd] or 0
+    if now>=last and now-last<CMD_RATE_MS then return end
+    s.lastCmd[cmd]=now
+    if not allowed(args.key) then
+        if cmd=="describe" then
+            reply(p,"info",{key=args.key,error="unavailable"})
+        elseif cmd=="get" then
+            reply(p,"stale",{key=args.key,hash=args.hash})
+        end
+        return
+    end
     if cmd=="describe" then
         for _,key in ipairs(s.requests) do if key==args.key then return end end
-        if #s.requests<4 then s.requests[#s.requests+1]=args.key end
+        if #s.requests<6 then s.requests[#s.requests+1]=args.key end
     elseif cmd=="get" then
         local e=S.entries[args.key]
         if not e or e.hash~=args.hash then reply(p,"stale",{key=args.key,hash=args.hash});return end
@@ -170,7 +217,11 @@ end
 local function serve(s,now)
     local key=s.requests[1]
     if key then
-        if not allowed(key) then table.remove(s.requests,1);return true end
+        if not allowed(key) then
+            table.remove(s.requests,1)
+            reply(s.player,"info",{key=key,error="unavailable"})
+            return true
+        end
         local e=S.entries[key]
         if e and now-e.checked<A.TTL then
             table.remove(s.requests,1);e.used=now
@@ -181,6 +232,7 @@ local function serve(s,now)
     local t=s.transfers[1];if not t then return false end
     local e=t.e
     if not allowed(e.key) then table.remove(s.transfers,1);return true end
+    e.used=now
     if not t.began then
         t.began=true;reply(s.player,"begin",{key=e.key,hash=e.hash,bytes=e.bytes,parts=#e.chunks})
     elseif t.part<=#e.chunks then
@@ -193,12 +245,25 @@ end
 function S.tick()
     local now=A.now()
     if S.job then
-        local ok,err=pcall(pump)
-        if not ok then local j=S.job;if j then if j.input then pcall(function()j.input:close()end) end;S.job=nil;failJob(j.key,err) end end
+        local began=now
+        for _=1,4 do
+            local ok,more=pcall(pumpOnce)
+            if not ok then
+                local j=S.job
+                if j then
+                    if j.input then pcall(function()j.input:close()end) end
+                    S.job=nil;failJob(j.key,more)
+                end
+                break
+            end
+            if not more or A.now()-began>=ENCODE_BUDGET_MS then break end
+        end
     end
     if not S.lastCleanup or now-S.lastCleanup>=10000 then
         S.lastCleanup=now
-        for key,e in pairs(S.entries) do if not allowed(key) or now-e.used>300000 then drop(key) end end
+        for key,e in pairs(S.entries) do
+            if not allowed(key) or (now-e.used>300000 and not inActiveTransfer(key)) then drop(key) end
+        end
         for id,s in pairs(S.clients) do if now-s.used>180000 then S.clients[id]=nil end end
         if isServer and isServer() and getOnlinePlayers then
             local players=getOnlinePlayers();local online={}
@@ -208,8 +273,8 @@ function S.tick()
     end
     local ids={}
     for id,s in pairs(S.clients) do if #s.requests>0 or #s.transfers>0 then ids[#ids+1]=id end end
-    table.sort(ids)
     if #ids==0 then return end
+    if #ids>1 then table.sort(ids) end
     local budget=8
     for i=1,math.min(4,#ids) do
         S.cursor=S.cursor%#ids+1;local s=S.clients[ids[S.cursor]]

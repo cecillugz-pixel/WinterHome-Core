@@ -14,7 +14,8 @@ class ExplicitTagTests(unittest.TestCase):
         for forbidden in ['row.schedule','row.kind','row.status','schedule.type','=="DAILY"','=="LIMITED"']:
             self.assertNotIn(forbidden,body)
         self.assertIn('categoryLabel=displayCategory',CONTENT)
-        self.assertIn('local displayCategory=e.categoryLabel',CONTENT)
+        self.assertIn('optionalDisplayText(e.categoryLabel,"categoryLabel")',CONTENT)
+        self.assertIn('row.categoryLabel',DETAIL)
         self.assertNotIn('word(cat,tagX+11,y+19,UIFont.Small,{r=.96,g=.82,b=.70,a=1},15,tagW-20)',CAT)
     def test_asset_slots_and_click_navigation(self):
         self.assertIn('row.images.listImage',CAT)

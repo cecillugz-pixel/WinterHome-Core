@@ -1,4 +1,5 @@
 require "MewrenNotice/MNC_Core"
+require "MewrenNotice/MNC_JSON"
 require "MewrenNotice/MNC_Markdown"
 MewrenNoticeClient=MewrenNoticeClient or {}
 local C=MewrenNoticeClient;local K=MNC_Core

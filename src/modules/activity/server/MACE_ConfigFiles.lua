@@ -150,8 +150,6 @@ function F.load(bootstrap)
     -- prefix controls ALL display ordering (including campaign/effect/notes).
     local namesTxt=listNames(textFolder,".txt")
     local groups,byFile,byBinding={}, {}, {}
-    local parts={}
-    signature(parts,"config.json",configText)
     local total=#configText
     for _,name in ipairs(namesTxt) do
         local stem=textStem(name)

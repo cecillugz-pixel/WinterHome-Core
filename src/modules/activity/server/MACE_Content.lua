@@ -3,6 +3,7 @@ MACE_Content=MACE_Content or {}
 local C=MACE_Content
 local Intro=require "MewrenActivity/Events/MACE_Intro"
 local Core=require "MewrenActivity/Events/MACE_Core"
+local MNC_Core=require "MewrenNotice/MNC_Core"
 if C.loaded then return C end
 C.loaded=true
 local catalog={}
@@ -68,10 +69,22 @@ function C.prepare(parsed)
             check(e.sort==nil or (type(e.sort)=="number" and e.sort==math.floor(e.sort)
                 and e.sort>=-10000 and e.sort<=10000),e.id,"sort must be -10000..10000")
             check(e.visible==nil or type(e.visible)=="boolean",e.id,"visible must be boolean")
-            local displayCategory=e.categoryLabel
-            if type(displayCategory)=="table" then displayCategory=displayCategory.CN end
-            if type(displayCategory)~="string" then displayCategory=nil end
-            local timeText=type(e.timeText)=="string" and e.timeText or nil
+            local function optionalDisplayText(raw,field)
+                if raw==nil then return nil end
+                local v=type(raw)=="table" and raw.CN or raw
+                if type(v)~="string" then
+                    print("[MewrenActivityEvents] Invalid "..field..": "..e.id)
+                    return nil
+                end
+                v=v:gsub("^%s+",""):gsub("%s+$","")
+                if v=="" or #v>120 then
+                    print("[MewrenActivityEvents] Invalid "..field.." length: "..e.id)
+                    return nil
+                end
+                return v
+            end
+            local displayCategory=optionalDisplayText(e.categoryLabel,"categoryLabel")
+            local timeText=optionalDisplayText(e.timeText,"timeText")
             local source=e.statusSource
             if type(source)~="string" or #source>100 or not source:match("^[%w_%-]+[%.][%w_%.%-]+$") then
                 if source~=nil then print("[MewrenActivityEvents] Invalid status source: "..e.id) end
@@ -108,8 +121,9 @@ function C.prepare(parsed)
                     local h=e.dailyHours
                     check(type(h)=="table" and type(h.startMinute)=="number" and type(h.endMinute)=="number"
                         and h.startMinute==math.floor(h.startMinute) and h.endMinute==math.floor(h.endMinute)
-                        and h.startMinute>=0 and h.endMinute<=1440 and h.startMinute<h.endMinute,
-                        e.id,"dailyHours requires 0 <= startMinute < endMinute <= 1440")
+                        and h.startMinute>=0 and h.startMinute<=1439 and h.endMinute>=0 and h.endMinute<=1440
+                        and h.startMinute~=h.endMinute and not (h.endMinute==0 and h.startMinute==0),
+                        e.id,"dailyHours requires valid startMinute (0..1439) and endMinute (0..1440), start ~= end")
                 end
                 check(e.condition==nil and e.claim==nil and e.rewards==nil,e.id,
                     "automatic effects do not use conditions or claims")
@@ -160,7 +174,7 @@ function C.prepare(parsed)
                 check(type(e.content)=="table" and type(e.content.CN)=="string",
                     e.id,getText("IGUI_WinterHome0844_e914410700b8"))
             end
-            if kind=="activity" and (e.startTime~=nil or e.endTime~=nil) then
+            if (kind=="activity" or kind=="campaign") and (e.startTime~=nil or e.endTime~=nil) then
                 check(e.startAt==nil and e.endAt==nil,e.id,
                     "choose startTime/endTime or startAt/endAt")
                 local offset=e.utcOffsetMinutes or 480
@@ -289,7 +303,9 @@ function C.commit(value,notices)
             end
         end
     end
-    require("MewrenAssets/AssetServer").setReferences("activities","activity",names)
+    local assets=require("MewrenAssets/AssetServer")
+    assets.setReferences("activities","activity",names)
+    if assets.invalidateScope then assets.invalidateScope("activity") end
 end
 function C.revision() return revision end
 function C.get() return catalog end

@@ -754,8 +754,10 @@ function MAC_ActivityWindow:drawLobby()
         local when=row and source.time(row) or ""
         if type(when)~="string" then when="" end
         local category=row and source.label(row.categoryLabel) or ""
-        self:drawBox(x+92,y+52,122,30,color(.47,.20,.15,.94))
-        self:center(category,x+153,y+59,UIFont.Small,C0.white,118,18)
+        if category~="" then
+            self:drawBox(x+92,y+52,122,30,color(.47,.20,.15,.94))
+            self:center(category,x+153,y+59,UIFont.Small,C0.white,118,18)
+        end
         self:write(title,x+94,y+112,UIFont.Large,C0.white,540,46)
         self:write(when:gsub("\n.*",""),x+94,y+197,UIFont.Small,C0.white,530,19)
         local detailX,detailY,detailW,detailH=x+94,y+290,252,55
@@ -1112,7 +1114,11 @@ Events.OnTick.Add(function()
     local win=C.window
     if win and win:getIsVisible() and win.section=="lobby" then
         local count=#win:bannerSlides()
-        win:refreshHotspots()
+        local bVer=MACE_Client and MACE_Client.view and MACE_Client.view.bannersVersion and MACE_Client.view.bannersVersion() or count
+        if win._bannerSyncVersion~=bVer or win._bannerSyncCount~=count then
+            win._bannerSyncVersion=bVer;win._bannerSyncCount=count
+            win:refreshHotspots()
+        end
         if count>1 and (now<win.bannerAt or now-win.bannerAt>=win:bannerInterval()) then
             win:bannerStep(1)
         elseif count<=1 then

@@ -21,6 +21,8 @@ local data=nil
 local revision=nil
 local catalog={}
 local banners={intervalMs=7000,slides={}}
+local bannersVersion=0
+local pendingForceStatus=false
 local views={}
 local readVersions={}
 local pendingReads={}
@@ -94,7 +96,7 @@ local function sortCatalog()
         local code=eventCode(row)
         local group
         if code=="disabled" or code=="ended" then group=3
-        elseif code=="not_started" or code=="notice" or code=="unknown"
+        elseif code=="not_started" or code=="outside_hours" or code=="notice" or code=="unknown"
             or code=="market_unavailable" then group=2
         else group=1 end
         groups[row.id]=group;previous[index]=row
@@ -114,7 +116,7 @@ local function sortCatalog()
     return changed
 end
 local function localTime(timestamp,offset)
-    return os.date("!%Y-%m-%d %H:%M",timestamp+(offset or 480)*60)
+    return MACE_Core.formatLocalTime(timestamp,offset)
 end
 local function timeText(row)
     -- A literal display override is never parsed, translated or used by gameplay.
@@ -132,11 +134,21 @@ local function timeText(row)
         elseif (s.type=="DAILY" or s.type=="WEEKLY") and type(s.hour)=="number" and type(s.minute)=="number" then
             local day=s.type=="DAILY" and tx("Daily") or tx("Weekday"..tostring(s.weekday))
             local first=string.format("%02d:%02d",s.hour,s.minute)
-            if type(s.durationSeconds)=="number" then
-                local finish=s.hour*60+s.minute+math.floor(s.durationSeconds/60)
+            if type(s.durationSeconds)=="number" and s.durationSeconds>0 then
+                local durMin=math.max(1,math.floor((s.durationSeconds+59)/60))
+                local finish=s.hour*60+s.minute+durMin
+                local extraDays=math.floor(finish/1440)
                 local hour=math.floor(finish/60)
                 local last=string.format("%02d:%02d",hour%24,finish%60)
-                if hour==24 and finish%60==0 then last="24:00" end
+                if hour==24 and finish%60==0 then last="24:00";extraDays=0 end
+                if extraDays>=2 or (s.type=="WEEKLY" and extraDays>=1) then
+                    if s.type=="WEEKLY" and type(s.weekday)=="number" then
+                        local endWd=((s.weekday-1+extraDays)%7)+1
+                        last=tx("Weekday"..tostring(endWd)).." "..last
+                    else
+                        last="+"..tostring(extraDays).."d "..last
+                    end
+                end
                 return day.." | "..first.." - "..last,{first,last}
             end
             return day.." | "..first,{first}
@@ -152,7 +164,11 @@ local function timeText(row)
 end
 function C.request(force)
     local now=getTimestampMs()
-    if now-requestedAt<1500 and now>=requestedAt then return end
+    if now-requestedAt<1500 and now>=requestedAt then
+        if force then pendingForceStatus=true end
+        return
+    end
+    pendingForceStatus=false
     requestedAt=now
     if firstRequestedAt==0 then firstRequestedAt=now end
     local player=getSpecificPlayer and getSpecificPlayer(0)
@@ -329,152 +345,6 @@ local function appendRows(pane,rows,x,y,width)
     return y+layout.height
 end
 C.UI={appendText=appendText,appendRichText=appendRichText,appendRows=appendRows,rgba=rgba}
--- v0.7.18: classic list + reading panel, preserved protocol below.
-
-local function compileDocument(pane,row)
-    pane.draws={};pane.hits={}
-    local w=math.max(60,pane.width-46)
-    local y=0
-    local rawBody=label(row.body)
-    -- Plain TXT owns its title. Do not repeat an existing # heading.
-    local body=(row.kind=="note" and rawBody:match("^%s*#%s+")) and rawBody
-        or ("# "..label(row.title).."\n\n"..rawBody)
-    local markdown,underlines={},{}
-    local function flush()
-        y=appendRichText(pane,table.concat(markdown,"\n"),y,underlines)
-        markdown,underlines={},{}
-    end
-    for _,segment in ipairs(Text.segments(body)) do
-        if segment.kind=="markdown" then markdown[#markdown+1]=segment.text
-        elseif segment.kind=="activity" or segment.kind=="campaign" then
-            flush()
-            y=appendRows(pane,Model.rows(segment.kind,segment.id),23,y,w)
-        elseif segment.kind=="event_time" then
-            -- Time and multiplier are ordinary paragraphs in the same native
-            -- document as the surrounding headings. No separate font/margins.
-            local text,times=timeText(row)
-            markdown[#markdown+1]=text
-            for _,time in ipairs(times or {}) do underlines[#underlines+1]=time end
-        elseif segment.kind=="event_status" then
-            local e=row.kind=="effect" and effect(row.id)
-            if data and (data.health=="config_error" or data.health=="stale") then
-                flush()
-                y=appendRows(pane,Model.rows("activity",row.id),23,y,w)
-            elseif e then
-                markdown[#markdown+1]=tx("Multiplier")..tostring(e.multiplier)..tx("Times")
-            end
-        end
-    end
-    flush()
-    pane.contentHeight=y+16;pane.offset=math.min(pane.offset,pane:limit())
-    pane:positionRichText()
-end
-
-MACE_EventsView=ISPanel:derive("MACE_EventsView")
-local View=MACE_EventsView
-function View:new(owner)
-    local o=ISPanel.new(self,owner:px(22),owner:contentY(181),owner:sz(1199),owner:sz(546))
-    o.background=false;o.border=false;o.owner=owner;o.selected=nil;o.message=""
-    return o
-end
-function View:createChildren()
-    if self.childrenReady then return end
-    self.childrenReady=true
-    ISPanel.createChildren(self)
-    local rail=math.floor(self.width*.235)
-    self.list=Scroll:new(0,0,rail,self.height)
-    self.document=Scroll:new(rail+12,0,self.width-rail-12,self.height)
-    for _,pane in ipairs({self.list,self.document}) do pane.unit=self.owner.scale;pane:initialise();pane:instantiate();pane:setWantMouseEvents(true);self:addChild(pane) end
-    self.list.activate=function(id) self.selected=id;self.document.offset=0;self:rebuild() end
-    self.document.activate=function(url) sendAction(url);self:rebuild() end
-    self:rebuild()
-end
-function View:rebuild()
-    if not self.list then return end
-    self.document:clearRichText()
-    self.imageVersion=ImageAdapter.version()
-    self.list.draws={};self.list.hits={}
-    local y=16
-    local chosen,first=nil,nil
-    for _,row in ipairs(catalog) do
-        if row.visible~=false then
-            first=first or row
-            if row.id==self.selected then chosen=row end
-        end
-    end
-    chosen=chosen or first;self.selected=chosen and chosen.id or nil
-    self.displayedEvent=nil
-    self.liveCode=chosen and eventCode(chosen) or nil
-    for _,row in ipairs(catalog) do
-        if row.visible~=false then
-            local top=y;local selected=row.id==self.selected
-            local titleLines=U.wrap(UIFont.Small,label(row.title),self.list.width-60)
-            local fontHeight=Theme.FontHeight(UIFont.Small,18)
-            local lineStep=fontHeight+2
-            local titleHeight=fontHeight+(#titleLines-1)*lineStep
-            local gap,padding=2,14
-            local h=math.max(76,titleHeight+gap+fontHeight+padding*2)
-            local cardTop=top-4
-            local textTop=cardTop+(h-titleHeight-gap-fontHeight)/2
-            self.list.draws[#self.list.draws+1]={kind="journalRow",x=8,y=cardTop,w=self.list.width-24,h=h,
-                selected=selected,url=row.id}
-            for index,line in ipairs(titleLines) do
-                self.list.draws[#self.list.draws+1]={kind="text",text=line,x=22,
-                    y=textTop+(index-1)*lineStep,font=UIFont.Small,h=fontHeight,
-                    color=rgba(selected and colors.Action or colors.Text)}
-            end
-            local code=eventCode(row)
-            local active=code=="notice" or code=="active" or code=="ready" or code=="incomplete" or code=="claimed"
-            appendText(self.list,status(code,effect(row.id) or row),UIFont.Small,
-                active and ((code=="claimed" or code=="ready") and colors.Success or colors.StatusActive) or colors.TextWeak,22,textTop+titleHeight+gap,self.list.width-52)
-            self.list.hits[#self.list.hits+1]={url=row.id,x1=8,x2=self.list.width-16,y1=top-4,y2=top-4+h}
-            self.list.draws[#self.list.draws+1]={kind="notification",event=row,x=self.list.width-32,y=top+3,w=10,h=10}
-            y=top+h+8
-        end
-    end
-    self.list.contentHeight=y+8
-    if conflict then
-        self.document.draws={};self.document.hits={}
-        self.document.contentHeight=appendText(self.document,tx("Conflict"),UIFont.Small,colors.Danger,18,20,self.document.width-44)
-    elseif chosen then
-        compileDocument(self.document,chosen)
-        if data and data.health=="ok" then self.displayedEvent=chosen end
-    else
-        self.document.draws={};self.document.hits={}
-        self.document.contentHeight=appendText(self.document,data and ((data.health=="config_error" or data.health=="stale") and tx("ConfigError") or tx("Empty")) or tx("Loading"),UIFont.Small,colors.TextMuted,18,20,self.document.width-44)
-    end
-    if self.message~="" then
-        local p=self.document
-        p.contentHeight=appendText(p,self.message,UIFont.Small,colors.Action,18,p.contentHeight+8,p.width-44)+16
-    end
-end
-function View:prerender()
-    ISPanel.prerender(self)
-    if self.imageVersion~=ImageAdapter.version() then self:rebuild() end
-    local rail=self.list and self.list.width or math.floor(self.width*.235)
-    self:drawRect(0,0,rail,self.height,1,.102,.098,.092)
-    self:drawRect(rail+12,0,self.width-rail-12,self.height,1,.102,.098,.092)
-    -- Keep the event reading area flat and clean; no enlarged scene icons.
-    Style.frame(self,0,0,rail,self.height,self.owner.scale)
-    Style.frame(self,rail+12,0,self.width-rail-12,self.height,self.owner.scale)
-    -- A background rebuild is never a read. Acknowledge only the description
-    -- actually displayed in the visible event page, including its default row.
-    if self.owner.section=="events" and self.owner:getIsVisible() and self:getIsVisible()
-        and not conflict and data and data.health=="ok" and unread(self.displayedEvent) then
-        local row=self.displayedEvent
-        pendingReads[row.id]=row.noticeVersion
-    end
-end
-function View:render()
-    if self.document.feedback then
-        local c=colors.Action
-        self:drawText(self.document.feedback,18,self.height-20,c.r,c.g,c.b,1,UIFont.Small)
-    end
-    for _,doc in ipairs(self.document.documents) do doc:renderLinkTooltip(self) end
-end
-function View:stopDrag()
-    for _,pane in ipairs({self.list,self.document}) do if pane then pane:onMouseUpOutside() end end
-end
 function C.attach(window)
     -- The catalog and single-event detail are two independent screens. Only
     -- the detail owns claim/exchange controls; catalog entries are read-only.
@@ -496,6 +366,7 @@ C.view={
     data=function() return data end,
     catalog=function() return catalog end,
     banners=function() return banners end,
+    bannersVersion=function() return bannersVersion end,
     conflict=function() return conflict end,
     label=label,
     code=eventCode,
@@ -534,7 +405,7 @@ local function receiveServerCommand(module,command,args)
     if command=="status" then
         data=args;receivedAt=getTimestampMs()
         activityStates=type(args.activityStates)=="table" and args.activityStates or {};stateRevision=args.stateRevision
-        if type(args.banners)=="table" and type(args.banners.slides)=="table" then banners=args.banners end
+        if type(args.banners)=="table" and type(args.banners.slides)=="table" then banners=args.banners;bannersVersion=bannersVersion+1 end
         if type(args.catalog)=="table" then catalog=args.catalog end
         if type(args.readVersions)=="table" then readVersions=args.readVersions end
         local current={}
@@ -580,7 +451,8 @@ local function onTick()
     if not w or not w:getIsVisible() then return end
     if w.kind=="events" then requestActivityStates() end
     local interval=data and data.health=="ok" and Settings.eventRefreshMilliseconds() or 5000
-    if now-requestedAt>=interval or now<requestedAt then C.request(false) end
+    if pendingForceStatus and (now-requestedAt>=1500 or now<requestedAt) then C.request(true)
+    elseif now-requestedAt>=interval or now<requestedAt then C.request(false) end
     if not data and firstRequestedAt>0 and now-firstRequestedAt>=15000 then
         rebuild(tx("NoServer"));firstRequestedAt=now
     end
@@ -591,7 +463,7 @@ end
 local configTickEvent=Events.OnTickEvenPaused or Events.OnTick
 configTickEvent.Add(onTick)
 local function reset()
-    data=nil;catalog={};banners={intervalMs=7000,slides={}};revision=nil;requestedAt=-10000;receivedAt=0;firstRequestedAt=0;views={};Model.reset()
+    data=nil;catalog={};banners={intervalMs=7000,slides={}};bannersVersion=bannersVersion+1;pendingForceStatus=false;revision=nil;requestedAt=-10000;receivedAt=0;firstRequestedAt=0;views={};Model.reset()
     readVersions={};pendingReads={};catalogGroups={};lastReadSentAt=-10000
     activityStates={};stateRevision=nil;stateRequestedAt=-100000
 end

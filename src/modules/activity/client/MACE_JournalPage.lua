@@ -434,12 +434,10 @@ function Page:rebuild()
     end
 end
 local function displayCategory(row)
-    if not row then return "" end
-    local keys={campaign="CatalogCampaign",effect="CatalogEffect",
-        note="CatalogNotice",activity="CatalogActivity"}
-    local key="IGUI_MewrenActivity_"..(keys[row.kind] or "CatalogActivity")
-    local localized=getText(key)
-    return localized~=key and localized or "Activity"
+    local configured=row and row.categoryLabel
+    if type(configured)~="table" then return "" end
+    local value=V.label(configured)
+    return type(value)=="string" and value or ""
 end
 function Page:prerender()
     ISPanel.prerender(self)
@@ -493,8 +491,9 @@ function Page:prerender()
         -- Only draw overlay text on the fallback canvas. Real banners include
         -- their authored copy, which must never be duplicated by the UI.
         if row then
-            label(displayCategory(row),54,hy+30,UIFont.Small,colors.Action,18,670)
-            label(self.heroTitle or V.label(row.title),54,hy+69,UIFont.Large,
+            local cat=displayCategory(row)
+            if cat~="" then label(cat,54,hy+30,UIFont.Small,colors.Action,18,670) end
+            label(self.heroTitle or V.label(row.title),54,cat~="" and (hy+69) or (hy+54),UIFont.Large,
                 colors.Text,36,830)
         else
             label(self.heroTitle,54,hy+69,UIFont.Large,colors.Text,32,850)

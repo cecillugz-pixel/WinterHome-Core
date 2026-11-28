@@ -1,7 +1,11 @@
 local A=require "MewrenAssets/AssetCore"
 local Image=require "MewrenNotice/Legacy/MNC_LegacyImage"
-local C={version=0,refs={},ready={},pending={},queue={},disk={}}
+local C={version=0,refs={},ready={},paths={},textures={},pending={},queue={},disk={}}
 WinterHomeAssetClient=C
+local DESCRIBE_TIMEOUT_MS=12000
+local PART_TIMEOUT_MS=15000
+local ERROR_RETRY_MS=30000
+local SEND_INTERVAL_MS=150
 local function send(cmd,args)
     local p=getSpecificPlayer and getSpecificPlayer(0);if not p then return false end
     if isClient and isClient() then sendClientCommand(p,A.MODULE,cmd,args)
@@ -20,8 +24,12 @@ end
 local function base(hash) return A.CACHE.."/"..hash end
 function C.path(hash)
     if not A.validHash(hash) or not C.ready[hash] then return nil end
+    local cached=C.paths[hash]
+    if cached then return cached end
     local sep=getFileSeparator()
-    return getMyDocumentFolder()..sep.."Lua"..sep..A.native(base(hash)..".png")
+    local resolved=getMyDocumentFolder()..sep.."Lua"..sep..A.native(base(hash)..".png")
+    C.paths[hash]=resolved
+    return resolved
 end
 local function remember(hash,bytes)
     C.disk[hash]={bytes=bytes,used=A.now()}
@@ -57,7 +65,10 @@ local function cleanDisk(now)
                 marker(base(h)..".txt","")
                 local w=assert(getFileOutput(A.native(base(h)..".png")));w:close()
             end)
-            if ok then C.disk[h]=nil;C.ready[h]=nil;total=total-e.bytes;C.diskDirty=true;n=n+1 end
+            if ok then
+                C.disk[h]=nil;C.ready[h]=nil;C.paths[h]=nil;C.textures[h]=nil
+                total=total-e.bytes;C.diskDirty=true;n=n+1
+            end
         end
     end
     if C.diskDirty then pcall(saveDisk) end
@@ -70,30 +81,83 @@ local function hit(h,bytes)
     if size~=bytes then return false end
     C.ready[h]=true;remember(h,bytes);C.version=C.version+1;return true
 end
+local function textureForHash(h)
+    if not h then return nil end
+    local cached=C.textures[h]
+    if cached then return cached end
+    local path=C.path(h)
+    local tex=path and getTexture(path) or nil
+    if tex then C.textures[h]=tex end
+    return tex
+end
 function C.lookup(scope,name)
     local key=A.key(scope,name);if not key then return nil end
     loadDisk()
     local now=A.now();local ref=C.refs[key]
     if not ref then ref={used=now};C.refs[key]=ref end
     ref.used=now
-    if ref.hash and hit(ref.hash,ref.bytes) then return ref.hash end
+    if ref.hash and hit(ref.hash,ref.bytes) then
+        if not ref.displayHash then ref.displayHash=ref.hash;ref.displayBytes=ref.bytes end
+        return ref.hash
+    end
+    if ref.displayHash and hit(ref.displayHash,ref.displayBytes) then
+        return ref.displayHash
+    end
 end
 function C.texture(scope,name)
-    local h=C.lookup(scope,name);local path=h and C.path(h);return path and getTexture(path) or nil
+    local key=A.key(scope,name);if not key then return nil end
+    local h=C.lookup(scope,name)
+    local ref=C.refs[key]
+    if h then
+        local tex=textureForHash(h)
+        if tex then
+            if ref and h==ref.hash then
+                ref.displayHash=h;ref.displayBytes=ref.bytes;ref.displayTexture=tex
+            elseif ref and not ref.displayTexture then
+                ref.displayTexture=tex
+            end
+            return tex
+        end
+    end
+    if ref and ref.displayHash and hit(ref.displayHash,ref.displayBytes) then
+        local fallback=textureForHash(ref.displayHash) or ref.displayTexture
+        if fallback then return fallback end
+    end
+    return ref and ref.displayTexture or nil
 end
 local function receive(cmd,a)
-    if type(a)~="table" or type(a.key)~="string" then return end
+    if type(a)~="table" then return end
+    if cmd=="invalidate" then
+        local scope=a.scope
+        if type(scope)~="string" or not A.ROOT[scope] then return end
+        local prefix=scope.."/"
+        for key,r in pairs(C.refs) do
+            if key:sub(1,#prefix)==prefix then
+                r.checked=nil;r.asked=nil;r.retry=nil
+            end
+        end
+        return
+    end
+    if type(a.key)~="string" then return end
     local r=C.refs[a.key];if not r then return end
     local now=A.now()
     if cmd=="info" then
         r.asked=nil;r.checked=now
-        if a.error then r.hash=nil;C.version=C.version+1;return end
+        if a.error then
+            r.hash=nil;r.displayHash=nil;r.displayBytes=nil;r.displayTexture=nil;r.retry=now+ERROR_RETRY_MS;C.version=C.version+1
+            return
+        end
         assert(A.validHash(a.hash) and A.integer(a.bytes,24,A.MAX_IMAGE)
             and A.integer(a.width,1,4096) and A.integer(a.height,1,4096))
         if r.hash~=a.hash then C.version=C.version+1 end
-        r.hash=a.hash;r.bytes=a.bytes
+        r.hash=a.hash;r.bytes=a.bytes;r.retry=nil
     elseif cmd=="stale" then
-        if r.hash==a.hash then r.checked=nil;r.hash=nil;r.asked=nil;C.pending[a.hash]=nil;C.version=C.version+1 end
+        if r.hash==a.hash then
+            r.checked=nil;r.hash=nil;r.asked=nil
+            local p=C.pending[a.hash]
+            if p and p.key==a.key then C.pending[a.hash]=nil end
+            C.version=C.version+1
+        end
     else
         local h=a.hash;local p=A.validHash(h) and C.pending[h]
         if not p or p.key~=a.key or p.queued then return end
@@ -142,7 +206,7 @@ local function writeStep()
     if not ok then
         if j.writer then pcall(function()j.writer:close()end) end
         C.pending[j.id]=nil;table.remove(C.queue,1)
-        local r=C.refs[j.key];if r then r.retry=A.now()+30000 end
+        local r=C.refs[j.key];if r then r.retry=A.now()+ERROR_RETRY_MS end
         print("[WinterHomeAssets] Cache failed: "..tostring(err))
     end
 end
@@ -151,12 +215,12 @@ function C.tick()
     local now=A.now()
     writeStep()
     if not C.cleaned or now-C.cleaned>=10000 then C.cleaned=now;pcall(cleanDisk,now) end
-    if C.lastSend and now-C.lastSend<250 then return end
+    if C.lastSend and now>=C.lastSend and now-C.lastSend<SEND_INTERVAL_MS then return end
     local n,asked=0,0
     for h,p in pairs(C.pending) do
         n=n+1
-        if not p.queued and now-p.last>15000 then
-            if p.retries>=3 then C.pending[h]=nil;local r=C.refs[p.key];if r then r.retry=now+30000 end
+        if not p.queued and now-p.last>PART_TIMEOUT_MS then
+            if p.retries>=3 then C.pending[h]=nil;local r=C.refs[p.key];if r then r.retry=now+ERROR_RETRY_MS end
             else
                 local from=1;while from<=p.count and p.parts[from] do from=from+1 end
                 if from>p.count then C.receive("end",{key=p.key,hash=h})
@@ -166,7 +230,7 @@ function C.tick()
     end
     for key,r in pairs(C.refs) do
         if now-r.used>300000 then C.refs[key]=nil
-        elseif r.asked and now-r.asked<120000 then asked=asked+1 end
+        elseif r.asked and now-r.asked<DESCRIBE_TIMEOUT_MS then asked=asked+1 end
     end
     local ordered={}
     for key,r in pairs(C.refs) do if now-r.used<15000 then ordered[#ordered+1]={key=key,r=r} end end
@@ -174,7 +238,7 @@ function C.tick()
     for _,v in ipairs(ordered) do
         local key,r=v.key,v.r
         if (not r.retry or now>=r.retry) then
-            if (not r.checked or now-r.checked>=A.TTL) and (not r.asked or now-r.asked>=120000) and asked<4 then
+            if (not r.checked or now-r.checked>=A.TTL) and (not r.asked or now-r.asked>=DESCRIBE_TIMEOUT_MS) and asked<4 then
                 r.asked=now;send("describe",{key=key});C.lastSend=now;return
             elseif r.hash and not C.ready[r.hash] and not C.pending[r.hash] and n<2 and not hit(r.hash,r.bytes) then
                 local h=r.hash;C.pending[h]={id=h,key=key,bytes=r.bytes,count=math.ceil(Image.encodedLength(r.bytes)/A.CHUNK),parts={},last=now,retries=0}
@@ -186,7 +250,7 @@ end
 function C.reset()
     for _,j in ipairs(C.queue) do if j.writer then pcall(function()j.writer:close()end) end end
     if C.diskDirty then pcall(saveDisk) end
-    C.refs={};C.ready={};C.pending={};C.queue={};C.lastSend=nil;C.version=C.version+1
+    C.refs={};C.ready={};C.paths={};C.textures={};C.pending={};C.queue={};C.lastSend=nil;C.version=C.version+1
 end
 Events.OnServerCommand.Add(function(module,cmd,args)if module==A.MODULE then C.receive(cmd,args) end end)
 local tick=Events.OnTickEvenPaused or Events.OnTick;tick.Add(C.tick)

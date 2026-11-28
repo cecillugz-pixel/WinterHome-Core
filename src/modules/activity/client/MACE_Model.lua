@@ -198,7 +198,7 @@ end
 local function openingTime(stage, campaign)
     if type(stage.unlockAt) ~= "number" then return nil end
     local offset = stage.utcOffsetMinutes or campaign.utcOffsetMinutes or 0
-    local date = os.date("!*t", stage.unlockAt + offset * 60)
+    local date = MACE_Core.utcDate(stage.unlockAt + offset * 60)
     local zone = offset == 480 and t("Campaign_Beijing")
         or string.format("UTC%s%02d:%02d", offset < 0 and "-" or "+",
             math.floor(math.abs(offset) / 60), math.abs(offset) % 60)
