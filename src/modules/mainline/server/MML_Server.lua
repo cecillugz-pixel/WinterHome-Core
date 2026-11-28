@@ -76,7 +76,9 @@ local function account(player,create)
         if row then cache[id]=row end
     end
     if row and row.broken then return nil,"storage_error" end
-    if row and cfg and cfg.enabled and not locks[row.account] and C.updateVehicleTask(row,cfg) then D.save(row) end
+    if row and cfg and cfg.enabled and not locks[row.account] and C.updateVehicleTask(row,cfg,getTimestamp()) then
+        C.advance(row,cfg,getTimestamp());D.save(row)
+    end
     Feedback.prime(player,"main",row)
     return row
 end
@@ -181,6 +183,10 @@ function S.confirmedVehicleStorage(player)
     initialize()
     bump(player,"VEHICLE_STORAGE_CONFIRMED",nil,1)
 end
+function S.confirmedVehicleSummon(player)
+    initialize()
+    bump(player,"VEHICLE_SUMMON_CONFIRMED",nil,1)
+end
 local function event(player,event)
     if not cfg or not cfg.enabled then return true end
     local row,identityError=account(player,false)
@@ -277,7 +283,7 @@ local function status(player,code,attentionOnly)
         end
         for id,task in pairs(row.tasks) do
             local d=task.definition;local display=cfg.tasks[id] or d;local goals={}
-            if id=="main_02_02" and task.completedAt and (d.contentVersion or 1)<7 then display=d end
+            if id=="main_02_02" and (d.contentVersion or 1)<8 then display=d end
             -- 已领取任务的判定与进度保持快照；仅展示名称以当前有效热更新配置为准。
             -- 不再写死车辆认领目标的中文文案，避免覆盖配置或显示历史错误标签。
             local currentGoalLabels={}
@@ -293,6 +299,7 @@ local function status(player,code,attentionOnly)
                 -- 认领事件由服务端车辆模块成功操作回调提供；旧配置的绑定车 ID 要求对本目标无效。
                 if c.type=="VEHICLE_CLAIM_CONFIRMED" then missing=not VehicleClaim.available() end
                 if c.type=="VEHICLE_STORAGE_CONFIRMED" then missing=not (VCMStorage and VCMStorage.Play and type(VCMStorage.Play.pack)=="function") end
+                if c.type=="VEHICLE_SUMMON_CONFIRMED" then missing=not (VCMStorage and VCMStorage.Play and type(VCMStorage.Play.summon)=="function") end
                 local live=currentGoalLabels[c.key]
                 local label=(live and live.type==c.type and live.label) or c.label
                 goals[#goals+1]={key=c.key,type=c.type,label=label,current=task.progress[c.key] or 0,target=c.amount,

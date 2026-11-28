@@ -4,7 +4,7 @@ MML_Core=MML_Core or {}
 local C=MML_Core
 C.MODULE="MewrenMainline"
 C.eventTypes={SAFEHOUSE_PURCHASE_CONFIRMED=true,VEHICLE_VOUCHER_REDEEMED=true,
-    VEHICLE_CLAIM_CONFIRMED=true,VEHICLE_STORAGE_CONFIRMED=true,MARKET_PURCHASE_SETTLED=true,MARKET_SELL_SETTLED=true,
+    VEHICLE_CLAIM_CONFIRMED=true,VEHICLE_STORAGE_CONFIRMED=true,VEHICLE_SUMMON_CONFIRMED=true,MARKET_PURCHASE_SETTLED=true,MARKET_SELL_SETTLED=true,
     MARKET_BUY_ORDER_PUBLISHED=true,MARKET_SELL_ORDER_PUBLISHED=true,PLAYER_LISTING_PURCHASE_SETTLED=true,BUY_ORDER_FILLED=true,
     NPC_DIALOGUE_CONFIRMED=true,NPC_INTERACTION_STARTED=true,CASINO_EXCHANGE_SETTLED=true,CASINO_TICKET_SCRATCHED=true,CASINO_WELCOME_GRANT_SETTLED=true,CASINO_ROUND_SETTLED=true}
 function C.copy(v) return JSON.decode(JSON.encode(v)) end
@@ -37,34 +37,50 @@ function C.activate(row,definition,now)
     row.tasks[definition.id]=task;C.invite(row,"task:"..definition.id)
     return task,true
 end
--- Upgrade only the unfinished vehicle chapter; never reopen an archived chapter
--- or alter any reward slot that has already been paid or is under review.
-function C.updateVehicleTask(row,cfg)
+-- Only upgrade an entered, unfinished vehicle chapter. Archived chapters keep
+-- their original sequence and rewards; future chapters use the live release.
+function C.updateVehicleTask(row,cfg,now)
     local chapter=row.chapters.chapter_03
-    local task=row.tasks.main_02_02
     local target=cfg and cfg.tasks and cfg.tasks.main_02_02
-    if not chapter or chapter.completedAt or row.currentChapter~="chapter_03"
-        or not task or not target or (target.contentVersion or 0)<7
-        or (task.definition.contentVersion or 0)>=target.contentVersion
-        or row.pending or row.broken or task.reward.status~="unclaimed" then return false end
-    for _,entry in pairs(task.reward.entries or {}) do
-        if entry.status~="unclaimed" or entry.receipt~=nil then return false end
+    local sequence=cfg and cfg.chapters and cfg.chapters.chapter_03
+    if not chapter or chapter.completedAt or row.pending or row.broken
+        or not target or (target.contentVersion or 0)<8 or not sequence
+        or not sequence.tasks or #sequence.tasks~=5
+        or sequence.tasks[1]~="main_02_01" or sequence.tasks[2]~="main_02_02"
+        or sequence.tasks[3]~="main_02_03" or sequence.tasks[4]~="main_02_04"
+        or sequence.tasks[5]~="main_02_05" then return false end
+    local old=chapter.definition.tasks
+    if old and #old==5 then return false end
+    if not old or #old~=2 or old[1]~="main_02_01" or old[2]~="main_02_02" then return false end
+    local task=row.tasks.main_02_02
+    if task and (task.definition.contentVersion or 0)<8 then
+        local reward=task.reward
+        local safe=reward.status=="unclaimed"
+        for _,entry in pairs(reward.entries or {}) do
+            if entry.status~="unclaimed" or entry.receipt~=nil then safe=false end
+        end
+        -- Preserve previously credited actions even if the old combined task
+        -- accepted them in a different order. Apply only when its successor opens.
+        local progress=task.progress or {}
+        local carry={}
+        carry.main_02_03={value=progress.claim_starter_vehicle or 0}
+        carry.main_02_04={value=progress.store_starter_vehicle or 0}
+        if safe then
+            task.definition=C.copy(target)
+            task.progress={redeem_starter_vehicle=math.min(1,progress.redeem_starter_vehicle or 0)}
+            task.reward={status="unclaimed"}
+            if C.satisfied(task.definition.objective,task.progress) then
+                task.completedAt=task.completedAt or now
+            else task.completedAt=nil end
+        else
+            -- A paid, pending or reviewed legacy combined reward must not be
+            -- split/reissued. The next task waits until that reward is settled.
+            carry.main_02_03.covered=true
+            if (task.definition.contentVersion or 0)>=7 then carry.main_02_04.covered=true end
+        end
+        row.vehicleChapterCarry=carry
     end
-    local goals={}
-    C.leaves(target.objective,function(goal) goals[goal.key]=goal.type end)
-    if not target.objective.all or #target.objective.all~=3
-        or goals.redeem_starter_vehicle~="VEHICLE_VOUCHER_REDEEMED"
-        or goals.claim_starter_vehicle~="VEHICLE_CLAIM_CONFIRMED"
-        or goals.store_starter_vehicle~="VEHICLE_STORAGE_CONFIRMED" then return false end
-    local progress={}
-    C.leaves(target.objective,function(goal)
-        progress[goal.key]=math.min(goal.amount,task.progress[goal.key] or 0)
-    end)
-    task.definition=C.copy(target)
-    task.progress=progress
-    task.vehicleClaimActionV2=true
-    if not C.satisfied(task.definition.objective,progress) then task.completedAt=nil end
-    C.invite(row,"task:"..target.id)
+    chapter.definition=C.copy(sequence)
     return true
 end
 function C.released(task)
@@ -80,14 +96,29 @@ end
 -- Only already accepted definitions are snapshots; future tasks use the new release.
 function C.advance(row,cfg,now)
     if not row.started then return false end
-    local changed=false
+    local changed=C.updateVehicleTask(row,cfg,now)
     local function sequence(snapshot)
         for _,id in ipairs(snapshot.tasks or {}) do
             local task=row.tasks[id]
             if not task then
                 local d=cfg.tasks[id]
                 if not d then return false end
-                C.activate(row,d,now);changed=true;return false
+                task=C.activate(row,d,now);changed=true
+                local carry=row.vehicleChapterCarry and row.vehicleChapterCarry[id]
+                if carry then
+                    local goal=task.definition.objective
+                    task.progress[goal.key]=math.min(goal.amount,carry.value or 0)
+                    if goal.type=="VEHICLE_CLAIM_CONFIRMED" then task.vehicleClaimActionV2=true end
+                    if C.satisfied(goal,task.progress) then task.completedAt=now end
+                    if carry.covered then
+                        task.reward.status="done"
+                        -- Keep the previous combined reward as the only paid receipt.
+                        task.definition.rewards={}
+                    end
+                    row.vehicleChapterCarry[id]=nil
+                    if next(row.vehicleChapterCarry)==nil then row.vehicleChapterCarry=nil end
+                end
+                if not C.released(task) then return false end
             end
             if not C.released(task) then return false end
         end

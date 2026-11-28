@@ -755,6 +755,10 @@ local function rebuild(player, args, mode)
     M.Fx.broadcast("unpack", { x = updated.LastLocationX, y = updated.LastLocationY, z = updated.LastLocationZ, style = 1 })
     tell(player, mode)
     log(mode == "force" and "FORCE_RECOVERED" or "SUMMONED", id, player:getUsername())
+    if mode == "summon" and MML_Server and type(MML_Server.confirmedVehicleSummon)=="function" then
+        local ok,err=pcall(MML_Server.confirmedVehicleSummon,player)
+        if not ok then print("[MewrenMainline] summon-event error: "..tostring(err)) end
+    end
     return true
 end
 function Play.summon(player, args) return rebuild(player, args, "summon") end
