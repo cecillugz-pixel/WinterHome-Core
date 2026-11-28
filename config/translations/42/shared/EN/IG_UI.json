@@ -3971,5 +3971,13 @@
   "IGUI_WH_ItemQuality_Excellent": "Excellent",
   "IGUI_WH_ItemQuality_Epic": "Epic",
   "IGUI_WH_ItemQuality_Legendary": "Legendary",
-  "IGUI_WH_ItemQuality_Mythic": "Mythic"
+  "IGUI_WH_ItemQuality_Mythic": "Mythic",
+  "IGUI_WH_Fish_MaxWeight": "Heaviest",
+  "IGUI_WH_Fish_MaxLength": "Longest",
+  "IGUI_WH_Fish_TotalCount": "Total catch",
+  "IGUI_WH_Fish_TotalWeight": "Total weight",
+  "IGUI_WH_Fish_Species": "Species",
+  "IGUI_WH_Fish_Journal": "Fishing journal",
+  "IGUI_WH_Fish_RecordHolder": "Record holder",
+  "IGUI_WH_Fish_SpeciesHint": "One record per fish species"
 }

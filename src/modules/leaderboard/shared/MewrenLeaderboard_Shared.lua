@@ -4,6 +4,23 @@ local LB = MewrenLeaderboard
 LB.VERSION = "0.8.57"
 LB.MODULE = "MewrenServerLeaderboard"
 LB.TOP_LIMIT = 20
+-- Total-board sub-tabs only; never register these as weekly reward metrics.
+LB.FishingMetrics = {
+    {key="fishWeight",labelKey="IGUI_WH_Fish_MaxWeight",valueKey="IGUI_WH_Fish_MaxWeight",format="kilograms",field="fishMaxGrams",extra=true},
+    {key="fishing",labelKey="IGUI_WH_Fish_MaxLength",valueKey="IGUI_WH_Fish_MaxLength",format="centimeters",field="bestFishCm"},
+    {key="fishCount",labelKey="IGUI_WH_Fish_TotalCount",valueKey="IGUI_WH_Fish_TotalCount",format="integer",field="fishTotalCount",extra=true},
+    {key="fishTotalWeight",labelKey="IGUI_WH_Fish_TotalWeight",valueKey="IGUI_WH_Fish_TotalWeight",format="kilograms",field="fishTotalGrams",extra=true},
+    {key="fishSpecies",labelKey="IGUI_WH_Fish_Species",valueKey="IGUI_WH_Fish_MaxWeight",format="kilograms",entity="fishSpecies"},
+}
+LB.FishingMetricByKey = {}
+for _, def in ipairs(LB.FishingMetrics) do LB.FishingMetricByKey[def.key]=def end
+
+-- Client-only presentation registration; Core never requires a fishing mod.
+function LB.RegisterFishingJournal(opener)
+    if type(opener) ~= "function" then return false end
+    LB.FishingJournalOpener = opener
+    return true
+end
 
 -- The UI is metric-driven. Adding another leaderboard should normally mean
 -- registering one metric here and teaching the server how that value is fed.

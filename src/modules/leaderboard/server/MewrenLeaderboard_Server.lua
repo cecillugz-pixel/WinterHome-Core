@@ -36,6 +36,10 @@ local fishTop = {}
 local fishCounts = {}
 local fishSequence = 0
 local fishHookInstalled = false
+local fishSourceId, fishSourceRecord
+local recordedFish = setmetatable({}, {__mode = "k"})
+local SPECIES_PREFIX = "fishSpecies:"
+local MAX_SPECIES = 128
 
 local function nowSeconds()
     if getTimestampMs then
@@ -855,6 +859,9 @@ end
 -- extra entries, and no inventory/world scan is needed.
 local function recordFishActionOnce(action)
     if not action or action._mewrenLeaderboardCatchRecorded == true then return end
+    -- A registered fishing provider owns final decorated catches, including drops
+    -- and bonus fish. Do not double count through the legacy vanilla wrapper.
+    if fishSourceId then return end
     if recordFishCatch(action.character, action.item) then
         action._mewrenLeaderboardCatchRecorded = true
     end
@@ -930,6 +937,81 @@ local function fishingBoardFor(selfName)
     return { rows = rows, selfRow = selfRow, totalPlayers = #filtered }
 end
 
+-- Server-only capability. The provider must call this only after a genuine
+-- server-confirmed catch has been delivered and its final attributes computed.
+-- No client command routes to this function. A second source is rejected.
+function Server.RegisterFishSource(id)
+    if type(id) ~= "string" or id == "" then return nil end
+    if fishSourceId then return fishSourceId == id and fishSourceRecord or nil end
+    fishSourceId = id
+    fishSourceRecord = function(character, item)
+        local username = safeCall(character, "getUsername")
+        if not nameOk(username) or not item or recordedFish[item] then return false end
+        local ft = safeCall(item, "getFullType")
+        local data = safeCall(item, "getModData")
+        local length = type(data) == "table" and tonumber(data.fishing_FishSize) or nil
+        local pounds = tonumber(safeCall(item, "getActualWeight"))
+        if type(ft) ~= "string" or #ft > 160 or not ft:match("^[%w_]+%.[%w_.%-]+$")
+                or not length or length ~= length or length <= 0 or length > 10000
+                or not pounds or pounds ~= pounds or pounds <= 0 or pounds > 1100 then return false end
+        local grams = math.floor(pounds / 2.2 * 1000 + 0.5)
+        if grams <= 0 then return false end
+        load()
+        if incomplete then return false end
+        local e = entry(username)
+        e.isStaff = isStaffPlayer(character) and 1 or 0
+        if excludeAdminsEnabled() and e.isStaff > 0 then return false end
+        recordedFish[item] = true
+        local x = e.extra
+        e.bestFishCm = math.max(cleanNumber(e.bestFishCm), math.floor(length*100+0.5)/100)
+        x.fishMaxGrams = math.max(cleanNumber(x.fishMaxGrams), grams)
+        x.fishTotalCount = cleanNumber(x.fishTotalCount) + 1
+        x.fishTotalGrams = cleanNumber(x.fishTotalGrams) + grams
+        local key = SPECIES_PREFIX .. ft
+        x[key] = math.max(cleanNumber(x[key]), grams)
+        dirty = true
+        return true
+    end
+    return fishSourceRecord
+end
+
+-- Only bounded per-species winning records, never the player ledger.
+local function speciesRecords()
+    local winners = {}
+    for username, e in pairs(players) do
+        if not (excludeAdminsEnabled() and cleanNumber(e.isStaff)>0) then
+            for key, raw in pairs(e.extra or {}) do
+                if key:sub(1,#SPECIES_PREFIX)==SPECIES_PREFIX then
+                    local ft = key:sub(#SPECIES_PREFIX+1)
+                    local grams = cleanNumber(raw)
+                    local old = winners[ft]
+                    if ft ~= "" and grams > 0 and (not old or grams > old.value
+                            or (grams == old.value and username < old.username)) then
+                        winners[ft] = {fullType=ft,username=username,value=grams}
+                    end
+                end
+            end
+        end
+    end
+    local rows={}
+    for _, row in pairs(winners) do rows[#rows+1]=row end
+    table.sort(rows,function(a,b)
+        if a.value~=b.value then return a.value>b.value end
+        return a.fullType<b.fullType
+    end)
+    while #rows>MAX_SPECIES do table.remove(rows) end
+    return rows
+end
+function Server.GetFishSpeciesRecords()
+    load()
+    local result={}
+    for _, row in ipairs(speciesRecords()) do
+        result[row.fullType]={fullType=row.fullType,name=row.fullType,
+            username=row.username,weightKg=row.value/1000}
+    end
+    return result
+end
+
 local function metricValue(e, def)
     if def.extra == true then return cleanNumber(e.extra and e.extra[def.key]) end
     return cleanNumber(e[def.field or def.key])
@@ -938,9 +1020,11 @@ end
 local function boardFor(def, selfName)
     local list = {}
     for username, e in pairs(players) do
+        local value=metricValue(e,def)
         if not (excludeAdminsEnabled() and cleanNumber(e.isStaff) > 0)
-                and (def.key ~= "balance" or e.hasBalance) then
-            table.insert(list, { username = username, value = metricValue(e, def) })
+                and (def.key ~= "balance" or e.hasBalance)
+                and (not LB.FishingMetricByKey[def.key] or value>0) then
+            table.insert(list, { username = username, value = value })
         end
     end
     table.sort(list, function(a, b)
@@ -971,6 +1055,8 @@ end
 local function buildSnapshot(selfName, viewerExcluded, player)
     local boards = {}
     local metrics = {}
+    local fishingBoards = {}
+    local fishingEnabled = metricEnabled(LB.MetricByKey.fishing)
     for _, def in ipairs(LB.Metrics) do
         if metricEnabled(def) then
             if def.entity == "guild" then
@@ -991,7 +1077,19 @@ local function buildSnapshot(selfName, viewerExcluded, player)
             })
         end
     end
+    if fishingEnabled then
+        for _,def in ipairs(LB.FishingMetrics) do
+            if def.entity=="fishSpecies" then
+                fishingBoards[def.key]={rows=speciesRecords()}
+            elseif def.key=="fishing" then
+                fishingBoards[def.key]=boards.fishing
+            else
+                fishingBoards[def.key]=boardFor(def,selfName)
+            end
+        end
+    end
     return {
+        fishingBoards=fishingBoards,
         weeklyBoards = select(1,W.snapshot(player)),
         honor = W.honor(player),
         version = LB.VERSION,

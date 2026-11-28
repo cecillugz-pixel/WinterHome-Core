@@ -40,6 +40,7 @@ local function formatValue(kind, value)
         if days > 0 then return string.format("%d%s %d%s", days, dayUnit, hours, hourUnit) end
         return string.format("%d%s", hours, hourUnit)
     end
+    if kind == "kilograms" then return string.format("%.2f kg",value/1000) end
     if kind == "centimeters" then return string.format(getText("IGUI_WinterHome0844_327516f00357"), value):gsub(getText("IGUI_WinterHome0844_c01a5256e51e"), getText("IGUI_WinterHome0844_275404a140b6")) end
     return fmtNumber(value)
 end
@@ -66,6 +67,7 @@ function Window:new(x, y, w, h)
     o.metricMap = {}
     o.mode = "total"
     o.activeKey = nil
+    o.fishingKey = "fishWeight"
     o.tabButtons = {}
     o.tabOffset = 1
     o.loading = true
@@ -98,7 +100,8 @@ function Window:createChildren()
     self.mainX = self.sidebarX + self.sidebarW + 16
     self.mainW = self.width - self.mainX - 12
     self.sidebarTop=self.sidebarTop+34
-    self.headerY = bar.contentTop+34
+    self.baseHeaderY = bar.contentTop+34
+    self.headerY = self.baseHeaderY
     self.headerH = 32
     self.selfRowH = 34
     self.footerY = self.height - 24
@@ -166,6 +169,21 @@ function Window:createChildren()
     self.list:setAnchorRight(true)
     self.list:setAnchorBottom(true)
     self:addChild(self.list)
+    self.fishingButtons={}
+    local gap=3
+    local bw=math.floor((self.mainW-gap*4)/5)
+    for i,def in ipairs(LB.FishingMetrics) do
+        local button=ISButton:new(self.mainX+(i-1)*(bw+gap),self.baseHeaderY,bw,28,
+            text(def.labelKey,def.key),self,Window.onFishingTab)
+        button.internal=def.key
+        button:initialise();button:instantiate();self:addChild(button);Theme.StyleTab(button)
+        button:setVisible(false)
+        self.fishingButtons[i]=button
+    end
+    self.journalButton=ISButton:new(self.sidebarX,self.selfRowY-18,self.sidebarW,40,
+        text("IGUI_WH_Fish_Journal","Fishing journal"),self,Window.onFishingJournal)
+    self.journalButton:initialise();self.journalButton:instantiate();self:addChild(self.journalButton)
+    Theme.StyleTab(self.journalButton);self.journalButton:setVisible(false)
 
     self:updateTabPage()
 end
@@ -245,17 +263,49 @@ function Window:onTab(button)
     self:refreshList()
 end
 
+function Window:isFishing()
+    return self.mode=="total" and self.activeKey=="fishing"
+        and type(self.snapshot and self.snapshot.fishingBoards)=="table"
+        and self.snapshot.fishingBoards.fishing~=nil
+end
+function Window:onFishingTab(button)
+    if not self:isFishing() or not LB.FishingMetricByKey[button.internal] then return end
+    self.fishingKey=button.internal
+    self:refreshList()
+end
+function Window:onFishingJournal()
+    if self:isFishing() and type(LB.FishingJournalOpener)=="function" then
+        LB.FishingJournalOpener(0)
+    end
+end
+function Window:updateFishingLayout()
+    if not self.fishingButtons then return end
+    local active=self:isFishing()
+    for _,b in ipairs(self.fishingButtons) do
+        b:setVisible(active)
+        b.lbActive=active and b.internal==self.fishingKey
+    end
+    self.journalButton:setVisible(active and type(LB.FishingJournalOpener)=="function")
+    self.headerY=self.baseHeaderY+(active and 34 or 0)
+    local y=self.headerY+self.headerH
+    self.list:setY(y)
+    self.list:setHeight(math.max(30,self.selfRowY-y-8))
+end
+
 function Window:activeBoard()
+    if self:isFishing() then return self.snapshot.fishingBoards[self.fishingKey] end
     local boards = self.snapshot and (self.mode=='weekly' and self.snapshot.weeklyBoards or self.snapshot.boards) or nil
     return boards and boards[self.activeKey] or nil
 end
 
 function Window:activeMetric()
+    if self:isFishing() then return LB.FishingMetricByKey[self.fishingKey] or LB.FishingMetricByKey.fishWeight end
     return self.metricMap[self.activeKey] or LB.MetricByKey[self.activeKey] or { format = "integer", valueKey = "IGUI_MewrenLeaderboard_Column_Value" }
 end
 
 function Window:refreshList()
     if not self.list then return end
+    self:updateFishingLayout()
     self.list:clear()
     local board = self:activeBoard()
     local isGuild = self:activeMetric().entity == "guild"
@@ -267,6 +317,7 @@ function Window:refreshList()
             username = tostring(row.username or ""),
             value = tonumber(row.value) or 0,
             guildName = tostring(row.guildName or ""),
+            fullType = tostring(row.fullType or ""),
             owner = tostring(row.owner or ""),
             memberCount = tonumber(row.memberCount) or 0,
             level = tonumber(row.level) or 1,
@@ -353,6 +404,20 @@ local function drawProfileLink(target,username,x,y,width,r,g,b)
     if w>0 then target:drawRect(x,y+getTextManager():getFontHeight(UIFont.Small)-1,w,1,.85,r,g,b) end
     return {username=username,x=x,y=y,w=w,h=getTextManager():getFontHeight(UIFont.Small)+2}
 end
+local function speciesName(fullType)
+    if getItemNameFromFullType then
+        local ok,name=pcall(getItemNameFromFullType,fullType)
+        if ok and type(name)=="string" and name~="" then return name end
+    end
+    return tostring(fullType or "")
+end
+local function speciesColumns(width)
+    local speciesX=18
+    local ownerX=math.floor(width*.43)
+    local right=width-18
+    return speciesX,math.max(30,ownerX-speciesX-12),ownerX,
+        math.max(30,right-ownerX-110),right
+end
 local function drawGuildRow(target,row,x,width,y,r,g,b)
     local nameX,nameW,ownerX,ownerW,membersRight,levelRight,reputationRight=guildColumns(width)
     target:drawText(fitName(row.guildName,nameW),x+nameX,y,r,g,b,1,UIFont.Small)
@@ -374,10 +439,15 @@ function Window.drawRow(list, y, item, alt)
     -- placed the text too low inside the alternating row backgrounds.
     local fontHeight = getTextManager():getFontHeight(UIFont.Small)
     local yText = y + math.floor((h - fontHeight) / 2) - 2
-    list:drawText(tostring(rank), 26, yText, rr, rg, rb, 1, UIFont.Small)
     local nameR, nameG, nameB = Theme.TextColor(row.isSelf)
     local metric = list.parent and list.parent.activeMetric and list.parent:activeMetric() or { format = "integer" }
-    if metric.entity == "guild" then
+    if metric.entity ~= "fishSpecies" then list:drawText(tostring(rank), 26, yText, rr, rg, rb, 1, UIFont.Small) end
+    if metric.entity=="fishSpecies" then
+        local sx,sw,ox,ow,right=speciesColumns(list.width)
+        list:drawText(fitName(speciesName(row.fullType),sw),sx,yText,nameR,nameG,nameB,1,UIFont.Small)
+        row.profileLink=drawProfileLink(list,row.username,ox,yText,ow,nameR,nameG,nameB)
+        drawRight(list,formatValue(metric.format,row.value),right,yText,nameR,nameG,nameB)
+    elseif metric.entity == "guild" then
         drawGuildRow(list, row, 0, list.width, yText, nameR, nameG, nameB)
     else
         local nameX,nameW,valueRight=playerColumns(list.width)
@@ -423,10 +493,15 @@ function Window:prerender()
     self:drawRect(left, y, right - left, self.headerH, 0.96, colors.Row.r, colors.Row.g, colors.Row.b)
     self:drawRectBorder(left, y, right - left, self.headerH, 0.95, colors.Border.r, colors.Border.g, colors.Border.b)
     local ty = y + 8
-    self:drawText(text("IGUI_MewrenLeaderboard_Column_Rank", "Rank"), left + 26, ty, colors.Muted.r, colors.Muted.g, colors.Muted.b, 1, UIFont.Small)
     local metric = self:activeMetric()
+    if metric.entity~="fishSpecies" then self:drawText(text("IGUI_MewrenLeaderboard_Column_Rank", "Rank"), left + 26, ty, colors.Muted.r, colors.Muted.g, colors.Muted.b, 1, UIFont.Small) end
     local valueHeader = text(metric.valueKey or "IGUI_MewrenLeaderboard_Column_Value", "Value")
-    if metric.entity == "guild" then
+    if metric.entity=="fishSpecies" then
+        local sx,_,ox,_,right=speciesColumns(self.mainW)
+        self:drawText(text("IGUI_WH_Fish_Species","Species"),left+sx,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
+        self:drawText(text("IGUI_WH_Fish_RecordHolder","Record holder"),left+ox,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
+        drawRight(self,valueHeader,left+right,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b)
+    elseif metric.entity == "guild" then
         local nameX,_,ownerX,_,membersRight,levelRight,reputationRight=guildColumns(self.mainW)
         drawRight(self,getText('IGUI_MewrenGuild_ReputationLabel'),left+reputationRight,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b)
         self:drawText(text(metric.nameKey or "IGUI_MewrenLeaderboard_Column_Guild",getText("IGUI_MewrenGuild_V021_d9481d323e58")),left+nameX,ty,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
@@ -476,6 +551,8 @@ function Window:prerender()
         self:drawText(text(key, "My guild: awaiting server data"), left + 26, sy + 9, colors.Muted.r, colors.Muted.g, colors.Muted.b, 1, UIFont.Small)
     elseif self.snapshot and self.snapshot.viewerExcluded == true then
         self:drawText(text("IGUI_MewrenLeaderboard_MyRankExcluded", "This account does not participate in rankings"), left + 26, sy + 9, colors.Muted.r, colors.Muted.g, colors.Muted.b, 1, UIFont.Small)
+    elseif metric.entity=="fishSpecies" then
+        self:drawText(text("IGUI_WH_Fish_SpeciesHint","One record per fish species"),left+26,sy+9,colors.Muted.r,colors.Muted.g,colors.Muted.b,1,UIFont.Small)
     elseif self.activeKey == "fishing" then
         self:drawText(text("IGUI_MewrenLeaderboard_NoFishRecord", "No fishing record yet"), left + 26, sy + 9, colors.Muted.r, colors.Muted.g, colors.Muted.b, 1, UIFont.Small)
     else

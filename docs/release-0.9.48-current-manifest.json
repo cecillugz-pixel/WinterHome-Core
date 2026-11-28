@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.; Define six localized item quality names in Core.",
+  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.; Define six localized item quality names in Core.; Add total-only fishing subboards, server source registration, species records and journal entry.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1854,8 +1854,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Window.lua",
-      "bytes": 26362,
-      "sha256": "8130a2c38414815d35c38842087a29bf31233f501004799fc21ab580b41d06fa"
+      "bytes": 30360,
+      "sha256": "b9968ad2774624fb30bee5cf000faf35233520e3bc19508d17a79742778de8d5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Client.lua",
@@ -2859,8 +2859,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua",
-      "bytes": 41814,
-      "sha256": "9b3cf95bdd78a486df8f2d49c247f87feecd0188b31550c66b9d19e77c6ab23c"
+      "bytes": 46203,
+      "sha256": "fd56ca9dc967c250e82acddb479bd98df01c0fa7073344c2db7ea2f8021b2816"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Guild.lua",
@@ -3484,8 +3484,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard/MewrenLeaderboard_Shared.lua",
-      "bytes": 3556,
-      "sha256": "239f3ac9a0494b145bf98cf849a8041d2d9de0487aa141f2bb6bef3431294cb0"
+      "bytes": 4701,
+      "sha256": "8d40a0262b8ee74da725ae98acfdcc3aefa2aa894a0d6a7e977d0984945ef565"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenLeaderboard_Shared.lua",
@@ -3634,8 +3634,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 299055,
-      "sha256": "ac26989ea187ae995ab05c65400db4c5f678fa5060880c9524e11ffe87cd0db5"
+      "bytes": 299441,
+      "sha256": "27beae4a652fb1b63872947372b86a65b422e05e5fa24f458137596eaf24c64f"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -3669,8 +3669,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 304849,
-      "sha256": "37e6ba3cea20d96fc6ae350fd463d4a0339c5ba6116afd887fb9c1383ae3aff0"
+      "bytes": 305235,
+      "sha256": "3747bb2e291c8cbc8e6d773fd7f15d3eb939adc4e8c53d7e5296614308e66e49"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3704,8 +3704,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 286476,
-      "sha256": "6c50d65809ee600ae1d38e5158c8aac0cabf86acecd0167e08680baef89a770a"
+      "bytes": 286836,
+      "sha256": "cb1b73842ef1283ce5c41fb8a4c36fede5e8946d947c26f19418e05b102ecf29"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",

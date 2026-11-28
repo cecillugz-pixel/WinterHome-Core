@@ -4157,5 +4157,13 @@
   "IGUI_WH_ItemQuality_Excellent": "優秀",
   "IGUI_WH_ItemQuality_Epic": "史詩",
   "IGUI_WH_ItemQuality_Legendary": "傳說",
-  "IGUI_WH_ItemQuality_Mythic": "神話"
+  "IGUI_WH_ItemQuality_Mythic": "神話",
+  "IGUI_WH_Fish_MaxWeight": "最大重量",
+  "IGUI_WH_Fish_MaxLength": "最大長度",
+  "IGUI_WH_Fish_TotalCount": "累計魚獲",
+  "IGUI_WH_Fish_TotalWeight": "累計重量",
+  "IGUI_WH_Fish_Species": "魚種紀錄",
+  "IGUI_WH_Fish_Journal": "我的垂釣日誌",
+  "IGUI_WH_Fish_RecordHolder": "紀錄保持者",
+  "IGUI_WH_Fish_SpeciesHint": "每種魚保留一項全服紀錄"
 }
