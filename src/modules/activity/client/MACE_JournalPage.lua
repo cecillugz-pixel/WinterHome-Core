@@ -485,10 +485,6 @@ function Page:prerender()
     fill(hx,hy,hw,hh,1,.029,.029,.029)
     local name=row and row.images and row.images.detailImage
     local poster=name and Images.texture("activity",name)
-    if poster then break end
-            end
-        end
-    end
     if poster then
         Style.cover(self,poster,px(hx),px(hy),px(hw),px(hh),1)
     end
