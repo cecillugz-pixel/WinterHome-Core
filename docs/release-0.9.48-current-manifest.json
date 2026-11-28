@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.; Define six localized item quality names in Core.; Add total-only fishing subboards, server source registration, species records and journal entry.; Guard duplicate landed fish across reloads and test fishing ledger migration.",
+  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.; Define six localized item quality names in Core.; Add total-only fishing subboards, server source registration, species records and journal entry.; Guard duplicate landed fish across reloads and test fishing ledger migration.; Keep centimeter formatting and Lua patterns out of B42 Translator; unchanged leaderboard storage.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1854,8 +1854,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard/MewrenLeaderboard_Window.lua",
-      "bytes": 30479,
-      "sha256": "85e074a0a78707d349d245c6e3a83c4aa3e0960ab1f195ca79d53931c2c86a9b"
+      "bytes": 30535,
+      "sha256": "6aa56fe38ab480e09f285394ece884b84c96a005a88b3a94cf5b42c7c0e0713d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenLeaderboard_Client.lua",

@@ -41,7 +41,11 @@ local function formatValue(kind, value)
         return string.format("%d%s", hours, hourUnit)
     end
     if kind == "kilograms" then return string.format("%.2f kg",value/1000) end
-    if kind == "centimeters" then return string.format(getText("IGUI_WinterHome0844_327516f00357"), value):gsub(getText("IGUI_WinterHome0844_c01a5256e51e"), getText("IGUI_WinterHome0844_275404a140b6")) end
+    if kind == "centimeters" then
+        -- Lua format/pattern syntax must never pass through B42 Translator.
+        local amount = string.format("%.2f", value):gsub("%.00$", "")
+        return amount .. text("IGUI_WinterHome0844_275404a140b6", " cm")
+    end
     return fmtNumber(value)
 end
 
