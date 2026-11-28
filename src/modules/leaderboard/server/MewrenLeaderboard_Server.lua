@@ -950,6 +950,7 @@ function Server.RegisterFishSource(id)
         local ft = safeCall(item, "getFullType")
         local data = safeCall(item, "getModData")
         local length = type(data) == "table" and tonumber(data.fishing_FishSize) or nil
+        if type(data) ~= "table" or data.WH_FishRankRecorded == true then return false end
         local pounds = tonumber(safeCall(item, "getActualWeight"))
         if type(ft) ~= "string" or #ft > 160 or not ft:match("^[%w_]+%.[%w_.%-]+$")
                 or not length or length ~= length or length <= 0 or length > 10000
@@ -959,9 +960,11 @@ function Server.RegisterFishSource(id)
         load()
         if incomplete then return false end
         local e = entry(username)
-        e.isStaff = isStaffPlayer(character) and 1 or 0
+        local staff = isStaffPlayer(character) and 1 or 0
+        if e.isStaff ~= staff then e.isStaff=staff;dirty=true end
         if excludeAdminsEnabled() and e.isStaff > 0 then return false end
         recordedFish[item] = true
+        data.WH_FishRankRecorded = true -- persist on this landed item; never mark inventory scans
         local x = e.extra
         e.bestFishCm = math.max(cleanNumber(e.bestFishCm), math.floor(length*100+0.5)/100)
         x.fishMaxGrams = math.max(cleanNumber(x.fishMaxGrams), grams)
@@ -1013,7 +1016,7 @@ function Server.GetFishSpeciesRecords()
 end
 
 local function metricValue(e, def)
-    if def.extra == true then return cleanNumber(e.extra and e.extra[def.key]) end
+    if def.extra == true then return cleanNumber(e.extra and e.extra[def.field or def.key]) end
     return cleanNumber(e[def.field or def.key])
 end
 
@@ -1090,6 +1093,7 @@ local function buildSnapshot(selfName, viewerExcluded, player)
     end
     return {
         fishingBoards=fishingBoards,
+        fishingSourceReady=fishSourceId~=nil,
         weeklyBoards = select(1,W.snapshot(player)),
         honor = W.honor(player),
         version = LB.VERSION,

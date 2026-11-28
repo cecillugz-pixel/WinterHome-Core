@@ -67,7 +67,7 @@ function Window:new(x, y, w, h)
     o.metricMap = {}
     o.mode = "total"
     o.activeKey = nil
-    o.fishingKey = "fishWeight"
+    o.fishingKey = nil
     o.tabButtons = {}
     o.tabOffset = 1
     o.loading = true
@@ -281,6 +281,9 @@ end
 function Window:updateFishingLayout()
     if not self.fishingButtons then return end
     local active=self:isFishing()
+    if active and not self.fishingKey then
+        self.fishingKey=self.snapshot.fishingSourceReady and "fishWeight" or "fishing"
+    end
     for _,b in ipairs(self.fishingButtons) do
         b:setVisible(active)
         b.lbActive=active and b.internal==self.fishingKey
@@ -293,13 +296,13 @@ function Window:updateFishingLayout()
 end
 
 function Window:activeBoard()
-    if self:isFishing() then return self.snapshot.fishingBoards[self.fishingKey] end
+    if self:isFishing() then return self.snapshot.fishingBoards[self.fishingKey or "fishing"] end
     local boards = self.snapshot and (self.mode=='weekly' and self.snapshot.weeklyBoards or self.snapshot.boards) or nil
     return boards and boards[self.activeKey] or nil
 end
 
 function Window:activeMetric()
-    if self:isFishing() then return LB.FishingMetricByKey[self.fishingKey] or LB.FishingMetricByKey.fishWeight end
+    if self:isFishing() then return LB.FishingMetricByKey[self.fishingKey or "fishing"] end
     return self.metricMap[self.activeKey] or LB.MetricByKey[self.activeKey] or { format = "integer", valueKey = "IGUI_MewrenLeaderboard_Column_Value" }
 end
 
