@@ -1,0 +1,24 @@
+{
+  "id": "wh_daily_worldboss_2030_test",
+  "title": {
+    "CN": "世界首领讨伐"
+  },
+  "categoryLabel": {
+    "CN": "日常活动"
+  },
+  "visible": true,
+  "statusSource": "world.boss",
+  "carousel": {
+    "enabled": true,
+    "priority": 100
+  },
+  "content": {
+    "CN": "90_每日世界首领讨伐_测试.CN.txt"
+  },
+  "images": {
+    "image": "wh_daily_worldboss_2030_home.png",
+    "listImage": "wh_daily_worldboss_2030_list.png",
+    "detailImage": "wh_daily_worldboss_2030_detail.png",
+    "artOnly": true
+  }
+}

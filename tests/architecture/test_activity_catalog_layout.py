@@ -15,10 +15,10 @@ class ActivityCatalogLayout(unittest.TestCase):
         self.assertNotIn('Journal_Scene_Activity',CAT)
         self.assertNotIn('CatalogCount',CAT)
         self.assertNotIn('Style.quietButton',CAT)
-        self.assertIn('local img=name and Images.imageTexture(name)',CAT)
+        self.assertIn('local img=name and Images.texture("activity",name)',CAT)
         self.assertIn('if img then',CAT)
     def test_real_catalog_data_kept(self):
-        for source in ['V.catalog()', 'V.label(row.title)', 'V.time(row)', 'V.status(V.code(row),V.effect(row.id) or row)', 'V.unread(row)', 'Images.imageTexture(name)']:
+        for source in ['V.catalog()', 'V.label(row.title)', 'V.time(row)', 'V.status(V.code(row),V.effect(row.id) or row)', 'V.unread(row)', 'Images.texture("activity",name)']:
             self.assertIn(source,CAT)
         self.assertIn('self.owner:selectSection("detail",hit.id)',CAT)
         self.assertIn('self.scroll=math.max(0,math.min(self.maxScroll',CAT)

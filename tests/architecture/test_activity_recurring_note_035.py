@@ -9,27 +9,23 @@ CLIENT=(ROOT/'src/modules/activity/client/MACE_Client.lua').read_text(encoding='
 CAT=(ROOT/'src/modules/activity/client/MACE_CatalogPage.lua').read_text(encoding='utf-8')
 
 class RecurringDisplayNoteTests(unittest.TestCase):
-    def test_note_schedule_is_display_only_and_does_not_require_fake_dates(self):
-        self.assertIn('schedule=true,images=true,categoryLabel=true',CONTENT)
-        self.assertIn('s.type=="HOURLY" or s.type=="DAILY"',CONTENT)
+    def test_display_and_execution_are_independent(self):
         self.assertIn('display schedule cannot use fixed dates',CONTENT)
         self.assertIn('if e.schedule~=nil then',CONTENT)
-        self.assertIn('check(type(s.minute)=="number"',CONTENT)
-        self.assertIn('if s.type=="DAILY" then',CONTENT)
-        self.assertIn('return "active"',CLIENT)
-        self.assertIn('if row.kind=="note" and row.schedule then',CLIENT)
-        self.assertIn('minute==0 and tx("OnTheHour")',CLIENT)
-        self.assertIn('return tx("Daily").." | "..string.format("%02d:%02d"',CLIENT)
-        # Never expand the executor's supported reward-activity schedule list.
+        self.assertIn('durationSeconds',CONTENT)
+        self.assertIn('statusSource=source',CONTENT)
+        self.assertIn('local function publicStates(now)',SERVER)
+        self.assertIn('WinterHomeActivityStatusProviders',SERVER)
+        self.assertIn('if type(row.timeText)=="string" then return row.timeText end',CLIENT)
         self.assertIn('ALWAYS=true,ONCE=true,DAILY=true,WEEKLY=true',SERVER)
         self.assertNotIn('HOURLY=true',SERVER)
-    def test_image_binding_is_from_definition_or_legacy_banner(self):
+    def test_explicit_carousel_and_independent_artwork(self):
         self.assertIn('images=displayImages',CONTENT)
-        self.assertIn('image/listImage/detailImage required',CONTENT)
-        self.assertIn('if source==nil then source={slides={}} end',SERVER)
-        self.assertIn('local pictures=event.images',SERVER)
-        self.assertIn('not byEvent[event.id] and #slides<5',SERVER)
-        self.assertIn('for i,row in ipairs(source.slides)',SERVER)
+        self.assertIn('row.carousel.enabled',SERVER)
+        self.assertIn('a.carousel.priority>b.carousel.priority',SERVER)
+        self.assertIn('row.images.listImage',CAT)
+        self.assertNotIn('#slides<5',SERVER)
+        self.assertNotIn('banners.json',(ROOT/'src/modules/activity/server/MACE_ConfigFiles.lua').read_text(encoding='utf-8'))
     def test_red_tag_uses_explicit_json_and_real_center(self):
         body=CAT.split('local function category(row)',1)[1].split('local function thumb(row)',1)[0]
         self.assertIn('row.categoryLabel',body)
@@ -44,7 +40,8 @@ class RecurringDisplayNoteTests(unittest.TestCase):
             self.assertIn('IGUI_MewrenEvents_HourlyOnHour',d)
             self.assertIn('%02d',d['IGUI_MewrenEvents_HourlyAtMinute'])
         d=json.loads((ROOT/'docs/examples/hourly_airdrop/wh_hourly_airdrop_onthehour.note.json').read_text(encoding='utf-8'))
-        self.assertEqual(d['schedule'], {'type':'HOURLY','minute':0})
+        self.assertEqual(d['statusSource'], 'world.airdrop')
+        self.assertTrue(d['carousel']['enabled'])
         self.assertEqual(d['categoryLabel']['CN'],'日常活动')
         self.assertNotIn('startTime',d)
         self.assertNotIn('rewards',d)

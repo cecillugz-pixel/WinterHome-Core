@@ -7,10 +7,6 @@
   "categoryLabel": {
     "CN": "日常活动"
   },
-  "schedule": {
-    "type": "HOURLY",
-    "minute": 0
-  },
   "content": {
     "CN": "90_整点空投争夺.CN.txt"
   },
@@ -20,5 +16,10 @@
     "detailImage": "wh_hourly_airdrop_detail_1168x165.png",
     "artOnly": true
   },
-  "statusSource": "world.airdrop"
+  "statusSource": "world.airdrop",
+  "timeText": "每小时整点",
+  "carousel": {
+    "enabled": true,
+    "priority": 300
+  }
 }

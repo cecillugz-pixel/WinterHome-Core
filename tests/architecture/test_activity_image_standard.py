@@ -13,7 +13,7 @@ class ActivityImageStandardTests(unittest.TestCase):
         client=(ROOT/'src/modules/activity/client/MAC_Client.lua').read_text(encoding='utf-8')
         catalog=(ROOT/'src/modules/activity/client/MACE_CatalogPage.lua').read_text(encoding='utf-8')
         detail=(ROOT/'src/modules/activity/client/MACE_JournalPage.lua').read_text(encoding='utf-8')
-        server=(ROOT/'src/modules/activity/server/MACE_Server.lua').read_text(encoding='utf-8')
+        server=(ROOT/'src/modules/activity/server/MACE_Content.lua').read_text(encoding='utf-8')
         self.assertIn('w=1200,h=597',client)
         self.assertIn('PHOTO_W=324',catalog)
         self.assertIn('CARD_H,CARD_STEP=24,1152,96,109',catalog)

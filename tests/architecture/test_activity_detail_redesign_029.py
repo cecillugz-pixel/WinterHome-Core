@@ -10,8 +10,8 @@ SHELL = (ROOT/'src/modules/mainline/client/MML_JournalStyle.lua').read_text(enco
 class TestDetailRedesign(unittest.TestCase):
     def test_hero_only_reads_real_configured_banner(self):
         section = DETAIL.split('function Page:prerender()', 1)[1]
-        self.assertIn('slide.eventId==row.id and (slide.detailImage or slide.image)', section)
-        self.assertIn('poster=Images.imageTexture(slide.detailImage or slide.image)', section)
+        self.assertIn('row.images.detailImage', section)
+        self.assertIn('poster=name and Images.texture("activity",name)', section)
         self.assertIn('if poster then', section)
         self.assertIn('Style.cover(self,poster,px(hx),px(hy),px(hw),px(hh),1)', section)
         self.assertNotIn('Theme.Texture("Journal_Scene_Activity")', section)
