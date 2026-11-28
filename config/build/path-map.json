@@ -6496,6 +6496,14 @@
     {
       "source": "config/workshop/workshop.txt",
       "output": "workshop.txt"
+    },
+    {
+      "source": "src/modules/itemquality/shared/ItemQuality.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeItemQuality/ItemQuality.lua"
+    },
+    {
+      "source": "src/modules/itemquality/client/InventoryNameTint.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua"
     }
   ],
   "shared_source_files": 7
