@@ -4251,5 +4251,11 @@
   "IGUI_YeseMarket_TradeDetailEmpty": "请选择商品",
   "IGUI_YeseMarket_TradeTotal": "总价",
   "IGUI_YeseMarket_TradeBuyer": "买家",
-  "IGUI_YeseMarket_TradeSeller": "卖家"
+  "IGUI_YeseMarket_TradeSeller": "卖家",
+  "IGUI_WH_ItemQuality_Normal": "普通",
+  "IGUI_WH_ItemQuality_Good": "良好",
+  "IGUI_WH_ItemQuality_Excellent": "优秀",
+  "IGUI_WH_ItemQuality_Epic": "史诗",
+  "IGUI_WH_ItemQuality_Legendary": "传说",
+  "IGUI_WH_ItemQuality_Mythic": "神话"
 }

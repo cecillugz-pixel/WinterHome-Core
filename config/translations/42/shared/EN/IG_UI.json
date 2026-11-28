@@ -3965,5 +3965,11 @@
   "IGUI_YeseMarket_TradeDetailEmpty": "Select an item",
   "IGUI_YeseMarket_TradeTotal": "Total",
   "IGUI_YeseMarket_TradeBuyer": "Buyer",
-  "IGUI_YeseMarket_TradeSeller": "Seller"
+  "IGUI_YeseMarket_TradeSeller": "Seller",
+  "IGUI_WH_ItemQuality_Normal": "Normal",
+  "IGUI_WH_ItemQuality_Good": "Good",
+  "IGUI_WH_ItemQuality_Excellent": "Excellent",
+  "IGUI_WH_ItemQuality_Epic": "Epic",
+  "IGUI_WH_ItemQuality_Legendary": "Legendary",
+  "IGUI_WH_ItemQuality_Mythic": "Mythic"
 }

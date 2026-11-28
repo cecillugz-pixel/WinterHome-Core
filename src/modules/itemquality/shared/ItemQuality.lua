@@ -7,6 +7,7 @@ local colors = {
     [5] = {0.91, 0.73, 0.35},
     [6] = {0.90, 0.38, 0.33},
 }
+local qualityIds = {"Normal", "Good", "Excellent", "Epic", "Legendary", "Mythic"}
 local fixed, resolvers, ordered = {}, {}, {}
 local function valid(t)
     return type(t) == "number" and t >= 1 and t <= 6 and t % 1 == 0
@@ -42,4 +43,19 @@ function Q.getColor(tier)
     return nil -- Tier 1 and unknown items always retain native text color.
 end
 function Q.getItemColor(item) return Q.getColor(Q.getTier(item)) end
+-- IDs are stable, untranslated identifiers. Localized names are presentation only.
+function Q.getTierId(tier)
+    return valid(tier) and qualityIds[tier] or nil
+end
+function Q.getTierName(tier)
+    local id = Q.getTierId(tier)
+    if not id then return nil end
+    local key = "IGUI_WH_ItemQuality_" .. id
+    if getText then
+        local ok, name = pcall(getText, key)
+        if ok and type(name) == "string" and name ~= "" and name ~= key then return name end
+    end
+    return id
+end
+function Q.getItemTierName(item) return Q.getTierName(Q.getTier(item)) end
 return Q

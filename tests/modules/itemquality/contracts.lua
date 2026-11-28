@@ -13,6 +13,11 @@ Q.registerResolver("test.dynamic", function(it, ft) if ft == "Test.Dynamic" then
 local a,b,c,d,e = item("Test.Material"),item("Test.Dynamic",5),item("Test.White"),item("Base.Other"),item("Test.Dynamic",2)
 assert(Q.getTier(a)==3 and Q.getTier(b)==5 and Q.getTier(c)==1 and Q.getTier(d)==nil)
 assert(Q.getColor(1)==nil and Q.getItemColor(d)==nil and Q.getColor(0)==nil)
+assert(Q.getTierId(4)=="Epic" and Q.getTierId(5)=="Legendary" and Q.getTierId(6)=="Mythic")
+assert(Q.getTierName(1)=="Normal" and Q.getTierName(7)==nil)
+getText=function(key) if key=="IGUI_WH_ItemQuality_Excellent" then return "Localized Excellent" end return key end
+assert(Q.getItemTierName(a)=="Localized Excellent" and Q.getItemTierName(d)==nil)
+getText=nil
 assert(Q.getTier(42)==nil and Q.getTier("not an item")==nil)
 local copy=Q.getColor(2);copy[1]=0;assert(Q.getColor(2)[1]==0.58)
 assert(Q.getColor(2)[2]==0.76 and Q.getColor(6)[1]==0.90)

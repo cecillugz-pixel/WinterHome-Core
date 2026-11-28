@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.",
+  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.; Define six localized item quality names in Core.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -3634,8 +3634,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 298801,
-      "sha256": "350aca7cb8099fdb2dac110ea9893fe4adfb6ae77f7b795043245e619556daa4"
+      "bytes": 299055,
+      "sha256": "ac26989ea187ae995ab05c65400db4c5f678fa5060880c9524e11ffe87cd0db5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -3669,8 +3669,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 304595,
-      "sha256": "370f2e580d2a42058bdf3b8ff1e7bca0afa7b4cdca0db033c9362d0b1ee6fc64"
+      "bytes": 304849,
+      "sha256": "37e6ba3cea20d96fc6ae350fd463d4a0339c5ba6116afd887fb9c1383ae3aff0"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3704,8 +3704,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 286220,
-      "sha256": "65a06508668a4e6fe215c08409e104597356736609d4cef4f5a45294f3b06c2a"
+      "bytes": 286476,
+      "sha256": "6c50d65809ee600ae1d38e5158c8aac0cabf86acecd0167e08680baef89a770a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
@@ -3739,8 +3739,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeItemQuality/ItemQuality.lua",
-      "bytes": 1697,
-      "sha256": "018458bd4dc103ffe9a0568fc4d2265e7ede2e3fc0e27771e1e9a92e65d42762"
+      "bytes": 2345,
+      "sha256": "eaf6c04cf89189b7dbeabacb77937921ec88e390e40e9dcdf7aa776fd5b0828b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/bus_stop_bridge.lua",
