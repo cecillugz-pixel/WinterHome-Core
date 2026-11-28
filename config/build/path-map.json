@@ -6504,6 +6504,18 @@
     {
       "source": "src/modules/itemquality/client/InventoryNameTint.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua"
+    },
+    {
+      "source": "src/core/resources/shared/AssetCore.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenAssets/AssetCore.lua"
+    },
+    {
+      "source": "src/core/resources/server/AssetServer.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenAssets/AssetServer.lua"
+    },
+    {
+      "source": "src/core/resources/client/AssetClient.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenAssets/AssetClient.lua"
     }
   ],
   "shared_source_files": 7

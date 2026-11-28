@@ -1,0 +1,195 @@
+local A=require "MewrenAssets/AssetCore"
+local Image=require "MewrenNotice/Legacy/MNC_LegacyImage"
+local C={version=0,refs={},ready={},pending={},queue={},disk={}}
+WinterHomeAssetClient=C
+local function send(cmd,args)
+    local p=getSpecificPlayer and getSpecificPlayer(0);if not p then return false end
+    if isClient and isClient() then sendClientCommand(p,A.MODULE,cmd,args)
+    else local s=require "MewrenAssets/AssetServer";s.request(p,cmd,args) end
+    return true
+end
+local function read(path)
+    local r=getFileReader(A.native(path),false);if not r then return nil end
+    local ok,line=pcall(function()return r:readLine()end);pcall(function()r:close()end)
+    return ok and line or nil
+end
+local function marker(path,value)
+    local w=assert(getFileWriter(A.native(path),true,false),"cache marker unavailable")
+    w:write(value);w:close()
+end
+local function base(hash) return A.CACHE.."/"..hash end
+function C.path(hash)
+    if not A.validHash(hash) or not C.ready[hash] then return nil end
+    local sep=getFileSeparator()
+    return getMyDocumentFolder()..sep.."Lua"..sep..A.native(base(hash)..".png")
+end
+local function remember(hash,bytes)
+    C.disk[hash]={bytes=bytes,used=A.now()}
+    C.diskDirty=true
+end
+local function loadDisk()
+    if C.diskLoaded then return end;C.diskLoaded=true
+    local r=getFileReader(A.native(A.CACHE.."/index.txt"),false);if not r then return end
+    pcall(function()
+        for i=1,10000 do
+            local line=r:readLine();if not line then break end
+            local h,b,t=line:match("^(%x+) (%d+) (%d+)$")
+            if A.validHash(h) and A.integer(tonumber(b),24,A.MAX_IMAGE) then C.disk[h]={bytes=tonumber(b),used=tonumber(t)} end
+        end
+    end);pcall(function()r:close()end)
+end
+local function saveDisk()
+    local w=getFileWriter(A.native(A.CACHE.."/index.txt"),true,false);if not w then return end
+    for h,e in pairs(C.disk) do w:write(h.." "..tostring(e.bytes).." "..string.format("%.0f",e.used).."\n") end
+    w:close();C.diskDirty=false
+end
+local function cleanDisk(now)
+    loadDisk()
+    local total,rows=0,{}
+    for h,e in pairs(C.disk) do total=total+e.bytes;rows[#rows+1]={h=h,e=e} end
+    table.sort(rows,function(a,b)return a.e.used<b.e.used end)
+    local n=0
+    for _,row in ipairs(rows) do
+        if n>=4 then break end
+        local h,e=row.h,row.e
+        if not C.pending[h] and now-e.used>60000 and (total>128*1024*1024 or now-e.used>30*86400000) then
+            local ok=pcall(function()
+                marker(base(h)..".txt","")
+                local w=assert(getFileOutput(A.native(base(h)..".png")));w:close()
+            end)
+            if ok then C.disk[h]=nil;C.ready[h]=nil;total=total-e.bytes;C.diskDirty=true;n=n+1 end
+        end
+    end
+    if C.diskDirty then pcall(saveDisk) end
+end
+local function hit(h,bytes)
+    if C.ready[h] then local e=C.disk[h];if not e or A.now()-e.used>60000 then remember(h,bytes) end;return true end
+    if read(base(h)..".txt")~=h then return false end
+    local input=getFileInput(A.native(base(h)..".png"));if not input then return false end
+    local size=input:available();input:close()
+    if size~=bytes then return false end
+    C.ready[h]=true;remember(h,bytes);C.version=C.version+1;return true
+end
+function C.lookup(scope,name)
+    local key=A.key(scope,name);if not key then return nil end
+    loadDisk()
+    local now=A.now();local ref=C.refs[key]
+    if not ref then ref={used=now};C.refs[key]=ref end
+    ref.used=now
+    if ref.hash and hit(ref.hash,ref.bytes) then return ref.hash end
+end
+function C.texture(scope,name)
+    local h=C.lookup(scope,name);local path=h and C.path(h);return path and getTexture(path) or nil
+end
+local function receive(cmd,a)
+    if type(a)~="table" or type(a.key)~="string" then return end
+    local r=C.refs[a.key];if not r then return end
+    local now=A.now()
+    if cmd=="info" then
+        r.asked=nil;r.checked=now
+        if a.error then r.hash=nil;C.version=C.version+1;return end
+        assert(A.validHash(a.hash) and A.integer(a.bytes,24,A.MAX_IMAGE)
+            and A.integer(a.width,1,4096) and A.integer(a.height,1,4096))
+        if r.hash~=a.hash then C.version=C.version+1 end
+        r.hash=a.hash;r.bytes=a.bytes
+    elseif cmd=="stale" then
+        if r.hash==a.hash then r.checked=nil;r.hash=nil;r.asked=nil;C.pending[a.hash]=nil;C.version=C.version+1 end
+    else
+        local h=a.hash;local p=A.validHash(h) and C.pending[h]
+        if not p or p.key~=a.key or p.queued then return end
+        if cmd=="begin" then
+            assert(a.bytes==p.bytes and a.parts==p.count)
+            p.last=now
+        elseif cmd=="part" then
+            assert(A.integer(a.part,1,p.count))
+            local expected=math.min(A.CHUNK,Image.encodedLength(p.bytes)-(a.part-1)*A.CHUNK)
+            assert(type(a.data)=="string" and #a.data==expected and a.data:match("^[%w+/=]+$"))
+            p.parts[a.part]=a.data;p.last=now
+        elseif cmd=="end" then
+            for i=1,p.count do if not p.parts[i] then return end end
+            p.queued=true;p.part=1;p.read=0;p.hash=Image.hashInit();p.raw=Image.hashInit()
+            C.queue[#C.queue+1]=p
+        end
+    end
+end
+function C.receive(cmd,a)
+    local ok,err=pcall(receive,cmd,a);if not ok then print("[WinterHomeAssets] Invalid packet: "..tostring(err)) end
+end
+local function writeStep()
+    local j=C.queue[1];if not j then return end
+    local ok,err=pcall(function()
+        if not j.writer then
+            marker(base(j.id)..".txt","")
+            j.writer=assert(getFileOutput(A.native(base(j.id)..".png")),"image cache unavailable")
+        end
+        local part=j.parts[j.part]
+        local bytes=Image.decodeToByteString(part,1,#part)
+        j.hash=Image.hashUpdate(j.hash,part)
+        for i=1,#bytes do j.raw=(j.raw*33+string.byte(bytes,i))%4294967296 end
+        if j.writer.writeBytes then j.writer:writeBytes(bytes)
+        else for i=1,#bytes do j.writer:write(string.byte(bytes,i)) end end
+        j.read=j.read+#bytes;j.part=j.part+1
+        if j.part>j.count then
+            assert(j.read==j.bytes and Image.hashHex(j.hash)..Image.hashHex(j.raw)==j.id,"checksum mismatch")
+            j.writer:close();j.writer=nil
+            local input=assert(getFileInput(A.native(base(j.id)..".png")))
+            local size=input:available();input:close();assert(size==j.bytes,"cache readback mismatch")
+            marker(base(j.id)..".txt",j.id)
+            C.ready[j.id]=true;remember(j.id,j.bytes);C.version=C.version+1
+            C.pending[j.id]=nil;table.remove(C.queue,1)
+        end
+    end)
+    if not ok then
+        if j.writer then pcall(function()j.writer:close()end) end
+        C.pending[j.id]=nil;table.remove(C.queue,1)
+        local r=C.refs[j.key];if r then r.retry=A.now()+30000 end
+        print("[WinterHomeAssets] Cache failed: "..tostring(err))
+    end
+end
+function C.tick()
+    local player=getSpecificPlayer and getSpecificPlayer(0);if not player then return end
+    local now=A.now()
+    writeStep()
+    if not C.cleaned or now-C.cleaned>=10000 then C.cleaned=now;pcall(cleanDisk,now) end
+    if C.lastSend and now-C.lastSend<250 then return end
+    local n,asked=0,0
+    for h,p in pairs(C.pending) do
+        n=n+1
+        if not p.queued and now-p.last>15000 then
+            if p.retries>=3 then C.pending[h]=nil;local r=C.refs[p.key];if r then r.retry=now+30000 end
+            else
+                local from=1;while from<=p.count and p.parts[from] do from=from+1 end
+                if from>p.count then C.receive("end",{key=p.key,hash=h})
+                else p.retries=p.retries+1;p.last=now;send("get",{key=p.key,hash=h,from=from});C.lastSend=now;return end
+            end
+        end
+    end
+    for key,r in pairs(C.refs) do
+        if now-r.used>300000 then C.refs[key]=nil
+        elseif r.asked and now-r.asked<120000 then asked=asked+1 end
+    end
+    local ordered={}
+    for key,r in pairs(C.refs) do if now-r.used<15000 then ordered[#ordered+1]={key=key,r=r} end end
+    table.sort(ordered,function(a,b)return a.r.used>b.r.used end)
+    for _,v in ipairs(ordered) do
+        local key,r=v.key,v.r
+        if (not r.retry or now>=r.retry) then
+            if (not r.checked or now-r.checked>=A.TTL) and (not r.asked or now-r.asked>=120000) and asked<4 then
+                r.asked=now;send("describe",{key=key});C.lastSend=now;return
+            elseif r.hash and not C.ready[r.hash] and not C.pending[r.hash] and n<2 and not hit(r.hash,r.bytes) then
+                local h=r.hash;C.pending[h]={id=h,key=key,bytes=r.bytes,count=math.ceil(Image.encodedLength(r.bytes)/A.CHUNK),parts={},last=now,retries=0}
+                send("get",{key=key,hash=h,from=1});C.lastSend=now;return
+            end
+        end
+    end
+end
+function C.reset()
+    for _,j in ipairs(C.queue) do if j.writer then pcall(function()j.writer:close()end) end end
+    if C.diskDirty then pcall(saveDisk) end
+    C.refs={};C.ready={};C.pending={};C.queue={};C.lastSend=nil;C.version=C.version+1
+end
+Events.OnServerCommand.Add(function(module,cmd,args)if module==A.MODULE then C.receive(cmd,args) end end)
+local tick=Events.OnTickEvenPaused or Events.OnTick;tick.Add(C.tick)
+if Events.OnDisconnect then Events.OnDisconnect.Add(C.reset) end
+if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(C.reset) end
+return C
