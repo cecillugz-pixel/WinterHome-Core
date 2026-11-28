@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.",
+  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1694,8 +1694,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ItemLinksClient.lua",
-      "bytes": 13025,
-      "sha256": "7fa669966336647314e7c87e1700817dd638f454bf03225ba37477e0634f1978"
+      "bytes": 11974,
+      "sha256": "42d6065b91dca3f99039b3d1728b1935e4376d5be23a08689a10cd71c596e38d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_LevelDigits.lua",

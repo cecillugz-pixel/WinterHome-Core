@@ -79,12 +79,17 @@ local transport = {
     end,
     send = function(p, module, command, args) updates[#updates + 1] = args end,
 }
+local Quality = dofile(ROOT .. "/src/modules/itemquality/shared/ItemQuality.lua")
+Quality.registerItem("WinterHomeGrowth.Plywood", 2)
+Quality.registerResolver("test.gun", function(item, fullType)
+    if fullType == "Base.GrowthTestGun" and item:hasModData() then
+        return item:getModData().WinterHomeGun.star + 1
+    end
+end)
 require = function(path)
     if path == "MewrenCharacterPanel/MCP_ItemLinks" then return L end
     if path == "MewrenActivity/MAC_Transport" then return transport end
-    if path == "WHG_R1ItemTiers" then
-        return {items = {["WinterHomeGrowth.Plywood"] = 2}, palette = {[2] = "#00FF42"}}
-    end
+    if path == "WinterHomeItemQuality/ItemQuality" then return Quality end
 end
 
 source("server", "ItemLinksServer")
@@ -189,8 +194,8 @@ Events.OnServerCommand.call(L.MODULE, "snapshot", preview)
 local colored = C.body(record, preview.body .. suffix, escape, mark)
 assert(colored:find("<start2>", 1, true) and colored:find("<start3>", 1, true))
 assert(not colored:find("<start1>", 1, true))
-assert(colored:find("<PUSHRGB:0.0000,1.0000,0.2588><start2>", 1, true))
-assert(colored:find("<PUSHRGB:0.0000,1.0000,0.2588><start3>", 1, true))
+assert(colored:find("<PUSHRGB:0.5800,0.7600,0.3600><start2>", 1, true))
+assert(colored:find("<PUSHRGB:0.5800,0.7600,0.3600><start3>", 1, true))
 assert(C.body({author = "Bob", chatType = "general"}, preview.body .. suffix, escape, mark) == preview.body)
 assert(C.body({author = "Alice", chatType = "whisper"}, preview.body .. suffix, escape, mark) == preview.body)
 assert(C.body(record, "modified " .. preview.body .. suffix, escape, mark) == "modified " .. preview.body)
@@ -242,7 +247,7 @@ assert(panel:onMouseUpOutside(10, 10) and not window.captured)
 
 millis = millis + (L.TTL + 1) * 1000
 local expired = C.body(record, preview.body .. suffix, escape, mark)
-assert(expired:find("<PUSHRGB:0.0000,1.0000,0.2588>[Water]<POPRGB>", 1, true))
+assert(expired:find("<PUSHRGB:0.5800,0.7600,0.3600>[Water]<POPRGB>", 1, true))
 assert(not expired:find("<start", 1, true), "expired detail must not be clickable")
 assert(C.body({author = "Alice", chatType = "general"}, preview.body .. suffix, escape, mark) == preview.body)
 assert(C.body(record, "modified " .. preview.body .. suffix, escape, mark) == "modified " .. preview.body)

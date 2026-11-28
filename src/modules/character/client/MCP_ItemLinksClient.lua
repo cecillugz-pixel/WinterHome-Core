@@ -3,6 +3,7 @@ if not isClient() then return end
 require "ISUI/ISToolTipInv"
 local L = require "MewrenCharacterPanel/MCP_ItemLinks"
 local Transport = require "MewrenActivity/MAC_Transport"
+local Quality = require "WinterHomeItemQuality/ItemQuality"
 local C = {}
 WinterHomeItemLinksClient = C
 
@@ -13,39 +14,9 @@ local recordColors = setmetatable({}, {__mode = "k"})
 local tooltip
 local sendFunctions = {world = "processGeneralMessage", nearby = "processSayMessage", private = "proceedPM"}
 local neutral = {0.90, 0.91, 0.94}
-local itemTiers
-local tierColors = {}
-
-local function itemTierColor(grade)
-    if grade == 1 then return neutral end
-    if not tierColors[grade] then
-        local hex = itemTiers.palette[grade]
-        if type(hex) == "string" and hex:match("^#%x%x%x%x%x%x$") then
-            tierColors[grade] = {tonumber(hex:sub(2, 3), 16) / 255,
-                tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255}
-        end
-    end
-    return tierColors[grade] or neutral
-end
-
+-- Ordinary links retain the existing chat's neutral appearance.
 local function color(item)
-    local fullType = item:getFullType()
-    if not itemTiers then
-        local ok, tiers = pcall(require, "WHG_R1ItemTiers")
-        if not ok or type(tiers) ~= "table" or type(tiers.items) ~= "table"
-                or type(tiers.palette) ~= "table" then return neutral end
-        itemTiers = tiers
-    end
-    local grade = itemTiers.items[fullType]
-    if grade then return itemTierColor(grade) end
-
-    local data = item:hasModData() and item:getModData()
-    local gun = data and data.WinterHomeGun
-    if type(gun) == "table" and gun.fullType == fullType
-            and type(gun.star) == "number" and gun.star % 1 == 0 and gun.star >= 1 and gun.star <= 5 then
-        return itemTierColor(gun.star + 1)
-    end
-    return neutral
+    return Quality.getItemColor(item) or neutral
 end
 
 local function live(token)
