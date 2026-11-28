@@ -40,13 +40,7 @@ local function category(row)
     return type(value)=="string" and value or ""
 end
 local function thumb(row)
-    -- Do not invent art for events with no real poster. The server's configured
-    -- banner is the only thumbnail source; an unconfigured item is plain dark.
-    local banners=V.banners() or {}
-    for _,item in ipairs(banners.slides or {}) do
-        if item.eventId==row.id then return item.listImage or item.image end
-    end
-    return nil
+    return row.images and row.images.listImage
 end
 function Page:new(owner)
     -- The catalog begins exactly below the SAME 80px header as lobby/detail.
@@ -164,7 +158,7 @@ function Page:prerender()
                 -- A reserved photo slot, not a second framed picture panel.
                 rect(CARD_X+1,y+1,PHOTO_W-1,CARD_H-2,1,.065,.065,.064)
                 local name=thumb(row)
-                local img=name and Images.imageTexture(name)
+                local img=name and Images.imageTexture(name,"activity")
                 if img then
                     -- The photo is cropped flush to the card's own edges.
                     Style.cover(self,img,px(CARD_X+1),px(y+1),px(PHOTO_W-1),px(CARD_H-2),1,false)

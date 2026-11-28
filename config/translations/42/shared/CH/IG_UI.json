@@ -4165,5 +4165,7 @@
   "IGUI_WH_Fish_Species": "魚種紀錄",
   "IGUI_WH_Fish_Journal": "我的垂釣日誌",
   "IGUI_WH_Fish_RecordHolder": "紀錄保持者",
-  "IGUI_WH_Fish_SpeciesHint": "每種魚保留一項全服紀錄"
+  "IGUI_WH_Fish_SpeciesHint": "每種魚保留一項全服紀錄",
+  "IGUI_MewrenEvents_EveryInterval": "每隔 %1 分鐘",
+  "IGUI_MewrenEvents_AlwaysOpen": "全天開放"
 }

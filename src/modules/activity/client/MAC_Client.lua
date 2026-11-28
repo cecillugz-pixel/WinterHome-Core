@@ -741,7 +741,7 @@ function MAC_ActivityWindow:drawLobby()
     -- No second body panel or arbitrary default scene. A missing/download-pending
     -- poster stays solid black, and every real poster is aspect-cover cropped.
     self:drawRect(sx,sy,sw,sh,1,.012,.012,.012)
-    local img=slide and slide.image and NoticeImages.imageTexture(slide.image)
+    local img=slide and slide.image and NoticeImages.imageTexture(slide.image,"activity")
     if img then Style.cover(self,img,sx,sy,sw,sh,1) end
     if img and slide and not slide.artOnly then
         -- Legacy slides keep their text overlays. artOnly slides include
@@ -753,11 +753,9 @@ function MAC_ActivityWindow:drawLobby()
         local title=row and source.label(row.title) or tx("LobbyTitle","Winter Home Activities")
         local when=row and source.time(row) or ""
         if type(when)~="string" then when="" end
-        local kind=row and row.kind or "activity"
-        local category=({activity="CatalogActivity",campaign="CatalogCampaign",
-            effect="CatalogEffect",note="CatalogNotice"})[kind] or "CatalogActivity"
+        local category=row and source.label(row.categoryLabel) or ""
         self:drawBox(x+92,y+52,122,30,color(.47,.20,.15,.94))
-        self:center(tx(category,"Activity"),x+153,y+59,UIFont.Small,C0.white,118,18)
+        self:center(category,x+153,y+59,UIFont.Small,C0.white,118,18)
         self:write(title,x+94,y+112,UIFont.Large,C0.white,540,46)
         self:write(when:gsub("\n.*",""),x+94,y+197,UIFont.Small,C0.white,530,19)
         local detailX,detailY,detailW,detailH=x+94,y+290,252,55

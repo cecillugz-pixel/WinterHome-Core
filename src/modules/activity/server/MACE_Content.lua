@@ -2,6 +2,7 @@
 MACE_Content=MACE_Content or {}
 local C=MACE_Content
 local Intro=require "MewrenActivity/Events/MACE_Intro"
+local Core=require "MewrenActivity/Events/MACE_Core"
 if C.loaded then return C end
 C.loaded=true
 local catalog={}
@@ -67,18 +68,18 @@ function C.prepare(parsed)
             check(e.sort==nil or (type(e.sort)=="number" and e.sort==math.floor(e.sort)
                 and e.sort>=-10000 and e.sort<=10000),e.id,"sort must be -10000..10000")
             check(e.visible==nil or type(e.visible)=="boolean",e.id,"visible must be boolean")
-            -- Config-authored activity type, independent of technical kind/schedule.
-            -- Missing values on legacy definitions do not disable rewards.
-            -- New definitions should always provide categoryLabel.CN.
             local displayCategory=e.categoryLabel
-            if displayCategory~=nil then
-                check(type(displayCategory)=="table" and type(displayCategory.CN)=="string"
-                    and #displayCategory.CN>0 and #displayCategory.CN<=60
-                    and displayCategory.CN:match("%S")~=nil,
-                    e.id..".categoryLabel","CN must be nonempty text (max 60 bytes)")
-            else
-                print("[MewrenActivityEvents] Missing categoryLabel.CN for "..e.id)
+            if type(displayCategory)=="table" then displayCategory=displayCategory.CN end
+            if type(displayCategory)~="string" then displayCategory=nil end
+            local timeText=type(e.timeText)=="string" and e.timeText or nil
+            local source=e.statusSource
+            if type(source)~="string" or #source>100 or not source:match("^[%w_%-]+[%.][%w_%.%-]+$") then
+                if source~=nil then print("[MewrenActivityEvents] Invalid status source: "..e.id) end
+                source=nil
             end
+            local carousel=type(e.carousel)=="table" and e.carousel or {}
+            local priority=tonumber(carousel.priority) or 0
+            if priority~=priority or priority==math.huge or priority==-math.huge then priority=0 end
             if kind=="effect" then
                 check(type(e.enabled)=="boolean",e.id,"enabled must be boolean")
                 check(e.type=="ZOMBIE_KILL_MONEY_MULTIPLIER",e.id,"unsupported effect")
@@ -114,14 +115,10 @@ function C.prepare(parsed)
                     "automatic effects do not use conditions or claims")
             end
             if kind=="note" then
-                -- A note is a dated article only: never attach progress, rewards,
-                -- effects, or executable behavior to this definition.
-                local allowed={id=true,title=true,sort=true,visible=true,content=true,
-                    startTime=true,endTime=true,startAt=true,endAt=true,utcOffsetMinutes=true,
-                    schedule=true,images=true,categoryLabel=true,statusSource=true}
-                for key in pairs(e) do
-                    check(allowed[key],e.id,"unsupported note field: "..tostring(key))
-                end
+                -- A note is display-only; execution belongs to its registered
+                -- provider or to a separate native activity definition.
+                check(e.condition==nil and e.claim==nil and e.rewards==nil and e.exchanges==nil,
+                    e.id,"display-only note cannot execute rewards or claims")
                 local offset=e.utcOffsetMinutes or 480
                 check(type(offset)=="number" and offset==math.floor(offset)
                     and offset>=-720 and offset<=840,e.id,"invalid utcOffsetMinutes")
@@ -133,38 +130,32 @@ function C.prepare(parsed)
                     e.endAt=C.parseTime(e.endTime,offset)
                     check(e.startAt and e.endAt,e.id,"use YYYY-MM-DD HH:MM for both times")
                 end
-                -- Display-only recurring notices do NOT execute the activity engine;
-                -- their frequency describes an external world event.
-                if e.statusSource~=nil then
-                    check(e.statusSource=="world.airdrop",e.id..".statusSource",
-                        "only world.airdrop is currently supported")
-                    check(type(e.schedule)=="table" and e.schedule.type=="HOURLY",
-                        e.id..".statusSource","world.airdrop requires an HOURLY schedule")
-                end
+                -- Time text is independent from runtime status. A pure article
+                -- needs no invented dates or schedule. Local schedules may have
+                -- an optional duration; actual external state always wins.
                 if e.schedule~=nil then
-                    check(type(e.schedule)=="table",e.id..".schedule","object required")
                     local s=e.schedule
-                    check(s.type=="HOURLY" or s.type=="DAILY",e.id..".schedule.type",
-                        "display notice supports HOURLY or DAILY")
-                    check(e.startAt==nil and e.endAt==nil,e.id,
-                        "display schedule cannot use fixed dates")
-                    for key in pairs(s) do
-                        check(key=="type" or key=="minute" or (key=="hour" and s.type=="DAILY"),
-                            e.id..".schedule","unsupported field: "..tostring(key))
+                    check(type(s)=="table",e.id..".schedule","object required")
+                    check(s.type=="HOURLY" or s.type=="DAILY" or s.type=="WEEKLY" or s.type=="ALWAYS",
+                        e.id..".schedule.type","unsupported recurrence")
+                    check(e.startAt==nil and e.endAt==nil,e.id,"display schedule cannot use fixed dates")
+                    if s.type~="ALWAYS" then
+                        check(Core.integer(s.minute,0,59),e.id..".schedule.minute","minute 0..59 required")
+                        if s.type~="HOURLY" then
+                            check(Core.integer(s.hour,0,23),e.id..".schedule.hour","hour 0..23 required")
+                        end
+                        if s.type=="WEEKLY" then
+                            check(Core.integer(s.weekday,1,7),e.id..".schedule.weekday","Monday=1..Sunday=7")
+                        end
+                        local period=s.type=="HOURLY" and 3600 or s.type=="DAILY" and 86400 or 604800
+                        check(s.durationSeconds==nil or Core.integer(s.durationSeconds,1,period),
+                            e.id..".schedule.durationSeconds","invalid duration")
+                        check(s.utcOffsetMinutes==nil or Core.integer(s.utcOffsetMinutes,-720,840),
+                            e.id..".schedule.utcOffsetMinutes","invalid UTC offset")
                     end
-                    check(type(s.minute)=="number" and s.minute==math.floor(s.minute)
-                        and s.minute>=0 and s.minute<=59,e.id..".schedule.minute",
-                        "minute 0..59 required")
-                    if s.type=="DAILY" then
-                        check(type(s.hour)=="number" and s.hour==math.floor(s.hour)
-                            and s.hour>=0 and s.hour<=23,e.id..".schedule.hour",
-                            "hour 0..23 required")
-                    end
-                else
-                    check(type(e.startAt)=="number" and type(e.endAt)=="number"
-                        and e.startAt==math.floor(e.startAt) and e.endAt==math.floor(e.endAt)
-                        and e.startAt>=0 and e.endAt<=4102444800 and e.startAt<e.endAt,
-                        e.id,"start must precede end")
+                elseif e.startAt~=nil or e.endAt~=nil then
+                    check(Core.integer(e.startAt,0,4102444800) and Core.integer(e.endAt,0,4102444800)
+                        and e.startAt<e.endAt,e.id,"start must precede end")
                 end
                 check(type(e.content)=="table" and type(e.content.CN)=="string",
                     e.id,getText("IGUI_WinterHome0844_e914410700b8"))
@@ -179,31 +170,18 @@ function C.prepare(parsed)
                 e.endAt=C.parseTime(e.endTime,offset)
                 check(e.startAt and e.endAt,e.id,"use YYYY-MM-DD HH:MM for both times")
             end
-            -- Optional image binding on each definition: no separate banner
-            -- configuration is needed for the common one-activity deployment.
-            -- The older standalone banners.json remains supported.
+            -- Each slot is optional and independent of carousel selection.
+            -- Bad or missing artwork never disables execution or other slots.
             local displayImages
-            if e.images~=nil then
-                check(type(e.images)=="table",e.id..".images","object required")
-                local names={}
-                for key,value in pairs(e.images) do
-                    check(key=="image" or key=="listImage" or key=="detailImage" or key=="artOnly",
-                        e.id..".images","unsupported slot: "..tostring(key))
-                    if key=="artOnly" then
-                        check(type(value)=="boolean",e.id..".images.artOnly","boolean required")
-                    else
-                        check(type(value)=="string" and #value<=100
-                            and value:match("^[%w_%-%.]+%.png$") and not value:find("..",1,true),
-                            e.id..".images."..key,"safe PNG filename required")
-                        check(not names[value],e.id..".images","three distinct images required")
-                        names[value]=true
+            if type(e.images)=="table" then
+                displayImages={artOnly=e.images.artOnly==true}
+                for _,key in ipairs({"image","listImage","detailImage"}) do
+                    local value=e.images[key]
+                    if value~=nil then
+                        if MNC_Core.validImage(value) then displayImages[key]=value
+                        else print("[MewrenActivityEvents] Invalid image "..e.id.."."..key) end
                     end
                 end
-                check(type(e.images.image)=="string" and type(e.images.listImage)=="string"
-                    and type(e.images.detailImage)=="string",e.id..".images",
-                    "image/listImage/detailImage required")
-                displayImages={image=e.images.image,listImage=e.images.listImage,
-                    detailImage=e.images.detailImage,artOnly=e.images.artOnly==true}
             end
             local text={}
             if e.content~=nil then
@@ -226,11 +204,11 @@ function C.prepare(parsed)
             if kind~="note" then intro,rules=Intro.split(text.CN) end
             result[#result+1]={id=e.id,kind=kind,title=label(displayTitle,e.id),sort=e.sort or 100,
                 visible=e.visible~=false,enabled=kind=="note" or e.enabled,body=text,
-                categoryLabel=displayCategory and {CN=displayCategory.CN} or nil,
-                images=displayImages,
+                categoryLabel=displayCategory and {CN=displayCategory} or nil,
+                timeText=timeText,images=displayImages,carousel={enabled=carousel.enabled==true,priority=priority},
                 intro=intro and {CN=intro} or nil,rules=rules and {CN=rules} or nil,
                 _noticeSource=canonical({kind=kind,definition=e,body=text}),
-                startAt=e.startAt,endAt=e.endAt,schedule=e.schedule,statusSource=e.statusSource,
+                startAt=e.startAt,endAt=e.endAt,schedule=e.schedule,statusSource=source,
                 utcOffsetMinutes=e.utcOffsetMinutes or 480}
         end
     end
@@ -273,8 +251,9 @@ function C.readOnly(parsed)
                     if sort~=math.floor(sort) or sort < -10000 or sort > 10000 then sort=100 end
                     result[#result+1]={id=e.id,kind=group[2],title=ok and title or {CN=e.id},
                         sort=sort,visible=e.visible~=false,enabled=false,body={CN=text},
-                        categoryLabel=(type(e.categoryLabel)=="table" and
-                            type(e.categoryLabel.CN)=="string") and {CN=e.categoryLabel.CN} or nil,
+                        categoryLabel=type(e.categoryLabel)=="string" and {CN=e.categoryLabel}
+                            or (type(e.categoryLabel)=="table" and e.categoryLabel or nil),
+                        timeText=type(e.timeText)=="string" and e.timeText or nil,
                         _noticeSource=canonical({readOnly=true,id=e.id,body=text})}
                     total=total+#text;seen[e.id]=true
                 end

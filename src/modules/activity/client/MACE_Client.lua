@@ -26,17 +26,10 @@ local readVersions={}
 local pendingReads={}
 local lastReadSentAt=-10000
 local conflict=false
--- The World Events mod already broadcasts State/Started/Updated/Ended packets.
--- Mirror only the public airdrop phase; never inspect loot or scan the map here.
-local worldAirdropActive=false
-local worldAirdropId=nil
-local worldStateRequestAt=-100000
-local WORLD_MODULE="MewrenWorldEvents"
-local WORLD_REQUEST_INTERVAL=30000
-local function worldAirdropNote(row)
-    return row and row.kind=="note"
-        and (row.statusSource=="world.airdrop" or row.id=="wh_hourly_airdrop_onthehour")
-end
+local activityStates={}
+local stateRevision=nil
+local stateRequestedAt=-100000
+local STATE_INTERVAL=2000
 if getActivatedMods then
     local ok,value=pcall(function() return getActivatedMods():contains("NoticeBoardActivities") end)
     conflict=ok and value==true
@@ -82,7 +75,6 @@ local function status(code,row)
     -- Plain articles without dates remain previews; dated notes derive their
     -- state from the start and end of the configured time window.
     if code=="notice" then return tx("TextOnly") end
-    if code=="disabled" and row and not row.startAt then return tx("Unscheduled") end
     local names={active="Active",ready="Ready",incomplete="Active",claimed="Claimed",
         disabled="Disabled",not_started="NotStarted",ended="Ended",market_unavailable="MarketMissing",outside_hours="OutsideHours"}
     return tx(names[code] or "Unknown")
@@ -91,61 +83,19 @@ local function effect(id)
     for _,row in ipairs(data and data.effects or {}) do if row.id==id then return row end end
 end
 local function eventCode(row)
-    if row.kind=="note" then
-        -- External events are active only while the world-event provider says
-        -- its real spawned airdrop exists. A missing/early event stays upcoming.
-        if worldAirdropNote(row) then return worldAirdropActive and "active" or "not_started" end
-        if row.schedule and (row.schedule.type=="HOURLY" or row.schedule.type=="DAILY") then
-            return "active"
-        end
-        if not row.startAt or not row.endAt then return "notice" end
-        if not data or type(data.now)~="number" then return "unknown" end
-        -- Use authoritative server time, not the player's local clock.
-        local now=data.now+math.max(0,getTimestampMs()-receivedAt)/1000
-        if now<row.startAt then return "not_started" end
-        if now>=row.endAt then return "ended" end
-        return "active"
-    end
-    if row.kind=="effect" then
-        local e=effect(row.id)
-        if not e then return "unknown" end
-        if e.code=="disabled" or type(data.now)~="number" or e.available==nil
-            or not e.startAt or not e.endAt then return e.code end
-        -- Display scheduled boundaries against the last authoritative server
-        -- time; the automatic network interval never delays actual payouts.
-        local now=data.now+math.max(0,getTimestampMs()-receivedAt)/1000
-        if now<e.startAt then return "not_started" end
-        if now>=e.endAt then return "ended" end
-        local hours=e.dailyHours
-        if hours and type(hours.startMinute)=="number"
-            and type(hours.endMinute)=="number" then
-            -- UTC-offset civil minutes: before today's window = not started,
-            -- inside = active, after = ended. Midnight starts a fresh cycle.
-            local localMinute=math.floor((now+(e.utcOffsetMinutes or 480)*60)/60)%1440
-            if localMinute<hours.startMinute then return "not_started" end
-            if localMinute>=hours.endMinute then return "ended" end
-        end
-        if not e.available then return "market_unavailable" end
-        return MACE_Core.effectInHours(e,now) and "active" or "outside_hours"
-    end
-    return Model.code(row.kind,row.id)
+    local state=activityStates[row.id]
+    return state and state.code or "unknown"
 end
 local catalogGroups={}
 local function sortCatalog()
-    -- Freeze one authoritative time for the whole comparison. Claim/completion
-    -- states do not change an event's calendar phase (including claim grace).
-    local now=data and type(data.now)=="number"
-        and data.now+math.max(0,getTimestampMs()-receivedAt)/1000 or nil
     local groups,previous={},{}
     local changed=false
     for index,row in ipairs(catalog) do
         local code=eventCode(row)
         local group
-        if row.enabled==false or code=="disabled" or code=="ended" then group=3
+        if code=="disabled" or code=="ended" then group=3
         elseif code=="not_started" or code=="notice" or code=="unknown"
             or code=="market_unavailable" then group=2
-        elseif now and type(row.startAt)=="number" and type(row.endAt)=="number" then
-            group=now<row.startAt and 2 or now>=row.endAt and 3 or 1
         else group=1 end
         groups[row.id]=group;previous[index]=row
         if catalogGroups[row.id]~=group then changed=true end
@@ -167,53 +117,38 @@ local function localTime(timestamp,offset)
     return os.date("!%Y-%m-%d %H:%M",timestamp+(offset or 480)*60)
 end
 local function timeText(row)
-    -- Runtime kill-money effects use their DAILY window even when the effect
-    -- engine also requires a long overall validity range. Show the actual
-    -- repeat time to players, not the technical lifetime of the effect.
-    if row.kind=="effect" then
-        local h=(effect(row.id) or row).dailyHours
-        if h and type(h.startMinute)=="number" and type(h.endMinute)=="number" then
-            local function clock(minutes)
-                return string.format("%02d:%02d",math.floor(minutes/60),minutes%60)
+    -- A literal display override is never parsed, translated or used by gameplay.
+    if type(row.timeText)=="string" then return row.timeText end
+    local state=activityStates[row.id] or {}
+    local s=state.schedule or row.schedule
+    if s then
+        if s.type=="HOURLY" then
+            local minute=s.minute or 0
+            local when=minute==0 and tx("OnTheHour") or string.format("%02d"..tx("MinuteMark"),minute)
+            return tx("Hourly").." | "..when
+        elseif s.type=="INTERVAL" and type(s.intervalMinutes)=="number" then
+            return tx("EveryInterval"):gsub("%%1",tostring(s.intervalMinutes))
+        elseif s.type=="ALWAYS" then return tx("AlwaysOpen")
+        elseif (s.type=="DAILY" or s.type=="WEEKLY") and type(s.hour)=="number" and type(s.minute)=="number" then
+            local day=s.type=="DAILY" and tx("Daily") or tx("Weekday"..tostring(s.weekday))
+            local first=string.format("%02d:%02d",s.hour,s.minute)
+            if type(s.durationSeconds)=="number" then
+                local finish=s.hour*60+s.minute+math.floor(s.durationSeconds/60)
+                local hour=math.floor(finish/60)
+                local last=string.format("%02d:%02d",hour%24,finish%60)
+                if hour==24 and finish%60==0 then last="24:00" end
+                return day.." | "..first.." - "..last,{first,last}
             end
-            local first,last=clock(h.startMinute),clock(h.endMinute)
-            -- ASCII separators remain visible with B42's game font.
-            return tx("Daily").." | "..first.." - "..last,{first,last}
+            return day.." | "..first,{first}
         end
     end
-    -- Display-only recurring notices intentionally have no artificial end date.
-    if row.kind=="note" and row.schedule then
-        local period=row.schedule
-        if period.type=="HOURLY" then
-            local minute=period.minute or 0
-            local detail=minute==0 and tx("OnTheHour")
-                or string.format("%02d"..tx("MinuteMark"),minute)
-            return tx("Hourly").." | "..detail
-        elseif period.type=="DAILY" then
-            return tx("Daily").." | "..string.format("%02d:%02d",period.hour,period.minute)
-        end
-    end
-    if row.startAt and row.endAt then
+    local first,last=state.startAt or row.startAt,state.endAt or row.endAt
+    if first and last then
         local off=row.utcOffsetMinutes or 480
-        local zone=off==480 and tx("BeijingTime") or ("UTC"..(off>=0 and "+" or "-")
-            ..string.format("%02d:%02d",math.floor(math.abs(off)/60),math.abs(off)%60))
-        local first,last=localTime(row.startAt,off),localTime(row.endAt,off)
-        local text=first..tx("TimeRangeSeparator")..last.." ("..zone..")"
-        local hours=(effect(row.id) or row).dailyHours
-        if hours then
-            local function clock(minutes)return string.format("%02d:%02d",math.floor(minutes/60),minutes%60)end
-            text=text.."\n"..tx("DailyWindow")..clock(hours.startMinute)..tx("TimeRangeSeparator")..clock(hours.endMinute)
-        end
-        return text,{first,last}
+        local a,b=localTime(first,off),localTime(last,off)
+        return a.." - "..b,{a,b}
     end
-    local s=row.schedule
-    if s and (s.type=="DAILY" or s.type=="WEEKLY") then
-        local day=s.type=="DAILY" and tx("Daily") or tx("Weekday"..tostring(s.weekday))
-        local time=string.format("%02d:%02d",s.hour,s.minute)
-        return day.." | "..time.." / "
-            ..tx("Duration")..tostring(math.floor(s.durationSeconds/60))..tx("Minutes"),{time}
-    end
-    return row.kind=="effect" and tx("Unscheduled") or tx("SeeRules")
+    return ""
 end
 function C.request(force)
     local now=getTimestampMs()
@@ -586,45 +521,19 @@ end
 local function rebuild(message)
     for _,view in pairs(views) do if view then if message then view.message=message end;view:rebuild() end end
 end
--- Reuse the existing World Events public protocol; the provider alone decides
--- when a bag is spawned/claimed/expired. Requests are only made while UI opens.
-local function requestWorldState()
+local function requestActivityStates()
     local now=getTimestampMs()
-    if now>=worldStateRequestAt and now-worldStateRequestAt<WORLD_REQUEST_INTERVAL then return end
-    if not (isClient and isClient()) or not sendClientCommand then return end
+    if now>=stateRequestedAt and now-stateRequestedAt<STATE_INTERVAL then return end
     local player=getSpecificPlayer and getSpecificPlayer(0)
     if not player then return end
-    worldStateRequestAt=now
-    sendClientCommand(player,WORLD_MODULE,"Request",{})
+    stateRequestedAt=now
+    Transport.send(player,MACE_Core.MODULE,"activityStates",{revision=revision,stateRevision=stateRevision})
 end
-local function onWorldEventCommand(module,command,args)
-    if module~=WORLD_MODULE or type(args)~="table" then return end
-    local active,id=worldAirdropActive,worldAirdropId
-    if command=="State" then
-        active=false;id=nil
-        for _,event in ipairs(args.active or {}) do
-            if event.kind=="airdrop" then
-                id=event.id
-                active=event.phase=="spawned"
-                break
-            end
-        end
-    elseif (command=="Started" or command=="Updated") and type(args.event)=="table"
-        and args.event.kind=="airdrop" then
-        id=args.event.id;active=args.event.phase=="spawned"
-    elseif command=="Ended" and type(args.event)=="table"
-        and args.event.kind=="airdrop" then
-        if id==nil or id==args.event.id then id=nil;active=false end
-    else return end
-    local changed=active~=worldAirdropActive
-    worldAirdropActive=active;worldAirdropId=id
-    if changed then sortCatalog();rebuild() end
-end
-Events.OnServerCommand.Add(onWorldEventCommand)
 local function receiveServerCommand(module,command,args)
     if module~=MACE_Core.MODULE or type(args)~="table" then return end
     if command=="status" then
         data=args;receivedAt=getTimestampMs()
+        activityStates=type(args.activityStates)=="table" and args.activityStates or {};stateRevision=args.stateRevision
         if type(args.banners)=="table" and type(args.banners.slides)=="table" then banners=args.banners end
         if type(args.catalog)=="table" then catalog=args.catalog end
         if type(args.readVersions)=="table" then readVersions=args.readVersions end
@@ -634,6 +543,12 @@ local function receiveServerCommand(module,command,args)
             if current[id]~=version or readVersions[id]==version then pendingReads[id]=nil end
         end
         revision=args.revision or revision;Model.update(args);sortCatalog();rebuild()
+    elseif command=="activityStates" then
+        if args.revision~=revision then C.request(true);return end
+        if type(args.activityStates)=="table" and args.stateRevision~=stateRevision then
+            activityStates=args.activityStates;stateRevision=args.stateRevision
+            sortCatalog();rebuild()
+        end
     elseif command=="readResult" and type(args.accepted)=="table" then
         for id,version in pairs(args.accepted) do
             readVersions[id]=version
@@ -658,28 +573,14 @@ local function receiveServerCommand(module,command,args)
 end
 Transport.registerClient("MewrenActivityEvents",receiveServerCommand)
 Events.OnServerCommand.Add(receiveServerCommand)
-local nextBoundaryCheck=0
 local function onTick()
     local now=getTimestampMs()
     flushReads(now)
     local w=MewrenActivityClient.window
     if not w or not w:getIsVisible() then return end
-    if w.kind=="events" then requestWorldState() end
+    if w.kind=="events" then requestActivityStates() end
     local interval=data and data.health=="ok" and Settings.eventRefreshMilliseconds() or 5000
     if now-requestedAt>=interval or now<requestedAt then C.request(false) end
-    if now>=nextBoundaryCheck or now<nextBoundaryCheck-1000 then
-        nextBoundaryCheck=now+1000
-        local orderChanged=sortCatalog()
-        local view=w.eventsView
-        if view then
-            if orderChanged then C.request(true);rebuild()
-            else
-                for _,row in ipairs(catalog) do
-                    if row.id==view.selected and view.liveCode~=eventCode(row) then rebuild();break end
-                end
-            end
-        end
-    end
     if not data and firstRequestedAt>0 and now-firstRequestedAt>=15000 then
         rebuild(tx("NoServer"));firstRequestedAt=now
     end
@@ -691,8 +592,8 @@ local configTickEvent=Events.OnTickEvenPaused or Events.OnTick
 configTickEvent.Add(onTick)
 local function reset()
     data=nil;catalog={};banners={intervalMs=7000,slides={}};revision=nil;requestedAt=-10000;receivedAt=0;firstRequestedAt=0;views={};Model.reset()
-    readVersions={};pendingReads={};catalogGroups={};lastReadSentAt=-10000;nextBoundaryCheck=0
-    worldAirdropActive=false;worldAirdropId=nil;worldStateRequestAt=-100000
+    readVersions={};pendingReads={};catalogGroups={};lastReadSentAt=-10000
+    activityStates={};stateRevision=nil;stateRequestedAt=-100000
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
 if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(reset) end

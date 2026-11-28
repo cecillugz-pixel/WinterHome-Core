@@ -25,19 +25,19 @@ MACE_Server = MACE_Server or {}
 local S = MACE_Server
 S.loaded=true
 S.banners={intervalMs=7000,slides={}}
-function S.bannerImageNames()
+local Content=require "MewrenActivity/Events/MACE_Content"
+function S.activityImageNames()
     local result,seen={},{}
-    for _,row in ipairs(S.banners.slides or {}) do
-        for _,name in ipairs({row.image,row.listImage,row.detailImage}) do
-            if type(name)=="string" and not seen[name] then
-                result[#result+1]=name
-                seen[name]=true
+    for _,row in ipairs(Content.get()) do
+        if row.visible~=false and row.images then
+            for _,slot in ipairs({"image","listImage","detailImage"}) do
+                local name=row.images[slot]
+                if name and not seen[name] then result[#result+1]=name;seen[name]=true end
             end
         end
     end
     return result
 end
-local Content=require "MewrenActivity/Events/MACE_Content"
 local Effects=require "MewrenActivity/Events/MACE_Effects"
 local nextBridgeCheck=0
 local eventsById, order = {}, {}
@@ -470,60 +470,21 @@ local function decodeDefinitions(parsed)
     return byId, ordered, parsed.uiText or {}, campaigns
 end
 
-local function parseBanners(source,catalog)
-    -- Existing explicit slides take priority. Images embedded in each activity
-    -- JSON are added automatically, without requiring a banners.json file.
-    if source==nil then source={slides={}} end
-    assert(type(source)=="table" and type(source.slides)=="table","banners.slides array required")
-    local count=#source.slides
-    assert(count<=5,"banners.slides: at most five slides")
-    local interval=source.intervalSeconds or 7
-    assert(type(interval)=="number" and interval==math.floor(interval)
-        and interval>=5 and interval<=30,"banners.intervalSeconds: 5..30 integer required")
-    local visible={}
-    for _,row in ipairs(catalog) do if row.visible~=false then visible[row.id]=true end end
-    local slides,seen,byEvent={}, {}, {}
-    for i,row in ipairs(source.slides) do
-        local prefix="banners.slides["..i.."]"
-        assert(type(row)=="table",prefix..": object required")
-        assert(type(row.image)=="string" and #row.image<=100
-            and row.image:match("^[%w_%-%.]+%.png$") and not row.image:find("..",1,true),
-            prefix..".image: safe PNG filename required")
-        assert(type(row.eventId)=="string" and visible[row.eventId],prefix..".eventId: unknown or hidden event")
-        assert(not seen[row.image],prefix..".image: duplicate image")
-        seen[row.image]=true
-        for _,key in ipairs({"listImage","detailImage"}) do
-            local extra=row[key]
-            if extra~=nil then
-                assert(type(extra)=="string" and #extra<=100
-                    and extra:match("^[%w_%-%.]+%.png$")
-                    and not extra:find("..",1,true),
-                    prefix.."."..key..": safe PNG filename required")
-                assert(not seen[extra],prefix.."."..key..": duplicate image")
-                seen[extra]=true
-            end
-        end
-        slides[#slides+1]={image=row.image,eventId=row.eventId,
-            listImage=row.listImage,detailImage=row.detailImage,artOnly=row.artOnly==true}
-        byEvent[row.eventId]=true
+local function selectCarousel(interval,catalog)
+    local selected={}
+    for _,row in ipairs(catalog) do
+        if row.visible~=false and row.carousel and row.carousel.enabled
+            and row.images and row.images.image then selected[#selected+1]=row end
     end
-    for _,event in ipairs(catalog) do
-        local pictures=event.images
-        if event.visible~=false and pictures and not byEvent[event.id] and #slides<5 then
-            -- A duplicate filename must never silently replace another event's
-            -- picture. Explicit banners keep priority if there is a conflict.
-            if not seen[pictures.image] and not seen[pictures.listImage]
-                and not seen[pictures.detailImage] then
-                slides[#slides+1]={eventId=event.id,image=pictures.image,
-                    listImage=pictures.listImage,detailImage=pictures.detailImage,
-                    artOnly=pictures.artOnly==true}
-                seen[pictures.image]=true;seen[pictures.listImage]=true
-                seen[pictures.detailImage]=true
-                byEvent[event.id]=true
-            end
-        end
+    table.sort(selected,function(a,b)
+        if a.carousel.priority~=b.carousel.priority then return a.carousel.priority>b.carousel.priority end
+        return a.id<b.id
+    end)
+    local slides={}
+    for _,row in ipairs(selected) do
+        slides[#slides+1]={eventId=row.id,image=row.images.image,artOnly=row.images.artOnly}
     end
-    return {intervalMs=interval*1000,slides=slides}
+    return {intervalMs=(interval or 7)*1000,slides=slides}
 end
 
 local function rejectConfig(reason, readingCatalog)
@@ -552,9 +513,7 @@ local function refreshConfig(bootstrap, force)
     end
     local parsed, byId, ordered, texts, campaigns = pcall(decodeDefinitions, definitions)
     if not parsed then return rejectConfig(tostring(byId), catalog) end
-    local bannerOK,posters=pcall(parseBanners,definitions.banners,catalog)
-    if bannerOK then S.banners=posters
-    else log("Banner config rejected; retaining last valid slides: "..tostring(posters)) end
+    S.banners=selectCarousel(definitions.carouselIntervalSeconds,catalog)
     eventsById, order, uiText = byId, ordered, texts
     behaviorTargets = {}
     behaviorIdentifiers = {}
@@ -887,6 +846,111 @@ local function send(player, command, payload)
     Transport.reply(player, C.MODULE, command, payload)
 end
 
+-- Public display state. Only this projection is consumed by activity cards.
+-- Core reward eligibility/progress and external gameplay are never inferred
+-- from an administrator's free-form timeText.
+local function phase(enabled,first,last,now)
+    if enabled==false then return "disabled" end
+    if first and now<first then return "not_started" end
+    if last and now>=last then return "ended" end
+    return "active"
+end
+local function noteState(row,now)
+    local s=row.schedule
+    if not s then
+        if row.startAt and row.endAt then
+            return {code=phase(true,row.startAt,row.endAt,now),startAt=row.startAt,endAt=row.endAt}
+        end
+        return {code="notice"}
+    end
+    if s.type=="ALWAYS" then return {code="active",schedule=s} end
+    if not s.durationSeconds then return {code="notice",schedule=s} end
+    local length=s.type=="HOURLY" and 3600 or s.type=="DAILY" and 86400 or 604800
+    local offset=(s.utcOffsetMinutes or row.utcOffsetMinutes or 480)*60
+    local origin=s.type=="WEEKLY" and -3*86400 or 0
+    local shift=(s.hour or 0)*3600+s.minute*60
+    if s.type=="WEEKLY" then shift=shift+(s.weekday-1)*86400 end
+    local start=math.floor((now+offset-origin)/length)*length+origin+shift-offset
+    if now<start and now<start-length+s.durationSeconds then start=start-length end
+    local finish=start+s.durationSeconds
+    return {code=phase(true,start,finish,now),startAt=start,endAt=finish,
+        nextAt=now<start and start or start+length,schedule=s}
+end
+local phases={active=true,not_started=true,ended=true,disabled=true,unknown=true,notice=true,market_unavailable=true}
+local function externalState(row,now)
+    local providers=WinterHomeActivityStatusProviders
+    local fn=type(providers)=="table" and providers[row.statusSource]
+    if type(fn)~="function" then return {code="unknown"} end
+    local ok,value=pcall(fn,now)
+    if not ok or type(value)~="table" or not phases[value.code] then return {code="unknown"} end
+    local out={code=value.code}
+    for _,k in ipairs({"startAt","endAt","nextAt"}) do
+        local n=value[k]
+        if type(n)=="number" and n==n and n>=0 and n<=4102444800 then out[k]=n end
+    end
+    local s=value.schedule
+    if type(s)=="table" then
+        local q={}
+        for _,k in ipairs({"type","hour","minute","weekday","durationSeconds","intervalMinutes","utcOffsetMinutes"}) do
+            local n=s[k]
+            if k=="type" then
+                if n=="DAILY" or n=="WEEKLY" or n=="HOURLY" or n=="INTERVAL" or n=="ALWAYS" then q[k]=n end
+            elseif type(n)=="number" and n==n and math.abs(n)<604801 then q[k]=n end
+        end
+        if q.type then out.schedule=q end
+    end
+    return out
+end
+local stateAt,stateConfig,stateRows,stateSignature,stateSerial=nil,nil,{},nil,0
+local function publicStates(now)
+    local revision=Content.revision()
+    if now==stateAt and revision==stateConfig then return stateRows,tostring(stateSerial) end
+    local rows,parts,effects={},{},{}
+    for _,e in ipairs(Effects.snapshot(now)) do effects[e.id]=e end
+    for _,row in ipairs(Content.get()) do
+        if row.visible~=false then
+            local result
+            if not configValid then result={code="unknown"}
+            elseif row.statusSource then result=externalState(row,now)
+            elseif row.kind=="effect" then
+                local e=effects[row.id]
+                if not e then result={code="unknown"}
+                else
+                    result={code=e.code,startAt=e.startAt,endAt=e.endAt}
+                    local h=e.dailyHours
+                    if h then
+                        local offset=(e.utcOffsetMinutes or 480)*60
+                        local day=math.floor((now+offset)/86400)*86400-offset
+                        result.schedule={type="DAILY",hour=math.floor(h.startMinute/60),minute=h.startMinute%60,
+                            durationSeconds=(h.endMinute-h.startMinute)*60,utcOffsetMinutes=e.utcOffsetMinutes}
+                        if e.code=="active" or e.code=="outside_hours" then
+                            result.startAt=day+h.startMinute*60;result.endAt=day+h.endMinute*60
+                            result.code=phase(true,result.startAt,result.endAt,now)
+                        end
+                    end
+                end
+            elseif row.kind=="activity" then
+                local event=eventsById[row.id]
+                if event then
+                    local _,_,first,last=openFor(event,now)
+                    result={code=phase(event.enabled,first,last,now),startAt=first,endAt=last,schedule=event.schedule}
+                else result={code="unknown"} end
+            elseif row.kind=="campaign" then
+                result={code=phase(row.enabled,row.startAt,row.endAt,now),startAt=row.startAt,endAt=row.endAt}
+            else result=noteState(row,now) end
+            rows[row.id]=result
+            local q=result.schedule or {}
+            parts[#parts+1]=table.concat({row.id,result.code,tostring(result.startAt),tostring(result.endAt),
+                tostring(result.nextAt),tostring(q.type),tostring(q.hour),tostring(q.minute),tostring(q.weekday),
+                tostring(q.durationSeconds),tostring(q.intervalMinutes),tostring(q.utcOffsetMinutes)},":")
+        end
+    end
+    local signature=revision.."|"..table.concat(parts,"|")
+    if signature~=stateSignature then stateSerial=stateSerial+1;stateSignature=signature end
+    stateRows=rows;stateAt=now;stateConfig=revision
+    return rows,tostring(stateSerial)
+end
+
 local function snapshot(player,knownRevision)
     ensureLoaded()
     local account, now = accountId(player), getTimestamp()
@@ -945,7 +1009,9 @@ local function snapshot(player,knownRevision)
     for _,row in ipairs(Content.get()) do
         if row.visible~=false and type(record)=="table" then reads[row.id]=record[row.id] end
     end
+    local public,publicRevision=publicStates(now)
     send(player, "status", { list = list, campaigns = MACE_Campaign.snapshot(player,now),
+        activityStates=public,stateRevision=publicRevision,
         catalog=knownRevision~=Content.revision() and Content.get() or nil,revision=Content.revision(),
         readVersions=reads, configError=not configValid and lastRejectedText or nil,
         effects=Effects.snapshot(now),banners=S.banners,now=now,
@@ -1250,11 +1316,17 @@ local function onCommand(module, command, player, args)
     if not username then return end
     local now = getTimestampMs()
     local rateKey = username .. ":" .. command
-    local delay = command == "status" and 1500 or (command == "reload" and 5000 or 400)
+    local delay = (command=="status" or command=="activityStates") and 1500 or (command == "reload" and 5000 or 400)
     if now - (lastRequest[rateKey] or 0) < delay then return end
     lastRequest[rateKey] = now
     if command == "status" then
         snapshot(player,type(args)=="table" and args.revision)
+    elseif command=="activityStates" then
+        ensureLoaded()
+        local rows,version=publicStates(getTimestamp())
+        if type(args)~="table" or args.stateRevision~=version or args.revision~=Content.revision() then
+            send(player,"activityStates",{activityStates=rows,stateRevision=version,revision=Content.revision()})
+        end
     elseif command=="readEvents" and type(args)=="table" and type(args.events)=="table" then
         ensureLoaded()
         local accepted={}

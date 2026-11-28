@@ -135,31 +135,23 @@ function F.load(bootstrap)
     if source ~= "FILES" and source ~= "LEGACY" then error("config.json.source: FILES or LEGACY required") end
     local parts = {}
     signature(parts, "config.json", configText)
-    -- Optional hot-loaded lobby slides. Bad metadata may not disable rewards.
-    local bannerText=read(base.."banners.json",false)
-    local banners
-    if bannerText~=nil then
-        signature(parts,"banners.json",bannerText)
-        local ok,value=pcall(decode,bannerText,base.."banners.json")
-        if ok then banners=value
-        else banners=false;print("[MewrenActivityEvents] Banner JSON rejected: "..tostring(value)) end
-    end
+    local carouselInterval=config.carouselIntervalSeconds
+    if type(carouselInterval)~="number" or carouselInterval~=math.floor(carouselInterval)
+        or carouselInterval<1 or carouselInterval>300 then carouselInterval=7 end
     if source == "LEGACY" then
         local body = read(base .. "activities.json", false)
         if not body then error("LEGACY: activities.json is missing") end
         local parsed = decode(body, base .. "activities.json")
         signature(parts, "activities.json", body)
-        parsed.banners=banners
+        parsed.carouselIntervalSeconds=carouselInterval
         return parsed, table.concat(parts), source
     end
     -- Every visible entry begins with a TXT, including empty files. The numeric
     -- prefix controls ALL display ordering (including campaign/effect/notes).
     local namesTxt=listNames(textFolder,".txt")
-    if #namesTxt>256 then error("at most 256 activity TXT files allowed") end
     local groups,byFile,byBinding={}, {}, {}
     local parts={}
     signature(parts,"config.json",configText)
-    if bannerText~=nil then signature(parts,"banners.json",bannerText) end
     local total=#configText
     for _,name in ipairs(namesTxt) do
         local stem=textStem(name)
@@ -207,8 +199,7 @@ function F.load(bootstrap)
         end
     end
     local names=listNames(folder,".json")
-    if #names>80 then error("at most 80 activity definition files allowed") end
-    local parsed={activities={},campaigns={},effects={},notes={},plainTexts={},uiText=config.uiText,banners=banners,_origins={}}
+    local parsed={activities={},campaigns={},effects={},notes={},plainTexts={},uiText=config.uiText,carouselIntervalSeconds=carouselInterval,_origins={}}
     local ids,bound={},{}
     for _,name in ipairs(names) do
         local path=folder..name
@@ -311,7 +302,6 @@ function F.scan(commit)
     local paths=allFiles()
     local listed=table.concat(paths,"|")
     paths[#paths+1]=base.."config.json"
-    paths[#paths+1]=base.."banners.json"
     return Scan.start(paths,function(path)
             local ok,value=pcall(read,path,false)
             if not ok and (path:match("%.txt$") or path:match("%.md$")) then

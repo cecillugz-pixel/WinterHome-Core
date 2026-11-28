@@ -483,12 +483,9 @@ function Page:prerender()
     -- as before and framed by the carousel's original PosterFrame skin.
     local hx,hy,hw,hh=20,75,1168,165
     fill(hx,hy,hw,hh,1,.029,.029,.029)
-    local poster
-    if row then
-        for _,slide in ipairs((V.banners() or {}).slides or {}) do
-            if slide.eventId==row.id and (slide.detailImage or slide.image) then
-                poster=Images.imageTexture(slide.detailImage or slide.image)
-                if poster then break end
+    local name=row and row.images and row.images.detailImage
+    local poster=name and Images.imageTexture(name,"activity")
+    if poster then break end
             end
         end
     end

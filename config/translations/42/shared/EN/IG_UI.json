@@ -3979,5 +3979,7 @@
   "IGUI_WH_Fish_Species": "Species",
   "IGUI_WH_Fish_Journal": "Fishing journal",
   "IGUI_WH_Fish_RecordHolder": "Record holder",
-  "IGUI_WH_Fish_SpeciesHint": "One record per fish species"
+  "IGUI_WH_Fish_SpeciesHint": "One record per fish species",
+  "IGUI_MewrenEvents_EveryInterval": "Every %1 minutes",
+  "IGUI_MewrenEvents_AlwaysOpen": "Always open"
 }
