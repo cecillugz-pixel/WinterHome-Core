@@ -2,10 +2,8 @@ require "MewrenNotice/MNC_Core"
 require "MewrenNotice/MNC_Markdown"
 MewrenNoticeClient=MewrenNoticeClient or {}
 local C=MewrenNoticeClient;local K=MNC_Core
-local Image=require "MewrenNotice/Legacy/MNC_LegacyImage"
-local Legacy=require "MewrenNotice/Legacy/MNC_LegacyCore"
 if C.loaded then return end
-C.loaded=true;C.imageVersion=0;C.imageReady={};C.imagePending={};C.imageQueue={};C.imageRequests={};C.imageRetries={};C.imageFailedUntil={}
+C.loaded=true
 function C.finishRefresh(id,code)
     if not C.refreshing or C.refreshing.id~=id then return end
     C.refreshing=nil
@@ -22,22 +20,6 @@ local function readText(path)
         while #lines<1000 do local line=reader:readLine();if not line then break end;lines[#lines+1]=line end
     end)
     pcall(function()reader:close()end);return ok and table.concat(lines,"\n") or nil
-end
-local function cacheBase(hash)
-    return K.ROOT.."/cache/"..K.hash(C.snapshot and C.snapshot.sid or "local").."_"..hash
-end
-local function cachePath(hash) return cacheBase(hash)..".png" end
-function C.imagePath(hash)
-    local sep=getFileSeparator()
-    local path=getMyDocumentFolder()..sep.."Lua"..sep..cachePath(hash):gsub("/",function()return sep end)
-    -- Original NBImageCache.cacheBasePath: colors can be guarded; native
-    -- command substrings that parse arguments cannot. Keep the alt text.
-    local hazard=Legacy.findCommandHazard(path)
-    if hazard then
-        if not C.pathWarning then print("[MewrenNotice] Image path unsupported by RichText: "..hazard);C.pathWarning=true end
-        return nil
-    end
-    return path
 end
 -- Navigation is local UI metadata, independent of authoritative server articles.
 local reader
@@ -196,24 +178,6 @@ function C.markRead(id)
     C.reads[doc.id]=doc.hash
     saveReads()
 end
-local function applyImages(snap,images)
-    snap.images=images;snap.imagesByName={};snap.imagesByHash={}
-    for _,img in ipairs(images) do snap.imagesByName[img.name]=img;snap.imagesByHash[img.hash]=img end
-    for hash in pairs(C.imageRequests) do
-        if not snap.imagesByHash[hash] then C.imageRequests[hash]=nil;C.imagePending[hash]=nil;C.imageRetries[hash]=nil end
-    end
-end
-local function validateImages(images)
-    assert(type(images)=="table" and #images<=20)
-    local seen,total={},0
-    for _,img in ipairs(images) do
-        assert(K.validImage(img.name) and Image.isHash(img.hash) and not seen[img.name])
-        assert(type(img.bytes)=="number" and img.bytes>0 and img.bytes<=K.MAX_IMAGE and img.bytes==math.floor(img.bytes))
-        assert(type(img.width)=="number" and type(img.height)=="number" and img.width>0 and img.height>0 and img.width<=4096 and img.height<=4096)
-        seen[img.name]=true;total=total+img.bytes
-    end
-    assert(total<=K.MAX_TOTAL_IMAGES)
-end
 local function publish()
     local pending=C.pending;if not pending or not pending.ended then return end
     local snap=pending.snapshot;snap.byId={};local total=0
@@ -225,12 +189,6 @@ local function publish()
         total=total+K.textLength(text);assert(total<=K.MAX_TOTAL_TEXT,"Notice text size limit exceeded")
         doc.text=text;snap.byId[doc.id]=doc
     end
-    if C.snapshot and C.snapshot.sid~=snap.sid then
-        if C.writeJob and C.writeJob.writer then pcall(function()C.writeJob.writer:close()end) end
-        C.imageReady={};C.imagePending={};C.imageQueue={};C.imageRequests={};C.imageRetries={};C.imageFailedUntil={};C.writeJob=nil
-    end
-    applyImages(snap,snap.images)
-    C.imageVersion=C.imageVersion+1
     loadReads(snap.sid);C.snapshot=snap;C.pending=nil;C.lastResponse=K.now();C.error=nil;C.resyncCount=0;C.nextSyncRetry=nil
     C.rebuildArticles()
     if C.readSavePending then saveReads() end
@@ -248,8 +206,8 @@ local function begin(args)
     if C.pending and C.pending.snapshot.sid==args.sid and sequence<(C.pending.snapshot.sequence or 0) then return end
     assert(type(args.token)=="string" and #args.token<150 and type(args.sid)=="string" and args.sid:match("^[%w_%-]+$"))
     assert(type(args.docs)=="table" and #args.docs<=200 and type(args.categories)=="table" and #args.categories<=32)
-    assert(type(args.recent)=="table" and type(args.images)=="table" and #args.images<=20)
-    local seen,categories,totalImages={},{},0
+    assert(type(args.recent)=="table")
+    local seen,categories={},{}
     for _,cat in ipairs(args.categories) do
         assert(K.validName(cat.id) and type(cat.title)=="string" and #cat.title<=100)
         assert(not categories[cat.id]);categories[cat.id]=true
@@ -260,10 +218,9 @@ local function begin(args)
         assert(type(doc.parts)=="number" and doc.parts==math.floor(doc.parts) and doc.parts>=1 and doc.parts<=math.ceil(K.MAX_DOCUMENT/K.TEXT_CHUNK)+1)
         seen[doc.id]=true
     end
-    validateImages(args.images)
     assert(args.recent.summary==nil or (type(args.recent.summary)=="string" and #args.recent.summary<=1500))
-    C.pending={token=args.token,parts={},started=K.now(),refreshId=args.refreshId,snapshot={sid=args.sid,rev=args.rev,sequence=sequence,imageSeq=args.imageSeq or 0,textRev=args.textRev or args.rev,docs=args.docs,
-        categories=args.categories,recent=args.recent,images=args.images}}
+    C.pending={token=args.token,parts={},started=K.now(),refreshId=args.refreshId,snapshot={sid=args.sid,rev=args.rev,sequence=sequence,docs=args.docs,
+        categories=args.categories,recent=args.recent}}
 end
 function C.receive(command,args)
     if type(args)~="table" then return end
@@ -285,35 +242,6 @@ function C.receive(command,args)
         elseif command=="end" then
             if C.pending and args.token==C.pending.token then C.pending.ended=true;publish() end
         elseif command=="current" then C.lastResponse=K.now();C.error=nil
-        elseif command=="images" then
-            if not C.snapshot or args.sid~=C.snapshot.sid or args.textRev~=C.snapshot.textRev then return end
-            if type(args.imageSeq)~="number" or args.imageSeq<(C.snapshot.imageSeq or 0) then return end
-            validateImages(args.images)
-            applyImages(C.snapshot,args.images);C.snapshot.rev=args.rev;C.snapshot.imageSeq=args.imageSeq
-            C.imageVersion=C.imageVersion+1
-        elseif command=="imageBegin" then
-            local img=C.snapshot and C.snapshot.imagesByHash[args.hash]
-            if not img or args.sid~=C.snapshot.sid or not C.imageRequests[args.hash] then return end
-            local count=math.ceil(Image.encodedLength(img.bytes)/K.IMAGE_CHUNK)
-            assert(args.codec=="base64" and args.bytes==img.bytes and args.parts==count)
-            local prior=C.imagePending[args.hash]
-            if not prior or prior.count~=count or prior.bytes~=img.bytes then
-                C.imagePending[args.hash]={parts={},count=count,bytes=img.bytes,started=K.now()}
-            end
-        elseif command=="imagePart" then
-            local p=C.imagePending[args.hash]
-            if not p or args.sid~=C.snapshot.sid or p.queued then return end
-            assert(type(args.part)=="number" and args.part==math.floor(args.part) and args.part>=1 and args.part<=p.count)
-            local expected=math.min(K.IMAGE_CHUNK,Image.encodedLength(p.bytes)-(args.part-1)*K.IMAGE_CHUNK)
-            assert(type(args.data)=="string" and #args.data==expected and #args.data%4==0 and args.data:match("^[%w+/=]+$"))
-            p.parts[args.part]=args.data
-        elseif command=="imageEnd" then
-            local p=C.imagePending[args.hash]
-            if not p or args.sid~=C.snapshot.sid or p.queued then return end
-            for i=1,p.count do if not p.parts[i] then return end end
-            p.queued=true
-            C.imageQueue[#C.imageQueue+1]={hash=args.hash,parts=p.parts,count=p.count,bytes=p.bytes,
-                part=1,at=1,read=0,checksum=Image.hashInit(),path=cachePath(args.hash),marker=cacheBase(args.hash)..".txt"}
 
         end
     end)
@@ -322,70 +250,11 @@ function C.receive(command,args)
         if C.refreshing then C.finishRefresh(C.refreshing.id,"sync_failed") end
     end
 end
-function C.imageTexture(name)
-    local img=C.snapshot and C.snapshot.imagesByName[name];if not img then return nil end
-    local hash=img.hash
-    local path=C.imagePath(hash);if not path then return nil end
-    if C.imageFailedUntil[hash] and K.now()<C.imageFailedUntil[hash] then return nil end
-    if not C.imageReady[hash] and not C.imageRequests[hash] then
-        local marker=readText(cacheBase(hash)..".txt")
-        if marker==hash then
-            local input=getFileInput(K.nativePath(cachePath(hash)));local size=input and input:available() or 0
-            if input then input:close() end
-            if size==img.bytes then C.imageReady[hash]=true end
-        end
-        if not C.imageReady[hash] then C.imageRetries[hash]=0;C.imageRequests[hash]=K.now();C.send("image",{hash=hash,from=1}) end
-    end
-    if C.imageReady[hash] then return getTexture(path) end
-    return nil
-end
--- NBImageCache's bounded decode/write and verified completion-marker flow,
--- adapted to this module's existing protocol and cache root.
-local function pumpImages()
-    if not C.writeJob and #C.imageQueue>0 then C.writeJob=table.remove(C.imageQueue,1) end
-    local job=C.writeJob;if not job then return end
-    local ok,err=pcall(function()
-        if not job.writer then
-            local marker=assert(getFileWriter(K.nativePath(job.marker),true,false),"Image marker unavailable")
-            marker:close()
-            job.writer=assert(getFileOutput(K.nativePath(job.path)),"Image cache unavailable")
-        end
-        local part=job.parts[job.part]
-        local count=math.min(2048,#part-job.at+1)
-        local text=Image.decodeToByteString(part,job.at,count)
-        if job.read==0 then
-            local png={137,80,78,71,13,10,26,10}
-            for i=1,8 do assert(string.byte(text,i)==png[i],"Invalid cached PNG") end
-        end
-        job.checksum=Image.hashUpdate(job.checksum,part,job.at,job.at+count-1)
-        if job.writer.writeBytes then job.writer:writeBytes(text)
-        else for i=1,#text do job.writer:write(string.byte(text,i)) end end
-        job.read=job.read+#text;job.at=job.at+count
-        if job.at>#part then job.part=job.part+1;job.at=1 end
-        if job.part>job.count then
-            assert(job.read==job.bytes and Image.hashHex(job.checksum)==job.hash,"Image checksum mismatch")
-            job.writer:close();job.writer=nil
-            local input=assert(getFileInput(K.nativePath(job.path)),"Image cache readback unavailable")
-            local bytes=input:available();input:close();assert(bytes==job.bytes,"Image cache size mismatch")
-            local marker=assert(getFileWriter(K.nativePath(job.marker),true,false),"Image marker unavailable")
-            marker:write(job.hash);marker:close()
-            assert(readText(job.marker)==job.hash,"Image marker readback failed")
-            C.imageReady[job.hash]=true;C.imagePending[job.hash]=nil;C.imageRequests[job.hash]=nil;C.imageRetries[job.hash]=nil
-            C.imageVersion=C.imageVersion+1;C.writeJob=nil
-        end
-    end)
-    if not ok then
-        if job.writer then pcall(function()job.writer:close()end) end
-        C.imageRequests[job.hash]=nil;C.imagePending[job.hash]=nil;C.writeJob=nil
-        print("[MewrenNotice] Image cache failed: "..tostring(err))
-    end
-end
 function C.reset()
     if C.window then C.window:close() end
-    if C.writeJob and C.writeJob.writer then pcall(function()C.writeJob.writer:close()end) end
     C.snapshot=nil;C.viewDocs=nil;C.viewById=nil;C.daysBySource=nil;C.sectionsBySource=nil;C.pending=nil;C.lastRequest=nil;C.lastResponse=nil;C.readSid=nil;C.reads={}
-    C.imageReady={};C.imagePending={};C.imageQueue={};C.imageRequests={};C.imageRetries={};C.imageFailedUntil={};C.writeJob=nil;C.error=nil
-    C.refreshing=nil;C.readSavePending=nil;C.lastReadSave=nil;C.resyncCount=0;C.nextSyncRetry=nil;C.pathWarning=nil
+    C.error=nil
+    C.refreshing=nil;C.readSavePending=nil;C.lastReadSave=nil;C.resyncCount=0;C.nextSyncRetry=nil
 end
 Events.OnServerCommand.Add(function(module,command,args)if module==K.MODULE then C.receive(command,args) end end)
 local noticeTick=Events.OnTickEvenPaused or Events.OnTick
@@ -403,27 +272,6 @@ noticeTick.Add(function()
     elseif not C.snapshot and now-C.lastRequest>=10000 and not C.nextSyncRetry then C.request(true)
     elseif C.nextSyncRetry and now>=C.nextSyncRetry then C.nextSyncRetry=nil;C.resyncCount=0;C.request(true) end
     if C.readSavePending and now-(C.lastReadSave or 0)>=30000 then saveReads() end
-    -- Original cache keeps received chunks and resumes at the first missing one.
-    for hash,requested in pairs(C.imageRequests) do
-        local p=C.imagePending[hash]
-        if not C.imageReady[hash] and not (p and p.queued) and now-requested>=12000 then
-            local from=1
-            while p and p.parts[from] and from<=p.count do from=from+1 end
-            if p and from>p.count then
-                C.receive("imageEnd",{sid=C.snapshot.sid,hash=hash})
-            elseif (C.imageRetries[hash] or 0)<3 then
-                C.imageRetries[hash]=(C.imageRetries[hash] or 0)+1
-                C.imageRequests[hash]=now
-                C.send("image",{hash=hash,from=from})
-            else
-                C.imageRequests[hash]=nil;C.imagePending[hash]=nil;C.imageFailedUntil[hash]=now+60000
-            end
-        end
-    end
-    for hash,untilTime in pairs(C.imageFailedUntil) do
-        if now>=untilTime then C.imageFailedUntil[hash]=nil;C.imageVersion=C.imageVersion+1 end
-    end
-    pumpImages()
 end)
 if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then C.reset() end end) end
 if Events.OnDisconnect then Events.OnDisconnect.Add(C.reset) end

@@ -1,5 +1,5 @@
 local Transport=require "MewrenActivity/MAC_Transport"
-local NoticeImages=require "MewrenNotice/MNC_Client"
+local NoticeImages=require "MewrenAssets/AssetClient"
 -- Mewren's Activity Center: real, data-driven Lua UI.
 -- Surfaces contain only decoration. Rewards and states always come from the server.
 require "ISUI/ISPanel"
@@ -741,7 +741,7 @@ function MAC_ActivityWindow:drawLobby()
     -- No second body panel or arbitrary default scene. A missing/download-pending
     -- poster stays solid black, and every real poster is aspect-cover cropped.
     self:drawRect(sx,sy,sw,sh,1,.012,.012,.012)
-    local img=slide and slide.image and NoticeImages.imageTexture(slide.image,"activity")
+    local img=slide and slide.image and NoticeImages.texture("activity",slide.image)
     if img then Style.cover(self,img,sx,sy,sw,sh,1) end
     if img and slide and not slide.artOnly then
         -- Legacy slides keep their text overlays. artOnly slides include

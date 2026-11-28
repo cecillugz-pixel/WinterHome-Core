@@ -7,7 +7,7 @@ local Kit=MAC_JournalKit
 local Journal,Style,colors=Kit.Journal,Kit.Style,Kit.colors
 local RichDocument=require "MewrenNotice/MNC_RichDocument"
 local ImageAdapter=require "MewrenNotice/MNC_ImageAdapter"
-local Images=require "MewrenNotice/MNC_Client"
+local Images=require "MewrenAssets/AssetClient"
 local Theme=require "MewrenActivity/MAC_UITheme"
 local Intro=require "MewrenActivity/Events/MACE_Intro"
 local MACE=MACE_Client
@@ -22,7 +22,7 @@ end
 local function richText(pane,text,y,width)
     if not text or text:match("^%s*$") then return y end
     local doc=RichDocument:new(pane,0,0,width,pane.height,{
-        viewportHeight=pane.height,inset=0,topMargin=0,
+        viewportHeight=pane.height,inset=0,topMargin=0,imageScope="activity",
         feedback=function(message)pane.feedback=message end,
         activate=function(url)
             if url:match("^activity://") or url:match("^exchange://") or url:match("^campaign://") or url:match("^task://") or url=="detail://rules" or url=="detail://intro" then
@@ -484,7 +484,7 @@ function Page:prerender()
     local hx,hy,hw,hh=20,75,1168,165
     fill(hx,hy,hw,hh,1,.029,.029,.029)
     local name=row and row.images and row.images.detailImage
-    local poster=name and Images.imageTexture(name,"activity")
+    local poster=name and Images.texture("activity",name)
     if poster then break end
             end
         end

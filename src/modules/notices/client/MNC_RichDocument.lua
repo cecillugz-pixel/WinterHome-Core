@@ -399,7 +399,7 @@ function MNC_RichDocument:preflightImages(parsed)
     for index = 1, #parsed.images do
         local image = parsed.images[index]
         -- `images/<檔名>` 走伺服器同步的本機快取；其他路徑（media/... 的 MOD 貼圖）行為完全不變。
-        local cacheHash = ImageCache.hashForPath(image.path)
+        local cacheHash = ImageCache.hashForPath(image.path,self.options.imageScope)
         local replacement = nil
         if cacheHash then
             -- 先確認貼圖真的載得起來：<IMAGE:> 遇 nil texture 會直接拋錯
@@ -476,7 +476,7 @@ function MNC_RichDocument:preflightImages(parsed)
             -- 第一圈放進去的快取替身 token 不是真的貼圖路徑，要換回實際檔案才驗得動
             -- （直接 getTexture(token) 會把它寫進 Texture 的 nullTextures 永久黑名單）。
             local texturePath = path
-            local synchronizedHash = ImageCache.hashForPath(path)
+            local synchronizedHash = ImageCache.hashForPath(path,self.options.imageScope)
             if synchronizedHash then
                 path = ImageCache.TOKEN_PREFIX .. synchronizedHash
                 texturePath = ImageCache.pathForHash(synchronizedHash)

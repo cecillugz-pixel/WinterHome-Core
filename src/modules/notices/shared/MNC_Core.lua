@@ -8,11 +8,8 @@ K.Settings=MNC_Settings
 K.MODULE="MewrenNoticeCenter"
 K.ROOT="MewrenActivityCenter/notices"
 K.TEXT_CHUNK=1500
-K.IMAGE_CHUNK=2048
 K.MAX_DOCUMENT=200*1024
 K.MAX_TOTAL_TEXT=2*1024*1024
-K.MAX_IMAGE=512*1024
-K.MAX_TOTAL_IMAGES=4*1024*1024
 -- Standard Lua uses UTF-8 bytes; Kahlua uses UTF-16 code units.
 -- This probe is ASCII-only so source compilation cannot corrupt it.
 local wideChar=pcall(string.char,256)

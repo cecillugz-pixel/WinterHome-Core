@@ -305,7 +305,7 @@ end
 local function appendRichText(pane,text,y,underlines)
     if text:match("^%s*$") then return y end
     local doc=RichDocument:new(pane,0,0,pane.width-14,pane.height,{
-        viewportHeight=pane.height,
+        viewportHeight=pane.height,imageScope="activity",
         underlines=underlines,
         feedback=function(message) pane.feedback=message end,
         activate=function(url)

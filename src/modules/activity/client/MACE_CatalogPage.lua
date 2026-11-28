@@ -4,7 +4,7 @@ require "ISUI/ISPanel"
 require "MewrenActivity/Events/MACE_Client"
 local Style=require "MewrenActivity/Mainline/MML_JournalStyle"
 local Theme=require "MewrenActivity/MAC_UITheme"
-local Images=require "MewrenNotice/MNC_Client"
+local Images=require "MewrenAssets/AssetClient"
 local V=MACE_Client.view
 MACE_CatalogPage=ISPanel:derive("MACE_CatalogPage")
 local Page=MACE_CatalogPage
@@ -158,7 +158,7 @@ function Page:prerender()
                 -- A reserved photo slot, not a second framed picture panel.
                 rect(CARD_X+1,y+1,PHOTO_W-1,CARD_H-2,1,.065,.065,.064)
                 local name=thumb(row)
-                local img=name and Images.imageTexture(name,"activity")
+                local img=name and Images.texture("activity",name)
                 if img then
                     -- The photo is cropped flush to the card's own edges.
                     Style.cover(self,img,px(CARD_X+1),px(y+1),px(PHOTO_W-1),px(CARD_H-2),1,false)
