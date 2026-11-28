@@ -3,8 +3,8 @@ require "ISUI/ISInventoryPane"
 local Q = require "WinterHomeItemQuality/ItemQuality"
 local T = {installed = false}
 local function nameOf(item, pane)
-    if not item or not item.getName then return nil end
-    local ok, name = pcall(item.getName, item, getSpecificPlayer(pane.player))
+    if not item then return nil end
+    local ok, name = pcall(function() return item:getName(getSpecificPlayer(pane.player)) end)
     if ok then return name end
 end
 local function rowTier(row)

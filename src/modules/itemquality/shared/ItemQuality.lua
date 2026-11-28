@@ -25,8 +25,8 @@ function Q.registerResolver(id, resolver)
     resolvers[id] = resolver
 end
 function Q.getTier(item)
-    if not item or not item.getFullType then return nil end
-    local ok, ft = pcall(item.getFullType, item)
+    if not item then return nil end
+    local ok, ft = pcall(function() return item:getFullType() end)
     if not ok or type(ft) ~= "string" then return nil end
     if fixed[ft] then return fixed[ft] end
     for _, id in ipairs(ordered) do
