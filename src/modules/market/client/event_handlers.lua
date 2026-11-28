@@ -374,7 +374,7 @@ local function addInventoryContext(playerNum, context, items, test)
         clicked = clicked.items and clicked.items[1] or nil
     end
 
-    if clicked and clicked:getFullType() == C.TICKET_TYPE and YeseMarket.IsInMainInventory(player, clicked) and context and context.addOption then
+    if clicked and clicked:getFullType() == C.TICKET_TYPE and YeseMarket.IsVehicleTicketInInventory(player, clicked) and context and context.addOption then
         context:addOption(text("UseVehicleTicket"), clicked, function(item)
             ISTimedActionQueue.add(YeseMarket.VehicleTicketAction:new(player, item))
         end)

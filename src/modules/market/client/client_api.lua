@@ -355,6 +355,15 @@ function YeseMarket.FindRecycleInventoryItems(player, fullType, limit)
     return found
 end
 
+function YeseMarket.IsVehicleTicketInInventory(player, item)
+    if not player or not item or not player.getInventory then return false end
+    local tickets={}
+    collectContainerItemsRecursive(player:getInventory(), C.TICKET_TYPE, tickets)
+    collectWornContainerItems(player, C.TICKET_TYPE, tickets)
+    for _,candidate in ipairs(tickets) do if candidate==item then return true end end
+    return false
+end
+
 function YeseMarket.IsInMainInventory(player, item)
     if not player or not item or not player.getInventory or not item.getContainer then
         return false

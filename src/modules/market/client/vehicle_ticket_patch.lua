@@ -11,7 +11,7 @@ YeseMarket.VehicleTicketLoaded = true
 YeseMarket.VehicleTicketAction = ISBaseTimedAction:derive("YeseMarketVehicleTicketAction")
 
 function YeseMarket.VehicleTicketAction:isValid()
-    return self.item and YeseMarket.IsInMainInventory(self.character, self.item)
+    return self.item and YeseMarket.IsVehicleTicketInInventory(self.character, self.item)
 end
 
 function YeseMarket.VehicleTicketAction:update() end
@@ -25,11 +25,10 @@ function YeseMarket.VehicleTicketAction:stop()
 end
 
 function YeseMarket.VehicleTicketAction:perform()
-    local modData = self.item:getModData()
-    YeseMarket.SendMarketCommand("SpawnVehicle", {
-        id = modData and modData.vehicleId or "",
-        script = modData and modData.vehicleScript or "",
-    })
+    local itemId = self.item.getID and self.item:getID() or (self.item.getId and self.item:getId())
+    if itemId ~= nil then
+        YeseMarket.SendMarketCommand("SpawnVehicle", { itemId = tostring(itemId) })
+    end
     ISBaseTimedAction.perform(self)
 end
 

@@ -114,24 +114,19 @@ local function recordMew(player,receipt)
 end
 function Bridge.mew(player,receipt) return observe(recordMew,player,receipt) end
 
-local function recordVehicle(player,vehicle,ledger,ticketId,ledgerId,ticketRow,grantKey)
-    local S=YeseMarketServer
+-- Called only after the actual server-side voucher consumption and spawn.
+-- No account ticket ledger, purchase origin or quest grant identity is needed.
+local function recordVehicle(player,vehicle,vehicleScript)
     local vehicleId=vehicle and vehicle:getId()
-    if vehicleId==nil or not ticketRow then return false,"invalid_vehicle_result" end
+    if vehicleId==nil then return false,"invalid_vehicle_result" end
     local function committed()
-        local script=vehicle:getScript()
-        return vehicle:getSquare()~=nil and script~=nil
-            and script:getFullName()==(ticketRow.script or ticketRow.vehicleScript)
-            and (ticketId==nil or ledger[ticketId]==nil)
-            and (ledgerId==nil or ledger[ledgerId]==nil)
+        return vehicle:getSquare()~=nil
     end
     if not committed() then return false,"uncommitted_vehicle" end
-    return publish(S.PlayerKey(player),ticketRow,"market","VEHICLE_VOUCHER_REDEEMED",
-        {vehicleId=tostring(vehicleId),vehicleScript=ticketRow.script or ticketRow.vehicleScript,
-            grantKey=grantKey or ""},committed,"voucher:"..tostring(ledgerId or ticketId))
+    return publish(YeseMarketServer.PlayerKey(player),{},"market","VEHICLE_VOUCHER_REDEEMED",
+        {vehicleId=tostring(vehicleId),vehicleScript=vehicleScript},committed)
 end
--- Called only after the original ticket-removal routine returned success.
-function Bridge.vehicle(player,vehicle,ledger,ticketId,ledgerId,ticketRow,grantKey)
-    return observe(recordVehicle,player,vehicle,ledger,ticketId,ledgerId,ticketRow,grantKey)
+function Bridge.vehicle(player,vehicle,vehicleScript)
+    return observe(recordVehicle,player,vehicle,vehicleScript)
 end
 return Bridge

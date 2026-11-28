@@ -675,6 +675,10 @@ function Play.pack(player, vehicle)
     if not remove(vehicle) then return fail(player, "pack", id, "REMOVE_UNCERTAIN") end
     if not finish(id, s, rec, "PACKED") then return fail(player, "pack", id, "WRITE_FAILED") end
     busy[id] = nil
+    if MML_Server and type(MML_Server.confirmedVehicleStorage)=="function" then
+        local ok,err=pcall(MML_Server.confirmedVehicleStorage,player)
+        if not ok then print("[MewrenMainline] storage-event error: "..tostring(err)) end
+    end
     M.Fx.broadcast("pack", at)
     tell(player, "pack")
     log("PACKED", id, player:getUsername())

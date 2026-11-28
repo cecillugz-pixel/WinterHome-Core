@@ -1793,7 +1793,7 @@ function YeseMarketServer.BuyVehicle(player, args)
     if not YeseMarketServer.GetScriptItem(C.TICKET_TYPE) then YeseMarketServer.Reply(player, "DeliveryFailed"); return end
     if not YeseMarketServer.Pay(player, price) then YeseMarketServer.Reply(player, "NoMoney"); return end
 
-    local ticket = YeseMarketServer.AddInventoryItem(player, C.TICKET_TYPE)
+    local ticket = player:getInventory():AddItem(C.TICKET_TYPE)
     if not ticket then
         YeseMarketServer.AddCoins(player, price)
         YeseMarketServer.Reply(player, "DeliveryFailed")
@@ -1801,11 +1801,8 @@ function YeseMarketServer.BuyVehicle(player, args)
     end
     if ticket then
         local vehicleName = YeseMarketServer.VehicleDisplayName and YeseMarketServer.VehicleDisplayName(item.script) or tostring(item.name or item.script)
-        ticket:getModData().vehicleId = item.id
         ticket:getModData().vehicleScript = item.script
         ticket:getModData().vehicleNameKey = vehicleName
-        ticket:getModData().marketDay = math.floor(YeseMarketServer.CurrentDay())
-        ticket:getModData().YeseMarketIssuedTicket = true
         -- 名称由购买方客户端按自己的语言拼好再传来。服务器 getText 用的是服务器语言，
         -- 写成 custom name 之后客户端不会再翻译，中文客户端就会一直看到 Vehicle Voucher。
         local ticketName = YeseMarketServer.SafeTrimmedString(args.ticketName, 80)
@@ -1830,16 +1827,7 @@ function YeseMarketServer.BuyVehicle(player, args)
                 end)
             end
         end
-        local ticketLedgerId = nil
-        if YeseMarketServer.RememberVehicleTicket then
-            ticketLedgerId = YeseMarketServer.RememberVehicleTicket(player, ticket, item, price)
-        end
-        if not ticketLedgerId then
-            YeseMarketServer.RemoveInventoryItem(player, ticket)
-            YeseMarketServer.AddCoins(player, price)
-            YeseMarketServer.Reply(player, "DeliveryFailed")
-            return
-        end
+        YeseMarketServer.SyncInventoryAdd(player, ticket)
         if ticket.transmitModData then
             pcall(function()
                 ticket:transmitModData()

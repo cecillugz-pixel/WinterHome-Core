@@ -64,8 +64,7 @@ function G.grant(player, event, rewards, dryRun)
         end
         if r.item == "YeseMarket.VehicleTicket" then
             local market = YeseMarketServer
-            if not market or not market.GetVehicleScript or not market.RememberVehicleTicket
-                or not market.PlayerData or not market.PlayerKey or not market.Transmit
+            if not market or not market.GetVehicleScript
                 or not market.GetVehicleScript(r.vehicleScript) then
                 log("Vehicle ticket integration unavailable for " .. event.id
                     .. " script=" .. r.vehicleScript)
@@ -76,7 +75,6 @@ function G.grant(player, event, rewards, dryRun)
     if dryRun then return true end
     local added = {}
     local syncedCount = 0
-    local ticketLedgers = {}
     local ok, err = pcall(function()
         for i = 1, #rewards do
             local r = rewards[i]
@@ -89,16 +87,8 @@ function G.grant(player, event, rewards, dryRun)
                     local name = market.VehicleDisplayName and market.VehicleDisplayName(r.vehicleScript)
                         or r.vehicleScript
                     local md = item:getModData()
-                    if event.grantKey then md.MewrenMainlineGrantKey=event.grantKey end
-                    md.vehicleId = r.vehicleScript
                     md.vehicleScript = r.vehicleScript
                     md.vehicleNameKey = name
-                    md.marketDay = market.CurrentDay and math.floor(market.CurrentDay()) or 0
-                    md.YeseMarketIssuedTicket = true
-                    local ledgerId = market.RememberVehicleTicket(player, item,
-                        { id = r.vehicleScript, script = r.vehicleScript, name = name }, 0)
-                    if not ledgerId then error("vehicle ticket registration failed") end
-                    ticketLedgers[#ticketLedgers + 1] = ledgerId
                     -- A custom name is permanent per item and cannot follow each
                     -- viewer's board language. Without one, keep the item type's
                     -- localized display name; the YeseMarket ledger still has name.
@@ -113,18 +103,6 @@ function G.grant(player, event, rewards, dryRun)
         end
     end)
     if not ok then
-        if #ticketLedgers > 0 then
-            pcall(function()
-                local market = YeseMarketServer
-                local accountData = market.PlayerData(player)
-                for i = 1, #ticketLedgers do
-                    if accountData.vehicleTickets then
-                        accountData.vehicleTickets[ticketLedgers[i]] = nil
-                    end
-                end
-                market.Transmit(market.PlayerKey(player))
-            end)
-        end
         for i = 1, syncedCount do
             pcall(function() sendRemoveItemFromContainer(inventory, added[i]) end)
         end

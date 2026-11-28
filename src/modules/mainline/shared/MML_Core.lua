@@ -4,7 +4,7 @@ MML_Core=MML_Core or {}
 local C=MML_Core
 C.MODULE="MewrenMainline"
 C.eventTypes={SAFEHOUSE_PURCHASE_CONFIRMED=true,VEHICLE_VOUCHER_REDEEMED=true,
-    VEHICLE_CLAIM_CONFIRMED=true,MARKET_PURCHASE_SETTLED=true,MARKET_SELL_SETTLED=true,
+    VEHICLE_CLAIM_CONFIRMED=true,VEHICLE_STORAGE_CONFIRMED=true,MARKET_PURCHASE_SETTLED=true,MARKET_SELL_SETTLED=true,
     MARKET_BUY_ORDER_PUBLISHED=true,MARKET_SELL_ORDER_PUBLISHED=true,PLAYER_LISTING_PURCHASE_SETTLED=true,BUY_ORDER_FILLED=true,
     NPC_DIALOGUE_CONFIRMED=true,NPC_INTERACTION_STARTED=true,CASINO_EXCHANGE_SETTLED=true,CASINO_TICKET_SCRATCHED=true,CASINO_WELCOME_GRANT_SETTLED=true,CASINO_ROUND_SETTLED=true}
 function C.copy(v) return JSON.decode(JSON.encode(v)) end
@@ -36,6 +36,36 @@ function C.activate(row,definition,now)
     if not definition.rewards or #definition.rewards==0 then task.reward.status="done" end
     row.tasks[definition.id]=task;C.invite(row,"task:"..definition.id)
     return task,true
+end
+-- Upgrade only the unfinished vehicle chapter; never reopen an archived chapter
+-- or alter any reward slot that has already been paid or is under review.
+function C.updateVehicleTask(row,cfg)
+    local chapter=row.chapters.chapter_03
+    local task=row.tasks.main_02_02
+    local target=cfg and cfg.tasks and cfg.tasks.main_02_02
+    if not chapter or chapter.completedAt or row.currentChapter~="chapter_03"
+        or not task or not target or (target.contentVersion or 0)<7
+        or (task.definition.contentVersion or 0)>=target.contentVersion
+        or row.pending or row.broken or task.reward.status~="unclaimed" then return false end
+    for _,entry in pairs(task.reward.entries or {}) do
+        if entry.status~="unclaimed" or entry.receipt~=nil then return false end
+    end
+    local goals={}
+    C.leaves(target.objective,function(goal) goals[goal.key]=goal.type end)
+    if not target.objective.all or #target.objective.all~=3
+        or goals.redeem_starter_vehicle~="VEHICLE_VOUCHER_REDEEMED"
+        or goals.claim_starter_vehicle~="VEHICLE_CLAIM_CONFIRMED"
+        or goals.store_starter_vehicle~="VEHICLE_STORAGE_CONFIRMED" then return false end
+    local progress={}
+    C.leaves(target.objective,function(goal)
+        progress[goal.key]=math.min(goal.amount,task.progress[goal.key] or 0)
+    end)
+    task.definition=C.copy(target)
+    task.progress=progress
+    task.vehicleClaimActionV2=true
+    if not C.satisfied(task.definition.objective,progress) then task.completedAt=nil end
+    C.invite(row,"task:"..target.id)
+    return true
 end
 function C.released(task)
     return task and task.completedAt~=nil and

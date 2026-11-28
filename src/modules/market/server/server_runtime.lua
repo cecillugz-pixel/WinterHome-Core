@@ -648,7 +648,6 @@ function YeseMarketServer.PlayerData(player)
             extraLifeCharges = 0,
             traitShopAddedCount = 0,
             traitShopAddedTraits = {},
-            vehicleTickets = {},
             skillRestorePool = { skills = {}, skillOrder = {}, recipes = {}, autoRecipes = {} },
             version = YeseMarket.Version or 1,
         }
@@ -671,7 +670,6 @@ function YeseMarketServer.PlayerData(player)
     data.extraLifeLastNonce = data.extraLifeLastNonce and tostring(data.extraLifeLastNonce) or nil
     data.traitShopAddedCount = math.max(0, math.floor(tonumber(data.traitShopAddedCount) or 0))
     data.traitShopAddedTraits = type(data.traitShopAddedTraits) == "table" and data.traitShopAddedTraits or {}
-    data.vehicleTickets = type(data.vehicleTickets) == "table" and data.vehicleTickets or {}
     data.skillRestorePool = YeseMarketServer.NormalizeSkillRestorePool and YeseMarketServer.NormalizeSkillRestorePool(data.skillRestorePool) or (type(data.skillRestorePool) == "table" and data.skillRestorePool or { skills = {}, skillOrder = {}, recipes = {}, autoRecipes = {} })
     data.version = YeseMarket.Version or data.version or 1
     return data
@@ -695,7 +693,6 @@ function YeseMarketServer.PlayerDataByKey(playerKey)
     data.extraLifeLastNonce = data.extraLifeLastNonce and tostring(data.extraLifeLastNonce) or nil
     data.traitShopAddedCount = math.max(0, math.floor(tonumber(data.traitShopAddedCount) or 0))
     data.traitShopAddedTraits = type(data.traitShopAddedTraits) == "table" and data.traitShopAddedTraits or {}
-    data.vehicleTickets = type(data.vehicleTickets) == "table" and data.vehicleTickets or {}
     data.skillRestorePool = YeseMarketServer.NormalizeSkillRestorePool and YeseMarketServer.NormalizeSkillRestorePool(data.skillRestorePool) or (type(data.skillRestorePool) == "table" and data.skillRestorePool or { skills = {}, skillOrder = {}, recipes = {}, autoRecipes = {} })
     data.version = YeseMarket.Version or data.version or 1
     return data
@@ -883,6 +880,14 @@ local function collectTradeInventoryItemObjects(player, fullType, limit)
     if C.TRADE_SCAN_WORN_CONTAINERS == true and (not limit or #found < limit) then
         collectWornContainerItems(player, fullType, found, limit)
     end
+    return found
+end
+
+function YeseMarketServer.FindVehicleTickets(player)
+    local found={}
+    if not player or not player.getInventory then return found end
+    collectContainerItemsRecursive(player:getInventory(), C.TICKET_TYPE, found)
+    collectWornContainerItems(player, C.TICKET_TYPE, found)
     return found
 end
 

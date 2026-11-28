@@ -599,128 +599,10 @@ local function ticketItemId(item)
     return nil
 end
 
-local function ticketLedgerIdFromItem(item)
-    if not item or not item.getModData then
-        return nil
-    end
-    local ok, data = pcall(function()
-        return item:getModData()
-    end)
-    if not ok or type(data) ~= "table" then
-        return nil
-    end
-    local value = data.YeseMarketTicketLedgerId
-    if value == nil or tostring(value) == "" then
-        return nil
-    end
-    return tostring(value)
-end
-
-local function vehicleTicketLedger(player)
-    local data = YeseMarketServer.PlayerData(player)
-    data.vehicleTickets = type(data.vehicleTickets) == "table" and data.vehicleTickets or {}
-    return data.vehicleTickets
-end
-
-local function normalizeVehicleTicketRow(row, price)
-    local script = YeseMarketServer.SafeTrimmedString(row and (row.script or row.vehicleScript), 128)
-    local vehicleId = YeseMarketServer.SafeTrimmedString(row and (row.id or row.vehicleId or script), 128)
-    if script == "" then
-        return nil
-    end
-    return {
-        script = script,
-        vehicleScript = script,
-        vehicleId = vehicleId ~= "" and vehicleId or script,
-        name = YeseMarketServer.SafeString(row and (row.name or row.vehicleNameKey) or YeseMarketServer.VehicleDisplayName(script), 128),
-        price = YeseMarketServer.SafeInt(price or (row and (row.price or row.base)), 0, 0, MAX_COMMAND_NUMBER),
-        day = YeseMarketServer.SafeInt(row and (row.day or row.marketDay), YeseMarketServer.CurrentDay and YeseMarketServer.CurrentDay() or 0, 0, MAX_COMMAND_NUMBER),
-    }
-end
-
-function YeseMarketServer.RememberVehicleTicket(player, ticket, vehicleRow, price)
-    if not YeseMarketServer.IsPlayerObject(player) or not ticket then
-        return nil
-    end
-    local ticketId = ticketItemId(ticket) or ticketLedgerIdFromItem(ticket)
-    if not ticketId then
-        local stamp = 0
-        if getTimestamp then
-            local okTs, ts = pcall(function()
-                return getTimestamp()
-            end)
-            if okTs then
-                stamp = math.floor(tonumber(ts) or 0)
-            end
-        end
-        if stamp <= 0 and os and os.time then
-            stamp = math.floor(tonumber(os.time()) or 0)
-        end
-        local playerKey = ""
-        if YeseMarketServer.PlayerKey then
-            playerKey = YeseMarketServer.SafeTrimmedString(YeseMarketServer.PlayerKey(player), 64)
-        end
-        ticketId = "ticket-" .. tostring(stamp) .. "-" .. playerKey
-    end
-    local row = normalizeVehicleTicketRow(vehicleRow, price)
-    if not ticketId or ticketId == "" or not row then
-        return nil
-    end
-    local ledger = vehicleTicketLedger(player)
-    ledger[ticketId] = row
-    if ticket.getModData then
-        local ok, data = pcall(function()
-            return ticket:getModData()
-        end)
-        if ok and type(data) == "table" then
-            data.YeseMarketTicketLedgerId = ticketId
-            data.YeseMarketIssuedTicket = true
-        end
-    end
-    YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
-    return ticketId
-end
-
-local function ticketRowMatches(row, requestedScript, requestedId)
-    if type(row) ~= "table" then
-        return false
-    end
-    local script = YeseMarketServer.SafeTrimmedString(row.script or row.vehicleScript, 128)
-    local vehicleId = YeseMarketServer.SafeTrimmedString(row.vehicleId or row.id or script, 128)
-    if script == "" then
-        return false
-    end
-    if requestedScript ~= "" and requestedScript ~= script then
-        return false
-    end
-    if requestedId ~= "" and requestedId ~= vehicleId and requestedId ~= script then
-        return false
-    end
-    return true
-end
-
-local function consumeVehicleTicket(player, ticket, ticketId, ledgerId, ledger)
-    if type(ledger) ~= "table" then
-        ledger = {}
-    end
-    if not YeseMarketServer.RemoveInventoryItem(player, ticket) then
-        return false
-    end
-    local changed = false
-    if ticketId then
-        if ledger[ticketId] then
-            ledger[ticketId] = nil
-            changed = true
-        end
-    end
-    if ledgerId and ledgerId ~= ticketId then
-        if ledger[ledgerId] then
-            ledger[ledgerId] = nil
-            changed = true
-        end
-    end
-    if changed then
-        YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
+local function consumeVehicleTicket(player, ticket)
+    if not YeseMarketServer.RemoveInventoryItem(player, ticket) then return false end
+    for _,candidate in ipairs(YeseMarketServer.FindVehicleTickets(player)) do
+        if candidate == ticket then return false end
     end
     return true
 end
@@ -869,45 +751,23 @@ end
 
 function YeseMarketServer.SpawnVehicle(player, args)
     args = YeseMarketServer.CommandArgs(args)
-    local requestedScript = YeseMarketServer.SafeTrimmedString(args.script, 128)
-    local requestedId = YeseMarketServer.SafeTrimmedString(args.id, 128)
-
-    -- Client only offers the action for main-inventory tickets; revalidate the same scope.
-    local tickets = YeseMarketServer.FindMainInventoryItems(player, C.TICKET_TYPE)
-    local ticket = nil
-    local script = nil
-    local ticketId = nil
-    local ledgerId = nil
-    local ledger = vehicleTicketLedger(player)
-    local redeemedRow, rewardGrantKey
-
-    for _, item in ipairs(tickets or {}) do
-        local id = ticketItemId(item)
-        local storedId = ticketLedgerIdFromItem(item)
-        local row = nil
-        if id then
-            row = ledger[id]
-        end
-        if not row and storedId then
-            row = ledger[storedId]
-        end
-        if ticketRowMatches(row, requestedScript, requestedId) then
-            ticket = item
-            ticketId = id
-            ledgerId = storedId
-            script = row.script or row.vehicleScript
-            redeemedRow = row
-            if item.getModData then
-                local ok, md = pcall(function() return item:getModData() end)
-                if ok and type(md)=="table" and type(md.MewrenMainlineGrantKey)=="string" then
-                    rewardGrantKey = md.MewrenMainlineGrantKey
-                end
+    local requestedItemId = YeseMarketServer.SafeTrimmedString(args.itemId, 128)
+    local ticket, script
+    -- The instance ID only selects the actual item being consumed; it is not
+    -- an issuance or ownership credential. The model lives on the item itself.
+    if requestedItemId ~= "" then
+        for _,item in ipairs(YeseMarketServer.FindVehicleTickets(player)) do
+            if ticketItemId(item)==requestedItemId then
+                ticket=item
+                local md=item:getModData()
+                script=YeseMarketServer.SafeTrimmedString(md and md.vehicleScript,128)
+                if script=="" then script=YeseMarketServer.SafeTrimmedString(md and md.vehicleId,128) end
+                break
             end
-            break
         end
     end
-
     if not ticket then YeseMarketServer.Reply(player, "NeedVehicleTicket"); return end
+    if not script or script=="" then YeseMarketServer.Reply(player, "VehicleSpawnFailed"); return end
     local vehicleScript = YeseMarketServer.GetVehicleScript and YeseMarketServer.GetVehicleScript(script) or nil
     if not vehicleScript then YeseMarketServer.Reply(player, "VehicleSpawnFailed"); return end
     local spawnScript = nil
@@ -945,7 +805,7 @@ function YeseMarketServer.SpawnVehicle(player, args)
 
     if leftoverVehicle then
         -- Vehicle remains in the world after a failed init; consume so this is not a duplicate.
-        if not consumeVehicleTicket(player, ticket, ticketId, ledgerId, ledger) then
+        if not consumeVehicleTicket(player, ticket) then
             print("[YeseMarket][Vehicle] WARNING: vehicle left in world after init failure, and ticket could not be removed")
         else
             print("[YeseMarket][Vehicle] WARNING: spawned vehicle could not be initialized or removed; ticket consumed")
@@ -960,7 +820,7 @@ function YeseMarketServer.SpawnVehicle(player, args)
         return
     end
 
-    local ticketConsumed = consumeVehicleTicket(player, ticket, ticketId, ledgerId, ledger)
+    local ticketConsumed = consumeVehicleTicket(player, ticket)
     if not ticketConsumed then
         local removed = removeSpawnedVehicle(vehicle)
         if removed then
@@ -971,7 +831,7 @@ function YeseMarketServer.SpawnVehicle(player, args)
     end
 
     if ticketConsumed and YeseMarketServer.ActivityBridge then
-        YeseMarketServer.ActivityBridge.vehicle(player,vehicle,ledger,ticketId,ledgerId,redeemedRow,rewardGrantKey)
+        YeseMarketServer.ActivityBridge.vehicle(player,vehicle,spawnScript)
     end
     YeseMarketServer.Reply(player, "VehicleSpawned")
 end
