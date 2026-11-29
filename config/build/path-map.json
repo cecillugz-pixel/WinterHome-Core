@@ -6516,6 +6516,34 @@
     {
       "source": "src/core/resources/client/AssetClient.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenAssets/AssetClient.lua"
+    },
+    {
+      "source": "src/modules/appearance/shared/Localization.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeAppearance/Localization.lua"
+    },
+    {
+      "source": "src/modules/appearance/shared/Appearance.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeAppearance/Appearance.lua"
+    },
+    {
+      "source": "src/modules/appearance/server/Config.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Config.lua"
+    },
+    {
+      "source": "src/modules/appearance/server/Authority.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Authority.lua"
+    },
+    {
+      "source": "src/modules/appearance/server/Applier.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Applier.lua"
+    },
+    {
+      "source": "src/modules/appearance/server/Server.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Server.lua"
+    },
+    {
+      "source": "src/modules/appearance/client/Editor.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeAppearance/Editor.lua"
     }
   ],
   "shared_source_files": 7
