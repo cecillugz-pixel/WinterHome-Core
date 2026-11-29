@@ -94,7 +94,7 @@ function C.effectDailyWindow(e, now)
     if e.code == "active" then
         out.code = "active"
     elseif hasNext then
-        out.code = "outside_hours"
+        out.code = "not_started"
     else
         out.code = "ended"
     end

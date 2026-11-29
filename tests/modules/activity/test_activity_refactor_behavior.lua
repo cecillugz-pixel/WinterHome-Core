@@ -295,32 +295,32 @@ for step = 1, 50 do
 end
 check(halfRecovered and (nowMs - tHalfStart) < 12000, "half-written PNG recovers to complete PNG within 12s")
 
--- 2c-4. Removing 2 in-flight downloads frees pending slots immediately for a 3rd valid image
-vfs["MewrenActivityCenter/activities/images/inflight_1.png"] = makeValidPng(1200, 597, 70, 24000)
-vfs["MewrenActivityCenter/activities/images/inflight_2.png"] = makeValidPng(1200, 597, 71, 24000)
+-- 2c-4. Removing 3 in-flight downloads frees all 3 pending slots immediately for a 4th valid image
+vfs["MewrenActivityCenter/activities/images/inflight_1.png"] = makeValidPng(1200, 597, 70, 60000)
+vfs["MewrenActivityCenter/activities/images/inflight_2.png"] = makeValidPng(1200, 597, 71, 60000)
+vfs["MewrenActivityCenter/activities/images/inflight_3.png"] = makeValidPng(1200, 597, 79, 60000)
 vfs["MewrenActivityCenter/activities/images/valid_3.png"] = makeValidPng(1200, 597, 72, 14000)
-AssetServer.setReferences("activities", "activity", { "poster_a.png", "inflight_1.png", "inflight_2.png", "valid_3.png" })
+AssetServer.setReferences("activities", "activity", { "poster_a.png", "inflight_1.png", "inflight_2.png", "inflight_3.png", "valid_3.png" })
 AssetClient.lookup("activity", "inflight_1.png")
 AssetClient.lookup("activity", "inflight_2.png")
--- Tick until both inflight_1 and inflight_2 are actively pending (filling both n<2 slots)
+AssetClient.lookup("activity", "inflight_3.png")
 local pendingCount = 0
-for step = 1, 20 do
-    nowMs = nowMs + 200
+for step = 1, 30 do
+    nowMs = nowMs + 60
     AssetClient.tick()
     AssetServer.tick()
     pendingCount = 0
     for _ in pairs(AssetClient.pending) do pendingCount = pendingCount + 1 end
-    if pendingCount == 2 then break end
+    if pendingCount == 3 then break end
 end
-check(pendingCount == 2, "both download slots occupied by inflight_1 and inflight_2")
--- Now remove inflight_1 & inflight_2 from config, invalidate, and request valid_3
+check(pendingCount == 3, "all 3 download slots occupied by inflight_1..3")
 AssetServer.setReferences("activities", "activity", { "poster_a.png", "valid_3.png" })
 AssetServer.invalidateScope("activity")
 AssetClient.lookup("activity", "valid_3.png")
 local tSlotStart = nowMs
 local texValid3 = nil
 for step = 1, 45 do
-    nowMs = nowMs + 200
+    nowMs = nowMs + 100
     AssetClient.tick()
     AssetServer.tick()
     texValid3 = AssetClient.texture("activity", "valid_3.png")
@@ -329,15 +329,15 @@ end
 check(texValid3 ~= nil and (nowMs - tSlotStart) < 12000, "removed in-flight downloads freed slots so valid_3 finished in <12s")
 
 -- 2c-5. Removing 2 images that are ALREADY queued for disk write (C.queue) frees queue & slots immediately
-vfs["MewrenActivityCenter/activities/images/queued_1.png"] = makeValidPng(1200, 597, 73, 45000)
-vfs["MewrenActivityCenter/activities/images/queued_2.png"] = makeValidPng(1200, 597, 74, 45000)
+vfs["MewrenActivityCenter/activities/images/queued_1.png"] = makeValidPng(1200, 597, 73, 120000)
+vfs["MewrenActivityCenter/activities/images/queued_2.png"] = makeValidPng(1200, 597, 74, 120000)
 vfs["MewrenActivityCenter/activities/images/valid_4.png"] = makeValidPng(1200, 597, 75, 14000)
 AssetServer.setReferences("activities", "activity", { "poster_a.png", "queued_1.png", "queued_2.png", "valid_4.png" })
 AssetClient.lookup("activity", "queued_1.png")
 AssetClient.lookup("activity", "queued_2.png")
 local bothQueued = false
-for step = 1, 60 do
-    nowMs = nowMs + 200
+for step = 1, 80 do
+    nowMs = nowMs + 60
     AssetClient.tick()
     AssetServer.tick()
     if #AssetClient.queue == 2 then bothQueued = true; break end
@@ -349,7 +349,7 @@ AssetClient.lookup("activity", "valid_4.png")
 local tQueueStart = nowMs
 local texValid4 = nil
 for step = 1, 45 do
-    nowMs = nowMs + 200
+    nowMs = nowMs + 100
     AssetClient.tick()
     AssetServer.tick()
     texValid4 = AssetClient.texture("activity", "valid_4.png")
@@ -357,9 +357,162 @@ for step = 1, 45 do
 end
 check(texValid4 ~= nil and (nowMs - tQueueStart) < 12000, "removed queued write jobs freed queue & slots so valid_4 finished in <12s")
 
--- 2d. Disconnect reset cleans state cleanly
+-- 2c-6. Staying idle for 10+ minutes NEVER evicts client refs or server hot entries
+local texBeforeIdle = AssetClient.texture("activity", "poster_a.png")
+check(texBeforeIdle ~= nil, "poster_a ready before 10-minute idle")
+nowMs = nowMs + 650000 -- > 10 minutes idle
+AssetClient.tick()
+AssetServer.tick()
+check(AssetClient.refs["activity/poster_a.png"] ~= nil, "client ref survives >10min idle without vanishing")
+check(AssetClient.texture("activity", "poster_a.png") == texBeforeIdle, "texture stays immediately available after >10min idle")
+check(AssetServer.entries["activity/poster_a.png"] ~= nil, "server hot cache entry survives >10min idle while still referenced")
+
+-- 2c-7. Disconnect + reconnect renders cached image on frame 1 from persisted refs file with ZERO network wait
 AssetClient.reset()
-check(next(AssetClient.refs) == nil and next(AssetClient.textures) == nil, "reset clears refs and texture cache")
+check(next(AssetClient.refs) == nil and next(AssetClient.textures) == nil, "reset clears in-memory refs and texture cache")
+local instantTex = AssetClient.texture("activity", "poster_a.png")
+check(instantTex ~= nil and instantTex.path == texBeforeIdle.path, "after reconnect, cached image renders on frame 1 from persisted refs before any network tick")
+
+-- 2c-8. cleanDisk protects currently active C.refs hashes even when >30 days old / >128MB, while deleting unreferenced stale hashes
+local activeHash = AssetClient.refs["activity/poster_a.png"].hash
+local staleHash = "deadbeefcafebabe"
+AssetClient.disk[staleHash] = { bytes = 140 * 1024 * 1024, used = 1 }
+AssetClient.disk[activeHash].used = 1
+nowMs = nowMs + 35 * 86400000 -- 35 days later
+AssetClient.tick()
+check(AssetClient.disk[activeHash] ~= nil, "cleanDisk protects active referenced hash beyond 30 days & 128MB")
+check(AssetClient.disk[staleHash] == nil, "cleanDisk evicts unreferenced stale hash")
+
+-- 2c-9. Disconnect mid hot-reload (new hash announced via info, NOT downloaded yet) persists old displayHash so reconnect still renders frame 1
+local texBeforeMidReload = AssetClient.texture("activity", "poster_a.png")
+local oldHashMid = AssetClient.refs["activity/poster_a.png"].hash
+local pngV5 = makeValidPng(1200, 597, 81, 40000)
+vfs["MewrenActivityCenter/activities/images/poster_a.png"] = pngV5
+AssetServer.invalidateScope("activity")
+local sawNewInfoNotReady = false
+for step = 1, 20 do
+    nowMs = nowMs + 60
+    AssetClient.tick()
+    AssetServer.tick()
+    local ref = AssetClient.refs["activity/poster_a.png"]
+    if ref and ref.hash and ref.hash ~= oldHashMid and not AssetClient.ready[ref.hash] then
+        sawNewInfoNotReady = true
+        break
+    end
+end
+check(sawNewInfoNotReady, "captured mid-reload window where new hash arrived but is not yet cached on disk")
+AssetClient.reset() -- disconnect mid-download
+local texAfterMidDisconnect = AssetClient.texture("activity", "poster_a.png")
+check(texAfterMidDisconnect ~= nil and texAfterMidDisconnect.path == texBeforeMidReload.path,
+    "disconnecting mid hot-reload persists old cached displayHash so reconnect renders immediately on frame 1")
+
+-- 2c-10. Cross-server isolation: different server IP/port uses separate refs_<scope>.txt
+local savedIsClient, savedIP, savedPort = _G.isClient, _G.getServerIP, _G.getServerPort
+_G.isClient = function() return true end
+_G.getServerIP = function() return "1.2.3.4" end
+_G.getServerPort = function() return 16261 end
+AssetClient.reset()
+AssetClient.refs["activity/poster_a.png"] = { hash = oldHashMid, bytes = AssetClient.disk[oldHashMid].bytes, displayHash = oldHashMid, displayBytes = AssetClient.disk[oldHashMid].bytes, used = nowMs }
+AssetClient.diskDirty = true
+AssetClient.reset() -- saves to Server A refs file
+_G.getServerIP = function() return "5.6.7.8" end
+_G.getServerPort = function() return 16261 end
+AssetClient.reset()
+local texOnServerB = AssetClient.texture("activity", "poster_a.png")
+check(texOnServerB == nil, "Server B does not inherit Server A's same-name refs mapping")
+_G.isClient, _G.getServerIP, _G.getServerPort = savedIsClient, savedIP, savedPort
+AssetClient.reset()
+
+-- 2c-11. Fair round-robin under 12 concurrent clients downloading multi-chunk PNG (not just describe)
+local savedIsServer, savedSendServer = _G.isServer, _G.sendServerCommand
+local partsPerClient = {}
+_G.isServer = function() return true end
+_G.sendServerCommand = function(p, mod, cmd, args)
+    if cmd == "part" then
+        local u = p:getUsername()
+        partsPerClient[u] = (partsPerClient[u] or 0) + 1
+    end
+end
+-- Ensure poster_a is encoded & cached on server first
+vfs["MewrenActivityCenter/activities/images/poster_a.png"] = makeValidPng(1200, 597, 82, 40000)
+AssetServer.invalidateScope("activity")
+local warmP = { getUsername = function() return "warm_client" end }
+AssetServer.request(warmP, "describe", { key = "activity/poster_a.png" })
+for step = 1, 10 do nowMs = nowMs + 50; AssetServer.tick() end
+local cachedHash = AssetServer.entries["activity/poster_a.png"].hash
+check(cachedHash ~= nil, "server cached poster_a for 12-client fairness test")
+AssetServer.clients = {}
+for i = 1, 12 do
+    local fakeP = { getUsername = function() return string.format("player_%02d", i) end }
+    AssetServer.request(fakeP, "get", { key = "activity/poster_a.png", hash = cachedHash, from = 1 })
+end
+for step = 1, 12 do
+    nowMs = nowMs + 50
+    AssetServer.tick()
+end
+local minParts, maxParts = 9999, 0
+for i = 1, 12 do
+    local c = partsPerClient[string.format("player_%02d", i)] or 0
+    if c < minParts then minParts = c end
+    if c > maxParts then maxParts = c end
+end
+check(minParts >= 4 and (maxParts - minParts) <= 4,
+    string.format("12 concurrent clients all received balanced chunk progress (min=%d, max=%d)", minParts, maxParts))
+_G.isServer, _G.sendServerCommand = savedIsServer, savedSendServer
+AssetServer.clients = {}
+
+-- 2c-12. Prefetched-but-never-rendered image establishes displayHash, AND pruneScope retires removed activity refs for cleanDisk
+vfs["MewrenActivityCenter/activities/images/prefetched_only.png"] = makeValidPng(1200, 597, 83, 18000)
+AssetServer.setReferences("activities", "activity", { "poster_a.png", "prefetched_only.png" })
+AssetClient.prefetch("activity", "prefetched_only.png")
+for step = 1, 30 do
+    nowMs = nowMs + 60
+    AssetClient.tick()
+    AssetServer.tick()
+    local r = AssetClient.refs["activity/prefetched_only.png"]
+    if r and r.displayHash then break end
+end
+local prefRef = AssetClient.refs["activity/prefetched_only.png"]
+check(prefRef ~= nil and prefRef.displayHash == prefRef.hash and prefRef.displayHash ~= nil,
+    "prefetched image establishes displayHash even without ever calling texture()")
+-- A -> B -> C consecutive hot-reload where B finished in background without rendering, then C disconnects mid-download
+local hashA = prefRef.hash
+vfs["MewrenActivityCenter/activities/images/prefetched_only.png"] = makeValidPng(1200, 597, 84, 19000)
+AssetServer.invalidateScope("activity")
+AssetClient.prefetch("activity", "prefetched_only.png")
+for step = 1, 30 do
+    nowMs = nowMs + 60
+    AssetClient.tick()
+    AssetServer.tick()
+    if prefRef.displayHash ~= hashA then break end
+end
+local hashB = prefRef.displayHash
+check(hashB ~= nil and hashB ~= hashA, "consecutive hot-reload A->B updates displayHash to B even without rendering B")
+local prefHash = hashB
+AssetClient.pruneScope("activity", { "poster_a.png" })
+check(AssetClient.refs["activity/prefetched_only.png"] == nil, "pruneScope removes retired activity ref")
+AssetClient.disk[prefHash].used = 1
+nowMs = nowMs + 35 * 86400000
+AssetClient.tick()
+check(AssetClient.disk[prefHash] == nil, "cleanDisk reclaims retired activity PNG after pruneScope")
+
+-- 2c-13. Silent server (describe never replies) bounds background prefetch to 3 timeouts and stops
+local savedIsClient2, savedSendClient = _G.isClient, _G.sendClientCommand
+local describeCount = 0
+_G.isClient = function() return true end
+_G.sendClientCommand = function(p, mod, cmd, args)
+    if cmd == "describe" and args and args.key == "activity/silent_timeout.png" then
+        describeCount = describeCount + 1
+    end
+end
+AssetClient.prefetch("activity", "silent_timeout.png")
+for step = 1, 6 do
+    AssetClient.tick()
+    nowMs = nowMs + 16000
+end
+check(describeCount == 3 and AssetClient.refs["activity/silent_timeout.png"].prefetch == nil,
+    string.format("describe timeout bounds background prefetch to 3 attempts (got %d)", describeCount))
+_G.isClient, _G.sendClientCommand = savedIsClient2, savedSendClient
 
 -- ============================================================================
 -- TEST 3: MACE_Content validation (categoryLabel, timeText, cross-midnight dailyHours)
@@ -424,14 +577,14 @@ local clamped = Core.effectDailyWindow({
 check(clamped.code == "active" and clamped.endAt == baseDay + 23*3600 + 10*60 and clamped.nextAt == nil,
     "cross-midnight effect endAt clamped to overall endAt (23:10) with nil nextAt")
 
--- 4b. Daily 20:00-20:30 valid through 2099, queried at 21:00 -> outside_hours (NOT ended) + tomorrow nextAt
+-- 4b. Daily 20:00-20:30 valid through 2099, queried at 21:00 -> not_started (unified 3-state, NOT outside_hours or ended) + tomorrow nextAt
 local recurring = Core.effectDailyWindow({
     code = "outside_hours", utcOffsetMinutes = 480,
     startAt = baseDay, endAt = baseDay + 10*86400,
     dailyHours = { startMinute = 20*60, endMinute = 20*60 + 30 }
 }, baseDay + 21*3600)
-check(recurring.code == "outside_hours" and recurring.nextAt == baseDay + 86400 + 20*3600,
-    "recurring daily effect after today's hours stays outside_hours with tomorrow's nextAt")
+check(recurring.code == "not_started" and recurring.nextAt == baseDay + 86400 + 20*3600,
+    "recurring daily effect outside hours reports unified not_started with tomorrow's nextAt")
 
 -- 4c. Daily 20:00-20:30 whose overall endAt is today 22:00, queried at 21:00 -> ended + nil nextAt
 local finalDay = Core.effectDailyWindow({
@@ -450,6 +603,68 @@ local earlyEnd = Core.effectDailyWindow({
 }, baseDay + 17*3600)
 check(earlyEnd.code == "ended" and earlyEnd.startAt == baseDay and earlyEnd.endAt == baseDay + 18*3600 and earlyEnd.nextAt == nil,
     "effect ending before daily window starts retains real overall bounds [00:00, 18:00]")
+
+-- ============================================================================
+-- TEST 5: MACE_Client status handler does NOT re-call Assets.prefetch on same-revision periodic refreshes
+-- ============================================================================
+do
+    local prefetchCalls = {}
+    local pruneCalls = 0
+    local origPrefetch, origPrune = AssetClient.prefetch, AssetClient.pruneScope
+    AssetClient.prefetch = function(scope, name)
+        prefetchCalls[#prefetchCalls + 1] = scope .. "/" .. tostring(name)
+    end
+    AssetClient.pruneScope = function(scope, names)
+        pruneCalls = pruneCalls + 1
+    end
+    -- Stub UI/transport dependencies needed to load MACE_Client cleanly
+    _G.ISPanel = { derive = function(self, name) return { new = function() return {} end } end }
+    _G.MewrenActivityClient = { UITheme = { Colors = { Text = { r=1,g=1,b=1,a=1 } } } }
+    local registeredHandler = nil
+    loadedMods["MewrenActivity/MAC_Transport"] = {
+        registerClient = function(mod, fn) registeredHandler = fn end,
+        send = function() end,
+        isLocal = function() return true end,
+    }
+    loadedMods["ISUI/ISPanel"] = _G.ISPanel
+    loadedMods["MewrenActivity/Events/MACE_Layout"] = { palette = {} }
+    loadedMods["MewrenActivity/Events/MACE_Model"] = { update = function() end, reset = function() end, rows = function() return {} end, pending = {} }
+    loadedMods["MewrenActivity/Events/MACE_TextLayout"] = { segments = function() return {} end }
+    loadedMods["MewrenNotice/MNC_RichDocument"] = {}
+    loadedMods["MewrenNotice/MNC_ImageAdapter"] = {}
+    loadedMods["MewrenActivity/MAC_Settings"] = { eventRefreshMilliseconds = function() return 15000 end }
+    loadedMods["MewrenActivity/Mainline/MML_JournalStyle"] = {}
+    dofile("src/modules/activity/client/MACE_Client.lua")
+    check(type(registeredHandler) == "function", "MACE_Client registered status handler")
+    -- 5a. Initial status (rev1) with catalog + banners -> triggers prefetch + prune
+    registeredHandler("MewrenActivityEvents", "status", {
+        revision = "rev1",
+        banners = { intervalMs = 7000, slides = { { image = "hero.png" } } },
+        catalog = { { id = "ev1", visible = true, images = { image = "hero.png", listImage = "thumb.png", detailImage = "detail.png" }, body = { CN = "hello" } } },
+        activityStates = {},
+        readVersions = {},
+    })
+    check(#prefetchCalls == 4 and pruneCalls == 1, "initial status (rev1) prefetches slide + row.images.* and prunes once")
+    -- 5b. Routine periodic status (same rev1, banners still sent unconditionally by server, catalog=nil) -> MUST NOT re-prefetch!
+    registeredHandler("MewrenActivityEvents", "status", {
+        revision = "rev1",
+        banners = { intervalMs = 7000, slides = { { image = "hero.png" } } },
+        catalog = nil,
+        activityStates = {},
+        readVersions = {},
+    })
+    check(#prefetchCalls == 4 and pruneCalls == 1, "periodic status with same revision + banners does NOT re-call Assets.prefetch")
+    -- 5c. Config reload (rev2) -> triggers prefetch + prune again
+    registeredHandler("MewrenActivityEvents", "status", {
+        revision = "rev2",
+        banners = { intervalMs = 7000, slides = { { image = "hero2.png" } } },
+        catalog = { { id = "ev1", visible = true, images = { image = "hero2.png" }, body = { CN = "updated" } } },
+        activityStates = {},
+        readVersions = {},
+    })
+    check(#prefetchCalls == 6 and pruneCalls == 2, "new revision (rev2) triggers fresh prefetch and prune")
+    AssetClient.prefetch, AssetClient.pruneScope = origPrefetch, origPrune
+end
 
 _G.os = savedOs
 print(string.format("PASS test_activity_refactor_behavior (%d assertions)", passed))

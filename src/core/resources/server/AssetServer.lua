@@ -215,12 +215,12 @@ function S.request(p,cmd,args)
     end
     if cmd=="describe" then
         for _,key in ipairs(s.requests) do if key==args.key then return end end
-        if #s.requests<6 then s.requests[#s.requests+1]=args.key end
+        if #s.requests<16 then s.requests[#s.requests+1]=args.key end
     elseif cmd=="get" then
         local e=S.entries[args.key]
         if not e or e.hash~=args.hash then reply(p,"stale",{key=args.key,hash=args.hash});return end
         for _,t in ipairs(s.transfers) do if t.e.key==args.key then return end end
-        if #s.transfers>=2 or not A.integer(args.from,1,#e.chunks) then return end
+        if #s.transfers>=3 or not A.integer(args.from,1,#e.chunks) then return end
         e.used=now;s.transfers[#s.transfers+1]={e=e,part=args.from}
     end
 end
@@ -273,7 +273,7 @@ function S.tick()
     if not S.lastCleanup or now-S.lastCleanup>=10000 then
         S.lastCleanup=now
         for key,e in pairs(S.entries) do
-            if not allowed(key) or (now-e.used>300000 and not inActiveTransfer(key)) then drop(key) end
+            if not allowed(key) then drop(key) end
         end
         for id,s in pairs(S.clients) do if now-s.used>180000 then S.clients[id]=nil end end
         if isServer and isServer() and getOnlinePlayers then
@@ -286,10 +286,12 @@ function S.tick()
     for id,s in pairs(S.clients) do if #s.requests>0 or #s.transfers>0 then ids[#ids+1]=id end end
     if #ids==0 then return end
     if #ids>1 then table.sort(ids) end
-    local budget=8
-    for i=1,math.min(4,#ids) do
+    local budget=16
+    local sliceClients=math.min(8,#ids)
+    local perClient=math.min(8,math.max(2,math.floor(budget/sliceClients)))
+    for i=1,sliceClients do
         S.cursor=S.cursor%#ids+1;local s=S.clients[ids[S.cursor]]
-        for n=1,math.min(2,budget) do
+        for n=1,math.min(perClient,budget) do
             budget=budget-1;local ok,sent=pcall(serve,s,now)
             if not ok then print("[WinterHomeAssets] "..tostring(sent));s.requests={};s.transfers={};break end
             if not sent then break end

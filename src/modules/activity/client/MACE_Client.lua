@@ -5,9 +5,11 @@ require "MewrenActivity/Events/MACE_Core"
 local U=require "MewrenActivity/Events/MACE_Layout"
 local Model=require "MewrenActivity/Events/MACE_Model"
 local Text=require "MewrenActivity/Events/MACE_TextLayout"
+local MNC_Core=require "MewrenNotice/MNC_Core"
 local RichDocument=require "MewrenNotice/MNC_RichDocument"
 local ImageAdapter=require "MewrenNotice/MNC_ImageAdapter"
 local Settings=require "MewrenActivity/MAC_Settings"
+local Assets=require "MewrenAssets/AssetClient"
 MACE_Client=MACE_Client or {}
 local C=MACE_Client
 if C.loaded then return C end
@@ -32,6 +34,8 @@ local activityStates={}
 local stateRevision=nil
 local stateRequestedAt=-100000
 local STATE_INTERVAL=2000
+local bootstrapAt=nil
+local bootstrapAttempts=0
 if getActivatedMods then
     local ok,value=pcall(function() return getActivatedMods():contains("NoticeBoardActivities") end)
     conflict=ok and value==true
@@ -78,7 +82,7 @@ local function status(code,row)
     -- state from the start and end of the configured time window.
     if code=="notice" then return tx("TextOnly") end
     local names={active="Active",ready="Ready",incomplete="Active",claimed="Claimed",
-        disabled="Disabled",not_started="NotStarted",ended="Ended",market_unavailable="MarketMissing",outside_hours="OutsideHours"}
+        disabled="Disabled",not_started="NotStarted",ended="Ended",market_unavailable="MarketMissing",outside_hours="NotStarted"}
     return tx(names[code] or "Unknown")
 end
 local function effect(id)
@@ -405,8 +409,40 @@ local function receiveServerCommand(module,command,args)
     if command=="status" then
         data=args;receivedAt=getTimestampMs()
         activityStates=type(args.activityStates)=="table" and args.activityStates or {};stateRevision=args.stateRevision
+        local revisionChanged=(args.revision~=nil and args.revision~=revision) or type(args.catalog)=="table"
         if type(args.banners)=="table" and type(args.banners.slides)=="table" then banners=args.banners;bannersVersion=bannersVersion+1 end
         if type(args.catalog)=="table" then catalog=args.catalog end
+        if Assets and revisionChanged then
+            local activeNames={}
+            for _,slide in ipairs(banners.slides or {}) do
+                if type(slide.image)=="string" then
+                    activeNames[#activeNames+1]=slide.image
+                    if Assets.prefetch then Assets.prefetch("activity",slide.image) end
+                end
+            end
+            for _,row in ipairs(catalog) do
+                if row.visible~=false then
+                    if type(row.images)=="table" then
+                        for _,slot in ipairs({"image","listImage","detailImage"}) do
+                            local img=row.images[slot]
+                            if type(img)=="string" then
+                                activeNames[#activeNames+1]=img
+                                if Assets.prefetch then Assets.prefetch("activity",img) end
+                            end
+                        end
+                    end
+                    local body=type(row.body)=="table" and row.body.CN or row.body
+                    if type(body)=="string" and MNC_Core and MNC_Core.imageNames then
+                        for _,img in ipairs(MNC_Core.imageNames(body)) do
+                            activeNames[#activeNames+1]=img
+                        end
+                    end
+                end
+            end
+            if type(args.catalog)=="table" and Assets.pruneScope then
+                Assets.pruneScope("activity",activeNames)
+            end
+        end
         if type(args.readVersions)=="table" then readVersions=args.readVersions end
         local current={}
         for _,row in ipairs(catalog) do current[row.id]=row.noticeVersion end
@@ -447,6 +483,19 @@ Events.OnServerCommand.Add(receiveServerCommand)
 local function onTick()
     local now=getTimestampMs()
     flushReads(now)
+    if not data and not conflict and bootstrapAttempts<3 then
+        local player=getSpecificPlayer and getSpecificPlayer(0)
+        if player and not (player.isDead and player:isDead()) then
+            if not bootstrapAt then
+                local jitter=ZombRand and ZombRand(7000) or math.random(0,7000)
+                bootstrapAt=now+3000+jitter
+            elseif now>=bootstrapAt then
+                bootstrapAttempts=bootstrapAttempts+1
+                bootstrapAt=now+15000
+                C.request(false)
+            end
+        end
+    end
     local w=MewrenActivityClient.window
     if not w or not w:getIsVisible() then return end
     if w.kind=="events" then requestActivityStates() end
@@ -466,6 +515,7 @@ local function reset()
     data=nil;catalog={};banners={intervalMs=7000,slides={}};bannersVersion=bannersVersion+1;pendingForceStatus=false;revision=nil;requestedAt=-10000;receivedAt=0;firstRequestedAt=0;views={};Model.reset()
     readVersions={};pendingReads={};catalogGroups={};lastReadSentAt=-10000
     activityStates={};stateRevision=nil;stateRequestedAt=-100000
+    bootstrapAt=nil;bootstrapAttempts=0
 end
 if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
 if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(reset) end

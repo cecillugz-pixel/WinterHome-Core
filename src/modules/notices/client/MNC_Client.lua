@@ -79,6 +79,15 @@ function C.rebuildArticles()
     end
     K.sort(updates,function(a,b)return a.order==b.order and a.id<b.id or a.order>b.order end)
     for _,row in ipairs(updates) do C.viewDocs[#C.viewDocs+1]=row end
+    if C.snapshot and type(C.snapshot.docs)=="table" and WinterHomeAssetClient and WinterHomeAssetClient.pruneScope then
+        local activeNames={}
+        for _,doc in ipairs(C.snapshot.docs) do
+            if type(doc.text)=="string" then
+                for _,img in ipairs(K.imageNames(doc.text)) do activeNames[#activeNames+1]=img end
+            end
+        end
+        WinterHomeAssetClient.pruneScope("notice",activeNames)
+    end
 end
 function C.articles(category)
     local source=C.viewDocs or (C.snapshot and C.snapshot.docs) or {}
