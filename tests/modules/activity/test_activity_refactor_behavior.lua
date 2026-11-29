@@ -81,7 +81,8 @@ local function makeValidPng(w, h, payloadByte, payloadLen)
     end
     local hdr = string.char(137,80,78,71,13,10,26,10) .. be32(13) .. "IHDR" .. be32(w) .. be32(h)
         .. string.char(8,6,0,0,0,0,0,0,0)
-    return hdr .. string.rep(string.char(payloadByte or 65), payloadLen or 14000)
+    local iend = string.char(0,0,0,0,73,69,78,68,174,66,96,130)
+    return hdr .. string.rep(string.char(payloadByte or 65), payloadLen or 14000) .. iend
 end
 
 _G.getFileInput = function(path)
@@ -222,20 +223,139 @@ allowedOldPath = tex1.path
 failNewTextureReads = 3
 -- Keep showing old texture on EVERY SINGLE TICK with zero flicker until new hash is readable and atomically swaps in
 local sawSwap = false
+local agedDuringFallback = false
 for step = 1, 30 do
     nowMs = nowMs + 200
     AssetClient.tick()
     AssetServer.tick()
+    -- Once new hash has arrived (ref.hash ~= hashV1) while still falling back to hashV1,
+    -- age old disk entry past 60s so hit() MUST execute remember() during fallback!
+    local refA = AssetClient.refs["activity/poster_a.png"]
+    if refA and refA.hash and refA.hash ~= hashV1 and not AssetClient.ready[refA.hash] then
+        AssetClient.disk[hashV1].used = nowMs - 65000
+        agedDuringFallback = (agedDuringFallback or 0) + 1
+    end
     local curTex = AssetClient.texture("activity", "poster_a.png")
     check(curTex ~= nil, "zero blank frame during hot-reload tick " .. tostring(step))
+    check(AssetClient.disk[hashV1].bytes == #pngV1, "old disk byte size intact on fallback tick " .. tostring(step))
     if curTex.path ~= tex1.path then sawSwap = true end
 end
+check((agedDuringFallback or 0) >= 2, "exercised repeated >60s disk refreshes while displaying old hash after new hash arrived")
 check(sawSwap, "texture atomically swapped to new hash during hot-reload")
 check(nowMs - tBeforeHotReload < AssetCore.TTL, "hot-reload completed well before 60s TTL")
 local tex2 = AssetClient.texture("activity", "poster_a.png")
 check(tex2 ~= nil and tex2.path ~= tex1.path, "replaced same-name PNG immediately downloads new hash & new texture")
 check(AssetClient.disk[hashV1].bytes == #pngV1, "old disk entry retains its own byte size during/after hot-reload")
 check(AssetClient.disk[AssetClient.refs["activity/poster_a.png"].hash].bytes == #pngV2, "new disk entry records new byte size")
+
+-- 2c-2. Transient unreadable PNG during reload keeps old image visible and recovers within ~6s once file is back
+vfs["MewrenActivityCenter/activities/images/poster_a.png"] = nil -- simulate half-copied / temporarily missing file
+AssetServer.invalidateScope("activity")
+for step = 1, 5 do
+    nowMs = nowMs + 200
+    AssetClient.tick()
+    AssetServer.tick()
+    check(AssetClient.texture("activity", "poster_a.png") == tex2, "transient read error keeps previous texture visible")
+end
+local pngV3 = makeValidPng(1200, 597, 67, 16000)
+vfs["MewrenActivityCenter/activities/images/poster_a.png"] = pngV3
+local tRecoverStart = nowMs
+local recovered = false
+for step = 1, 45 do
+    nowMs = nowMs + 200
+    AssetClient.tick()
+    AssetServer.tick()
+    local cur = AssetClient.texture("activity", "poster_a.png")
+    check(cur ~= nil, "zero blank frame during transient recovery tick " .. tostring(step))
+    if cur.path ~= tex2.path then recovered = true; break end
+end
+check(recovered and (nowMs - tRecoverStart) < 12000, "recovered to pngV3 quickly (<12s) without waiting 60s TTL")
+
+-- 2c-3. Half-written PNG (valid header+IHDR, missing IEND trailer) uses short 5s retry, not 60s TTL
+local tex3 = AssetClient.texture("activity", "poster_a.png")
+local fullPngV4 = makeValidPng(1200, 597, 68, 15000)
+vfs["MewrenActivityCenter/activities/images/poster_a.png"] = fullPngV4:sub(1, #fullPngV4 - 12) -- truncated before IEND
+AssetServer.invalidateScope("activity")
+for step = 1, 8 do
+    nowMs = nowMs + 200
+    AssetClient.tick()
+    AssetServer.tick()
+    check(AssetClient.texture("activity", "poster_a.png") == tex3, "half-written PNG keeps previous texture visible")
+end
+vfs["MewrenActivityCenter/activities/images/poster_a.png"] = fullPngV4 -- copy finishes with IEND
+local tHalfStart = nowMs
+local halfRecovered = false
+for step = 1, 50 do
+    nowMs = nowMs + 200
+    AssetClient.tick()
+    AssetServer.tick()
+    local cur = AssetClient.texture("activity", "poster_a.png")
+    check(cur ~= nil, "zero blank frame during half-written PNG recovery")
+    if cur.path ~= tex3.path then halfRecovered = true; break end
+end
+check(halfRecovered and (nowMs - tHalfStart) < 12000, "half-written PNG recovers to complete PNG within 12s")
+
+-- 2c-4. Removing 2 in-flight downloads frees pending slots immediately for a 3rd valid image
+vfs["MewrenActivityCenter/activities/images/inflight_1.png"] = makeValidPng(1200, 597, 70, 24000)
+vfs["MewrenActivityCenter/activities/images/inflight_2.png"] = makeValidPng(1200, 597, 71, 24000)
+vfs["MewrenActivityCenter/activities/images/valid_3.png"] = makeValidPng(1200, 597, 72, 14000)
+AssetServer.setReferences("activities", "activity", { "poster_a.png", "inflight_1.png", "inflight_2.png", "valid_3.png" })
+AssetClient.lookup("activity", "inflight_1.png")
+AssetClient.lookup("activity", "inflight_2.png")
+-- Tick until both inflight_1 and inflight_2 are actively pending (filling both n<2 slots)
+local pendingCount = 0
+for step = 1, 20 do
+    nowMs = nowMs + 200
+    AssetClient.tick()
+    AssetServer.tick()
+    pendingCount = 0
+    for _ in pairs(AssetClient.pending) do pendingCount = pendingCount + 1 end
+    if pendingCount == 2 then break end
+end
+check(pendingCount == 2, "both download slots occupied by inflight_1 and inflight_2")
+-- Now remove inflight_1 & inflight_2 from config, invalidate, and request valid_3
+AssetServer.setReferences("activities", "activity", { "poster_a.png", "valid_3.png" })
+AssetServer.invalidateScope("activity")
+AssetClient.lookup("activity", "valid_3.png")
+local tSlotStart = nowMs
+local texValid3 = nil
+for step = 1, 45 do
+    nowMs = nowMs + 200
+    AssetClient.tick()
+    AssetServer.tick()
+    texValid3 = AssetClient.texture("activity", "valid_3.png")
+    if texValid3 then break end
+end
+check(texValid3 ~= nil and (nowMs - tSlotStart) < 12000, "removed in-flight downloads freed slots so valid_3 finished in <12s")
+
+-- 2c-5. Removing 2 images that are ALREADY queued for disk write (C.queue) frees queue & slots immediately
+vfs["MewrenActivityCenter/activities/images/queued_1.png"] = makeValidPng(1200, 597, 73, 45000)
+vfs["MewrenActivityCenter/activities/images/queued_2.png"] = makeValidPng(1200, 597, 74, 45000)
+vfs["MewrenActivityCenter/activities/images/valid_4.png"] = makeValidPng(1200, 597, 75, 14000)
+AssetServer.setReferences("activities", "activity", { "poster_a.png", "queued_1.png", "queued_2.png", "valid_4.png" })
+AssetClient.lookup("activity", "queued_1.png")
+AssetClient.lookup("activity", "queued_2.png")
+local bothQueued = false
+for step = 1, 60 do
+    nowMs = nowMs + 200
+    AssetClient.tick()
+    AssetServer.tick()
+    if #AssetClient.queue == 2 then bothQueued = true; break end
+end
+check(bothQueued, "both queued_1 and queued_2 entered C.queue")
+AssetServer.setReferences("activities", "activity", { "poster_a.png", "valid_4.png" })
+AssetServer.invalidateScope("activity")
+AssetClient.lookup("activity", "valid_4.png")
+local tQueueStart = nowMs
+local texValid4 = nil
+for step = 1, 45 do
+    nowMs = nowMs + 200
+    AssetClient.tick()
+    AssetServer.tick()
+    texValid4 = AssetClient.texture("activity", "valid_4.png")
+    if texValid4 then break end
+end
+check(texValid4 ~= nil and (nowMs - tQueueStart) < 12000, "removed queued write jobs freed queue & slots so valid_4 finished in <12s")
 
 -- 2d. Disconnect reset cleans state cleanly
 AssetClient.reset()

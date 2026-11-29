@@ -40,6 +40,14 @@ local fishSourceId, fishSourceRecord
 local recordedFish = setmetatable({}, {__mode = "k"})
 local SPECIES_PREFIX = "fishSpecies:"
 local MAX_SPECIES = 128
+local speciesWinnersCache = nil
+local speciesRowsCache = nil
+local speciesCacheExcludeAdmins = nil
+
+local function invalidateSpeciesCache()
+    speciesWinnersCache = nil
+    speciesRowsCache = nil
+end
 
 local function nowSeconds()
     if getTimestampMs then
@@ -241,6 +249,7 @@ local function load()
     if loaded then return end
     loaded = true
     players = {}
+    invalidateSpeciesCache()
     ensureFile()
     local reader = nil
     local ok = pcall(function()
@@ -622,6 +631,7 @@ local function importSavedPlayers()
                     local staff = isStaffPlayer(p) and 1 or 0
                     if e.isStaff ~= staff then
                         e.isStaff = staff
+                        invalidateSpeciesCache()
                         changed = true
                     end
                     if changed then
@@ -655,6 +665,7 @@ local function importKnownUserRoles()
                     local staff = roleIsStaff(role) and 1 or 0
                     if e.isStaff ~= staff then
                         e.isStaff = staff
+                        invalidateSpeciesCache()
                         dirty = true
                         updated = updated + 1
                     end
@@ -734,7 +745,7 @@ killsTracker = KillTracker.new({
     changed = function() dirty = true end,
     eligible = function(p, e)
         local staff = isStaffPlayer(p) and 1 or 0
-        if e.isStaff ~= staff then e.isStaff = staff; dirty = true end
+        if e.isStaff ~= staff then e.isStaff = staff; dirty = true; invalidateSpeciesCache() end
         return not (excludeAdminsEnabled() and staff > 0)
     end,
     onlinePlayer = onlinePlayerForAccount,
@@ -833,7 +844,7 @@ local function recordFishCatch(character, item)
     length = math.floor(length * 100 + 0.5) / 100
     local e = entry(username)
     local staff = isStaffPlayer(character) and 1 or 0
-    if e.isStaff ~= staff then e.isStaff = staff end
+    if e.isStaff ~= staff then e.isStaff = staff; invalidateSpeciesCache() end
     if excludeAdminsEnabled() and staff > 0 then return false end
 
     -- Individual catches, not one row per account. Memory stays bounded even
@@ -961,7 +972,7 @@ function Server.RegisterFishSource(id)
         if incomplete then return false end
         local e = entry(username)
         local staff = isStaffPlayer(character) and 1 or 0
-        if e.isStaff ~= staff then e.isStaff=staff;dirty=true end
+        if e.isStaff ~= staff then e.isStaff=staff;dirty=true;invalidateSpeciesCache() end
         if excludeAdminsEnabled() and e.isStaff > 0 then return false end
         recordedFish[item] = true
         data.WH_FishRankRecorded = true -- persist on this landed item; never mark inventory scans
@@ -971,46 +982,81 @@ function Server.RegisterFishSource(id)
         x.fishTotalCount = cleanNumber(x.fishTotalCount) + 1
         x.fishTotalGrams = cleanNumber(x.fishTotalGrams) + grams
         local key = SPECIES_PREFIX .. ft
-        x[key] = math.max(cleanNumber(x[key]), grams)
+        local prevBest = cleanNumber(x[key])
+        if grams > prevBest then
+            x[key] = grams
+            if speciesWinnersCache ~= nil and speciesCacheExcludeAdmins == excludeAdminsEnabled() then
+                local old = speciesWinnersCache[ft]
+                if not old or grams > old.value or (grams == old.value and username < old.username) then
+                    speciesWinnersCache[ft] = {fullType=ft, username=username, value=grams}
+                    speciesRowsCache = nil
+                end
+            end
+        end
         dirty = true
         return true
     end
     return fishSourceRecord
 end
 
--- Only bounded per-species winning records, never the player ledger.
-local function speciesRecords()
+-- Cached per-species winning records; rebuilt only on load or staff/filter changes.
+local function ensureSpeciesWinners()
+    local exclude = excludeAdminsEnabled()
+    if speciesWinnersCache ~= nil and speciesCacheExcludeAdmins == exclude then
+        return speciesWinnersCache
+    end
     local winners = {}
     for username, e in pairs(players) do
-        if not (excludeAdminsEnabled() and cleanNumber(e.isStaff)>0) then
+        if not (exclude and cleanNumber(e.isStaff) > 0) then
             for key, raw in pairs(e.extra or {}) do
-                if key:sub(1,#SPECIES_PREFIX)==SPECIES_PREFIX then
-                    local ft = key:sub(#SPECIES_PREFIX+1)
+                if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then
+                    local ft = key:sub(#SPECIES_PREFIX + 1)
                     local grams = cleanNumber(raw)
                     local old = winners[ft]
                     if ft ~= "" and grams > 0 and (not old or grams > old.value
                             or (grams == old.value and username < old.username)) then
-                        winners[ft] = {fullType=ft,username=username,value=grams}
+                        winners[ft] = {fullType=ft, username=username, value=grams}
                     end
                 end
             end
         end
     end
-    local rows={}
-    for _, row in pairs(winners) do rows[#rows+1]=row end
-    table.sort(rows,function(a,b)
-        if a.value~=b.value then return a.value>b.value end
-        return a.fullType<b.fullType
+    speciesWinnersCache = winners
+    speciesRowsCache = nil
+    speciesCacheExcludeAdmins = exclude
+    return winners
+end
+
+-- Only bounded per-species winning records, never the player ledger.
+local function speciesRecords()
+    local winners = ensureSpeciesWinners()
+    if speciesRowsCache ~= nil then return speciesRowsCache end
+    local rows = {}
+    for _, row in pairs(winners) do rows[#rows + 1] = row end
+    table.sort(rows, function(a, b)
+        if a.value ~= b.value then return a.value > b.value end
+        return a.fullType < b.fullType
     end)
-    while #rows>MAX_SPECIES do table.remove(rows) end
+    while #rows > MAX_SPECIES do table.remove(rows) end
+    speciesRowsCache = rows
     return rows
 end
+
+-- O(1) single-species winner query (unaffected by MAX_SPECIES display truncation).
+function Server.GetFishSpeciesRecord(fullType)
+    if type(fullType) ~= "string" or fullType == "" then return nil end
+    load()
+    local row = ensureSpeciesWinners()[fullType]
+    if not row then return nil end
+    return {fullType=row.fullType, name=row.fullType, username=row.username, weightKg=row.value / 1000}
+end
+
 function Server.GetFishSpeciesRecords()
     load()
-    local result={}
+    local result = {}
     for _, row in ipairs(speciesRecords()) do
-        result[row.fullType]={fullType=row.fullType,name=row.fullType,
-            username=row.username,weightKg=row.value/1000}
+        result[row.fullType] = {fullType=row.fullType, name=row.fullType,
+            username=row.username, weightKg=row.value / 1000}
     end
     return result
 end
@@ -1110,6 +1156,7 @@ end
 
 local Commands = {}
 Commands.requestSnapshot = function(player, args)
+    load()
     local name = safeCall(player, "getUsername")
     if not nameOk(name) then return end
     local now = nowSeconds()
@@ -1137,6 +1184,7 @@ function Server.SetMetricValue(username, key, value)
     if not nameOk(username) or type(key) ~= "string" or key == "" then return false end
     local e = entry(username)
     e.extra[key] = cleanNumber(value)
+    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then invalidateSpeciesCache() end
     dirty = true
     return true
 end
@@ -1145,6 +1193,7 @@ function Server.AddMetricValue(username, key, delta)
     if not nameOk(username) or type(key) ~= "string" or key == "" then return false end
     local e = entry(username)
     e.extra[key] = cleanNumber(e.extra[key]) + cleanNumber(delta)
+    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then invalidateSpeciesCache() end
     dirty = true
     return true
 end

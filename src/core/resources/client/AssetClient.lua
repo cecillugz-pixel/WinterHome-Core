@@ -5,6 +5,7 @@ WinterHomeAssetClient=C
 local DESCRIBE_TIMEOUT_MS=12000
 local PART_TIMEOUT_MS=15000
 local ERROR_RETRY_MS=30000
+local TRANSIENT_RETRY_MS=5000
 local SEND_INTERVAL_MS=150
 local function send(cmd,args)
     local p=getSpecificPlayer and getSpecificPlayer(0);if not p then return false end
@@ -144,7 +145,24 @@ local function receive(cmd,a)
     if cmd=="info" then
         r.asked=nil;r.checked=now
         if a.error then
-            r.hash=nil;r.displayHash=nil;r.displayBytes=nil;r.displayTexture=nil;r.retry=now+ERROR_RETRY_MS;C.version=C.version+1
+            r.hash=nil
+            if a.removed==true then
+                for h,p in pairs(C.pending) do
+                    if p.key==a.key then C.pending[h]=nil end
+                end
+                for i=#C.queue,1,-1 do
+                    local j=C.queue[i]
+                    if j.key==a.key then
+                        if j.writer then pcall(function()j.writer:close()end) end
+                        table.remove(C.queue,i)
+                    end
+                end
+                r.displayHash=nil;r.displayBytes=nil;r.displayTexture=nil;r.retry=now+ERROR_RETRY_MS
+            else
+                -- Keep previous displayTexture visible during transient server read failures and retry quickly.
+                r.checked=nil;r.retry=now+TRANSIENT_RETRY_MS
+            end
+            C.version=C.version+1
             return
         end
         assert(A.validHash(a.hash) and A.integer(a.bytes,24,A.MAX_IMAGE)

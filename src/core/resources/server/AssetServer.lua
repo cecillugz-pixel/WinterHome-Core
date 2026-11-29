@@ -7,6 +7,7 @@ local ENCODE_BATCH_BYTES=6144 -- multiple of 3 (6144 bytes -> 8192 base64 chars)
 local ENCODE_BUDGET_MS=2
 local CACHE_BUDGET_BYTES=32*1024*1024
 local CMD_RATE_MS=50
+local ERROR_TTL_MS=5000
 local function user(p) return p and p.getUsername and p:getUsername() or "local" end
 local function reply(p,cmd,args)
     if isServer and isServer() then sendServerCommand(p,A.MODULE,cmd,args)
@@ -157,7 +158,7 @@ local function open(key)
     if not input then failJob(key,"missing file "..tostring(path));return end
     local size=input:available()
     if not A.integer(size,24,A.MAX_IMAGE) then input:close();failJob(key,"invalid file size");return end
-    S.job={key=key,input=input,size=size,read=0,header={},chunks={},pending="",hash=Image.hashInit(),rawHash=Image.hashInit()}
+    S.job={key=key,input=input,size=size,read=0,header={},tail={},chunks={},pending="",hash=Image.hashInit(),rawHash=Image.hashInit()}
 end
 local function pumpOnce()
     local j=S.job;if not j then return false end
@@ -165,6 +166,13 @@ local function pumpOnce()
     assert(readImageBatch(j,bytes,count)==count,"short read")
     for i=1,#bytes do j.rawHash=(j.rawHash*33+bytes[i])%4294967296 end
     for i=1,math.min(#bytes,24-#j.header) do j.header[#j.header+1]=bytes[i] end
+    if #bytes>=12 then
+        j.tail={}
+        for i=#bytes-11,#bytes do j.tail[#j.tail+1]=bytes[i] end
+    else
+        for i=1,#bytes do j.tail[#j.tail+1]=bytes[i] end
+        while #j.tail>12 do table.remove(j.tail,1) end
+    end
     local encoded=Image.encodeBytes(bytes,1,count,j.read==j.size)
     j.hash=Image.hashUpdate(j.hash,encoded)
     j.pending=Image.pushChunks(j.pending,encoded,j.chunks,A.CHUNK)
@@ -174,6 +182,8 @@ local function pumpOnce()
     local h=j.header
     local sig={137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82}
     for i=1,#sig do assert(h[i]==sig[i],"invalid PNG header") end
+    local iend={0,0,0,0,73,69,78,68,174,66,96,130}
+    for i=1,#iend do assert(j.tail[i]==iend[i],"incomplete PNG trailer") end
     local function u(i) return ((h[i]*256+h[i+1])*256+h[i+2])*256+h[i+3] end
     assert(A.integer(u(17),1,4096) and A.integer(u(21),1,4096),"invalid PNG dimensions")
     drop(j.key)
@@ -197,7 +207,7 @@ function S.request(p,cmd,args)
     s.lastCmd[cmd]=now
     if not allowed(args.key) then
         if cmd=="describe" then
-            reply(p,"info",{key=args.key,error="unavailable"})
+            reply(p,"info",{key=args.key,error="unavailable",removed=true})
         elseif cmd=="get" then
             reply(p,"stale",{key=args.key,hash=args.hash})
         end
@@ -219,11 +229,12 @@ local function serve(s,now)
     if key then
         if not allowed(key) then
             table.remove(s.requests,1)
-            reply(s.player,"info",{key=key,error="unavailable"})
+            reply(s.player,"info",{key=key,error="unavailable",removed=true})
             return true
         end
         local e=S.entries[key]
-        if e and now-e.checked<A.TTL then
+        local ttl=e and e.error and ERROR_TTL_MS or A.TTL
+        if e and now-e.checked<ttl then
             table.remove(s.requests,1);e.used=now
             reply(s.player,"info",{key=key,hash=e.hash,bytes=e.bytes,width=e.width,height=e.height,error=e.error})
             return true

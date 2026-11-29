@@ -26,12 +26,15 @@ function Q.registerResolver(id, resolver)
     resolvers[id] = resolver
 end
 function Q.getTier(item)
-    if not item then return nil end
-    local ok, ft = pcall(function() return item:getFullType() end)
+    local itemType = type(item)
+    if itemType ~= "table" and itemType ~= "userdata" then return nil end
+    local getFullType = item.getFullType
+    if not getFullType then return nil end
+    local ok, ft = pcall(getFullType, item)
     if not ok or type(ft) ~= "string" then return nil end
     if fixed[ft] then return fixed[ft] end
-    for _, id in ipairs(ordered) do
-        local success, tier = pcall(resolvers[id], item, ft)
+    for i = 1, #ordered do
+        local success, tier = pcall(resolvers[ordered[i]], item, ft)
         if success and valid(tier) then return tier end
     end
     return nil
