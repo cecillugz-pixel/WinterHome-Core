@@ -119,6 +119,62 @@ local function mouseHit(window)
     return B.hit(window, getMouseX(), getMouseY())
 end
 
+local function uiContains(ui, x, y)
+    if not ui then return false end
+    local ok, hit = pcall(function()
+        local ux = ui.getAbsoluteX and ui:getAbsoluteX() or ui:getX()
+        local uy = ui.getAbsoluteY and ui:getAbsoluteY() or ui:getY()
+        local uw = ui:getWidth()
+        local uh = ui:getHeight()
+        return ux and uy and uw and uh
+            and x >= ux and x < ux + uw and y >= uy and y < uy + uh
+    end)
+    return ok and hit == true
+end
+
+local function isOccludedAbove(window, panel, screenX, screenY)
+    if not UIManager or not UIManager.getUI then return false end
+    local ok, list = pcall(UIManager.getUI)
+    if not ok or not list or not list.size then return false end
+    local winJava, panelJava = window.javaObject, panel.javaObject
+    for i = list:size() - 1, 0, -1 do
+        local ui = list:get(i)
+        if ui == window or ui == panel or (winJava and ui == winJava) or (panelJava and ui == panelJava) then
+            return false
+        end
+        local isOwnTooltip = WinterHomeItemLinksClient
+            and WinterHomeItemLinksClient.isTooltipElement
+            and WinterHomeItemLinksClient.isTooltipElement(ui)
+        if not isOwnTooltip then
+            local visOk, visible = pcall(function()
+                if ui.isVisible then return ui:isVisible() end
+                if ui.getIsVisible then return ui:getIsVisible() end
+                return true
+            end)
+            if visOk and visible and uiContains(ui, screenX, screenY) then
+                local consOk, consumes = pcall(function()
+                    if ui.isConsumeMouseEvents then return ui:isConsumeMouseEvents() end
+                    return true
+                end)
+                if not consOk or consumes ~= false then return true end
+            end
+        end
+    end
+    return false
+end
+
+local function canHoverPanel(window, panel, screenX, screenY)
+    if panel:isMouseOver() then return true end
+    -- When the item link's own ISToolTipInv clamps over the cursor (common near
+    -- the bottom-left chat edge), UIManager clears panel:isMouseOver(). Keep the
+    -- hover active unless another interactive UI window is occluding the panel.
+    if WinterHomeItemLinksClient and WinterHomeItemLinksClient.isTooltipBlocking
+            and WinterHomeItemLinksClient.isTooltipBlocking(window, screenX, screenY) then
+        return not isOccludedAbove(window, panel, screenX, screenY)
+    end
+    return false
+end
+
 function B.sync(window)
     -- MMORPGChat owns its mouse policy.
     if window.updateMouseEvents then window:updateMouseEvents() end
@@ -229,7 +285,14 @@ local function installWindow(mmo, window)
     end
     panel.render = function(self, ...)
         local result = oldRender(self, ...)
-        local hover = canLink() and self:isMouseOver() and mouseHit(window)
+        local hover = nil
+        if canLink() then
+            local mx, my = getMouseX(), getMouseY()
+            local candidate = B.hit(window, mx, my)
+            if candidate and canHoverPanel(window, self, mx, my) then
+                hover = candidate
+            end
+        end
         self:setStencilRect(0, 0, self:getWidth(), self:getHeight())
         for _, link in ipairs(self._mcpLinks or {}) do
             local y = link.y + link.height - 1
@@ -308,7 +371,8 @@ function B.tick()
         if not mmo.window:getIsVisible() and mmo.window._mcpPressed then release(mmo.window, true) end
         B.sync(mmo.window)
     end
-    if WinterHomeItemLinksClient and (not mmo.window or not mmo.window:getIsVisible()) then
+    if WinterHomeItemLinksClient and (not mmo.window or not mmo.window:getIsVisible()
+            or not mmo.window.messagePanel or not mmo.window.messagePanel:getIsVisible()) then
         WinterHomeItemLinksClient.hover(nil, nil)
     end
 end

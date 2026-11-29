@@ -11,7 +11,7 @@ local snapshots, order = {}, {}
 -- Retain only verified RGB metadata for as long as the original chat record lives.
 -- Weak keys allow chat history eviction to release it without a second TTL.
 local recordColors = setmetatable({}, {__mode = "k"})
-local tooltip
+local tooltip, activeItem, activePlayer, activeOwner
 local sendFunctions = {world = "processGeneralMessage", nearby = "processSayMessage", private = "proceedPM"}
 local neutral = {0.90, 0.91, 0.94}
 -- Ordinary links retain the existing chat's neutral appearance.
@@ -87,6 +87,21 @@ function C.body(record, body, escape, mark)
     return table.concat(parts)
 end
 
+function C.isTooltipElement(ui)
+    return tooltip ~= nil and ui ~= nil and (ui == tooltip or ui == tooltip.javaObject)
+end
+
+function C.isTooltipBlocking(window, screenX, screenY)
+    if not tooltip or activeItem == nil or not tooltip:getIsVisible() then return false end
+    if window and activeOwner ~= window then return false end
+    if tooltip.isMouseOver and tooltip:isMouseOver() then return true end
+    local x = tooltip.getAbsoluteX and tooltip:getAbsoluteX() or tooltip:getX()
+    local y = tooltip.getAbsoluteY and tooltip:getAbsoluteY() or tooltip:getY()
+    local w, h = tooltip:getWidth(), tooltip:getHeight()
+    return x and y and w and h
+        and screenX >= x and screenX < x + w and screenY >= y and screenY < y + h
+end
+
 function C.hover(window, link)
     local snapshot = link and link.token and live(link.token)
     local item = snapshot and snapshot.items[link.slot]
@@ -96,21 +111,38 @@ function C.hover(window, link)
             tooltip:initialise()
             tooltip:instantiate()
             tooltip:setAlwaysOnTop(true)
-            tooltip.javaObject:setConsumeMouseEvents(false)
+            if tooltip.setWantMouseEvents then tooltip:setWantMouseEvents(false) end
+            if tooltip.javaObject and tooltip.javaObject.setConsumeMouseEvents then
+                tooltip.javaObject:setConsumeMouseEvents(false)
+            end
         end
-        local show = not tooltip.item
-        tooltip:setCharacter(getSpecificPlayer(0))
-        tooltip:setItem(item.item)
-        if show then
+        local player = getSpecificPlayer and getSpecificPlayer(0) or nil
+        local showing = activeItem ~= nil and tooltip:getIsVisible()
+        if activePlayer ~= player then
+            tooltip:setCharacter(player)
+            activePlayer = player
+        end
+        if activeItem ~= item.item then
+            tooltip:setItem(item.item)
+            activeItem = item.item
+        end
+        if not showing then
             tooltip:setOwner(window)
+            activeOwner = window
             tooltip:addToUIManager()
             tooltip:setVisible(true)
+        elseif activeOwner ~= window then
+            tooltip:setOwner(window)
+            activeOwner = window
         end
-    elseif tooltip and tooltip.item then
+    elseif tooltip and (activeItem ~= nil or tooltip.item ~= nil or tooltip:getIsVisible()) then
         tooltip:setVisible(false)
         tooltip:removeFromUIManager()
         tooltip:setItem(nil)
         tooltip:setOwner(nil)
+        activeItem = nil
+        activePlayer = nil
+        activeOwner = nil
     end
 end
 
