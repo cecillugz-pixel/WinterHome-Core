@@ -22,6 +22,22 @@ local C = WinterHomeAppearanceClient
 local P = ISPanel:derive("WinterHomeAppearanceEditor")
 local active = nil
 
+-- Two fixed spacious layout presets by screen height (no dynamic font scaling).
+local PRESET_STANDARD = {
+    maxW = 1180, maxH = 780, margin = 40,
+    pad = 24, headerH = 88, titleY = 14, subY = 52, balY = 30, closeSize = 36,
+    tabY = 104, tabH = 38, contentY = 160, labelOffset = 30, ctrlH = 38, skinH = 40,
+    rowStep = 90, adminStep = 62, summaryH = 116, sumL1 = 14, sumL2 = 46, sumL3 = 82,
+    footerBtnH = 40, footerPad = 18,
+}
+local PRESET_COMPACT = {
+    maxW = 1120, maxH = 680, margin = 32,
+    pad = 20, headerH = 78, titleY = 10, subY = 46, balY = 26, closeSize = 32,
+    tabY = 90, tabH = 34, contentY = 138, labelOffset = 26, ctrlH = 34, skinH = 36,
+    rowStep = 76, adminStep = 54, summaryH = 104, sumL1 = 10, sumL2 = 40, sumL3 = 72,
+    footerBtnH = 36, footerPad = 14,
+}
+
 local function fieldLabel(field)
     return L.text("IGUI_WHAppearance_Field_" .. tostring(field))
 end
@@ -438,19 +454,38 @@ end
 
 function P:createChildren()
     ISPanel.createChildren(self)
+    local G = self.preset or PRESET_STANDARD
     local w, h = self.width, self.height
-    local leftW = math.floor(w * 0.42)
-    local rightX = leftW + 20
-    local rightW = w - rightX - 24
+    local leftW = math.floor(w * 0.40)
+    local rx = leftW + G.pad
+    local rw = w - rx - G.pad
+    local footerY = h - G.footerBtnH - G.footerPad
+    local summaryY = footerY - G.summaryH - 14
+
+    self.rightX = rx
+    self.rightW = rw
+    self.summaryY = summaryY
+
+    -- Top-right Close ("X") button
+    self.closeButton = ISButton:new(w - G.closeSize - 16, math.floor((G.headerH - G.closeSize) / 2), G.closeSize, G.closeSize, "X", self, function(owner) owner:close() end)
+    self.closeButton:initialise()
+    self.closeButton.backgroundColor = { r = 0.22, g = 0.12, b = 0.12, a = 0.92 }
+    self.closeButton.backgroundColorMouseOver = { r = 0.45, g = 0.16, b = 0.16, a = 0.98 }
+    self.closeButton.borderColor = { r = 0.55, g = 0.28, b = 0.28, a = 1 }
+    self:addChild(self.closeButton)
 
     -- Left 3D Avatar Preview Panel
-    self.avatar = CharacterCreationAvatar:new(20, 70, leftW - 36, h - 188)
+    local avatarW = leftW - G.pad - 8
+    local zoomBtnY = footerY - G.ctrlH - 14
+    local avatarH = zoomBtnY - G.tabY - 12
+
+    self.avatar = CharacterCreationAvatar:new(G.pad, G.tabY, avatarW, avatarH)
     self.avatar:initialise()
     self:addChild(self.avatar)
     self.avatar:setSurvivorDesc(self.descriptor)
     self:setZoom(true)
 
-    self.zoomButton = ISButton:new(20, h - 110, leftW - 36, 28, L.text("IGUI_WHAppearance_FullBody"), self, P.toggleZoom)
+    self.zoomButton = ISButton:new(G.pad, zoomBtnY, avatarW, G.ctrlH, L.text("IGUI_WHAppearance_FullBody"), self, P.toggleZoom)
     self.zoomButton:initialise()
     self.zoomButton.backgroundColor = { r = 0.14, g = 0.16, b = 0.19, a = 0.95 }
     self.zoomButton.borderColor = { r = 0.36, g = 0.40, b = 0.44, a = 1 }
@@ -469,22 +504,20 @@ function P:createChildren()
         tabs[#tabs + 1] = { id = "admin", label = L.text("IGUI_WHAppearance_AdminPricing") }
     end
 
-    local tabGap = 6
-    local tabW = math.floor((rightW - tabGap * (#tabs - 1)) / #tabs)
+    local tabGap = 10
+    local tabW = math.floor((rw - tabGap * (#tabs - 1)) / #tabs)
     for i, tab in ipairs(tabs) do
-        local tx = rightX + (i - 1) * (tabW + tabGap)
-        local btn = ISButton:new(tx, 70, tabW, 30, tab.label, self, function(owner) owner:setTab(tab.id) end)
+        local tx = rx + (i - 1) * (tabW + tabGap)
+        local btn = ISButton:new(tx, G.tabY, tabW, G.tabH, tab.label, self, function(owner) owner:setTab(tab.id) end)
         btn:initialise()
         self:addChild(btn)
         self.tabButtons[tab.id] = btn
     end
 
-    local contentY = 116
-
     -- TAB 1: Hair & Beard
-    local y = contentY
+    local y = G.contentY
     do
-        local combo = ISComboBox:new(rightX, y + 22, rightW, 30, self, P.onStyleChanged)
+        local combo = ISComboBox:new(rx, y + G.labelOffset, rw, G.ctrlH, self, P.onStyleChanged)
         combo.field = "hairModel"
         combo:initialise()
         local found = false
@@ -498,19 +531,19 @@ function P:createChildren()
         end
         self.hairCombo = combo
         self:registerTabWidget("hair", combo)
-        self.tabRows.hair[#self.tabRows.hair + 1] = { field = "hairModel", x = rightX, y = y }
-        y = y + 68
+        self.tabRows.hair[#self.tabRows.hair + 1] = { field = "hairModel", x = rx, y = y }
+        y = y + G.rowStep
 
-        local btn = ISButton:new(rightX, y + 22, rightW, 30, L.text("IGUI_WHAppearance_PickColor"), self, P.onPickColor)
+        local btn = ISButton:new(rx, y + G.labelOffset, rw, G.ctrlH, L.text("IGUI_WHAppearance_PickColor"), self, P.onPickColor)
         btn.field = "hairColor"
         btn:initialise()
         self.hairColorBtn = btn
         self:registerTabWidget("hair", btn)
-        self.tabRows.hair[#self.tabRows.hair + 1] = { field = "hairColor", x = rightX, y = y }
-        y = y + 68
+        self.tabRows.hair[#self.tabRows.hair + 1] = { field = "hairColor", x = rx, y = y }
+        y = y + G.rowStep
 
         if not self.base.female then
-            local bCombo = ISComboBox:new(rightX, y + 22, rightW, 30, self, P.onStyleChanged)
+            local bCombo = ISComboBox:new(rx, y + G.labelOffset, rw, G.ctrlH, self, P.onStyleChanged)
             bCombo.field = "beardModel"
             bCombo:initialise()
             local bFound = false
@@ -524,29 +557,29 @@ function P:createChildren()
             end
             self.beardCombo = bCombo
             self:registerTabWidget("hair", bCombo)
-            self.tabRows.hair[#self.tabRows.hair + 1] = { field = "beardModel", x = rightX, y = y }
-            y = y + 68
+            self.tabRows.hair[#self.tabRows.hair + 1] = { field = "beardModel", x = rx, y = y }
+            y = y + G.rowStep
 
-            local bBtn = ISButton:new(rightX, y + 22, rightW, 30, L.text("IGUI_WHAppearance_PickColor"), self, P.onPickColor)
+            local bBtn = ISButton:new(rx, y + G.labelOffset, rw, G.ctrlH, L.text("IGUI_WHAppearance_PickColor"), self, P.onPickColor)
             bBtn.field = "beardColor"
             bBtn:initialise()
             self.beardColorBtn = bBtn
             self:registerTabWidget("hair", bBtn)
-            self.tabRows.hair[#self.tabRows.hair + 1] = { field = "beardColor", x = rightX, y = y }
+            self.tabRows.hair[#self.tabRows.hair + 1] = { field = "beardColor", x = rx, y = y }
         end
     end
 
     -- TAB 2: Skin & Details
-    y = contentY
+    y = G.contentY
     do
         self.skinButtons = {}
         local swatchCount = M.MAX_SKIN_INDEX - M.MIN_SKIN_INDEX + 1
-        local swGap = 8
-        local swW = math.floor((rightW - swGap * (swatchCount - 1)) / swatchCount)
+        local swGap = 10
+        local swW = math.floor((rw - swGap * (swatchCount - 1)) / swatchCount)
         for idx = M.MIN_SKIN_INDEX, M.MAX_SKIN_INDEX do
-            local sx = rightX + (idx - M.MIN_SKIN_INDEX) * (swW + swGap)
+            local sx = rx + (idx - M.MIN_SKIN_INDEX) * (swW + swGap)
             local sw = M.SKIN_SWATCHES[idx] or { r = 0.8, g = 0.7, b = 0.6 }
-            local sBtn = ISButton:new(sx, y + 22, swW, 34, tostring(idx + 1), self, P.onSkinPicked)
+            local sBtn = ISButton:new(sx, y + G.labelOffset, swW, G.skinH, tostring(idx + 1), self, P.onSkinPicked)
             sBtn.skinIndex = idx
             sBtn:initialise()
             sBtn.backgroundColor = { r = sw.r, g = sw.g, b = sw.b, a = 1 }
@@ -554,36 +587,37 @@ function P:createChildren()
             self.skinButtons[idx] = sBtn
             self:registerTabWidget("body", sBtn)
         end
-        self.tabRows.body[#self.tabRows.body + 1] = { field = "skinIndex", x = rightX, y = y }
-        y = y + 72
+        self.tabRows.body[#self.tabRows.body + 1] = { field = "skinIndex", x = rx, y = y }
+        y = y + G.rowStep
 
-        local hsBtn = ISButton:new(rightX, y + 22, 160, 30, "", self, P.onToggleHairStubble)
+        local toggleW = 200
+        local hsBtn = ISButton:new(rx, y + G.labelOffset, toggleW, G.ctrlH, "", self, P.onToggleHairStubble)
         hsBtn:initialise()
         self.hairStubbleBtn = hsBtn
         self:registerTabWidget("body", hsBtn)
-        self.tabRows.body[#self.tabRows.body + 1] = { field = "hairStubble", x = rightX, y = y }
-        y = y + 68
+        self.tabRows.body[#self.tabRows.body + 1] = { field = "hairStubble", x = rx, y = y }
+        y = y + G.rowStep
 
         if not self.base.female then
-            local bsBtn = ISButton:new(rightX, y + 22, 160, 30, "", self, P.onToggleBeardStubble)
+            local bsBtn = ISButton:new(rx, y + G.labelOffset, toggleW, G.ctrlH, "", self, P.onToggleBeardStubble)
             bsBtn:initialise()
             self.beardStubbleBtn = bsBtn
             self:registerTabWidget("body", bsBtn)
-            self.tabRows.body[#self.tabRows.body + 1] = { field = "beardStubble", x = rightX, y = y }
-            y = y + 68
+            self.tabRows.body[#self.tabRows.body + 1] = { field = "beardStubble", x = rx, y = y }
+            y = y + G.rowStep
 
-            local bhBtn = ISButton:new(rightX, y + 22, 160, 30, "", self, P.onToggleBodyHair)
+            local bhBtn = ISButton:new(rx, y + G.labelOffset, toggleW, G.ctrlH, "", self, P.onToggleBodyHair)
             bhBtn:initialise()
             self.bodyHairBtn = bhBtn
             self:registerTabWidget("body", bhBtn)
-            self.tabRows.body[#self.tabRows.body + 1] = { field = "bodyHair", x = rightX, y = y }
+            self.tabRows.body[#self.tabRows.body + 1] = { field = "bodyHair", x = rx, y = y }
         end
     end
 
     -- TAB 3: Character Voice
-    y = contentY
+    y = G.contentY
     do
-        local vCombo = ISComboBox:new(rightX, y + 22, rightW, 30, self, P.onVoiceStyleChanged)
+        local vCombo = ISComboBox:new(rx, y + G.labelOffset, rw, G.ctrlH, self, P.onVoiceStyleChanged)
         vCombo:initialise()
         local vFound = false
         for _, vs in ipairs(self.catalog.voiceStyle or {}) do
@@ -599,19 +633,19 @@ function P:createChildren()
         end
         self.voiceCombo = vCombo
         self:registerTabWidget("voice", vCombo)
-        self.tabRows.voice[#self.tabRows.voice + 1] = { field = "voiceStyle", x = rightX, y = y }
-        y = y + 72
+        self.tabRows.voice[#self.tabRows.voice + 1] = { field = "voiceStyle", x = rx, y = y }
+        y = y + G.rowStep
 
-        local slider = ISSliderPanel:new(rightX, y + 26, rightW - 76, 22, self, P.onVoicePitchChanged)
+        local slider = ISSliderPanel:new(rx, y + G.labelOffset + 4, rw - 96, 26, self, P.onVoicePitchChanged)
         slider:initialise()
         slider:setValues(M.MIN_VOICE_PITCH, M.MAX_VOICE_PITCH, 0.05, 0.2, true)
         slider:setCurrentValue(self.target.voicePitch, true)
         self.voicePitchSlider = slider
         self:registerTabWidget("voice", slider)
-        self.tabRows.voice[#self.tabRows.voice + 1] = { field = "voicePitch", x = rightX, y = y }
-        y = y + 70
+        self.tabRows.voice[#self.tabRows.voice + 1] = { field = "voicePitch", x = rx, y = y }
+        y = y + G.rowStep
 
-        local testBtn = ISButton:new(rightX, y, 160, 32, L.text("IGUI_WHAppearance_PreviewVoice"), self, P.onTestVoice)
+        local testBtn = ISButton:new(rx, y, 200, G.ctrlH, L.text("IGUI_WHAppearance_PreviewVoice"), self, P.onTestVoice)
         testBtn:initialise()
         testBtn.backgroundColor = { r = 0.16, g = 0.22, b = 0.28, a = 0.95 }
         testBtn.borderColor = { r = 0.40, g = 0.56, b = 0.72, a = 1 }
@@ -621,41 +655,38 @@ function P:createChildren()
     -- TAB 4: Admin Pricing (only for admins)
     if self.isAdmin then
         self.adminPriceInputs = {}
-        local colW = math.floor((rightW - 16) / 2)
+        local colGap = 24
+        local colW = math.floor((rw - colGap) / 2)
         for i, field in ipairs(M.fields) do
             local col = (i - 1) % 2
             local row = math.floor((i - 1) / 2)
-            local ax = rightX + col * (colW + 16)
-            local ay = contentY + row * 48
-            local entry = ISTextEntryBox:new(tostring(self.prices[field] or 0), ax + colW - 88, ay + 2, 84, 24)
+            local ax = rx + col * (colW + colGap)
+            local ay = G.contentY + row * G.adminStep
+            local entry = ISTextEntryBox:new(tostring(self.prices[field] or 0), ax + colW - 104, ay, 100, 30)
             entry:initialise()
             entry:instantiate()
             entry:setOnlyNumbers(true)
             self.adminPriceInputs[field] = entry
             self:registerTabWidget("admin", entry)
-            self.tabRows.admin[#self.tabRows.admin + 1] = { field = field, x = ax, y = ay + 6 }
+            self.tabRows.admin[#self.tabRows.admin + 1] = { field = field, x = ax, y = ay + 5 }
         end
-        local btnY = contentY + math.ceil(#M.fields / 2) * 48 + 8
-        local saveBtn = ISButton:new(rightX, btnY, 150, 30, L.text("IGUI_WHAppearance_AdminSavePrices"), self, P.onAdminSavePrices)
+        local btnY = G.contentY + math.ceil(#M.fields / 2) * G.adminStep + 10
+        local saveBtn = ISButton:new(rx, btnY, 170, G.ctrlH, L.text("IGUI_WHAppearance_AdminSavePrices"), self, P.onAdminSavePrices)
         saveBtn:initialise()
         saveBtn.backgroundColor = { r = 0.22, g = 0.36, b = 0.20, a = 0.95 }
         self:registerTabWidget("admin", saveBtn)
 
-        local defBtn = ISButton:new(rightX + 162, btnY, 130, 30, L.text("IGUI_WHAppearance_AdminResetPrices"), self, P.onAdminResetPrices)
+        local defBtn = ISButton:new(rx + 186, btnY, 150, G.ctrlH, L.text("IGUI_WHAppearance_AdminResetPrices"), self, P.onAdminResetPrices)
         defBtn:initialise()
         self:registerTabWidget("admin", defBtn)
     end
 
-    -- Bottom Action Buttons
-    self.cancelButton = ISButton:new(20, h - 50, 110, 34, L.text("IGUI_WHAppearance_Cancel"), self, function(owner) owner:close() end)
-    self.cancelButton:initialise()
-    self:addChild(self.cancelButton)
-
-    self.resetButton = ISButton:new(140, h - 50, 110, 34, L.text("IGUI_WHAppearance_Reset"), self, P.onReset)
+    -- Bottom Action Buttons (Reset bottom-left, Confirm bottom-right; Close "X" in top-right)
+    self.resetButton = ISButton:new(G.pad, footerY, 148, G.footerBtnH, L.text("IGUI_WHAppearance_Reset"), self, P.onReset)
     self.resetButton:initialise()
     self:addChild(self.resetButton)
 
-    self.confirmButton = ISButton:new(w - 234, h - 50, 210, 34, L.text("IGUI_WHAppearance_ConfirmPay"), self, P.onConfirm)
+    self.confirmButton = ISButton:new(w - 270 - G.pad, footerY, 270, G.footerBtnH, L.text("IGUI_WHAppearance_ConfirmPay"), self, P.onConfirm)
     self.confirmButton:initialise()
     self.confirmButton.backgroundColor = { r = 0.42, g = 0.31, b = 0.12, a = 0.98 }
     self.confirmButton.borderColor = { r = 0.92, g = 0.76, b = 0.36, a = 1 }
@@ -667,60 +698,64 @@ end
 
 function P:prerender()
     ISPanel.prerender(self)
-    local w, h = self.width, self.height
-    local leftW = math.floor(w * 0.42)
-    local rightX = leftW + 20
+    local G = self.preset or PRESET_STANDARD
+    local w = self.width
 
     -- Header bar
-    self:drawRect(1, 1, w - 2, 54, 0.95, 0.10, 0.11, 0.13)
-    self:drawRect(1, 55, w - 2, 1, 1, 0.42, 0.36, 0.22)
-    self:drawText(L.text("IGUI_WHAppearance_Title"), 20, 10, 1, 0.90, 0.64, 1, UIFont.Large)
-    self:drawText(L.text("IGUI_WHAppearance_Subtitle"), 22, 34, 0.72, 0.75, 0.78, 1, UIFont.Small)
+    self:drawRect(1, 1, w - 2, G.headerH - 1, 0.95, 0.10, 0.11, 0.13)
+    self:drawRect(1, G.headerH, w - 2, 1, 1, 0.42, 0.36, 0.22)
+    self:drawText(L.text("IGUI_WHAppearance_Title"), G.pad, G.titleY, 1, 0.90, 0.64, 1, UIFont.Large)
+    self:drawText(L.text("IGUI_WHAppearance_Subtitle"), G.pad, G.subY, 0.72, 0.75, 0.78, 1, UIFont.Small)
+
     self:drawTextRight(
         L.text("IGUI_WHAppearance_Balance") .. ": " .. tostring(self.balance) .. " " .. L.text("IGUI_WHAppearance_CoinsUnit"),
-        w - 22, 18, 1, 0.88, 0.48, 1, UIFont.Medium
+        w - G.closeSize - 34, G.balY, 1, 0.88, 0.48, 1, UIFont.Medium
     )
 
-    -- Gender policy note under preview
-    self:drawText(L.text("IGUI_WHAppearance_GenderNotice"), 20, h - 76, 0.62, 0.65, 0.68, 1, UIFont.Small)
-
-    -- Active tab field labels & prices
+    -- Active tab field labels (clean labels only; highlight in gold when modified)
     local rows = self.tabRows[self.activeTab] or {}
     for _, row in ipairs(rows) do
         local f = row.field
-        local price = self.prices[f] or 0
         if self.activeTab == "admin" then
             self:drawText(fieldLabel(f), row.x, row.y, 0.90, 0.90, 0.92, 1, UIFont.Small)
         else
             local changed = self.changedMap and self.changedMap[f] ~= nil
-            local title = fieldLabel(f) .. "  ·  " .. tostring(price) .. " " .. L.text("IGUI_WHAppearance_CoinsUnit")
             if changed then
-                title = title .. "  [+" .. tostring(self.changedMap[f]) .. "]"
-                self:drawText(title, row.x, row.y, 1, 0.86, 0.42, 1, UIFont.Small)
+                self:drawText(fieldLabel(f), row.x, row.y, 1, 0.86, 0.42, 1, UIFont.Small)
             else
-                self:drawText(title, row.x, row.y, 0.84, 0.86, 0.88, 1, UIFont.Small)
+                self:drawText(fieldLabel(f), row.x, row.y, 0.86, 0.88, 0.90, 1, UIFont.Small)
             end
             if f == "voicePitch" then
-                self:drawTextRight(string.format("%+.2f", self.target.voicePitch or 0), w - 26, row.y + 26, 0.95, 0.88, 0.65, 1, UIFont.Small)
+                self:drawTextRight(string.format("%+.2f", self.target.voicePitch or 0), w - G.pad - 4, row.y + G.labelOffset + 6, 0.95, 0.88, 0.65, 1, UIFont.Small)
             end
         end
     end
 
     -- Bottom Checkout Summary Box
-    local boxY = h - 134
-    self:drawRect(rightX, boxY, w - rightX - 24, 72, 0.85, 0.10, 0.11, 0.13)
-    self:drawRectBorder(rightX, boxY, w - rightX - 24, 72, 0.9, 0.34, 0.30, 0.20)
+    local boxX = self.rightX
+    local boxY = self.summaryY
+    local boxW = self.rightW
+    self:drawRect(boxX, boxY, boxW, G.summaryH, 0.85, 0.10, 0.11, 0.13)
+    self:drawRectBorder(boxX, boxY, boxW, G.summaryH, 0.9, 0.34, 0.30, 0.20)
 
-    local parts = {}
+    -- Compact changed-items summary (capped at 4 names + total count to prevent horizontal overflow)
+    local names = {}
     for _, f in ipairs(M.fields) do
         if self.changedMap and self.changedMap[f] ~= nil then
-            parts[#parts + 1] = fieldLabel(f) .. "(+" .. tostring(self.changedMap[f]) .. ")"
+            names[#names + 1] = fieldLabel(f)
         end
     end
-    local summary = #parts > 0
-        and (L.text("IGUI_WHAppearance_ChangedItems") .. ": " .. table.concat(parts, "  "))
-        or L.text("IGUI_WHAppearance_NoChangesYet")
-    self:drawText(summary, rightX + 12, boxY + 8, 0.88, 0.89, 0.90, 1, UIFont.Small)
+    local summary
+    if #names == 0 then
+        summary = L.text("IGUI_WHAppearance_NoChangesYet")
+    elseif #names <= 4 then
+        summary = L.text("IGUI_WHAppearance_ChangedItems") .. " (" .. tostring(#names) .. "): " .. table.concat(names, " / ")
+    else
+        summary = L.text("IGUI_WHAppearance_ChangedItems") .. " (" .. tostring(#names) .. "): "
+            .. names[1] .. " / " .. names[2] .. " / " .. names[3] .. " / " .. names[4] .. " ..."
+    end
+
+    self:drawText(summary, boxX + 16, boxY + G.sumL1, 0.88, 0.89, 0.90, 1, UIFont.Small)
 
     local costVal = self.estimate or 0
     local insufficient = self.hasAnyChange and self.balance < costVal
@@ -728,13 +763,13 @@ function P:prerender()
     if insufficient then cr, cg, cb = 1, 0.38, 0.36 end
     self:drawText(
         L.text("IGUI_WHAppearance_TotalCost") .. ": " .. tostring(costVal) .. " " .. L.text("IGUI_WHAppearance_CoinsUnit"),
-        rightX + 12, boxY + 30, cr, cg, cb, 1, UIFont.Medium
+        boxX + 16, boxY + G.sumL2, cr, cg, cb, 1, UIFont.Medium
     )
 
     if self.message then
         local mr, mg, mb = 0.86, 0.82, 0.65
         if self.messageIsError then mr, mg, mb = 1, 0.46, 0.42 end
-        self:drawText(self.message, rightX + 12, boxY + 52, mr, mg, mb, 1, UIFont.Small)
+        self:drawText(self.message, boxX + 16, boxY + G.sumL3, mr, mg, mb, 1, UIFont.Small)
     end
 end
 
@@ -748,14 +783,16 @@ local function openEditor(ctx, data)
     end
 
     local sw, sh = getCore():getScreenWidth(), getCore():getScreenHeight()
-    local w = math.min(1040, sw - 32)
-    local h = math.min(680, sh - 32)
-    if w < 720 or h < 540 then return nil end
+    local preset = (sh >= 840) and PRESET_STANDARD or PRESET_COMPACT
+    local w = math.min(preset.maxW, sw - preset.margin)
+    local h = math.min(preset.maxH, sh - preset.margin)
+    if w < 760 or h < 600 then return nil end
 
     local rawSkin = snapshot and snapshot.human and snapshot.human.values and snapshot.human.values.SkinTextureName or nil
     local customSkin = (type(rawSkin) == "string" and not M.isStandardSkinTexture(rawSkin)) and rawSkin or nil
 
     local panel = P:new(math.floor((sw - w) / 2), math.floor((sh - h) / 2), w, h)
+    panel.preset = preset
     panel.context = ctx
     panel.session = data.session
     panel.base = M.copy(data.base)

@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.; Define six localized item quality names in Core.; Add total-only fishing subboards, server source registration, species records and journal entry.; Guard duplicate landed fish across reloads and test fishing ledger migration.; Keep centimeter formatting and Lua patterns out of B42 Translator; unchanged leaderboard storage.; Add reviewed NPC appearance design center; reconcile already-committed main source hashes.",
+  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.; Define six localized item quality names in Core.; Add total-only fishing subboards, server source registration, species records and journal entry.; Guard duplicate landed fish across reloads and test fishing ledger migration.; Keep centimeter formatting and Lua patterns out of B42 Translator; unchanged leaderboard storage.; Add reviewed NPC appearance design center; reconcile already-committed main source hashes.; Refine appearance editor with two fixed layout presets, compact checkout summary, and top-right close button.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2239,8 +2239,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeAppearance/Editor.lua",
-      "bytes": 35935,
-      "sha256": "024cec057f98de2bfdc56cf5e374bfa44a8a298d805cfeded5fd9fb0b99c4aa2"
+      "bytes": 37920,
+      "sha256": "8b1501dc64a604d8286bf11bc05eef6bb629a141d78b1fd09c014710d16bbb06"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua",
