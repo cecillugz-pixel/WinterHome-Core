@@ -39,9 +39,8 @@ local PAYS = {
 
 local textures = {}
 local function symbolTexture(name)
-    -- All reel stops, including intentionally empty/blank stops, now use the
-    -- approved original hi-res symbol sheet. Payout logic remains unchanged.
-    if not name then return nil end
+    -- Blank stops remain part of the reel strip, but intentionally draw no symbol.
+    if not name or name == "blank" then return nil end
     if textures[name] == nil then textures[name] = getTexture("media/textures/KnoxGamble/Slots/Slot_" .. name .. ".png") or false end
     return textures[name] or nil
 end
