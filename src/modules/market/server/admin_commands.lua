@@ -14,6 +14,38 @@ local ACCOUNT_BALANCE_EXPORT_FILE = "YeseMarket_AccountBalances.json"
 local ACCOUNT_FLOW_PAGE_SIZE = 20
 local ACCOUNT_FLOW_PAGE_SIZE_MAX = 50
 local ACCOUNT_FLOW_ITEM_DETAIL_MAX_ENTRIES = 100
+local GROWTH_CURRENCY = {recipePages=true,researchData=true}
+local GROWTH_FLOW = "admin_gunsmith_balance"
+
+local function wholeBalance(value)
+    if type(value)=="number" and value>=0 and value<=MAX_BALANCE and value==math.floor(value) then
+        return value
+    end
+end
+
+local function growthAccount(data, playerName)
+    local account=data.winterHomeGunsmith
+    if account==nil then return nil,0 end
+    if type(account)~="table" or (account.accountKey~=nil and account.accountKey~=playerName)
+            or (account.recipes~=nil and type(account.recipes)~="table")
+            or (account.rewardReceipts~=nil and type(account.rewardReceipts)~="table") then
+        return nil,nil
+    end
+    return account,wholeBalance(account.revision)
+end
+
+local function growthBalance(account,currency)
+    if not account or account[currency]==nil then return 0 end
+    return wholeBalance(account[currency])
+end
+
+local function includeAccountFlow(row,currency)
+    if type(row)~="table" then return false end
+    if GROWTH_CURRENCY[currency] then
+        return row.kind==GROWTH_FLOW and row.item==currency
+    end
+    return row.kind~=GROWTH_FLOW
+end
 
 local function accountFlowItemRows(source)
     if type(source) ~= "table" then
@@ -54,11 +86,15 @@ local function adminAccountRows()
                 and type(data) == "table" then
             local playerName = playerNameFromKey(accountKey)
             if playerName ~= "" then
+                local growth,revision=growthAccount(data,playerName)
                 table.insert(rows, {
                     accountKey = accountKey,
                     playerName = YeseMarketServer.SafeString(playerName, 64),
                     balance = YeseMarketServer.ClampCoins(data.coins or 0),
                     mewCoins = YeseMarketServer.ClampCoins(data.mewCoins or 0),
+                    recipePages = revision and growthBalance(growth,"recipePages") or nil,
+                    researchData = revision and growthBalance(growth,"researchData") or nil,
+                    gunsmithRevision = revision,
                 })
             end
         end
@@ -97,7 +133,10 @@ local function writeAccountBalanceLedger(rows, filename, currency)
             local suffix = index < #rows and "," or ""
             local playerName = jsonString(row.playerName)
             local balance = tostring(YeseMarketServer.ClampCoins(row.balance or 0))
-            if currency=="mew" then
+            if GROWTH_CURRENCY[currency] then
+                local value=row[currency]~=nil and tostring(row[currency]) or "null"
+                writer:write("    {\"playerName\": " .. playerName .. ", \"" .. currency .. "\": " .. value .. "}" .. suffix .. "\r\n")
+            elseif currency=="mew" then
                 writer:write("    {\"playerName\": " .. playerName .. ", \"mewCoins\": " .. tostring(YeseMarketServer.ClampCoins(row.mewCoins or 0)) .. "}" .. suffix .. "\r\n")
             else
                 writer:write("    {\"playerName\": " .. playerName .. ", \"balance\": " .. balance .. ", \"mewCoins\": " .. tostring(YeseMarketServer.ClampCoins(row.mewCoins or 0)) .. "}" .. suffix .. "\r\n")
@@ -151,6 +190,13 @@ local function sendBalanceResult(player, payload)
                 or payload.messageKey == "AdminBalanceInsufficient" then
             noticeParams = { payload.playerName or "", payload.newBalance or payload.oldBalance or 0 }
         end
+        if GROWTH_CURRENCY[payload.currency] then
+            if payload.ok then
+                noticeParams={payload.playerName or "",payload.amount or 0,payload.newBalance or 0}
+            else
+                noticeParams={payload.playerName or ""}
+            end
+        end
         YeseMarketServer.SendNotice(player, payload.messageKey, noticeParams, YeseMarketServer.NOTICE_COLOR_RADIO)
     end
     YeseMarketServer.StateSentInCommand = true
@@ -184,10 +230,12 @@ function YeseMarketServer.ExportAdminAccounts(player, args)
     end
 
     args=YeseMarketServer.CommandArgs(args)
-    local isMew=args.currency=="mew"
+    local currency=args.currency or "winter"
+    local isMew=currency=="mew"
     local filename=isMew and "MewrenMarket_MewCoinAccounts.json" or ACCOUNT_BALANCE_EXPORT_FILE
+    if GROWTH_CURRENCY[currency] then filename="YeseMarket_"..currency.."_Accounts.json" end
     local rows = adminAccountRows()
-    local ok, err = writeAccountBalanceLedger(rows,filename,isMew and "mew" or "winter")
+    local ok, err = writeAccountBalanceLedger(rows,filename,currency)
     if not ok then
         print("[YeseMarket] account balance export failed: " .. tostring(err))
         YeseMarketServer.Reply(player, isMew and "MewExportFailed" or "AdminAccountExportFailed", { filename }, { player = true })
@@ -211,7 +259,9 @@ function YeseMarketServer.RequestAdminAccountFlowPage(player, args)
             if type(key)=="string" and key:sub(1,#prefix)==prefix and type(data)=="table" then
                 if YeseMarketServer.RollAccountFlowLedger then YeseMarketServer.RollAccountFlowLedger(data) end
                 for index,row in ipairs(data.accountFlowLedger or {}) do
-                    entries[#entries+1]={row=row,playerName=playerNameFromKey(key),day=data.accountFlowLedgerDay,index=index}
+                    if includeAccountFlow(row,args.currency) then
+                        entries[#entries+1]={row=row,playerName=playerNameFromKey(key),day=data.accountFlowLedgerDay,index=index}
+                    end
                 end
             end
         end
@@ -230,10 +280,11 @@ function YeseMarketServer.RequestAdminAccountFlowPage(player, args)
             local entry=entries[index]
             local row=adminAccountFlowRow(entry.row)
             row.playerName=entry.playerName
+            if GROWTH_CURRENCY[args.currency] then row.coins=row.amount end
             rows[#rows+1]=row
         end
         YeseMarketServer.SendToPlayer(player,S2C.AdminAccountFlowPage or "AdminAccountFlowPage",{
-            scope="market",accountKey="*",day=entries[1] and entries[1].day or 0,
+            scope="market",accountKey="*",currency=args.currency,day=entries[1] and entries[1].day or 0,
             page=page,pageSize=size,total=total,totalPages=pages,rows=rows})
         YeseMarketServer.StateSentInCommand=true
         return
@@ -250,7 +301,10 @@ function YeseMarketServer.RequestAdminAccountFlowPage(player, args)
     if YeseMarketServer.RollAccountFlowLedger then
         YeseMarketServer.RollAccountFlowLedger(data)
     end
-    local source = type(data.accountFlowLedger) == "table" and data.accountFlowLedger or {}
+    local source = {}
+    for _,row in ipairs(data.accountFlowLedger or {}) do
+        if includeAccountFlow(row,args.currency) then source[#source+1]=row end
+    end
     local total = #source
     local totalPages = math.max(1, math.floor((total + pageSize - 1) / pageSize))
     local page = math.min(requestedPage, totalPages)
@@ -258,10 +312,13 @@ function YeseMarketServer.RequestAdminAccountFlowPage(player, args)
     local endIndex = math.min(total, startIndex + pageSize - 1)
     local rows = {}
     for index = startIndex, endIndex do
-        table.insert(rows, adminAccountFlowRow(source[index]))
+        local row=adminAccountFlowRow(source[index])
+        if GROWTH_CURRENCY[args.currency] then row.coins=row.amount end
+        table.insert(rows,row)
     end
     YeseMarketServer.SendToPlayer(player, S2C.AdminAccountFlowPage or "AdminAccountFlowPage", {
         scope = "account",
+        currency = args.currency,
         accountKey = accountKey,
         playerName = playerNameFromKey(accountKey),
         day = math.max(0, math.floor(tonumber(data.accountFlowLedgerDay) or 0)),
@@ -274,6 +331,66 @@ function YeseMarketServer.RequestAdminAccountFlowPage(player, args)
     YeseMarketServer.StateSentInCommand = true
 end
 
+local function adjustGrowthBalance(player,args,accountKey)
+    local currency=args.currency
+    local playerName=playerNameFromKey(accountKey)
+    local data=YeseMarketServer.AuthoritativeBuckets[accountKey]
+    local growth,revision=growthAccount(data,playerName)
+    local current=revision and growthBalance(growth,currency) or nil
+    local operation=args.operation
+    local amount=wholeBalance(args.amount)
+    local reason=YeseMarketServer.SafeString(args.reason,480):gsub("%c"," ")
+    local result={ok=false,currency=currency,accountKey=accountKey,playerName=playerName,
+        oldBalance=current,newBalance=current,gunsmithRevision=revision}
+    local function reply(key)
+        result.messageKey=key
+        sendBalanceResult(player,result)
+    end
+    if current==nil or revision>=MAX_BALANCE then return reply("GrowthBalanceUnavailable") end
+    if not amount or amount==0 or (operation~="add" and operation~="subtract") then
+        return reply("AdminBalanceInvalid")
+    end
+    if args.expectedBalance~=current or args.expectedRevision~=revision then
+        return reply("GrowthBalanceChanged")
+    end
+    if operation=="add" and amount>MAX_BALANCE-current then return reply("GrowthBalanceOverflow") end
+    if operation=="subtract" and amount>current then return reply("GrowthBalanceInsufficient") end
+
+    local newBalance=current+(operation=="add" and amount or -amount)
+    -- This is the existing Gunsmith bucket, keyed by the Market account username.
+    -- Initialize an untouched account only after all checks have passed.
+    if not growth then
+        growth={schemaVersion=1,accountKey=playerName,workbenchLevel=1,
+            recipePages=0,researchData=0,recipes={},rewardReceipts={}}
+        data.winterHomeGunsmith=growth
+    end
+    growth.rewardReceipts=growth.rewardReceipts or {}
+    growth[currency]=newBalance
+    growth.revision=revision+1
+
+    local operator=YeseMarketServer.PlayerName(player)
+    local direction=operation=="add" and "in" or "out"
+    -- Keep winter-coin totals intact. The currency amount lives in the quantity field.
+    local logged,err=pcall(YeseMarketServer.RecordPlayerFlowByKey,
+        accountKey,direction,GROWTH_FLOW,currency,amount,0,{peer=operator,label=reason})
+    YeseMarketServer.Transmit(accountKey)
+    print(string.format("[YeseMarket] admin growth balance currency=%s operation=%s admin=%s target=%s amount=%d old=%d new=%d reason=%s",
+        currency,operation,operator,playerName,amount,current,newBalance,reason))
+    if not logged then print("[YeseMarket] growth audit detail unavailable: "..tostring(err)) end
+
+    local online=YeseMarketServer.GetOnlinePlayerByKey(accountKey)
+    if online and WHG_R1Service and WHG_R1Service.send then
+        local ok,syncError=pcall(WHG_R1Service.send,online)
+        if not ok then print("[YeseMarket] growth balance sync failed: "..tostring(syncError)) end
+    end
+    result.ok=true
+    result.newBalance=newBalance
+    result.gunsmithRevision=growth.revision
+    result.amount=amount
+    result.operation=operation
+    reply(operation=="add" and "GrowthBalanceAdded" or "GrowthBalanceSubtracted")
+end
+
 function YeseMarketServer.AdjustAdminBalance(player, args)
     if not YeseMarketServer.IsFullAdmin(player) then
         YeseMarketServer.Reply(player, "AdminOnly")
@@ -283,6 +400,18 @@ function YeseMarketServer.AdjustAdminBalance(player, args)
 
     args = YeseMarketServer.CommandArgs(args)
     local accountKey = YeseMarketServer.SafeTrimmedString(args.accountKey, 128)
+    if GROWTH_CURRENCY[args.currency] then
+        if not isExistingMarketAccountKey(accountKey) then
+            sendBalanceResult(player,{ok=false,currency=args.currency,accountKey=accountKey,messageKey="AdminAccountMissing"})
+            return
+        end
+        return adjustGrowthBalance(player,args,accountKey)
+    end
+    if args.currency~=nil and args.currency~="winter" then
+        YeseMarketServer.Reply(player,"AdminBalanceInvalid")
+        YeseMarketServer.StateSentInCommand=true
+        return
+    end
     if not isExistingMarketAccountKey(accountKey) then
         rejectBalance(player, "AdminAccountMissing", accountKey, "", 0)
         return

@@ -791,6 +791,9 @@ local function applyAdminAccountState(args)
                 playerName = playerName,
                 balance = math.max(0, math.floor(tonumber(row.balance) or 0)),
                 mewCoins = math.max(0, math.floor(tonumber(row.mewCoins) or 0)),
+                recipePages = tonumber(row.recipePages),
+                researchData = tonumber(row.researchData),
+                gunsmithRevision = tonumber(row.gunsmithRevision),
             })
         end
     end
@@ -802,7 +805,16 @@ local function applyAdminBalanceResult(args)
     local accountKey = tostring(args.accountKey or "")
     for _, row in ipairs(YeseMarket.AdminAccountRows or {}) do
         if tostring(row.accountKey or "") == accountKey then
-            row.balance = math.max(0, math.floor(tonumber(args.newBalance or args.oldBalance) or tonumber(row.balance) or 0))
+            local currency=args.currency
+            if currency=="recipePages" or currency=="researchData" then
+                local revision=tonumber(args.gunsmithRevision)
+                if revision and (not row.gunsmithRevision or revision>=row.gunsmithRevision) then
+                    row[currency]=tonumber(args.newBalance or args.oldBalance)
+                    row.gunsmithRevision=revision
+                end
+            else
+                row.balance = math.max(0, math.floor(tonumber(args.newBalance or args.oldBalance) or tonumber(row.balance) or 0))
+            end
             break
         end
     end
@@ -831,6 +843,7 @@ local function applyAdminAccountFlowPage(args)
     end
     YeseMarket.AdminAccountFlowPage = {
         scope = args.scope=="market" and "market" or "account",
+        currency = args.currency,
         accountKey = tostring(args.accountKey or ""),
         playerName = tostring(args.playerName or ""),
         day = math.max(0, math.floor(tonumber(args.day) or 0)),

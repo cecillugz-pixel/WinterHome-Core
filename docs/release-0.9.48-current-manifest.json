@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Complete the approved four-state player-market interaction and retire legacy delivery waits; Generate safehouse room-tag configuration as printable ASCII; existing configuration is never overwritten.; Refresh native safehouse membership on purchase and request one bounded native resend when an online client lacks the committed object.; Render the order filter checkbox in the player market. Preserve committed safehouse purchases when online member refresh or native delivery fails; retain targeted native resends and log failures.; Add the shared item quality API and client-only native row tint; grade 1 is unmodified.; Route chat item colors through the Core registry without changing chat snapshot caching.; Define six localized item quality names in Core.; Add total-only fishing subboards, server source registration, species records and journal entry.; Guard duplicate landed fish across reloads and test fishing ledger migration.; Keep centimeter formatting and Lua patterns out of B42 Translator; unchanged leaderboard storage.; Add reviewed NPC appearance design center; reconcile already-committed main source hashes.; Refine appearance editor with two fixed layout presets, compact checkout summary, and top-right close button.",
+  "source_delivery": "Market admin access for existing Gunsmith recipe pages and research points",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1969,8 +1969,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/event_handlers.lua",
-      "bytes": 47129,
-      "sha256": "8fa99d501b2ce060b34e3aca1fff55925f41fb5ddb15e2096746f0121f72e8f9"
+      "bytes": 47806,
+      "sha256": "2a4785c5e3b8f4cfb87bf841cfc2fc2a82b0d1317f8905dab1716bc90ed1915c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/extra_life.lua",
@@ -2089,8 +2089,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/account_management.lua",
-      "bytes": 51239,
-      "sha256": "bf9f690cebcc9c1883c2c285a04e1f0c3310ba4860de29b69d9479c15e9e2f73"
+      "bytes": 54467,
+      "sha256": "2c05f062301d3b08918788c4375f0e757b7168cdfd8afab96f8baeafafa0ff68"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/animal_management.lua",
@@ -2924,8 +2924,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua",
-      "bytes": 15263,
-      "sha256": "db10c2240dc9b7f12644995a2e9f6d0475835d8648c45c2df9ceb584837f9be0"
+      "bytes": 21425,
+      "sha256": "93ca5e04d21e8e58b77d913de403218f7b3defc96da3ac9b7d8b73ab3fc330ed"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_catalog_transfer.lua",
@@ -3709,8 +3709,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 309405,
-      "sha256": "04b05d51e39f8491f3891430301195dd25a24cb5decfda8dd327a57c1962947f"
+      "bytes": 310511,
+      "sha256": "dd405cfc78c1b135833299a7daed2f17934a43a435406aa16bdc3430a84a1f3d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3744,8 +3744,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 290845,
-      "sha256": "826c0144032362517d15b91a749ae867047a5875d87a4a171eb43a263daf50bb"
+      "bytes": 291994,
+      "sha256": "e5fce30cabc244db11fbc42f4647f659ea051c0c31cb5435d8868da3aa768b55"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",

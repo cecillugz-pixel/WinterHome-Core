@@ -8,6 +8,17 @@ local BaseFlow = require "MewrenTrading/ui/flow_format"
 require "MewrenTrading/ui/account_theme"
 local PAGE_ID = "accountManage"
 local MAX_DELTA = 2147483647
+local GROWTH_CURRENCY = {
+    recipePages = "AccountAdmin_RecipePages",
+    researchData = "AccountAdmin_ResearchData",
+}
+local GROWTH_TEXT = {
+    AccountAdmin_Title = "GrowthAccountTitle",
+    AccountAdmin_Balance = "GrowthAccountBalance",
+    AccountAdmin_Adjust = "GrowthAccountAdjust",
+    AccountAdmin_ConfirmAdjust = "GrowthAccountConfirm",
+    AccountAdmin_Export = "GrowthAccountExport",
+}
 local TABLE_CARD_PADDING = 8
 local CURRENCY_ICON_SIZE = 18
 local CURRENCY_GAP = 4
@@ -159,7 +170,13 @@ local function createPage(context, currency)
     local isMew = currency == "mew"
     local currencyColor = isMew and Colors.MewCurrency or Colors.Currency
     local rawText = context.text
+    local selectedCurrency=isMew and "mew" or "winter"
     local function text(key, ...)
+        local growthLabel=GROWTH_CURRENCY[selectedCurrency]
+        if growthLabel then
+            if key=="AccountAdmin_ListBalance" then return rawText(growthLabel) end
+            if GROWTH_TEXT[key] then return rawText(GROWTH_TEXT[key],rawText(growthLabel)) end
+        end
         if isMew and (key:match("^AccountAdmin_") or key:match("^IndexFlow_admin_balance")) then
             return rawText("MewAccount_" .. key, ...)
         end
@@ -181,7 +198,7 @@ local function createPage(context, currency)
         cellPadding = 6,
     }
     local root = ISPanel:new(0, 0, 1, 1)
-    root.currency = isMew and "mew" or "winter"
+    root.currency = selectedCurrency
     root.background = false
     root.border = false
     root.context = context
@@ -217,6 +234,14 @@ local function createPage(context, currency)
             target.onlineOnly = target.onlineOnly ~= true
             target:rebuildList()
         end, "muted"))
+        if not isMew then
+            self.currencyButtons={}
+            for _,id in ipairs({"winter","recipePages","researchData"}) do
+                self.currencyButtons[#self.currencyButtons+1]=self:initializeControl(Primitives.CreateButton(
+                    0,0,86,30,rawText(GROWTH_CURRENCY[id] or "AccountAdmin_ListBalance"),self,
+                    function(target) target:selectCurrency(id) end,"muted"))
+            end
+        end
         self.refreshButton = self:initializeControl(Primitives.CreateButton(0, 0, 92, 30, text("AdminAccountRefresh"), self, function(target)
             target:requestRefresh()
         end, "action"))
@@ -314,17 +339,21 @@ local function createPage(context, currency)
         end
         drawTableText(Primitives, list, row.steamId or "", columns.byKey.steamId, y, rowHeight, UIFont.Small, Colors.TextMuted, "center", 0)
         local balanceCell = columns.byKey.balance
-        local balanceAvailable = math.max(0, balanceCell.contentRight - balanceCell.contentLeft - CURRENCY_ICON_SIZE - CURRENCY_GAP)
-        local balanceText = Primitives.FitText(row.balance or 0, UIFont.Small, balanceAvailable)
-        local balanceWidth = CURRENCY_ICON_SIZE + CURRENCY_GAP + measureText(UIFont.Small, balanceText)
-        local balanceX = Primitives.TableContentX(balanceCell, balanceWidth, "center")
         local contentY = Primitives.TableContentY(y, rowHeight, fontHeight(UIFont.Small))
-        Primitives.DrawCurrencyValue(list, balanceText, balanceX, contentY, {
-            currency = root.currency, color = currencyColor,
-            font = UIFont.Small,
-            iconSize = CURRENCY_ICON_SIZE,
-            gap = CURRENCY_GAP,
-        })
+        if GROWTH_CURRENCY[selectedCurrency] then
+            drawTableText(Primitives,list,row.balance or "--",balanceCell,y,rowHeight,UIFont.Small,currencyColor,"center",0)
+        else
+            local balanceAvailable = math.max(0, balanceCell.contentRight - balanceCell.contentLeft - CURRENCY_ICON_SIZE - CURRENCY_GAP)
+            local balanceText = Primitives.FitText(row.balance or 0, UIFont.Small, balanceAvailable)
+            local balanceWidth = CURRENCY_ICON_SIZE + CURRENCY_GAP + measureText(UIFont.Small, balanceText)
+            local balanceX = Primitives.TableContentX(balanceCell, balanceWidth, "center")
+            Primitives.DrawCurrencyValue(list, balanceText, balanceX, contentY, {
+                currency = root.currency, color = currencyColor,
+                font = UIFont.Small,
+                iconSize = CURRENCY_ICON_SIZE,
+                gap = CURRENCY_GAP,
+            })
+        end
         drawTableText(Primitives, list, statusText, columns.byKey.status, y, rowHeight, UIFont.Small, statusColor, "center", 0)
 
         local actionColumn = columns.byKey.action
@@ -426,7 +455,17 @@ local function createPage(context, currency)
         self:rebuildList(true)
     end
 
+    function root:selectCurrency(id)
+        if self.authorized~=true or self.multiplayer~=true or self.adjustmentRequestPending
+                or self.adjustmentModal or self.accountFlowModal or id==selectedCurrency then return end
+        selectedCurrency=id
+        self.currency=id
+        self.exportButton:setTitle(text("AccountAdmin_Export"))
+        self:rebuildList()
+    end
+
     function root:rebuildList(preserveView)
+        local balanceField=GROWTH_CURRENCY[selectedCurrency] and selectedCurrency or (isMew and "mewCoins" or "balance")
         local query = normalizedText(self.searchBox and self.searchBox:getText() or "")
         local previousScroll = 0
         local selectedKey = ""
@@ -444,8 +483,8 @@ local function createPage(context, currency)
             orderedRows[#orderedRows + 1] = source
         end
         table.sort(orderedRows, function(a, b)
-            local balanceA = math.max(0, math.floor(tonumber(a and a[isMew and "mewCoins" or "balance"]) or 0))
-            local balanceB = math.max(0, math.floor(tonumber(b and b[isMew and "mewCoins" or "balance"]) or 0))
+            local balanceA = math.max(0, math.floor(tonumber(a and a[balanceField]) or 0))
+            local balanceB = math.max(0, math.floor(tonumber(b and b[balanceField]) or 0))
             if balanceA ~= balanceB then
                 return balanceA > balanceB
             end
@@ -457,8 +496,8 @@ local function createPage(context, currency)
             local row = {
                 accountKey = tostring(source.accountKey or ""),
                 playerName = playerName,
-                balance = math.max(0, math.floor(tonumber(source[isMew and "mewCoins" or "balance"]) or 0)),
-
+                balance = tonumber(source[balanceField]),
+                gunsmithRevision = source.gunsmithRevision,
                 steamId = tostring(entry.steamId or ""),
                 online = entry.online == true,
             }
@@ -479,6 +518,9 @@ local function createPage(context, currency)
     end
 
     function root:isAdjustmentAvailable(row)
+        if GROWTH_CURRENCY[selectedCurrency] and (not row or row.balance==nil or row.gunsmithRevision==nil) then
+            return false
+        end
         return self.active == true
             and self.authorized == true
             and self.multiplayer == true
@@ -595,6 +637,7 @@ local function createPage(context, currency)
         self:updateAccountFlowPager(modal)
         local args={accountKey=modal.accountKey,scope=modal.scope,
             page=math.max(1,math.floor(tonumber(page) or 1)),pageSize=20}
+        if GROWTH_CURRENCY[selectedCurrency] then args.currency=selectedCurrency end
         if isMew then
             args.scope=modal.scope=="market" and "global" or "account"
             args.requestTag=YeseMarket.NewMarketRequestToken()
@@ -627,7 +670,9 @@ local function createPage(context, currency)
             end
             payload=converted
         end
-        if modal == nil or payload == nil or tostring(payload.accountKey or "") ~= modal.accountKey
+        local expectedCurrency=GROWTH_CURRENCY[selectedCurrency] and selectedCurrency or nil
+        if modal == nil or payload == nil or payload.currency~=expectedCurrency
+                or tostring(payload.accountKey or "") ~= modal.accountKey
                 or (payload.scope or "account") ~= modal.scope then
             return
         end
@@ -798,6 +843,7 @@ local function createPage(context, currency)
         modal.operation = operation
         modal.playerName = tostring(row.playerName or "")
         modal.expectedBalance = math.max(0, math.floor(tonumber(row.balance) or 0))
+        modal.expectedRevision = row.gunsmithRevision
 
         modal.invalidAmount = false
         modal.submitting = false
@@ -852,6 +898,10 @@ local function createPage(context, currency)
 
                 reason = reason,
             }
+            if GROWTH_CURRENCY[selectedCurrency] then
+                payload.currency=selectedCurrency
+                payload.expectedRevision=self.expectedRevision
+            end
             page:closeAdjustmentModal()
             if isMew then
                 payload.token=YeseMarket.NewMarketRequestToken()
@@ -911,10 +961,15 @@ local function createPage(context, currency)
                 pad, panel.playerY, Colors.Text.r, Colors.Text.g, Colors.Text.b, 1, UIFont.Small)
             local balanceLabel = text("AccountAdmin_Balance") .. ":"
             panel:drawText(balanceLabel, pad, panel.balanceY, currencyColor.r, currencyColor.g, currencyColor.b, 1, UIFont.Small)
-            Primitives.DrawCurrencyValue(panel, panel.expectedBalance, pad + measureText(UIFont.Small, balanceLabel) + 6, panel.balanceY, {
-                currency = root.currency, color = currencyColor,
-                font = UIFont.Small,
-            })
+            local balanceValueX=pad+measureText(UIFont.Small,balanceLabel)+6
+            if GROWTH_CURRENCY[selectedCurrency] then
+                panel:drawText(tostring(panel.expectedBalance),balanceValueX,panel.balanceY,
+                    currencyColor.r,currencyColor.g,currencyColor.b,1,UIFont.Small)
+            else
+                Primitives.DrawCurrencyValue(panel,panel.expectedBalance,balanceValueX,panel.balanceY,{
+                    currency=root.currency,color=currencyColor,font=UIFont.Small,
+                })
+            end
             panel:drawText(text("AccountAdmin_Adjust"), pad, panel.amountLabelY, Colors.TextMuted.r, Colors.TextMuted.g, Colors.TextMuted.b, 1, UIFont.Small)
             panel:drawText(Primitives.FitText(text("AccountAdmin_Reason"), UIFont.Small, panel.width-pad*2),
                 pad, panel.reasonLabelY, Colors.TextMuted.r, Colors.TextMuted.g, Colors.TextMuted.b, 1, UIFont.Small)
@@ -990,8 +1045,18 @@ local function createPage(context, currency)
         local toolbarHeight = Metrics.FormControlHeight
         local toolbarWidth = self.width
         local bodyY = top + toolbarHeight * 2 + gap * 2
-        Theme.setBounds(self.marketFlowButton, 0, top + toolbarHeight + gap,
-            math.min(toolbarWidth, measureText(UIFont.Small, Flow.text("MarketFlowTitle")) + 28), toolbarHeight)
+        local secondRowY=top+toolbarHeight+gap
+        local flowWidth=math.min(toolbarWidth,measureText(UIFont.Small,Flow.text("MarketFlowTitle"))+28)
+        local flowX=0
+        if self.currencyButtons then
+            flowX=toolbarWidth-flowWidth
+            local width=math.max(1,math.floor((flowX-3*gap)/3))
+            width=math.min(126,width)
+            for index,button in ipairs(self.currencyButtons) do
+                Theme.setBounds(button,(index-1)*(width+gap),secondRowY,width,toolbarHeight)
+            end
+        end
+        Theme.setBounds(self.marketFlowButton,flowX,secondRowY,flowWidth,toolbarHeight)
         local refreshWidth = math.min(92, math.max(48, math.floor(toolbarWidth * 0.18)))
         local onlineWidth = math.min(92, math.max(48, math.floor(toolbarWidth * 0.18)))
         local exportWidth = 120
