@@ -104,7 +104,7 @@ local function visibleZone(p)
  for _,v in ipairs(U.state.zones or {}) do if p:getX()>=v.x1 and p:getX()<=v.x2 and p:getY()>=v.y1 and p:getY()<=v.y2 and (v.z==nil or math.floor(p:getZ())==v.z) then return true end end
  return false
 end
-local last,requested=0,0
+local last,requested,wasInZone,initAttempts=0,0,false,0
 local function tick()
  local now=getTimestampMs();if now-last<500 then return end;last=now
  local p=getPlayer();if not p then return end
@@ -122,7 +122,15 @@ local function tick()
   end
  end
  for id,entry in pairs(U.pendingRequests) do if now-entry.time>8000 then U.pendingRequests[id]=nil;if U.inflight==id then U.inflight=nil end;notify(false,getText("IGUI_MewrenCasino_UI_046"));request("state") end end
- if now-requested>30000 or requested==0 then requested=now;request("state") end
+ local inZone=visibleZone(p)
+ if not U.ready then
+  if requested==0 or (initAttempts<6 and (now-requested>=10000 or now<requested)) then
+   requested=now;initAttempts=initAttempts+1;request("state")
+  end
+ elseif inZone and not wasInZone then
+  requested=now;request("state")
+ end
+ wasInZone=inZone
  if panel and panel.context then
   -- NPC-specific distance and ticket renewal belong only to NPC-origin windows.
   local ctx=panel.context
@@ -138,7 +146,7 @@ local function tick()
   elseif type(ctx.isValid)=="function" and not ctx.isValid(p) then ctx.valid=false;panel:Close() end
  end
  if not hud then hud=H:new(getCore():getScreenWidth()-355,110,335,96);hud:initialise();hud.backgroundColor={r=.04,g=.055,b=.07,a=.9};hud.moveWithMouse=true;hud:setCapture(false);hud:addToUIManager() end
- hud:setVisible(visibleZone(p))
+ hud:setVisible(inZone)
 end
 local function onServer(module,cmd,args)
  if module~="Mewren_Casino" then return end;args=args or {}
@@ -146,9 +154,11 @@ local function onServer(module,cmd,args)
   C.localizeData(args)
   args.tierName=C.localize(args.tierName);args.error=C.localize(args.error)
   if args.nextTier then args.nextTier.name=C.localize(args.nextTier.name) end
-  U.state=args;U.ready=true
+  U.state=args;if not args.error then U.ready=true;initAttempts=0 end
   if panel then panel:refreshFromState() end
   if args.error then notify(false,args.error) end
+ elseif cmd=="Zones" then
+  if type(args.zones)=="table" then U.state.zones=args.zones end
  elseif cmd=="ItemMetadata" then
   U.itemMetadata=U.itemMetadata or {};U.itemMetadata[args.itemId]={md=args.md,time=getTimestampMs()}
  elseif cmd=="Result" then
@@ -198,6 +208,10 @@ function U.membershipBadge()
  if not U.state.member then return nil end
  return {tier=U.state.tier,texture="media/textures/MewrenCasino/Tier_"..tostring(U.state.tier)..".png",tooltip=U.state.tierName,clickable=false}
 end
+local function resetCasinoSync() U.ready=false;requested=0;initAttempts=0;wasInZone=false end
+if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(i) if i==0 then resetCasinoSync() end end) end
+if Events.OnDisconnect then Events.OnDisconnect.Add(resetCasinoSync) end
+if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(resetCasinoSync) end
 Events.OnTick.Add(tick)
 U.Receive=onServer
 Events.OnServerCommand.Add(onServer)

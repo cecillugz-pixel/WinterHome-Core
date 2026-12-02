@@ -221,7 +221,7 @@ end
 local function refundSeat(seat)
     if not seat.user then return end
     local a=E.byName(seat.user)
-    if a then E.refund(a,"darts:main") end
+    if a then E.refund(a,"darts:main");local p=E.player(seat.user);if p then E.push(p) end end
     seat.staked=0
 end
 

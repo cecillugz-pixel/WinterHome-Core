@@ -183,6 +183,7 @@ local function reputationTokens(ledger,guildId)
  end
  return ledger.tokens
 end
+local pushMembers
 function S.addGuildReputation(guildId,amount,token,info,sourceWeek)
  if type(amount)~='number' or amount~=math.floor(amount) or amount<=0 or type(token)~='string' then return false,'invalid_reputation' end
  -- Delayed payments belong to their original calendar week, not the retry week.
@@ -196,23 +197,31 @@ function S.addGuildReputation(guildId,amount,token,info,sourceWeek)
   receipt={amount=amount,week=sourceWeek or W.week(),info=info};tokens[token]=receipt
   local before=G.level(ledger.reputation or 0)
   ledger.reputation=(tonumber(ledger.reputation) or 0)+amount;Store.save(guildId,ledger)
-  if G.level(ledger.reputation)~=before and info and info.guildName then
-   if isServer() and sendServerCommand then
-    sendServerCommand(G.MODULE,'bonusChanged',{name=info.guildName})
-   elseif MewrenCharacterPanel and MewrenCharacterPanel.BonusClient then
-    MewrenCharacterPanel.BonusClient.request()
-   end
-  end
+  receipt._leveledUp=(G.level(ledger.reputation)~=before)
  end
  if receipt.week==W.week() then W.reputation(guildId,receipt.amount,receipt.info,token) end
  if not receipt.weekCommitted then receipt.weekCommitted=true;Store.save(guildId,ledger) end
+ if receipt._leveledUp then
+  receipt._leveledUp=nil
+  if info and info.guildName then
+   pcall(function()
+    if isServer() and sendServerCommand then
+     sendServerCommand(G.MODULE,'bonusChanged',{name=info.guildName})
+     local f=G.factionByName(info.guildName)
+     if f and pushMembers then pushMembers(f,nil) end
+    elseif MewrenCharacterPanel and MewrenCharacterPanel.BonusClient then
+     MewrenCharacterPanel.BonusClient.request()
+    end
+   end)
+  end
+ end
  return true
 end
 function S.addReputation(player,amount,token)
  local f=G.playerFaction(player);if not f then return false,'no_guild' end
  local m=meta(f)
  local ok,why=S.addGuildReputation(m.progressId,amount,token,guildInfo(f,m))
- m.reputation=Store.load(m.progressId,{}).reputation;touch();return ok,why
+ m.reputation=Store.load(m.progressId,{}).reputation;touch();if pushMembers then pcall(pushMembers,f,player and player:getUsername()) end;return ok,why
 end
 function S.recoverReputation()
  local ids=Store.load('guild_ids',{next=0,names={}})
@@ -402,7 +411,18 @@ local function snapshot(player)
  end
  return data
 end
-local function reply(player,ok,message)
+local reply
+pushMembers=function(f,excludeUser)
+ if not f or not isServer() or not getOnlinePlayers or not reply then return end
+ local list=getOnlinePlayers()
+ if not list then return end
+ for i=0,list:size()-1 do
+  local p=list:get(i)
+  local u=p and p:getUsername()
+  if u and u~=excludeUser and G.isMember(f,u) then pcall(reply,p,true,'') end
+ end
+end
+reply=function(player,ok,message)
  if not player then return end
  local result={ok=ok==true,message=tostring(message or ''),state=snapshot(player)}
  if not isClient() and MewrenGuildClient then
@@ -885,17 +905,17 @@ local function process(player,command,args)
    reply(player,false,G.tr("IGUI_MewrenGuild_V021_0fc842ef2d46"));return
   end
   m.ranks[target]=(role=='officer') and 'officer' or nil
-  touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_151fc5c057dd"));return
+  touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_151fc5c057dd"));pushMembers(f,user);return
  elseif command=='setRoles' then
   if not can(f,m,user,'rank') then reply(player,false,G.tr("IGUI_MewrenGuild_V021_f5c5cccdb7cf"));return end
   local id=tostring(args.id or '')
   if id~='officerApprove' and id~='officerKick' and id~='officerEditManifesto' then reply(player,false,G.tr("IGUI_MewrenGuild_V021_8140792dbe16"));return end
-  m.roles[id]=(args.enabled==true);touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_f65b506249a2"));return
+  m.roles[id]=(args.enabled==true);touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_f65b506249a2"));pushMembers(f,user);return
  elseif command=='manifesto' then
   if not can(f,m,user,'manifesto') then reply(player,false,G.tr("IGUI_MewrenGuild_V021_0294888948fa"));return end
   local text=G.trim(tostring(args.text or ''))
   if #text>840 or text:find('[<>%z]') then reply(player,false,G.tr("IGUI_MewrenGuild_V021_dae15bbee035"));return end
-  m.manifesto=text;touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_79c341a4e46b"));return
+  m.manifesto=text;touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_79c341a4e46b"));pushMembers(f,user);return
  elseif command=='rename' then
   if not can(f,m,user,'settings') then reply(player,false,G.tr("IGUI_MewrenGuild_V021_b8dd52325e96"));return end
   local newName=G.validCreateName(args.name)

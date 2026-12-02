@@ -60,7 +60,7 @@ function C.Receive(cmd,data,player)
             if Identity.IsService(e.id) and N.Position(e.position) then entries[e.id]=e end
         end
         if C.epoch~=data.epoch then
-            MapMarkers.Clear()
+            MapMarkers.Clear();C.hasMapMarkers=false
             C.bodies={};C.retireIDs={};C.legacyIDs={}
             for id,owned in pairs(data.retiredCarriers or {}) do
                 local native=Identity.Normalize(id)
@@ -75,7 +75,7 @@ function C.Receive(cmd,data,player)
             local e=entries[g.npcID]
             if C.epoch~=data.epoch or not e or e.lease~=g.lease then g.valid=false;C.grants[key]=nil end
         end
-        if type(data.mapMarkers)=="table" then MapMarkers.Replace(data.mapMarkers) end
+        if type(data.mapMarkers)=="table" then MapMarkers.Replace(data.mapMarkers);C.hasMapMarkers=true end
         C.epoch=data.epoch;C.entries=entries;C.retiredCarriers=data.retiredCarriers or {}
         C.retiredLegacy=data.retiredLegacy or {};C.protocolError=nil
         for id in pairs(C.bodies) do if not entries[id] then C.bodies[id]=nil end end
@@ -203,10 +203,10 @@ end
 Events.OnGameStart.Add(function()
     C.FinishInteraction()
     MapMarkers.Clear()
-    C.entries={};C.bodies={};C.epoch=nil;C.retiredCarriers={};C.retiredLegacy={}
+    C.entries={};C.bodies={};C.epoch=nil;C.hasMapMarkers=false;C.retiredCarriers={};C.retiredLegacy={}
     C.retireIDs={};C.legacyIDs={}
     sync()
 end)
-Events.EveryOneMinute.Add(sync)
+Events.EveryOneMinute.Add(function() if not C.epoch or not C.hasMapMarkers then sync() end end)
 print("[WinterHomeNPC] STATIONARY_CLIENT_LOADED renderer=world-mannequin simulation=false")
 return C

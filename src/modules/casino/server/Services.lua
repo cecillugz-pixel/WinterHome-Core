@@ -246,15 +246,26 @@ function V.export(sid)
     return {steamID=sid,total=E.total(a),redeemable=a.r,reward=a.b,membershipPoints=a.growth/C.Config.pointScale,
         availablePoints=a.points/C.Config.pointScale,tier=C.tier(a.growth/C.Config.pointScale).id,stats=a.stats}
 end
+local loggedConflicts={}
+local reconciledSession=setmetatable({},{__mode="k"})
 function V.reconcile(p)
     local a=E.account(p);local m,marketKey=V.market(p);if not a or not m then return end
+    local sessionKey=tostring(a.sid)..":"..tostring(marketKey)
+    local now=getTimestampMs and getTimestampMs() or 0
+    local byWallet=reconciledSession[p]
+    local prevRec=byWallet and byWallet[sessionKey] or nil
+    if prevRec then
+        if not prevRec.conflict then return end
+        if now>=prevRec.at and now-prevRec.at<60000 then return end
+    end
     a.exchangeJournal=a.exchangeJournal or {};m.mcCasinoTransfers=m.mcCasinoTransfers or {}
     -- A native save can capture one bucket before another. Complete only an exact known snapshot;
     -- later conflicting account activity is frozen for manual review rather than guessed away.
     local priorConflict=a.exchangeConflict
     local conflict=nil
-    local refs={};for ref in pairs(a.exchangeJournal) do refs[ref]=true end
-    for ref,row in pairs(m.mcCasinoTransfers) do if type(row)=="table" and row.sid==a.sid then refs[ref]=true end end
+    local refs={}
+    for ref,row in pairs(a.exchangeJournal) do if type(row)=="table" and row.marketKey==marketKey then refs[ref]=true end end
+    for ref,row in pairs(m.mcCasinoTransfers) do if type(row)=="table" and row.sid==a.sid and row.marketKey==marketKey then refs[ref]=true end end
     for ref in pairs(refs) do
         local left=a.exchangeJournal[ref];local right=m.mcCasinoTransfers[ref];local row=left or right
         local function valid(v)
@@ -273,7 +284,11 @@ function V.reconcile(p)
         end
         if not consistent then
             conflict=ref
-            print("[MewrenCasino] transfer journal conflict sid="..a.sid.." ref="..tostring(ref))
+            local logKey=tostring(a.sid)..":"..tostring(marketKey)..":"..tostring(ref)
+            if not loggedConflicts[logKey] then
+                loggedConflicts[logKey]=true
+                print("[MewrenCasino] transfer journal conflict sid="..a.sid.." ref="..tostring(ref))
+            end
         elseif not left then
             if a.r==row.beforeCasino then a.r=row.afterCasino;a.exchangeJournal[ref]=row
             elseif a.r==row.afterCasino then a.exchangeJournal[ref]=row
@@ -284,9 +299,15 @@ function V.reconcile(p)
             else conflict=ref end
         end
     end
-    if conflict then a.exchangeConflict=conflict
-    elseif priorConflict and a.exchangeJournal[priorConflict] and m.mcCasinoTransfers[priorConflict] then
-        a.exchangeConflict=nil
+    byWallet=byWallet or {};reconciledSession[p]=byWallet
+    if conflict then
+        a.exchangeConflict=conflict
+        byWallet[sessionKey]={at=now,conflict=true}
+    else
+        if priorConflict and a.exchangeJournal[priorConflict] and m.mcCasinoTransfers[priorConflict] then
+            a.exchangeConflict=nil
+        end
+        byWallet[sessionKey]={at=now,conflict=false}
     end
 end
 

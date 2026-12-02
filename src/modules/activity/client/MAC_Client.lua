@@ -1100,7 +1100,7 @@ Events.OnTick.Add(function()
     local player=getSpecificPlayer and getSpecificPlayer(0)
     if not player or (player.isDead and player:isDead()) then return end
     if not C.isDailyOpen() then
-        if not lastAttentionRefresh or now-lastAttentionRefresh>=ATTENTION_INTERVAL or now<lastAttentionRefresh then
+        if not lastAttentionRefresh then
             lastAttentionRefresh=now
             send("getAttention",{})
         end

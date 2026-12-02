@@ -341,13 +341,13 @@ local function kills(player)
     if not val or val<0 or val>100000000 then return nil end
     return math.floor(val)
 end
-local function sample(player,now)
+local function sampleOnline(player,now)
     local row,a=periods(player,now)
     if not row then return end
     local day=row.day
     local state=session[a]
-    if not state or state.day~=day.key then
-        state={day=day.key,last=now}
+    if not state or state.day~=day.key or state.player~=player then
+        state={day=day.key,last=now,player=player}
         session[a]=state
     else
         if now>state.last then
@@ -357,6 +357,12 @@ local function sample(player,now)
         end
         state.last=now
     end
+    return row,state
+end
+local function sample(player,now)
+    local row,state=sampleOnline(player,now)
+    if not row then return end
+    local day=row.day
     recoverMarketTrade(player,row,state,now)
     local current
     local ident
@@ -732,11 +738,14 @@ local function onClientCommand(module,command,player,args)
     end
     status(player)
 end
+local nextAttentionTick=0
 local function poll()
     local now=clock()
     installMarketHook()
     if now<nextTick then return end
     nextTick=now+10
+    local doFull=(now>=nextAttentionTick or now<nextAttentionTick-60)
+    if doFull then nextAttentionTick=now+60 end
     local seen={}
     local players=Transport.players()
     if players then
@@ -745,8 +754,12 @@ local function poll()
             local a=accountId(p)
             if a then
                 seen[a]=true
-                local row=sample(p,now)
-                if row and config() then sendAttention(p,row,config(),false) end
+                if doFull then
+                    local row=sample(p,now)
+                    if row and config() then sendAttention(p,row,config(),false) end
+                else
+                    sampleOnline(p,now)
+                end
             end
         end
     end
@@ -779,5 +792,5 @@ Events.OnClientCommand.Add(onClientCommand)
 if Events.EveryOneMinute then Events.EveryOneMinute.Add(poll) end
 if Events.OnPlayerLogin then Events.OnPlayerLogin.Add(function(player)
     if not config() then MAC_Config.load(true) end
-    if player then status(player) end
+    if player then local a=accountId(player);if a then session[a]=nil end;status(player) end
 end) end

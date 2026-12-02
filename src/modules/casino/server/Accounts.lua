@@ -323,7 +323,7 @@ end
 function E.pokerDone(t)
     if isClient() or t.mcPractice then return end
     for _,s in ipairs(t.seats) do if s.username then
-        local _,a=E.stack(s.username,"poker");if a then a.holds["poker:hand"]=nil;if s.mcDeparted then E.cashOut(s.username,"poker") end end
+        local _,a=E.stack(s.username,"poker");if a then a.holds["poker:hand"]=nil;if s.mcDeparted then E.cashOut(s.username,"poker") else local p=E.player(s.username);if p then E.push(p) end end end
     end end
 end
 function E.mahjongPayments(t,winner,payments)
@@ -391,6 +391,7 @@ function E.mahjongStart(t)
             s.mcSourceAtStart={r=st.r,b=st.b}
             local amount=math.min(t.stake,E.total(st))
             E.points(a,s.mcCardAtStart and amount or 0,"mahjong",E.uid("mj_hand"));E.stat(a,"mahjong",amount,0)
+            if p then E.push(p) end
         end
     end
 end

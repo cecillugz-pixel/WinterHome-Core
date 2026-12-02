@@ -63,7 +63,7 @@ local function onCommand(module,cmd,p,args)
             if cmd=="zoneEnd" then
                 local d=a.zoneDraft;if not d or d.z~=sq:getZ() then return false,C.text("IGUI_MewrenCasino_Local_0106") end
                 db.config.zones[#db.config.zones+1]={x1=math.min(d.x,sq:getX()),x2=math.max(d.x,sq:getX()),y1=math.min(d.y,sq:getY()),y2=math.max(d.y,sq:getY()),z=d.z}
-                a.zoneDraft=nil;C.Config.zones=db.config.zones;E.push(p);return true,C.text("IGUI_MewrenCasino_Local_0107")
+                a.zoneDraft=nil;C.Config.zones=db.config.zones;E.push(p);if isServer() and sendServerCommand then sendServerCommand("Mewren_Casino","Zones",{zones=C.Config.zones}) end;return true,C.text("IGUI_MewrenCasino_Local_0107")
             end
 
         end

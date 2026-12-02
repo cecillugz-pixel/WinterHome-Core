@@ -123,6 +123,7 @@ function CS.refund(player)
     if held and not members[username] and not riders[username] then
         data.held[username] = nil
         local back = finishHeld(username, held)
+        if back > 0 then E.push(player) end
         print("[KnoxGamble] Craps: " .. username .. "'s bets from a closed table settled for " .. back)
     end
     local paid = CS.payOwed(username)
@@ -348,7 +349,7 @@ local function closeTable(tbl, why, gone)
         members[username] = nil
         CS.payOwed(username)
         local player = online(username)
-        if player then S.reply(player, "crClosed", { message = why }) end
+        if player then if #bets > 0 then E.push(player) end; S.reply(player, "crClosed", { message = why }) end
     end
     for rname, r in pairs(tbl.riding) do
         local bets = r.bets
@@ -357,6 +358,8 @@ local function closeTable(tbl, why, gone)
         finishHeld(rname, { point = tbl.point, bets = bets })
         riders[rname] = nil
         CS.payOwed(rname)
+        local rplayer = online(rname)
+        if rplayer and #bets > 0 then E.push(rplayer) end
     end
 end
 
@@ -384,6 +387,7 @@ end
     reseat(tbl)
     CS.payOwed(username)
     local player = online(username)
+    if player and back > 0 then E.push(player) end
     if player and not quiet then
         S.reply(player, "crClosed", { message = why or (#stays > 0 and KG.M("IGUI_KnoxGamble_Craps_LeftRiding") or nil) })
     end

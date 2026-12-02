@@ -18,6 +18,7 @@ local cache,locks,baselines,rates={},{},setmetatable({},{__mode="k"}),setmetatab
 local absent={}
 local pool,signature,initialized=nil,nil,false
 local lastTick=0
+local lastDay=nil
 local function reload()
     local ok,candidate,sig=pcall(F.load)
     if not ok then
@@ -75,10 +76,11 @@ function S.completedDailyCount(player)
     local row,err=account(player,true)
     return row and row.claims or 0,err
 end
+local status
 local function complete(row) return row.claims>=row.rules.maxRewardClaims end
-local function bump(row,kind,identifier,amount,subject)
+local function bump(row,kind,identifier,amount,subject,player)
     if complete(row) or row.pending or amount<=0 then return false end
-    local changed=false
+    local changed,newlyCompleted=false,false
     for _,task in ipairs(row.tasks) do
         local o=task.definition.objective;local matches=o.type==kind
         if matches and (kind=="CRAFT_RECIPE" or kind=="VEHICLE_REPAIR") then
@@ -90,9 +92,11 @@ local function bump(row,kind,identifier,amount,subject)
         end
         if matches and not task.claimed and task.progress<o.target then
             task.progress=math.min(o.target,task.progress+amount);changed=true
+            if task.progress>=o.target then newlyCompleted=true end
         end
     end
     if changed then D.save(row) end
+    if newlyCompleted and player and status then status(player,nil,nil,true) end
     return changed
 end
 local function sample(player,row)
@@ -105,10 +109,10 @@ local function sample(player,row)
     local prior=baselines[player]
     baselines[player]={kills=kills,day=row.day,account=row.account}
     if prior and prior.day==row.day and prior.account==row.account then
-        bump(row,"KILL_ZOMBIE",nil,math.max(0,kills-prior.kills))
+        bump(row,"KILL_ZOMBIE",nil,math.max(0,kills-prior.kills),nil,player)
     end
 end
-local function status(player,code,result,attentionOnly)
+status=function(player,code,result,attentionOnly)
     local row,err=account(player)
     if not row then return T.reply(player,C.MODULE,attentionOnly and "attention" or "status",{error=code or err,tasks={},claims=0,claimableCount=0,result=result}) end
     local tasks={}
@@ -199,7 +203,7 @@ function S.recoverPending(player,delivered)
  local pending=row.pending;if not pending then return false,'no_pending' end
  if delivered==false then
   if pending.paid then return false,'payment_already_confirmed' end
-  row.pending=nil;D.save(row);return true
+  row.pending=nil;D.save(row);if status then status(player,nil,nil,true) end;return true
  end
  local task=taskById(row,pending.task);if not task then return false,'invalid_task' end
  if pending.kind=='SUBMIT' then task.progress=math.min(task.definition.objective.target,task.progress+pending.amount)
@@ -213,7 +217,7 @@ function S.recoverPending(player,delivered)
   end
   if not task.claimed then task.claimed=true;row.claims=row.claims+1 end
  else return false,'invalid_pending' end
- row.pending=nil;D.save(row);return true
+ row.pending=nil;D.save(row);if status then status(player,nil,nil,true) end;return true
 end
 function S.pendingState(player)
  local row=account(player,true)
@@ -246,7 +250,7 @@ end
 function S.recordBehavior(player,kind,id,amount)
     if (kind~="CRAFT_RECIPE" and kind~="VEHICLE_REPAIR") or type(amount)~="number" or amount~=amount
         or amount==math.huge or amount<=0 then return end
-    local row=account(player);if row then bump(row,kind,id,math.floor(amount)) end
+    local row=account(player);if row then bump(row,kind,id,math.floor(amount),nil,player) end
 end
 local seenDeaths=setmetatable({},{__mode="k"})
 local function zombieDead(zombie)
@@ -255,13 +259,13 @@ local function zombieDead(zombie)
     if not player or not instanceof(player,"IsoPlayer") then return end
     seenDeaths[zombie]=true
     local row=account(player)
-    if row then bump(row,"KILL_ZOMBIE",nil,1,zombie) end
+    if row then bump(row,"KILL_ZOMBIE",nil,1,zombie,player) end
 end
 local function confirmedKill(player,zombie)
     -- One kill contributes to all matching ordinary/area objectives exactly once.
     -- A single bump means only one authoritative snapshot write per kill.
     local row=account(player)
-    if row then bump(row,"KILL_ZOMBIE","market_confirmed",1,zombie) end
+    if row then bump(row,"KILL_ZOMBIE","market_confirmed",1,zombie,player) end
 end
 -- Legacy no-market death path still runs through the shared kill router.
 KillRouter.subscribe("daily_tasks_legacy",{
@@ -337,8 +341,10 @@ local function tick()
         if not ok then print("[MewrenTasks] "..getText("IGUI_MewrenTasks_ProgressErrorLog")..tostring(err)) end
     end end
     -- Keep current-day states only; persisted snapshots remain on disk.
-    local day=C.day();for key,row in pairs(cache) do if row and row.day~=day then cache[key]=nil end end
+    local day=C.day();local rolled=lastDay~=nil and lastDay~=day;lastDay=day
+    for key,row in pairs(cache) do if row and row.day~=day then cache[key]=nil end end
     for key,value in pairs(absent) do if value~=day then absent[key]=nil end end
+    if rolled and players and status then for i=0,players:size()-1 do pcall(status,players:get(i),nil,nil,true) end end
 end
 Scheduler.register("tasks",function() return Scheduler.minutes("TaskConfigCheckMinutes") end,1/3,function() F.scan(function() reload() end,function(err) S.configError=err;print("[MewrenTasks] "..getText("IGUI_MewrenTasks_PoolRetained")..err) end) end)
 T.registerServer(C.MODULE,onCommand,initialize)

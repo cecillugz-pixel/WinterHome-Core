@@ -29,9 +29,16 @@ local function sameFiles(a,b)
     for path,value in pairs(b) do if a[path]~=value then return false end end
     return true
 end
+local status
+local function broadcastAttention()
+    if not status then return end
+    local players=T.players()
+    if players then for i=0,players:size()-1 do pcall(status,players:get(i),nil,true) end end
+end
 local function accept(candidate,captured)
+    local prevConfigured,prevEnabled=(cfg~=nil),(cfg and cfg.enabled or false)
     -- Removing the external entry disables content without deleting progress.
-    if not candidate then cfg=nil;files=nil;S.configError=nil;return end
+    if not candidate then cfg=nil;files=nil;S.configError=nil;if prevConfigured or prevEnabled then broadcastAttention() end;return end
     if cfg and sameFiles(files,captured) then S.configError=nil;return end
     -- Preserve an immutable archived copy while allowing edits to config/TXT/JSON
     -- without requiring the maintainer to bump the external releaseId each time.
@@ -52,6 +59,7 @@ local function accept(candidate,captured)
     end end
     D.saveConfig(candidate,captured);cfg=candidate;files=captured;S.configError=nil
     log(getText("IGUI_MewrenMainline_Text031")..candidate.releaseId)
+    if (cfg~=nil)~=prevConfigured or (cfg and cfg.enabled or false)~=prevEnabled then broadcastAttention() end
 end
 function S.reload()
     return F.scan(accept,configFailure)
@@ -109,6 +117,7 @@ end
 local function sample(player,row)
     if not cfg or not cfg.enabled or not row.started or row.pending then return false end
     local changed=require("MewrenActivity/Mainline/MML_QuickClaimTest").apply(row,cfg)
+    local completedAny=false
     if require("MewrenActivity/Mainline/MML_CasinoStoryUpdate").apply(row,cfg) then changed=true end
     for _,task in pairs(row.tasks) do
         if R.reconcile(player,row,task) then changed=true end
@@ -139,17 +148,17 @@ local function sample(player,row)
             if value~=nil and task.progress[c.key]~=value then task.progress[c.key]=value;changed=true end
         end)
         Feedback.sampled(player,row,id)
-        if finish(row,task) then changed=true end
+        if finish(row,task) then changed=true;completedAny=true end
     end
     if C.advance(row,cfg,getTimestamp()) then changed=true end
-    if changed then D.save(row) end
+    if changed then D.save(row);if completedAny and status then status(player,nil,true) end end
     return changed
 end
 local function bump(player,kind,identifier,amount,subject)
     if not cfg or not cfg.enabled then return end
     local row=account(player,false)
     if not row or not row.started or row.pending or locks[row.account] then return end
-    local changed=false
+    local changed,completedAny=false,false
     for _,id in ipairs(C.active(row)) do
         local task=row.tasks[id]
         C.leaves(task.definition.objective,function(c)
@@ -167,9 +176,9 @@ local function bump(player,kind,identifier,amount,subject)
                 if task.progress[c.key]~=before then changed=true end
             end
         end)
-        if finish(row,task) then changed=true end
+        if finish(row,task) then changed=true;completedAny=true end
     end
-    if changed then C.advance(row,cfg,getTimestamp());D.save(row) end
+    if changed then C.advance(row,cfg,getTimestamp());D.save(row);if completedAny and status then status(player,nil,true) end end
 end
 -- 只接受车辆认领管理模组已经成功写入的服务端操作，不接受客户端自行发送完成消息。
 local function confirmedVehicleClaim(player)
@@ -196,7 +205,7 @@ local function event(player,event)
     if locks[row.account] then return false end
     local receipt=event.source..":"..event.receiptId
     if row.receipts[receipt] then return true end
-    local changed=false
+    local changed,notify=false,false
     local function apply(task)
         if event.data.taskId and event.data.taskId~=task.definition.id then return end
         if event.occurredAt<task.acceptedAt then return end
@@ -210,7 +219,7 @@ local function event(player,event)
                 end
             end
         end)
-        if finish(row,task) then changed=true end
+        if finish(row,task) then changed=true;notify=true end
     end
     -- Before activation, only branches already unlocked by the current chapter
     -- can consume their opening NPC dialogue. Starting one does not start others.
@@ -225,7 +234,7 @@ local function event(player,event)
             row.branches[id]={definition=C.copy(d),startedAt=event.occurredAt}
             local first=C.activate(row,cfg.tasks[d.tasks[1]],event.occurredAt)
             -- The verified opening event itself is the first story node.
-            apply(first);changed=true
+            apply(first);changed=true;notify=true
         end
     end
     if changed then
@@ -233,6 +242,7 @@ local function event(player,event)
         assert(count<100000,"receipt archive full; administrator migration required")
         row.receipts[receipt]={type=event.type,at=event.occurredAt}
         C.advance(row,cfg,getTimestamp());D.save(row)
+        if notify and status then status(player,nil,true) end
     end
     return true
 end
@@ -255,8 +265,28 @@ local function submit(player,row,task,goalKey)
     end)
     return ok and "submitted" or "review_required"
 end
-local function status(player,code,attentionOnly)
+status=function(player,code,attentionOnly)
     local row,err=account(player,false)
+    if attentionOnly then
+        local claimableCount,hasUnread=0,false
+        if row and cfg then
+            if cfg.enabled and not row.pending then
+                for _,task in pairs(row.tasks or {}) do
+                    local rewards=task.definition and task.definition.rewards
+                    if task.completedAt~=nil and task.reward and task.reward.status=="unclaimed" and type(rewards)=="table" and #rewards>0 then
+                        claimableCount=claimableCount+1
+                    end
+                end
+            end
+            if cfg.enabled and row.unread then
+                for _ in pairs(row.unread) do hasUnread=true;break end
+            end
+        else
+            hasUnread=cfg and cfg.enabled or false
+        end
+        return T.reply(player,C.MODULE,"attention",{seq=row and row.seq or 0,releaseId=cfg and cfg.releaseId,
+            enabled=cfg and cfg.enabled or false,configured=cfg~=nil,claimableCount=claimableCount,unread=hasUnread,error=code or err or (not cfg and "mainline_empty" or nil)})
+    end
     local response={title=cfg and cfg.title,releaseId=cfg and cfg.releaseId,
         configured=cfg~=nil,autoStart=cfg and cfg.autoStart or false,
         enabled=cfg and cfg.enabled or false,error=code or err,configError=S.configError,
@@ -465,6 +495,7 @@ function S.resolveReward(player,taskId,slotId,paid,reference)
     local task=assert(row.tasks[taskId]);local entry=assert(task.reward.entries and task.reward.entries[slotId])
     assert(entry.status=="review" or entry.status=="attempting","no uncertain reward")
     entry.status=paid and "done" or "unclaimed";entry.resolution=reference;task.reward.status="unclaimed";D.save(row)
+    if status then status(player,nil,true) end
     log("reward review "..row.account.."/"..taskId.."/"..slotId.." paid="..tostring(paid).." ref="..reference)
 end
 function S.resolveSubmission(player,credited,reference)
@@ -479,6 +510,7 @@ function S.resolveSubmission(player,credited,reference)
     row.resolutions=row.resolutions or {};row.resolutions[#row.resolutions+1]={kind="SUBMIT",task=pending.task,
         at=getTimestamp(),credited=credited,reference=reference,items=pending.items}
     row.pending=nil;finish(row,task);if cfg then C.advance(row,cfg,getTimestamp()) end;D.save(row)
+    if status then status(player,nil,true) end
     log("delivery review "..row.account.."/"..pending.task.." credited="..tostring(credited).." ref="..reference)
 end
 local function tick()
