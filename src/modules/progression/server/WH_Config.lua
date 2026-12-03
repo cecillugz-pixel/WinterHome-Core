@@ -3,6 +3,8 @@ local J=require 'MewrenActivity/Tasks/MAT_JSON'
 local Store=require 'WinterHome/WH_Store'
 local Titles=require 'WinterHome/WH_TitleDefinitions'
 local PACK_FILE='MewrenGuild/WeeklyActivity/config.json'
+local TITLE_FILE='Titles/titles.json'
+local SPECIAL_LIMIT=64
 local S={current={weeklyRewards={kills={},survival={},guild={}},packs={}}}
 local backup=Store.load('config_valid',{})
 if backup.config then
@@ -23,7 +25,7 @@ function S.reload(force)
  local ok,candidate,signature=pcall(function()
   local raw=F.read('WinterHome/config.json',false,true)
   if not raw then return nil end
-  local titleRaw=F.read('Titles/titles.json',false,true)
+  local titleRaw=F.read(TITLE_FILE,false,true)
   local packRaw=F.read(PACK_FILE,false,true)
   local signature='separate-weekly-activity-v2\n'..raw..'\n'..(titleRaw or '')..'\n'..(packRaw or '')
   if backup.signature==signature then S.error=nil;return nil end
@@ -69,7 +71,14 @@ function S.reload(force)
   end
   for _,board in ipairs({'kills','survival','guild','special'}) do
    local rows=cfg.titles[board]
-   assert(type(rows)=='table' and #rows==(board=='special' and 6 or 3),'invalid title group size')
+   assert(type(rows)=='table','invalid title group')
+   if board=='special' then
+    local previous=S.current.titles and S.current.titles.special
+    assert(#rows>=6 and #rows<=SPECIAL_LIMIT and (not previous or #rows>=#previous),'invalid special title group size')
+    for k in pairs(rows) do assert(integer(k,1,#rows),'invalid special title index') end
+   else
+    assert(#rows==3,'invalid title group size')
+   end
    for _,t in ipairs(rows) do
     assert(type(t.name)=='string' and #t.name>0 and #t.name<=96 and not t.name:find('[%c<>]'),'invalid title name')
     assert(type(t.enabled)=='boolean' and type(t.bonus)=='number' and t.bonus>=0 and t.bonus<=1 and (board~='special' or t.bonus==0),'invalid title properties')
@@ -83,6 +92,61 @@ function S.reload(force)
   if WinterHomeChatTitlesServer then WinterHomeChatTitlesServer.configChanged(candidate.titles) end
  elseif not ok then S.error=tostring(candidate);print('[WinterHome] retaining last valid config: '..S.error) end
  return S.current
+end
+-- Administrator edits are append-only; ranks are permanent ownership IDs.
+function S.specialSnapshot()
+ local cfg=S.reload(true)
+ if S.error or not cfg.titles or not cfg.titles.special then return nil end
+ return cfg.titles.special,S.revision,SPECIAL_LIMIT
+end
+function S.saveSpecial(args)
+ local rows,revision=S.specialSnapshot()
+ if not rows then return false,'config_error' end
+ if args.revision~=revision then return false,'stale' end
+ local rank=args.rank
+ if not integer(rank,0,#rows) or type(args.name)~='string' or type(args.enabled)~='boolean' then return false,'invalid' end
+ local name=args.name:match('^%s*(.-)%s*$')
+ if #name==0 or #name>96 or name:find('[%c<>]') then return false,'invalid' end
+ local color=args.color
+ if type(color)~='table' then return false,'invalid' end
+ for _,channel in ipairs({'r','g','b'}) do
+  local v=color[channel]
+  if type(v)~='number' or not(v>=0 and v<=1) then return false,'invalid' end
+ end
+ if rank==0 then
+  if #rows>=SPECIAL_LIMIT then return false,'limit' end
+  rank=#rows+1
+ end
+ local old=rows[rank]
+ for board,group in pairs(S.current.titles) do
+  if type(group)=='table' then for i,item in ipairs(group) do
+   if (board~='special' or i~=rank) and item.name==name and (not old or old.name~=name) then return false,'duplicate' end
+  end end
+ end
+ if old and old.name==name and old.enabled==args.enabled and old.color.r==color.r and old.color.g==color.g and old.color.b==color.b then
+  return true,'saved',rank
+ end
+ local raw=F.read(TITLE_FILE,false,true)
+ if not raw or not F.read('WinterHome/config.json',false,true) then return false,'config_error' end
+ local doc=J.decode(raw)
+ -- Older external files may not yet have the six bundled special definitions.
+ doc.titles.special=doc.titles.special or J.decode(J.encode(rows))
+ doc.titles.special[rank]={name=name,enabled=args.enabled,bonus=0,color={r=color.r,g=color.g,b=color.b}}
+ local encoded=J.encode(doc)
+ -- Keep an operator-readable previous version before touching the live file.
+ F.write(TITLE_FILE..'.bak',raw)
+ local ok,err=pcall(function()
+  F.write(TITLE_FILE,encoded)
+  local cfg=S.reload(true)
+  local saved=cfg.titles and cfg.titles.special and cfg.titles.special[rank]
+  assert(not S.error and saved and saved.name==name and saved.enabled==args.enabled and saved.color.r==color.r and saved.color.g==color.g and saved.color.b==color.b,'title reload verification failed')
+ end)
+ if not ok then
+  local restored=pcall(function()F.write(TITLE_FILE,raw);S.reload(true)end)
+  print('[WinterHome] special title save failed; rollback='..tostring(restored)..': '..tostring(err))
+  return false,'storage_error'
+ end
+ return true,'saved',rank
 end
 -- Use the existing shared scheduler; retain the 15-second hot-update interval.
 -- The non-event fallback is used by standalone validation/tools only.

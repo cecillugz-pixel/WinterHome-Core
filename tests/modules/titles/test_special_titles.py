@@ -30,7 +30,13 @@ config_code = (root / "src/modules/progression/server/WH_Config.lua").read_text(
 server_code = (root / "src/modules/titles/server/WH_ChatTitlesServer.lua").read_text(encoding="utf-8")
 assert "cfg.titles.special=bundled.titles.special" in config_code
 assert "separate-weekly-activity-v2" in config_code
-assert "board=='special' and 6 or 3" in config_code
+assert "#rows>=6 and #rows<=SPECIAL_LIMIT" in config_code
+assert "rank=#rows+1" in config_code
+assert "args.revision~=revision" in config_code
+assert "doc.titles.special[rank]" in config_code
+assert "rank>64" in progress
+assert "specialTitleSave" in honor
+assert "Events.OnFillWorldObjectContextMenu" in honor
 assert "(definitions and definitions.special) or D.special" in defs
 assert "if board=='special' then entry.color=d.color end" in server_code
 assert "if not result.special then" in server_code

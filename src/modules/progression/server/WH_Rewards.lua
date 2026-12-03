@@ -114,9 +114,30 @@ local rates=setmetatable({},{__mode='k'})
 local function command(module,cmd,player,args)
  if module~='WinterHomeProgress' or not player then return end
  local at=getTimestampMs();rates[player]=rates[player] or {}
- local bucket=(cmd=='status' or cmd=='guildStatus' or cmd=='titles') and cmd or 'action'
- if rates[player][bucket] and at-rates[player][bucket]<250 then return end;rates[player][bucket]=at
+ local manager=cmd=='specialTitleList' or cmd=='specialTitleSave'
+ local bucket=manager and 'titleManager' or (cmd=='status' or cmd=='guildStatus' or cmd=='titles') and cmd or 'action'
  args=type(args)=='table' and args or {}
+ if manager then
+  if not W.isTitleAdmin(player) then return end
+  local token=args.token
+  if type(token)~='number' or token~=math.floor(token) or token<1 or token>2147483647 then return end
+  local function respond(ok,code,rank,rows,revision,limit)
+   T.reply(player,'WinterHomeProgress','specialTitleManager',{ok=ok,code=code,rank=rank,rows=rows,revision=revision,limit=limit,token=token})
+  end
+  if rates[player][bucket] and at-rates[player][bucket]<250 then respond(false,'busy');return end
+  rates[player][bucket]=at
+  local safe,ok,code,rank,rows,revision,limit=pcall(function()
+   local success,result,selected=true,'loaded',nil
+   if cmd=='specialTitleSave' then success,result,selected=F.saveSpecial(args) end
+   local list,rev,max=F.specialSnapshot()
+   if not list then return false,'config_error' end
+   return success,result,selected,list,rev,max
+  end)
+  if not safe then print('[WinterHome] title manager failed: '..tostring(ok));respond(false,'storage_error');return end
+  respond(ok,code,rank,rows,revision,limit)
+  return
+ end
+ if rates[player][bucket] and at-rates[player][bucket]<250 then return end;rates[player][bucket]=at
  local ok,success,code,results=pcall(function()
   W.rotate()
   if cmd=='titles' then

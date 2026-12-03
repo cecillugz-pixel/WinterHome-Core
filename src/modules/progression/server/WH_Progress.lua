@@ -321,7 +321,9 @@ function W.adminTitles(player,username)
  table.sort(rows,function(a,b)return a.key<b.key end)
  local catalog={}
  for _,board in ipairs({'kills','survival','guild','special'})do
-  for rank=1,(board=='special' and #require('WinterHome/WH_TitleDefinitions').special or 3) do
+  local configured=require('WinterHome/WH_Config').reload().titles
+  local count=board=='special' and #(configured and configured.special or require('WinterHome/WH_TitleDefinitions').special) or 3
+  for rank=1,count do
    local d=W.titleDefinition(board,rank)
    if d then
     local owned=false
@@ -337,7 +339,7 @@ function W.grantTitle(player,username,board,rank)
  if type(username)~='string' or #username==0 or #username>128
   or (board~='kills' and board~='survival' and board~='guild' and board~='special')
   or type(rank)~='number' or rank~=math.floor(rank) or rank<1
-  or rank>(board=='special' and #require('WinterHome/WH_TitleDefinitions').special or 3) then return false,'invalid_request' end
+  or (board~='special' and rank>3) or rank>64 then return false,'invalid_request' end
  local id=W.accountForName(username)
  if not id then return false,'target_not_found' end
  local d=W.titleDefinition(board,rank)

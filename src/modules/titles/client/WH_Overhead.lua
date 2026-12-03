@@ -109,7 +109,7 @@ local function rebuild()
                     -- Keep the user-approved rarity palette and plaque geometry.
                     local c = t.color or {}
                     local special = t.board == 'special'
-                    local color = (special and (t.color or (definition and definition.color))) or TITLE_RANK_COLORS[rank] or {
+                    local color = (special and ((definition and definition.color) or t.color)) or TITLE_RANK_COLORS[rank] or {
                         r = type(c.r) == 'number' and c.r or 0.90,
                         g = type(c.g) == 'number' and c.g or 0.75,
                         b = type(c.b) == 'number' and c.b or 0.47,

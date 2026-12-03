@@ -16,8 +16,15 @@ end
 function H.serverNow()
  return H.serverTime and H.serverTime+math.max(0,(getTimestampMs()-H.receivedAt)/1000) or getTimestamp()
 end
+local function specialDefinition(t)
+ local defs=H.chatDefinitions.special
+ return t and t.board=='special' and defs and defs[t.rank] or nil
+end
 function H.available(t)
- return t and not t.revoked and t.enabled~=false and (t.board=='special' or t.rank<=3) and t.claimed and t.expires>H.serverNow()
+ local d=specialDefinition(t)
+ local enabled=t and t.enabled~=false
+ if d then enabled=d.enabled~=false end
+ return t and not t.revoked and enabled and (t.board=='special' or t.rank<=3) and t.claimed and t.expires>H.serverNow()
 end
 function H.equipped(h)
  h=h or H.honor
@@ -25,7 +32,10 @@ function H.equipped(h)
  local title=key and h.titles and h.titles[key]
  if H.available(title) then return title,key end
 end
-function H.titleName(t)return t.name or getText('IGUI_WH_title_'..t.board..t.rank)end
+function H.titleName(t)
+ local d=specialDefinition(t)
+ return d and d.name or t.name or getText('IGUI_WH_title_'..t.board..t.rank)
+end
 -- Same RGB triplets as the overhead plaque; display only.
 local rankTextColors={
  [1]={r=1.00,g=0.84,b=0.42,a=1},
@@ -37,7 +47,8 @@ function H.titleColor(t)
  if t.board=='special' then
   local defs=H.chatDefinitions.special
   local item=defs and defs[t.rank]
-  return t.color or (item and item.color) or {r=1,g=1,b=1,a=1}
+  local c=(item and item.color) or t.color
+  return c and {r=c.r,g=c.g,b=c.b,a=1} or {r=1,g=1,b=1,a=1}
  end
  local rank=tonumber(t.rank)
  if not rank and type(t.labelKey)=='string' then
@@ -162,6 +173,11 @@ function H.receive(module,command,args)
   if bonus and p and (args.definitions or (args.entries and args.entries[p:getUsername()]~=nil)) then bonus.request(true) end
   return
  end
+ if module=='WinterHomeProgress' and command=='specialTitleManager' then
+  local manager=H.titleManager
+  if H.isTitleAdmin() and manager and manager.token==args.token then manager:receive(args) end
+  return
+ end
  if module=='WinterHomeProgress' and command=='adminTitles' then showAdminTitles(args);return end
  if module=='WinterHomeProgress' and (command=='adminTitleRemoved' or command=='adminTitleGranted') then
   if not H.isTitleAdmin() then return end
@@ -220,6 +236,7 @@ Events.OnTick.Add(function()
  if guild and guild:getIsVisible() and at-lastStatus>=3000 then lastStatus=at;H.send('guildStatus') end
 end)
 local function reset()
+ if H.titleManager then H.titleManager:close() end
  H.honor={badges={},titles={},equipped={}};H.packs={};H.serverTime=nil;H.lastCode=nil;H.claimCode=nil;H.results=nil
  H.claimPending=false;H.packPending=false;H.adminAnchor=nil;H.adminTarget=nil;H.adminAction=nil;H.adminNotice=nil;lastStatus=-10000
  H.chatTitles={};H.chatDefinitions={};H.initialPlayer=nil
@@ -234,4 +251,127 @@ local function start()
 end
 if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then start() end end)end
 Events.OnGameStart.Add(start)
+
+-- Native administrator UI, loaded only when an admin opens the ground menu.
+local managerSequence=0
+local Manager
+local function parseHex(value)
+ local hex=type(value)=='string' and value:match('^#?(%x%x%x%x%x%x)$')
+ if not hex then return nil end
+ return {r=tonumber(hex:sub(1,2),16)/255,g=tonumber(hex:sub(3,4),16)/255,b=tonumber(hex:sub(5,6),16)/255}
+end
+local function asHex(c)
+ return string.format('#%02X%02X%02X',math.floor(c.r*255+0.5),math.floor(c.g*255+0.5),math.floor(c.b*255+0.5))
+end
+local function openTitleManager()
+ if not H.isTitleAdmin() then return end
+ if H.titleManager then H.titleManager:close() end
+ require 'ISUI/ISPanel'
+ require 'ISUI/ISButton'
+ require 'ISUI/ISComboBox'
+ require 'ISUI/ISTextEntryBox'
+ require 'ISUI/ISTickBox'
+ if not Manager then
+  Manager=ISPanel:derive('WH_SpecialTitleManager')
+  function Manager:close()
+   self:removeFromUIManager()
+   if H.titleManager==self then H.titleManager=nil end
+  end
+  function Manager:request(command,args)
+   if self.pending or not H.isTitleAdmin() then return end
+   managerSequence=managerSequence+1
+   self.token=managerSequence
+   self.pending=true
+   self.save:setEnable(false)
+   self.refresh:setEnable(false)
+   self.combo.disabled=true
+   self.notice=getText('IGUI_WH_tm_loading')
+   args=args or {};args.token=self.token
+   H.send(command,args)
+  end
+  function Manager:selectRank()
+   local rank=(self.combo.selected or 1)-1
+   local row=self.rows[rank]
+   self.name:setText(row and row.name or '')
+   self.hex:setText(row and asHex(row.color) or '#E6BA65')
+   self.enabled:setSelected(1,not row or row.enabled)
+   self.originalRank=rank
+   self.originalColor=row and row.color or nil
+   self.originalHex=row and asHex(row.color) or nil
+  end
+  function Manager:receive(args)
+   self.pending=false
+   self.combo.disabled=false
+   self.refresh:setEnable(true)
+   if type(args.rows)=='table' and type(args.revision)=='number' then
+    local selection=args.rank or self.originalRank or 0
+    self.rows=args.rows;self.revision=args.revision;self.limit=args.limit
+    self.combo:clear()
+    self.combo:addOption(getText('IGUI_WH_tm_new'))
+    for i,row in ipairs(self.rows) do
+     self.combo:addOption(tostring(i)..'. '..row.name..(row.enabled and '' or (' ('..getText('IGUI_WH_tm_disabled')..')')))
+    end
+    self.combo.selected=math.min(selection,#self.rows)+1
+    -- Refresh after successful saves or conflicts; retain typed values for validation errors.
+    if args.ok or args.code=='stale' then self:selectRank() end
+   end
+   self.save:setEnable(self.revision~=nil)
+   self.notice=getText('IGUI_WH_tm_'..tostring(args.code))
+  end
+  function Manager:saveTitle()
+   if not H.isTitleAdmin() or self.pending or self.revision==nil then return end
+   local name=self.name:getText()
+   local value=self.hex:getText()
+   local color=parseHex(value)
+   if not color or not name or #name==0 then self.notice=getText('IGUI_WH_tm_invalid');return end
+   -- Retain exact legacy RGB values when only name/enabled is edited.
+   if self.originalColor and value:upper()==self.originalHex then color=self.originalColor end
+   self:request('specialTitleSave',{revision=self.revision,rank=self.originalRank or 0,name=name,color=color,enabled=self.enabled:isSelected(1)})
+  end
+  function Manager:createChildren()
+   ISPanel.createChildren(self)
+   local function add(child)
+    child:initialise();child:instantiate();self:addChild(child);return child
+   end
+   self.combo=add(ISComboBox:new(16,50,448,26,self,Manager.selectRank))
+   self.combo:addOption(getText('IGUI_WH_tm_new'))
+   self.name=add(ISTextEntryBox:new('',16,106,448,28))
+   self.hex=add(ISTextEntryBox:new('#E6BA65',16,162,180,28))
+   self.enabled=add(ISTickBox:new(16,202,220,24,self,nil))
+   self.enabled:addOption(getText('IGUI_WH_tm_enabled'))
+   self.enabled:setSelected(1,true)
+   self.refresh=add(ISButton:new(16,310,120,28,getText('IGUI_WH_tm_refresh'),self,function(p)p:request('specialTitleList')end))
+   self.save=add(ISButton:new(180,310,120,28,getText('IGUI_WH_tm_save'),self,Manager.saveTitle))
+   self.closeButton=add(ISButton:new(344,310,120,28,getText('IGUI_WH_tm_close'),self,Manager.close))
+   self.save:setEnable(false)
+  end
+  function Manager:render()
+   ISPanel.render(self)
+   self:drawText(getText('IGUI_WH_tm_title'),16,10,1,1,1,1,UIFont.Medium)
+   self:drawText(getText('IGUI_WH_tm_name'),16,84,1,1,1,1,UIFont.Small)
+   self:drawText(getText('IGUI_WH_tm_color'),16,140,1,1,1,1,UIFont.Small)
+   local c=parseHex(self.hex:getText())
+   if c then
+    self:drawRect(208,162,28,28,1,c.r,c.g,c.b)
+    local label=self.name:getText()
+    self:drawText(label,16,236,c.r,c.g,c.b,1,UIFont.Medium)
+   end
+   self:drawText(self.notice or '',16,276,1,1,1,1,UIFont.Small)
+  end
+ end
+ local w,h=480,350
+ local panel=Manager:new(math.max(0,(getCore():getScreenWidth()-w)/2),math.max(0,(getCore():getScreenHeight()-h)/2),w,h)
+ panel.moveWithMouse=true
+ panel.rows={}
+ panel.originalRank=0
+ panel:initialise();panel:instantiate();panel:addToUIManager()
+ H.titleManager=panel
+ panel:request('specialTitleList')
+end
+if Events.OnFillWorldObjectContextMenu then
+ Events.OnFillWorldObjectContextMenu.Add(function(playerIndex,context,worldobjects,test)
+  if test or playerIndex~=0 or not H.isTitleAdmin() then return end
+  context:addOption(getText('IGUI_WH_tm_title'),nil,openTitleManager)
+ end)
+end
 return H
