@@ -133,16 +133,23 @@ function S.saveSpecial(args)
  doc.titles.special=doc.titles.special or J.decode(J.encode(rows))
  doc.titles.special[rank]={name=name,enabled=args.enabled,bonus=0,color={r=color.r,g=color.g,b=color.b}}
  local encoded=J.encode(doc)
+ -- Kahlua's number-to-string conversion may round RGB fractions. Verify
+ -- against the exact serialized value, rather than the packet's float.
+ local expected=J.decode(encoded).titles.special[rank]
  -- Keep an operator-readable previous version before touching the live file.
  F.write(TITLE_FILE..'.bak',raw)
  local ok,err=pcall(function()
   F.write(TITLE_FILE,encoded)
   local cfg=S.reload(true)
   local saved=cfg.titles and cfg.titles.special and cfg.titles.special[rank]
-  assert(not S.error and saved and saved.name==name and saved.enabled==args.enabled and saved.color.r==color.r and saved.color.g==color.g and saved.color.b==color.b,'title reload verification failed')
+  assert(not S.error and saved and saved.name==name and saved.enabled==args.enabled and saved.color.r==expected.color.r and saved.color.g==expected.color.g and saved.color.b==expected.color.b,'title reload verification failed')
  end)
  if not ok then
-  local restored=pcall(function()F.write(TITLE_FILE,raw);S.reload(true)end)
+  local restored=pcall(function()
+   F.write(TITLE_FILE,raw)
+   S.reload(true)
+   assert(not S.error,'rollback reload failed')
+  end)
   print('[WinterHome] special title save failed; rollback='..tostring(restored)..': '..tostring(err))
   return false,'storage_error'
  end
