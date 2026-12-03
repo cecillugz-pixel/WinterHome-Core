@@ -12,14 +12,18 @@ local J=(function()
 ''' + json_source + r'''
 end)()
 local path='Titles/titles.json'
+local backupPath='Titles/titles-backup.json'
 local original=[==[
 ''' + defaults + r'''
 ]==]
 local files={[path]=original,['media/WinterHomeDefaults/Titles/titles.json']=original,
  ['WinterHome/config.json']='{"schemaVersion":1,"weeklyRewards":{"kills":{},"survival":{},"guild":{}}}'}
 local writes,broadcasts=0,0
-local failWrite=false
+local failWrite,failBackup=false,false
 local F={read=function(p)return files[p] end,write=function(p,v)
+ -- Reproduce the B42 writer restriction observed in the dedicated-server log.
+ assert(p:match('%.json$'),'writer unavailable: '..p)
+ if failBackup and p==backupPath then failBackup=false;error('simulated backup failure') end
  if failWrite and p==path then failWrite=false;error('simulated write failure') end
  files[p]=v;writes=writes+1
 end}
@@ -44,7 +48,7 @@ end
 local rgb={r=31/255,g=177/255,b=219/255}
 local ok,code,rank=request(0,'New title',rgb,true,rev)
 assert(ok and code=='saved' and rank==7)
-assert(broadcasts==2 and files[path..'.bak']==original)
+assert(broadcasts==2 and files[backupPath]==original)
 local doc=J.decode(files[path]);assert(#doc.titles.special==7)
 local before=J.decode(original)
 for _,board in ipairs({'kills','survival','guild'}) do
@@ -64,6 +68,12 @@ assert(request(7,'Renamed',rgb,false,rev))
 rows,rev=C.specialSnapshot()
 assert(#rows==7 and rows[7].name=='Renamed' and rows[7].enabled==false)
 local stable=files[path]
+local priorWrites,priorBroadcasts=writes,broadcasts
+failBackup=true
+local failed,reason=request(7,'Backup failed',rgb,true,rev)
+assert(not failed and reason=='storage_error')
+assert(files[path]==stable and writes==priorWrites and broadcasts==priorBroadcasts)
+assert(C.specialSnapshot()[7].name=='Renamed')
 failWrite=true
 assert(not request(7,'Failed',rgb,true,rev))
 assert(files[path]==stable and C.specialSnapshot()[7].name=='Renamed')

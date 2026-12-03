@@ -4,6 +4,8 @@ local Store=require 'WinterHome/WH_Store'
 local Titles=require 'WinterHome/WH_TitleDefinitions'
 local PACK_FILE='MewrenGuild/WeeklyActivity/config.json'
 local TITLE_FILE='Titles/titles.json'
+-- B42 file writer requires a supported final extension; .json.bak is rejected.
+local TITLE_BACKUP='Titles/titles-backup.json'
 local SPECIAL_LIMIT=64
 local S={current={weeklyRewards={kills={},survival={},guild={}},packs={}}}
 local backup=Store.load('config_valid',{})
@@ -137,7 +139,11 @@ function S.saveSpecial(args)
  -- against the exact serialized value, rather than the packet's float.
  local expected=J.decode(encoded).titles.special[rank]
  -- Keep an operator-readable previous version before touching the live file.
- F.write(TITLE_FILE..'.bak',raw)
+ local backedUp,backupError=pcall(F.write,TITLE_BACKUP,raw)
+ if not backedUp then
+  print('[WinterHome] special title backup failed: '..tostring(backupError))
+  return false,'storage_error'
+ end
  local ok,err=pcall(function()
   F.write(TITLE_FILE,encoded)
   local cfg=S.reload(true)
