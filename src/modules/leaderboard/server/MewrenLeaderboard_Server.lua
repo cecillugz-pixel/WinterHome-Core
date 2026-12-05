@@ -10,6 +10,7 @@ LB.Server = LB.Server or {}
 local Server = LB.Server
 
 local FILE = "Mewren_ServerLeaderboard/stats.txt"
+local DELETE_BACKUP_FILE = "Mewren_ServerLeaderboard/stats.before-admin-delete.txt"
 local MAX_LINES = 50000
 local REQUEST_INTERVAL = 2
 local KILL_SAMPLE_SECONDS = 2
@@ -430,6 +431,88 @@ local function save()
     end
     print("[MewrenLeaderboard] failed to save " .. FILE)
     return false
+end
+
+local function readLedger(path)
+    local reader = getFileReader(path, false)
+    if not reader then error("reader unavailable: " .. path) end
+    local lines = {}
+    local ok, err = pcall(function()
+        while true do
+            local line = reader:readLine()
+            if line == nil then return end
+            if #lines >= MAX_LINES then error("too many records: " .. path) end
+            lines[#lines + 1] = line
+        end
+    end)
+    reader:close()
+    if not ok then error(err) end
+    return lines
+end
+
+local function writeVerifiedLedger(path, lines)
+    local writer = getFileWriter(path, true, false)
+    if not writer then error("writer unavailable: " .. path) end
+    local content = table.concat(lines, "\n")
+    local ok, err = pcall(function()
+        writer:write(content .. (#lines > 0 and "\n" or ""))
+    end)
+    writer:close()
+    if not ok then error(err) end
+    if table.concat(readLedger(path), "\n") ~= content then
+        error("write verification failed: " .. path)
+    end
+end
+
+local function reduceFishCount(counts, length, removed)
+    local remaining = (counts[length] or 0) - removed
+    counts[length] = remaining > 0 and remaining or nil
+end
+
+local function fishLengthKey(length)
+    return tostring(math.floor(cleanNumber(length) * 100 + 0.5) / 100)
+end
+
+local function deleteFromCumulativeFile(username)
+    local before = readLedger(FILE)
+    local kept, catches = {}, {}
+    for _, line in ipairs(before) do
+        local name = line:match("^[PKX]|([^|]*)")
+        local fishName, length = line:match("^F|[^|]*|([^|]*)|([^|]*)")
+        if name and decode(name) == username then
+            -- Player entry, kill state, or custom metric.
+        elseif fishName and decode(fishName) == username then
+            local key = fishLengthKey(length)
+            catches[key] = (catches[key] or 0) + 1
+        else
+            kept[#kept + 1] = line
+        end
+    end
+    if #before == #kept then return false end
+    -- Older histograms are anonymous. Subtract only catches with a retained owner.
+    local after = {}
+    for _, line in ipairs(kept) do
+        local length, count = line:match("^H|([^|]*)|([^|]*)$")
+        local removed = length and catches[fishLengthKey(length)]
+        if removed then
+            local remaining = math.floor(cleanNumber(count)) - removed
+            if remaining > 0 then after[#after + 1] = "H|" .. length .. "|" .. remaining end
+        else
+            after[#after + 1] = line
+        end
+    end
+    writeVerifiedLedger(DELETE_BACKUP_FILE, before)
+    local ok, err = pcall(writeVerifiedLedger, FILE, after)
+    if not ok then
+        local recovered, recoveryError = pcall(writeVerifiedLedger, FILE, before)
+        if not recovered then
+            incomplete = true
+            print("[MewrenLeaderboard] cumulative ledger locked; restore " .. DELETE_BACKUP_FILE
+                .. ": " .. tostring(recoveryError))
+        end
+        error(err)
+    end
+    return true
 end
 
 local function safeCall(obj, methodName)
@@ -1147,11 +1230,17 @@ local function buildSnapshot(selfName, viewerExcluded, player)
         metrics = metrics,
         boards = boards,
         viewerExcluded = viewerExcluded == true,
+        canDeletePlayerRanking = W.isTitleAdmin(player),
         -- Display-only schedule metadata; requesting a snapshot never samples.
         nextSampleAt = lastSampleAt > 0 and (lastSampleAt + sampleIntervalSeconds()) or 0,
         -- Only this server-side clock string is displayed by the client.
         nextSampleClock = serverLocalClock(lastSampleAt > 0 and (lastSampleAt + sampleIntervalSeconds()) or 0),
     }
+end
+
+local function sendSnapshot(player, name)
+    local excluded = excludeAdminsEnabled() and isStaffPlayer(player)
+    reply(player, "snapshot", buildSnapshot(not excluded and name or nil, excluded, player))
 end
 
 local Commands = {}
@@ -1165,9 +1254,46 @@ Commands.requestSnapshot = function(player, args)
 
     -- Read only: no statistics sampling, historical imports, disk writes,
     -- or scheduled-time resets are triggered by someone opening the UI.
-    local viewerExcluded = excludeAdminsEnabled() and isStaffPlayer(player)
-    local selfName = viewerExcluded and nil or name
-    reply(player, "snapshot", buildSnapshot(selfName, viewerExcluded, player))
+    sendSnapshot(player, name)
+end
+
+Commands.deletePlayerRanking = function(player, args)
+    if not W.isTitleAdmin(player) then return end
+    local admin = safeCall(player, "getUsername")
+    local name = type(args) == "table" and args.username or nil
+    if not nameOk(admin) or not nameOk(name) then return end
+
+    load()
+    local weeklyRemoved = false
+    local ok, code = pcall(function()
+        if incomplete then return "save_failed" end
+        local weeklyError
+        weeklyRemoved, weeklyError = W.deletePlayerRanking(name)
+        if weeklyError then return weeklyError end
+        local removed = deleteFromCumulativeFile(name) or players[name] ~= nil
+        players[name] = nil
+        killsTracker.sessions[name] = nil
+        for i = #fishTop, 1, -1 do
+            local fish = fishTop[i]
+            if fish.username == name then
+                reduceFishCount(fishCounts, tostring(fish.value), 1)
+                table.remove(fishTop, i)
+                removed = true
+            end
+        end
+        if removed then invalidateSpeciesCache() end
+        return (removed or weeklyRemoved) and "removed" or "missing"
+    end)
+    if not ok then
+        print("[MewrenLeaderboard] " .. admin .. " failed to finish removal for " .. name .. ": " .. tostring(code))
+        code = weeklyRemoved and "partial" or "save_failed"
+    elseif code == "removed" then
+        print("[MewrenLeaderboard] " .. admin .. " removed personal rankings for " .. name)
+    end
+    reply(player, "deletePlayerRankingResult", { code = code })
+    if code == "removed" or code == "missing" or code == "partial" then
+        sendSnapshot(player, admin)
+    end
 end
 
 local function onClientCommand(module, command, player, args)

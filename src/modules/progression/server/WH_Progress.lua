@@ -170,6 +170,27 @@ function W.rotate()
  -- prevent incrementing a badge twice. Never touch cumulative statistics.
  d.week=week;d.players={};d.guilds={};d.frozen=nil;Store.save('weeks',d)
 end
+function W.deletePlayerRanking(username)
+ local d=db()
+ if d.broken then return false,'save_failed' end
+ local id=roleId(username)
+ local row=id and d.players[id]
+ if row and d.frozen then return false,'settling' end
+ if row then
+  d.players[id]=nil
+  local ok,err=pcall(Store.save,'weeks',d)
+  if not ok then
+   d.players[id]=row
+   print('[WinterHome] failed to save weekly leaderboard removal: '..tostring(err))
+   return false,'save_failed'
+  end
+ end
+ for player in pairs(sessions) do
+  if player:getUsername()==username then sessions[player]=nil end
+ end
+ return row~=nil
+end
+
 function W.kill(player)
  W.rotate();local id=W.roleId(player);if not id then return end
  local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}

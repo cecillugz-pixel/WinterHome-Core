@@ -2,6 +2,8 @@ require "MewrenLeaderboard_Shared"
 require "ISUI/ISPanel"
 require "ISUI/ISButton"
 require "ISUI/ISScrollingListBox"
+require "ISUI/ISContextMenu"
+require "ISUI/ISModalDialog"
 
 local Theme = require "MewrenLeaderboard/MewrenLeaderboard_UITheme"
 local LB = MewrenLeaderboard
@@ -168,6 +170,20 @@ function Window:createChildren()
         if normalMouseUp then return normalMouseUp(list, x, y) end
         return true
     end
+    local normalRightMouseUp = self.list.onRightMouseUp
+    self.list.onRightMouseUp = function(list, x, y)
+        local mouseX, mouseY = list:getMouseX(), list:getMouseY()
+        local index = list:rowAt(mouseX, mouseY)
+        local entry = list.items[index]
+        local link = entry and entry.item and entry.item.profileLink
+        if link and mouseX >= link.x and mouseX < link.x + link.w
+                and mouseY >= link.y and mouseY < link.y + link.h
+                and not list:isMouseOverScrollBar() and self:showDeleteMenu(link.username) then
+            return true
+        end
+        if normalRightMouseUp then return normalRightMouseUp(list, x, y) end
+        return false
+    end
     self.list.drawBorder = false
     self.list.backgroundColor = {r=0,g=0,b=0,a=0}
     self.list:setAnchorRight(true)
@@ -238,6 +254,29 @@ function Window:onNextTabs()
     if self.tabOffset >= maxOffset then return end
     self.tabOffset = math.min(maxOffset, self.tabOffset + TAB_PAGE_SIZE)
     self:updateTabPage()
+end
+
+function Window:showDeleteMenu(username)
+    if not self.snapshot or self.snapshot.canDeletePlayerRanking ~= true then return false end
+    if self:activeMetric().entity == "guild" then return false end
+    local player = getPlayer()
+    if not player then return false end
+    local menu = ISContextMenu.get(player:getPlayerNum(), getMouseX(), getMouseY())
+    menu:addOption(getText("IGUI_MewrenLeaderboard_Delete"), self, Window.confirmDelete, username)
+    return true
+end
+
+function Window:confirmDelete(username)
+    local dialog = ISModalDialog:new(0, 0, 520, 180,
+        getText("IGUI_MewrenLeaderboard_Delete_Confirm", username), true, self,
+        function(window, button)
+            if button.internal == "YES" and window:getIsVisible() then
+                window.deleteMessage = nil
+                LB.DeletePlayerRanking(username)
+            end
+        end)
+    dialog:initialise()
+    dialog:addToUIManager()
 end
 
 function Window:onClaimAll()
@@ -579,7 +618,7 @@ function Window:prerender()
     end
     -- Quiet, window-wide footer: informational only, never initiates sampling.
     self:drawRect(12, self.height - 32, self.width - 24, 1, 0.30, colors.Border.r, colors.Border.g, colors.Border.b)
-    self:drawTextCentre(self.profileMessage or (self.mode=='weekly' and getText('IGUI_WH_weekBoundary') or nextRefreshText(self.snapshot)), self.width / 2,
+    self:drawTextCentre(self.deleteMessage or self.profileMessage or (self.mode=='weekly' and getText('IGUI_WH_weekBoundary') or nextRefreshText(self.snapshot)), self.width / 2,
         self.height - 24, colors.Weak.r, colors.Weak.g, colors.Weak.b, 0.85, UIFont.Small)
 end
 
@@ -630,6 +669,16 @@ function Window:onMouseUp(x, y)
     end
     return true
 end
+function Window:onRightMouseUp(x, y)
+    local link = self.profileLink
+    if link and x >= link.x and x < link.x + link.w
+            and y >= link.y and y < link.y + link.h then
+        return self:showDeleteMenu(link.username)
+    end
+    if ISPanel.onRightMouseUp then return ISPanel.onRightMouseUp(self, x, y) end
+    return false
+end
+
 function Window:onMouseUpOutside() self:finishDrag(); return true end
 
 function Window:close()

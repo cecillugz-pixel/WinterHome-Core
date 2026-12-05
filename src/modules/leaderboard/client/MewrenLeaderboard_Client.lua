@@ -3,13 +3,21 @@ require "MewrenLeaderboard_Window"
 
 local LB = MewrenLeaderboard
 
-local function requestSnapshot()
+local function sendCommand(command, args)
     if isClient and isClient() then
-        sendClientCommand(LB.MODULE, "requestSnapshot", {})
+        sendClientCommand(LB.MODULE, command, args)
     else
         local p = getPlayer and getPlayer() or nil
-        if p then triggerEvent("OnClientCommand", LB.MODULE, "requestSnapshot", p, {}) end
+        if p then triggerEvent("OnClientCommand", LB.MODULE, command, p, args) end
     end
+end
+
+local function requestSnapshot()
+    sendCommand("requestSnapshot", {})
+end
+
+function LB.DeletePlayerRanking(username)
+    sendCommand("deletePlayerRanking", { username = username })
 end
 
 function LB.Open(playerNum)
@@ -61,6 +69,8 @@ local function onServerCommand(module, command, args)
     if command == "snapshot" then
         -- A late server reply must not reopen a closed window.
         if LB.Window and LB.Window.setSnapshot then LB.Window:setSnapshot(args or {}) end
+    elseif command == "deletePlayerRankingResult" and LB.Window and args then
+        LB.Window.deleteMessage = getText("IGUI_MewrenLeaderboard_Delete_" .. tostring(args.code))
     end
 end
 Events.OnServerCommand.Add(onServerCommand)

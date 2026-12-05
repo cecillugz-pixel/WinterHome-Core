@@ -27,6 +27,7 @@ sendServerCommand=function(_,module,command,args)
 end
 shared.Guild={BoardFor=function() return {rows={}} end}
 local W={week=function() return 1 end,snapshot=function() return {} end,honor=function() return {} end}
+W.isTitleAdmin=function(p) return p:getAccessLevel()=="admin" end
 local upstream=require
 require=function(path)
     if path=="MewrenLeaderboard_Shared" or path=="MewrenLeaderboard_Guild" then return shared end
