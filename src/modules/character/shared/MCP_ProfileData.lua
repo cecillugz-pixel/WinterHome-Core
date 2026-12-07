@@ -46,13 +46,95 @@ local function visualData(visual,isHuman)
         local count=BloodBodyPartType.ToIndex(BloodBodyPartType.MAX)
         for i=0,count-1 do
             local part=BloodBodyPartType.FromIndex(i)
-            result.parts[#result.parts+1]={index=i,blood=D.call(visual,"getBlood",part),
-                dirt=D.call(visual,"getDirt",part),hole=D.call(visual,"getHole",part),
-                basic=D.call(visual,"getBasicPatch",part),denim=D.call(visual,"getDenimPatch",part),
-                leather=D.call(visual,"getLeatherPatch",part)}
+            local blood=D.call(visual,"getBlood",part)
+            local dirt=D.call(visual,"getDirt",part)
+            local hole=D.call(visual,"getHole",part)
+            local basic=D.call(visual,"getBasicPatch",part)
+            local denim=D.call(visual,"getDenimPatch",part)
+            local leather=D.call(visual,"getLeatherPatch",part)
+            local row
+            if type(blood)=="number" and blood>0 then row=row or {index=i}; row.blood=blood end
+            if type(dirt)=="number" and dirt>0 then row=row or {index=i}; row.dirt=dirt end
+            if type(hole)=="number" and hole>0 then row=row or {index=i}; row.hole=hole end
+            if type(basic)=="number" and basic>0 then row=row or {index=i}; row.basic=basic end
+            if type(denim)=="number" and denim>0 then row=row or {index=i}; row.denim=denim end
+            if type(leather)=="number" and leather>0 then row=row or {index=i}; row.leather=leather end
+            if row then result.parts[#result.parts+1]=row end
         end
     end
     return result
+end
+local partEffectFields={blood=true,dirt=true,hole=true,basic=true,denim=true,leather=true}
+function D.compactVisual(visual)
+    if type(visual)~="table" or visual.schema~=2 or type(visual.parts)~="table" then
+        return 0,0,false
+    end
+    local src=visual.parts
+    local n=#src
+    if n==0 then return 0,0,false end
+    -- Leave sparse/holey arrays or tables with extra non-array keys untouched.
+    local totalKeys=0
+    for k in pairs(src) do
+        if type(k)~="number" or k<1 or k>n or math.floor(k)~=k then
+            return 0,0,false
+        end
+        totalKeys=totalKeys+1
+    end
+    if totalKeys~=n then return 0,0,false end
+    for i=1,n do
+        local row=src[i]
+        if type(row)~="table" or type(row.index)~="number" then
+            return 0,0,false
+        end
+    end
+    local out={}
+    local removedRows,removedFields,changed=0,0,false
+    for i=1,n do
+        local row=src[i]
+        local hasKeptValue=false
+        local compact={index=row.index}
+        for k,v in pairs(row) do
+            if k~="index" then
+                if partEffectFields[k] and type(v)=="number" and v==0 then
+                    removedFields=removedFields+1
+                    changed=true
+                else
+                    compact[k]=v
+                    hasKeptValue=true
+                end
+            end
+        end
+        if hasKeptValue then
+            out[#out+1]=compact
+        else
+            removedRows=removedRows+1
+            changed=true
+        end
+    end
+    if changed then visual.parts=out end
+    return removedRows,removedFields,changed
+end
+function D.compactProfile(profile)
+    if type(profile)~="table" then return 0,0,false end
+    local removedRows,removedFields,changed=0,0,false
+    local function apply(vis)
+        local r,f,c=D.compactVisual(vis)
+        removedRows=removedRows+r
+        removedFields=removedFields+f
+        if c then changed=true end
+    end
+    if type(profile.human)=="table" then apply(profile.human) end
+    if type(profile.equipment)=="table" then
+        for _,entry in ipairs(profile.equipment) do
+            if type(entry)=="table" then apply(entry.visual) end
+        end
+    end
+    if type(profile.bodyVisuals)=="table" then
+        for _,body in ipairs(profile.bodyVisuals) do
+            apply(body)
+        end
+    end
+    return removedRows,removedFields,changed
 end
 -- Read the native attached collection only; never scan inventory or infer slots.
 -- nil means unavailable (including historical profiles), {} means known empty.
@@ -150,12 +232,12 @@ local function applyParts(visual,data)
     for _,row in ipairs(data.parts or {}) do
         local part=BloodBodyPartType and BloodBodyPartType.FromIndex(row.index)
         if part then
-            if row.blood then D.call(visual,"setBlood",part,row.blood) end
-            if row.dirt then D.call(visual,"setDirt",part,row.dirt) end
-            if row.hole and row.hole>0 then D.call(visual,"setHole",part) end
-            if row.basic and row.basic>0 then D.call(visual,"setBasicPatch",part) end
-            if row.denim and row.denim>0 then D.call(visual,"setDenimPatch",part) end
-            if row.leather and row.leather>0 then D.call(visual,"setLeatherPatch",part) end
+            if row.blood~=nil and (type(row.blood)~="number" or row.blood>0) then D.call(visual,"setBlood",part,row.blood) end
+            if row.dirt~=nil and (type(row.dirt)~="number" or row.dirt>0) then D.call(visual,"setDirt",part,row.dirt) end
+            if type(row.hole)=="number" and row.hole>0 then D.call(visual,"setHole",part) end
+            if type(row.basic)=="number" and row.basic>0 then D.call(visual,"setBasicPatch",part) end
+            if type(row.denim)=="number" and row.denim>0 then D.call(visual,"setDenimPatch",part) end
+            if type(row.leather)=="number" and row.leather>0 then D.call(visual,"setLeatherPatch",part) end
         end
     end
 end

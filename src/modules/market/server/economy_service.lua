@@ -9,6 +9,8 @@ YeseMarketServer.EconomyLoaded = true
 local C = YeseMarketServer.Const
 local TRANSACTION_LOGGER_NAME = "yesemarket-transactions"
 local FLOW_ITEM_DETAIL_MAX_ENTRIES = 100
+local ACCOUNT_FLOW_LEDGER_MAX_ROWS = 50
+local ACCOUNT_FLOW_LEDGER_MAX_AGE_SECONDS = 86400
 
 YeseMarketServer.GetSeason = YeseMarket.WorldSeason
 YeseMarketServer.CurrentDay = YeseMarket.WorldDay
@@ -297,18 +299,89 @@ local function compactAccountFlowLedger(list)
     return rows
 end
 
+local function isTableEmpty(t)
+    if table.isempty then return table.isempty(t) end
+    for _ in pairs(t) do return false end
+    return true
+end
+
+local function filterAccountFlowRows(rows, recDay, today, cutoff)
+    local kept = {}
+    local removed = 0
+    for i = 1, #rows do
+        local row = rows[i]
+        local ts = math.max(0, math.floor(tonumber(row.timestamp) or 0))
+        local fresh = false
+        if ts > 0 and cutoff > 0 then
+            fresh = ts >= cutoff
+        elseif today > 0 then
+            fresh = (recDay == today)
+        else
+            fresh = true
+        end
+        if fresh and #kept < ACCOUNT_FLOW_LEDGER_MAX_ROWS then
+            kept[#kept + 1] = row
+        else
+            removed = removed + 1
+        end
+    end
+    return kept, removed
+end
+
 function YeseMarketServer.RollAccountFlowLedger(data)
     if type(data) ~= "table" then
         return nil
     end
-    local day = accountFlowLedgerDayKey()
-    data.accountFlowLedgerDay = math.max(0, math.floor(tonumber(data.accountFlowLedgerDay) or 0))
-    data.accountFlowLedger = compactAccountFlowLedger(data.accountFlowLedger)
-    if day > 0 and data.accountFlowLedgerDay ~= day then
-        data.accountFlowLedgerDay = day
-        data.accountFlowLedger = {}
-    end
+    local today = accountFlowLedgerDayKey()
+    local now = realTimeSeconds()
+    local cutoff = now > ACCOUNT_FLOW_LEDGER_MAX_AGE_SECONDS and (now - ACCOUNT_FLOW_LEDGER_MAX_AGE_SECONDS) or 0
+    local recDay = math.max(0, math.floor(tonumber(data.accountFlowLedgerDay) or 0))
+    local compacted = compactAccountFlowLedger(data.accountFlowLedger)
+    local kept = filterAccountFlowRows(compacted, recDay, today, cutoff)
+    data.accountFlowLedger = kept
+    data.accountFlowLedgerDay = today > 0 and today or recDay
     return data
+end
+
+function YeseMarketServer.AccountFlowLedgerNow()
+    return realTimeSeconds()
+end
+
+function YeseMarketServer.SweepStaleAccountFlowLedgers()
+    local today = accountFlowLedgerDayKey()
+    local now = realTimeSeconds()
+    local cutoff = now > ACCOUNT_FLOW_LEDGER_MAX_AGE_SECONDS and (now - ACCOUNT_FLOW_LEDGER_MAX_AGE_SECONDS) or 0
+    if today <= 0 and cutoff <= 0 then return 0, 0 end
+    local prefix = C.PLAYER_KEY_PREFIX
+    local bucketsCleaned, rowsRemoved = 0, 0
+    for key, data in pairs(YeseMarketServer.AuthoritativeBuckets or {}) do
+        if type(key) == "string" and key:sub(1, #prefix) == prefix and type(data) == "table" then
+            local ledger = data.accountFlowLedger
+            if type(ledger) == "table" and not isTableEmpty(ledger) then
+                local recDay = math.max(0, math.floor(tonumber(data.accountFlowLedgerDay) or 0))
+                local keys = {}
+                for idx, row in pairs(ledger) do
+                    if type(idx) == "number" and type(row) == "table" then keys[#keys + 1] = idx end
+                end
+                table.sort(keys)
+                local ordered = {}
+                for i = 1, #keys do ordered[i] = ledger[keys[i]] end
+                local kept, removed = filterAccountFlowRows(ordered, recDay, today, cutoff)
+                if removed > 0 or (today > 0 and recDay ~= today) then
+                    data.accountFlowLedger = kept
+                    if today > 0 then data.accountFlowLedgerDay = today end
+                    if removed > 0 then
+                        bucketsCleaned = bucketsCleaned + 1
+                        rowsRemoved = rowsRemoved + removed
+                    end
+                end
+            end
+        end
+    end
+    if rowsRemoved > 0 then
+        print(string.format("[YeseMarket] pruned stale accountFlowLedger: buckets=%d rows=%d day=%d", bucketsCleaned, rowsRemoved, today))
+    end
+    return bucketsCleaned, rowsRemoved
 end
 
 function YeseMarketServer.RollPlayerFlowData(data)
@@ -375,6 +448,9 @@ function YeseMarketServer.RecordPlayerFlowByKey(playerKey, direction, kind, item
     end
 
     table.insert(data.accountFlowLedger, 1, ledgerRow)
+    while #data.accountFlowLedger > ACCOUNT_FLOW_LEDGER_MAX_ROWS do
+        table.remove(data.accountFlowLedger)
+    end
     YeseMarketServer.WriteTransactionLog(playerKey, direction, kind, itemType, loggedAmount, coins, extra)
     YeseMarketServer.Transmit(playerKey)
     if YeseMarketServer.ActivityBridge then YeseMarketServer.ActivityBridge.flow(playerKey, ledgerRow) end

@@ -528,6 +528,23 @@ function YeseMarketServer.NormalizeBuyOrderData()
             if id >= data.nextId then
                 data.nextId = id + 1
             end
+            local origEscrow = row.escrow
+            local rawEscrow = tonumber(origEscrow)
+            local rawMissingOrBadEscrow = (origEscrow == nil or rawEscrow == nil)
+            local rawPositiveEscrow = (rawEscrow ~= nil and rawEscrow > 0)
+            local rawRefunded = math.max(0, math.floor(tonumber(row.refunded) or 0))
+            local rawForfeited = math.max(0, math.floor(tonumber(row.forfeited) or 0))
+            local rawFullySettledCancel = (rawEscrow ~= nil and (rawEscrow <= 0 or (rawRefunded + rawForfeited) >= rawEscrow)) or row.adminDelisted == true
+            local holdPrune = (row.pruneHold == true)
+            if origEscrow ~= nil and rawEscrow == nil then
+                holdPrune = true
+            elseif (row.completed == true or remaining <= 0) and (rawMissingOrBadEscrow or rawPositiveEscrow) then
+                holdPrune = true
+            elseif row.cancelled == true and not rawFullySettledCancel then
+                holdPrune = true
+            elseif row.expired == true and row.refundPending ~= true and (rawMissingOrBadEscrow or rawPositiveEscrow) then
+                holdPrune = true
+            end
             local maxEscrow = YeseMarketServer.SafeInt(price * remaining, 0, 0, MAX_COMMAND_NUMBER)
             row.id = id
             row.buyer = YeseMarketServer.SafeString(row.buyer, 64)
@@ -538,7 +555,13 @@ function YeseMarketServer.NormalizeBuyOrderData()
             row.amount = amount
             row.remaining = remaining
             row.price = price
-            row.escrow = YeseMarketServer.SafeInt(row.escrow, maxEscrow, 0, maxEscrow)
+            if holdPrune then
+                row.pruneHold = true
+                if row.rawEscrow == nil then row.rawEscrow = origEscrow end
+                row.escrow = rawEscrow ~= nil and math.max(0, math.floor(rawEscrow)) or origEscrow
+            else
+                row.escrow = YeseMarketServer.SafeInt(origEscrow, maxEscrow, 0, maxEscrow)
+            end
             row.day = YeseMarketServer.SafeInt(row.day, 0, 0, MAX_COMMAND_NUMBER)
             row.listedAt = YeseMarketServer.SafeInt(row.listedAt, 0, 0, MAX_COMMAND_NUMBER)
             row.updatedAt = YeseMarketServer.SafeInt(row.updatedAt, 0, 0, MAX_COMMAND_NUMBER)
@@ -550,7 +573,7 @@ function YeseMarketServer.NormalizeBuyOrderData()
             row.refunded = YeseMarketServer.SafeInt(row.refunded, 0, 0, MAX_COMMAND_NUMBER)
             row.forfeited = YeseMarketServer.SafeInt(row.forfeited, 0, 0, MAX_COMMAND_NUMBER)
             row.refundPending = row.refundPending == true
-            if row.expired and row.refundPending ~= true then
+            if row.expired and row.refundPending ~= true and not holdPrune then
                 row.escrow = 0
             end
             table.insert(list, row)

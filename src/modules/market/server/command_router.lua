@@ -295,6 +295,13 @@ local function onServerStart()
     YeseMarketServer.RollEconomy(true)
 
     expireTradeListings()
+    if YeseMarketServer.PruneSettledBuyOrders then YeseMarketServer.PruneSettledBuyOrders() end
+    if YeseMarketServer.SweepStaleAccountFlowLedgers then
+        local okSweep = pcall(YeseMarketServer.SweepStaleAccountFlowLedgers)
+        if okSweep and YeseMarketServer.AccountFlowLedgerNow then
+            YeseMarketServer.LastLedgerSweepAt = YeseMarketServer.AccountFlowLedgerNow()
+        end
+    end
     settleAuctions()
     if managedCatalogRecovered then
         YeseMarketServer.BroadcastSharedState()
@@ -332,6 +339,15 @@ local function onMarketMaintenanceTimer()
     local ok, err = pcall(function()
         local drew = false -- lottery retired; only market maintenance remains
         expireTradeListings()
+        if YeseMarketServer.PruneSettledBuyOrders then YeseMarketServer.PruneSettledBuyOrders() end
+        if YeseMarketServer.AccountFlowLedgerNow and YeseMarketServer.SweepStaleAccountFlowLedgers then
+            local nowSec = YeseMarketServer.AccountFlowLedgerNow()
+            local lastAt = tonumber(YeseMarketServer.LastLedgerSweepAt) or 0
+            if nowSec > 0 and (lastAt <= 0 or nowSec - lastAt >= 3600) then
+                local okSweep = pcall(YeseMarketServer.SweepStaleAccountFlowLedgers)
+                if okSweep then YeseMarketServer.LastLedgerSweepAt = nowSec end
+            end
+        end
         settleAuctions()
         if drew then
             YeseMarketServer.RollEconomy(false)

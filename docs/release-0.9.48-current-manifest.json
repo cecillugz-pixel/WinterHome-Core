@@ -1,6 +1,6 @@
 {
   "version": "0.9.48",
-  "source_delivery": "Add admin-only right-click deletion for cumulative and current weekly personal rankings; synchronize hashes for source already on main since the previous freeze.",
+  "source_delivery": "Trim persisted character, market and casino history in Clean v16",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2814,13 +2814,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Services.lua",
-      "bytes": 20596,
-      "sha256": "ced3d58ba4a2066572f7b78ab3a84b486108c812e5d9320ce3438a456a5950a1"
+      "bytes": 21954,
+      "sha256": "15d4ee51bf93d9c47936d44e073e906ece0ec1d8aa0dbc405c022cc5ceac55a9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino_Runtime.lua",
-      "bytes": 7671,
-      "sha256": "f3eb2e6aaeb265cc98f3c998ddca554e5bc3a33570a4ccad53281398c94c02b3"
+      "bytes": 7735,
+      "sha256": "f5e21f51c30eecdac8be4a699d5abc73e29bb7940baff580c6151d89a7eb9193"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_BonusServer.lua",
@@ -2834,8 +2834,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_ProfileServer.lua",
-      "bytes": 4026,
-      "sha256": "2fccf7e81707d906396ea4f00196a8d075b072ff11aa4f65d25174ba8cc1f4b7"
+      "bytes": 5236,
+      "sha256": "67804e37859977a800b92897c2b442efd5939521dcfe5140b508eabc7f5c77c5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
@@ -2954,13 +2954,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/command_router.lua",
-      "bytes": 17133,
-      "sha256": "692730215513f8d331a0bf871e491a01140b47c527fb97d60a5dd70a2c371d36"
+      "bytes": 18156,
+      "sha256": "b763fffbc2140638324360615f8502f38105ca0f2bcb7b4c898944e5645b82a9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/economy_service.lua",
-      "bytes": 23139,
-      "sha256": "1da6cb7ca62c6ac8714b390d484299fea7ec74480ab5cd87eda767088e2f71d2"
+      "bytes": 26251,
+      "sha256": "eb9c3c0d487e38ed21106273015b72433a6310320e3ab12c0a776a1702bf7527"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/extra_life_service.lua",
@@ -3014,8 +3014,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_runtime.lua",
-      "bytes": 99460,
-      "sha256": "58d9e0c1d5cfd7e30f5dbfeb14a4bac5a0e17b701caff6d7cb042a4130cfbf0a"
+      "bytes": 100910,
+      "sha256": "9f678fd301faf9bd07df4779be2738a23e696f7d74699a860d01262ae69ace16"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_settings.lua",
@@ -3034,8 +3034,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/trade_service.lua",
-      "bytes": 103516,
-      "sha256": "112251632958285721949b77c05fa9aa4fb4316b31a91ffbf5c496191537f711"
+      "bytes": 105733,
+      "sha256": "46a2137756a223bbf64cdee9c5f55926c4f85b9b3e53f159d28a402d78984974"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/trait_restore_service.lua",
@@ -3504,8 +3504,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCharacterPanel/MCP_ProfileData.lua",
-      "bytes": 13570,
-      "sha256": "36df7e25a5422e821cc65284b5a76a0448e726db23d5c736b6481e2812fa2979"
+      "bytes": 16769,
+      "sha256": "ad1e00da2702463fa77548581e5eb652f4b05abe17afa7869c93cbbb83f85972"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua",

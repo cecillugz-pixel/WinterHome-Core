@@ -85,8 +85,39 @@ if Events.OnSave then Events.OnSave.Add(captureOnline) end
 if Events.OnCharacterDeath then Events.OnCharacterDeath.Add(function(player)
     if D.call(player,"getUsername") then S.Capture(player) end
 end) end
-if Events.OnServerStarted then Events.OnServerStarted.Add(captureOnline) end
+local function isEmptyTable(t)
+    for _ in pairs(t) do return false end
+    return true
+end
+local function compactStoredProfiles()
+    local root=ModData.getOrCreate(D.DATA_KEY)
+    if root.sparsePartsVersion==2 then return 0,0,0,0 end
+    local saved=root.profiles
+    if type(saved)~="table" or isEmptyTable(saved) then return 0,0,0,0 end
+    local t0=getTimestampMs and getTimestampMs() or 0
+    local checked,rewritten,removedRows,removedFields=0,0,0,0
+    for _,profile in pairs(saved) do
+        checked=checked+1
+        local r,f,c=D.compactProfile(profile)
+        if c then
+            rewritten=rewritten+1
+            removedRows=removedRows+r
+            removedFields=removedFields+f
+        end
+    end
+    root.sparsePartsVersion=2
+    local elapsedMs=getTimestampMs and math.max(0,getTimestampMs()-t0) or 0
+    print(string.format("[MewrenCharacterPanel] compacted profiles: checked=%d rewritten=%d removedRows=%d removedFields=%d elapsedMs=%d",
+        checked,rewritten,removedRows,removedFields,elapsedMs))
+    return checked,rewritten,removedRows,removedFields
+end
+S.CompactStoredProfiles=compactStoredProfiles
+if Events.OnServerStarted then Events.OnServerStarted.Add(function()
+    compactStoredProfiles()
+    captureOnline()
+end) end
 if Events.OnGameStart then Events.OnGameStart.Add(function()
+    compactStoredProfiles()
     importSinglePlayerProfiles()
     captureOnline()
 end) end

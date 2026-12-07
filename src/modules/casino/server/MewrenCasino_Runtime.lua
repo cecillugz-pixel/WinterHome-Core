@@ -92,6 +92,7 @@ local function initialise()
         t.days=math.max(1,math.min(30,tonumber(v[keys[i].."Days"]) or t.days))
         t.spins=math.max(1,math.min(20,tonumber(v[keys[i].."Spins"]) or t.spins))
     end
+    if V.pruneTerminalTickets then V.pruneTerminalTickets() end
     print("[MewrenCasino] "..C.VERSION.." IDENTITY="..(C.usesSteamIdentity() and "STEAM" or "CHARACTER_TEST").."; existing market wallet only")
     print("[MewrenCasino] SETTLEMENT="..C.SETTLEMENT_POLICY.." TICKET_PRIZES=redeemable WHEEL_PRIZES=redeemable")
     if isServer() and C.usesSteamIdentity() then

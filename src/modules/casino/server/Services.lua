@@ -157,6 +157,35 @@ end
 function V.ticketDB()
     local d=E.db();d.tickets=d.tickets or {};return d.tickets
 end
+local function finalizeTerminalTicket(tickets,id,rec,keepPaidStub)
+    if type(rec)~="table" then return false,false end
+    if rec.status~="paid" and rec.status~="traded" then return false,false end
+    if rec.grantKey~=nil or (keepPaidStub and rec.status=="paid") then
+        if rec.grid~=nil then rec.grid=nil;return false,true end
+        return false,false
+    end
+    tickets[id]=nil
+    return true,false
+end
+function V.pruneTerminalTickets()
+    local tickets=V.ticketDB()
+    local deleted,stripped,remaining=0,0,0
+    local ids={}
+    for id in pairs(tickets) do ids[#ids+1]=id end
+    for i=1,#ids do
+        local id=ids[i];local rec=tickets[id]
+        local del,str=finalizeTerminalTicket(tickets,id,rec,true)
+        if del then deleted=deleted+1
+        else
+            if str then stripped=stripped+1 end
+            remaining=remaining+1
+        end
+    end
+    if deleted>0 or stripped>0 then
+        print(string.format("[MewrenCasino] pruned terminal tickets: deleted=%d strippedGrid=%d remaining=%d",deleted,stripped,remaining))
+    end
+    return deleted,stripped,remaining
+end
 function V.issue(p,kind,quest)
     if not TK.INFO[kind] then return nil end
     local result=quest and quest.record or TK.newTicket(kind,function(n) return ZombRand(n)+1 end)
@@ -199,11 +228,12 @@ function V.redeemPoints(p,kind)
 end
 function V.cashTickets(p)
     if not E.card(p) then return false,C.text("IGUI_MewrenCasino_Local_0045") end
-    local a=E.account(p);local total=0
+    local a=E.account(p);local total=0;local settled={}
     for _,item in ipairs(E.scan(p:getInventory(),function(i) return TK.kindOf(i:getFullType())~=nil end)) do
         local rec,id=V.ticket(p,item)
         if rec and rec.status=="scratched" and rec.prize>0 then
             rec.status="paid";rec.paidTo=a.sid;total=total+rec.prize;V.remove(item);Quest.ticketChanged(p,id,rec)
+            settled[#settled+1]={id=id,rec=rec}
         end
     end
     -- Old legal delayed records are paid immediately once on migration, with no new waiting/receipt command.
@@ -216,6 +246,8 @@ function V.cashTickets(p)
         end;old[p:getUsername()]=nil end
     end
     a.r=a.r+total
+    local tdb=V.ticketDB()
+    for i=1,#settled do finalizeTerminalTicket(tdb,settled[i].id,settled[i].rec) end
     local redemption=E.uid("redeem")
     E.log(a,"ticket_prize",total,0,redemption)
     if total>0 then Banner.reward(p,{{currency="CasinoChips",amount=total}},"casino:ticket:"..a.sid..":"..redemption) end
@@ -231,7 +263,7 @@ function V.tradeLosers(p)
     end
     if #losers<need then return false,C.text("IGUI_MewrenCasino_Local_0077")..need..C.text("IGUI_MewrenCasino_Local_0078") end
     local ticket=V.issue(p,"lucky");if not ticket then return false,C.text("IGUI_MewrenCasino_Local_0079") end
-    for i=1,need do losers[i].rec.status="traded";V.remove(losers[i].item);Quest.ticketChanged(p,losers[i].id,losers[i].rec) end
+    local tdb=V.ticketDB();for i=1,need do losers[i].rec.status="traded";V.remove(losers[i].item);Quest.ticketChanged(p,losers[i].id,losers[i].rec);finalizeTerminalTicket(tdb,losers[i].id,losers[i].rec) end
     return true,C.text("IGUI_MewrenCasino_Local_0080")
 end
 function V.gift(p,sku)

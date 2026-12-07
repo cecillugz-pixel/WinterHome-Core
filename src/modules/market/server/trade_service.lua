@@ -2296,6 +2296,15 @@ function YeseMarketServer.ProcessTradeExpiryIndex(now, maxSettlements)
                 end
             end
         elseif node.kind == "order" and (activeBuyOrder(record) or record.refundPending == true) and math.floor(tonumber(record.expiresAt) or 0) == node.expiresAt then
+            local rawEsc = tonumber(record.escrow)
+            if record.pruneHold == true or (record.escrow ~= nil and rawEsc == nil) then
+                record.pruneHold = true
+                if record.rawEscrow == nil then record.rawEscrow = record.escrow end
+                record.expired = true
+                record.expiredAt = now
+                changed = true
+                expired = true
+            else
             local remaining = YeseMarketServer.SafeInt(record.remaining, 0, 0, maxTradeAmount())
             local escrow = YeseMarketServer.SafeInt(record.escrow, 0, 0, MAX_COMMAND_NUMBER)
             local refund = math.min(escrow, safeTotal(safeTradePrice(record.price), remaining))
@@ -2319,6 +2328,7 @@ function YeseMarketServer.ProcessTradeExpiryIndex(now, maxSettlements)
             end
             changed = true
             expired = true
+            end
         end
     end
     if changed then
@@ -2357,8 +2367,55 @@ function YeseMarketServer.MaybeProcessTradeExpiryIndex(now)
     return changed
 end
 
+local function settledTerminalBuyOrder(order)
+    if type(order) ~= "table" then return false end
+    if order.pruneHold == true or order.refundPending == true then return false end
+    local escrow = tonumber(order.escrow)
+    if order.escrow ~= nil and escrow == nil then return false end
+    if order.expired == true then
+        return escrow ~= nil and escrow <= 0
+    end
+    if order.completed == true then
+        local rem = tonumber(order.remaining)
+        return rem ~= nil and rem <= 0 and (escrow == nil or escrow <= 0)
+    end
+    if order.cancelled == true then
+        if order.adminDelisted == true then return true end
+        if escrow == nil then return false end
+        if escrow <= 0 then return true end
+        local ref = math.max(0, math.floor(tonumber(order.refunded) or 0))
+        local forf = math.max(0, math.floor(tonumber(order.forfeited) or 0))
+        return (ref + forf) >= escrow
+    end
+    return false
+end
+
+function YeseMarketServer.PruneSettledBuyOrders()
+    local orders = YeseMarketServer.DataBucket(C.BUY_ORDER_KEY)
+    local list = orders and orders.list
+    if type(list) ~= "table" or #list == 0 then return 0, 0 end
+    local kept = {}
+    local removed = 0
+    for i = 1, #list do
+        local order = list[i]
+        if settledTerminalBuyOrder(order) then
+            removed = removed + 1
+        else
+            kept[#kept + 1] = order
+        end
+    end
+    if removed > 0 then
+        orders.list = kept
+        YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
+        print(string.format("[YeseMarket] pruned settled buy orders: removed=%d remaining=%d", removed, #kept))
+    end
+    return removed, #kept
+end
+
 function YeseMarketServer.ExpireTradeListings()
-    return YeseMarketServer.ProcessTradeExpiryIndex(realTimeSeconds(), 20)
+    local changed = YeseMarketServer.ProcessTradeExpiryIndex(realTimeSeconds(), 20)
+    if changed then YeseMarketServer.PruneSettledBuyOrders() end
+    return changed
 end
 
 local function nextBuyOrderId(orders)
@@ -2459,6 +2516,7 @@ function YeseMarketServer.CancelBuyOrder(player, args)
     local buyerData = YeseMarketServer.PlayerDataByKey(order.buyerKey)
     buyerData.coins = YeseMarketServer.ClampCoins((buyerData.coins or 0) + refund)
     order.cancelled = true
+    order.escrow = 0
     order.refunded = refund
     YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
     YeseMarketServer.Transmit(order.buyerKey)
