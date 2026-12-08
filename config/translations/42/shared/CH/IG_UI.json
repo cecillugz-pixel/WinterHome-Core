@@ -4198,5 +4198,10 @@
   "IGUI_WH_Fish_RecordHolder": "紀錄保持者",
   "IGUI_WH_Fish_SpeciesHint": "每種魚保留一項全服紀錄",
   "IGUI_MewrenEvents_EveryInterval": "每隔 %1 分鐘",
-  "IGUI_MewrenEvents_AlwaysOpen": "全天開放"
+  "IGUI_MewrenEvents_AlwaysOpen": "全天開放",
+  "IGUI_MewrenGuild_ShopRecipePages": "配方殘頁",
+  "IGUI_MewrenGuild_ShopResearchData": "研究點數",
+  "IGUI_MewrenGuild_ShopCurrencyUnavailable": "成長貨幣暫不可兌換",
+  "IGUI_MewrenGuild_ShopCurrencySuccess": "兌換成功：成長貨幣已到帳",
+  "IGUI_MewrenGuild_ShopCurrencyReview": "兌換紀錄待恢復，請勿重複嘗試"
 }

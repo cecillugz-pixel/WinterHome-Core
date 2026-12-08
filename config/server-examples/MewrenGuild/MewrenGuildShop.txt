@@ -1,0 +1,12 @@
+# id	item_type	count	price	limit	stock
+recipe_pages	currency.recipePages	1	10	1	-1
+classified_dossier	WinterHomeGrowth.ClassifiedBlueprintDossier	1	5	2	-1
+research_data	currency.researchData	1	2	5	-1
+green_tissue	WinterHomeGrowth.CorruptedSoftTissue	1	10	1	-1
+green_bone	WinterHomeGrowth.HardenedBoneFragment	1	10	1	-1
+blue_tissue	WinterHomeGrowth.ProliferativeTissue	1	20	1	-1
+blue_bone	WinterHomeGrowth.DenseBoneFragment	1	20	1	-1
+purple_tissue	WinterHomeGrowth.FibroticTissue	1	40	1	-1
+purple_bone	WinterHomeGrowth.CalcifiedBoneFragment	1	40	1	-1
+gold_tissue	WinterHomeGrowth.MutatedTissue	1	80	1	-1
+gold_bone	WinterHomeGrowth.HeterogeneousBoneFragment	1	80	1	-1
