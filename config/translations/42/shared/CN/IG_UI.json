@@ -1923,7 +1923,7 @@
   "IGUI_MewrenNPC_UI_008": "当前不满足服务条件。",
   "IGUI_MewrenNPC_UI_009": "NPC 状态已变化，请重新打开。",
   "IGUI_MewrenNPC_UI_010": "NPC 当前不可交互。",
-  "IGUI_MewrenNPC_UI_011": "需要最高管理员权限。",
+  "IGUI_MewrenNPC_UI_011": "需要上帝模式权限。",
   "IGUI_MewrenNPC_UI_012": "请选择附近八格内的空地。",
   "IGUI_MewrenNPC_UI_013": "业务模块发生错误，请查看日志。",
   "IGUI_MewrenNPC_UI_014": "NPC 状态：",

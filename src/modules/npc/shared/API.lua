@@ -28,7 +28,10 @@ function N.Near(player,pos,radius)
         and (player:getX()-pos.x)^2+(player:getY()-pos.y)^2<=radius^2
 end
 function N.Admin(player)
-    return player and ((not isClient() and not isServer()) or player:getAccessLevel()=="admin")
+    if not player then return false end
+    if not isClient() and not isServer() then return true end
+    local role=player:getRole()
+    return role~=nil and role:hasCapability(Capability.ToggleGodModHimself)
 end
 function N.Position(pos)
     if type(pos)~="table" then return nil end
