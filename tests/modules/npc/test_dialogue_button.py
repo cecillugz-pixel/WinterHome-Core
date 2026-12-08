@@ -31,7 +31,7 @@ for _,w in ipairs({100,220,536,900}) do
     assert(#calls==3 and calls[1][1]=='fill' and calls[2][1]=='border' and calls[3][1]=='text')
     assert(calls[1][4]==w-4-(scroll and 13 or 0) and calls[1][5]==h-6)
     for i=2,5 do assert(calls[1][i]==calls[2][i])end
-    local red=mode=='hover' and .27 or (mode=='normal' and .16 or .13)
+    local red=(mode=='hover' or mode=='polling') and .27 or (mode=='normal' and .16 or .13)
     assert(calls[1][7]==red)
     checks=checks+1
    end

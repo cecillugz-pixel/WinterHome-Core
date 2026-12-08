@@ -22,6 +22,12 @@ local cache,locks,rates={},{},setmetatable({},{__mode="k"})
 local actionRates=setmetatable({},{__mode="k"})
 local lastTick=0
 local function log(message) print("[MewrenMainline] "..tostring(message)) end
+local function notifyNPC(player)
+    if S.onNPCStateChanged then S.onNPCStateChanged(player) end
+end
+local function saveRow(player,row)
+    D.save(row);notifyNPC(player)
+end
 local function configFailure(err) S.configError=tostring(err);log(getText("IGUI_MewrenMainline_Text019")..tostring(err)) end
 local function sameFiles(a,b)
     if not a or not b then return false end
@@ -38,7 +44,7 @@ end
 local function accept(candidate,captured)
     local prevConfigured,prevEnabled=(cfg~=nil),(cfg and cfg.enabled or false)
     -- Removing the external entry disables content without deleting progress.
-    if not candidate then cfg=nil;files=nil;S.configError=nil;if prevConfigured or prevEnabled then broadcastAttention() end;return end
+    if not candidate then cfg=nil;files=nil;S.configError=nil;if prevConfigured or prevEnabled then broadcastAttention();notifyNPC(nil) end;return end
     if cfg and sameFiles(files,captured) then S.configError=nil;return end
     -- Preserve an immutable archived copy while allowing edits to config/TXT/JSON
     -- without requiring the maintainer to bump the external releaseId each time.
@@ -57,7 +63,7 @@ local function accept(candidate,captured)
             end end
         end end
     end end
-    D.saveConfig(candidate,captured);cfg=candidate;files=captured;S.configError=nil
+    D.saveConfig(candidate,captured);cfg=candidate;files=captured;S.configError=nil;notifyNPC(nil)
     log(getText("IGUI_MewrenMainline_Text031")..candidate.releaseId)
     if (cfg~=nil)~=prevConfigured or (cfg and cfg.enabled or false)~=prevEnabled then broadcastAttention() end
 end
@@ -85,7 +91,7 @@ local function account(player,create)
     end
     if row and row.broken then return nil,"storage_error" end
     if row and cfg and cfg.enabled and not locks[row.account] and C.updateVehicleTask(row,cfg,getTimestamp()) then
-        C.advance(row,cfg,getTimestamp());D.save(row)
+        C.advance(row,cfg,getTimestamp());saveRow(player,row)
     end
     Feedback.prime(player,"main",row)
     return row
@@ -111,7 +117,7 @@ end
 local function autoStart(player)
     if not cfg or not cfg.enabled or not cfg.autoStart then return nil end
     local row=account(player,true)
-    if row and not row.pending and not locks[row.account] and begin(row) then D.save(row) end
+    if row and not row.pending and not locks[row.account] and begin(row) then saveRow(player,row) end
     return row
 end
 local function sample(player,row)
@@ -151,7 +157,7 @@ local function sample(player,row)
         if finish(row,task) then changed=true;completedAny=true end
     end
     if C.advance(row,cfg,getTimestamp()) then changed=true end
-    if changed then D.save(row);if completedAny and status then status(player,nil,true) end end
+    if changed then saveRow(player,row);if completedAny and status then status(player,nil,true) end end
     return changed
 end
 local function bump(player,kind,identifier,amount,subject)
@@ -178,7 +184,7 @@ local function bump(player,kind,identifier,amount,subject)
         end)
         if finish(row,task) then changed=true;completedAny=true end
     end
-    if changed then C.advance(row,cfg,getTimestamp());D.save(row);if completedAny and status then status(player,nil,true) end end
+    if changed then C.advance(row,cfg,getTimestamp());saveRow(player,row);if completedAny and status then status(player,nil,true) end end
 end
 -- 只接受车辆认领管理模组已经成功写入的服务端操作，不接受客户端自行发送完成消息。
 local function confirmedVehicleClaim(player)
@@ -241,7 +247,7 @@ local function event(player,event)
         local count=0;for _ in pairs(row.receipts) do count=count+1 end
         assert(count<100000,"receipt archive full; administrator migration required")
         row.receipts[receipt]={type=event.type,at=event.occurredAt}
-        C.advance(row,cfg,getTimestamp());D.save(row)
+        C.advance(row,cfg,getTimestamp());saveRow(player,row)
         if notify and status then status(player,nil,true) end
     end
     return true
@@ -258,10 +264,10 @@ local function submit(player,row,task,goalKey)
     local ok=Actions.inventory.consume(selected,function()
         local ids={};for _,entry in ipairs(selected) do ids[#ids+1]=tostring(entry.item:getID()) end
         row.pending={kind="SUBMIT",task=task.definition.id,goal=goal.key,items=ids,amount=#selected,
-            before=task.progress[goal.key] or 0,at=getTimestamp()};D.save(row)
+            before=task.progress[goal.key] or 0,at=getTimestamp()};saveRow(player,row)
     end,function()
         task.progress[goal.key]=(task.progress[goal.key] or 0)+#selected
-        row.pending=nil;finish(row,task);C.advance(row,cfg,getTimestamp());D.save(row)
+        row.pending=nil;finish(row,task);C.advance(row,cfg,getTimestamp());saveRow(player,row)
     end)
     return ok and "submitted" or "review_required"
 end
@@ -393,19 +399,19 @@ local function command(module,kind,player,args)
                     local prefix="clue:"..branchId..":"
                     for old in pairs(row.unread) do if old:sub(1,#prefix)==prefix then row.unread[old]=nil end end
                 end
-                D.save(row)
+                saveRow(player,row)
             end
             return
         end
         if kind=="start" then
             if row.started then return "already_started" end
-            begin(row);D.save(row);return "started"
+            begin(row);saveRow(player,row);return "started"
         end
         local task=row.tasks[args.id]
         if not task then return "invalid_task" end
         if kind=="submit" then return submit(player,row,task,args.goal) end
         local _,why=R.claim(player,row,task)
-        C.advance(row,cfg,getTimestamp());D.save(row);return why
+        C.advance(row,cfg,getTimestamp());saveRow(player,row);return why
     end)
     locks[row.account]=nil
     if not ok then log(code);code=row.broken and "storage_error" or "review_required" end
@@ -494,7 +500,7 @@ function S.resolveReward(player,taskId,slotId,paid,reference)
     local row=assert(account(player,false));assert(not locks[row.account],"busy")
     local task=assert(row.tasks[taskId]);local entry=assert(task.reward.entries and task.reward.entries[slotId])
     assert(entry.status=="review" or entry.status=="attempting","no uncertain reward")
-    entry.status=paid and "done" or "unclaimed";entry.resolution=reference;task.reward.status="unclaimed";D.save(row)
+    entry.status=paid and "done" or "unclaimed";entry.resolution=reference;task.reward.status="unclaimed";saveRow(player,row)
     if status then status(player,nil,true) end
     log("reward review "..row.account.."/"..taskId.."/"..slotId.." paid="..tostring(paid).." ref="..reference)
 end
@@ -509,7 +515,7 @@ function S.resolveSubmission(player,credited,reference)
     task.progress[goal.key]=math.min(goal.amount,pending.before+(credited and pending.amount or 0))
     row.resolutions=row.resolutions or {};row.resolutions[#row.resolutions+1]={kind="SUBMIT",task=pending.task,
         at=getTimestamp(),credited=credited,reference=reference,items=pending.items}
-    row.pending=nil;finish(row,task);if cfg then C.advance(row,cfg,getTimestamp()) end;D.save(row)
+    row.pending=nil;finish(row,task);if cfg then C.advance(row,cfg,getTimestamp()) end;saveRow(player,row)
     if status then status(player,nil,true) end
     log("delivery review "..row.account.."/"..pending.task.." credited="..tostring(credited).." ref="..reference)
 end

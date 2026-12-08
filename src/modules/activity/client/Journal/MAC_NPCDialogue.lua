@@ -2,7 +2,7 @@ if isServer() then return end
 local N=require "MewrenBandit/API"
 local U=require "MewrenIntegrated/NPC/UI"
 local P=require "MewrenBandit/Presentation"
-local I={panels={},revision="0.9.48"};N.InteractionUI=I
+local I={panels={},revision="0.9.49"};N.InteractionUI=I
 local messages={submitted="StoryMessageSubmitted",no_items="StoryMessageNoItems",goal_ready="StoryMessageGoalReady",invalid_task="StoryMessageInvalidTask",invalid_action="StoryMessageInvalidAction",area="StoryMessageArea",review_required="StoryMessageReviewRequired",storage_error="StoryMessageStorageError",busy="StoryMessageBusy",mainline_empty="StoryMessageMainlineEmpty",consumer_failed="StoryMessageConsumerFailed",consumer_busy="StoryMessageBusy",steam_pending="StoryMessageSteamPending",steam_bridge_missing="StoryMessageSteamBridgeMissing",stale_dialogue="StoryMessageStaleDialogue",too_far="StoryMessageTooFar",flag_limit="StoryMessageFlagLimit",service_error="StoryMessageServiceError"}
 function I.Message(code)
  local key=messages[code]
@@ -105,7 +105,7 @@ function Panel:createChildren()
  self.actions:setOnMouseDownFunction(self,self.OnAction)
  self.actions.doDrawItem=function(list,y,item)
   local a=item.item;local owner=list.owner
-  local ready=a.ready and not owner.busy and not owner.polling
+  local ready=a.ready and not owner.busy
   local hover=ready and list:isMouseOver() and list.mouseoverselected==item.index
   local gutter=#list.items*list.itemheight>list.height and (list.vscroll and list.vscroll:getWidth() or 13) or 0
   local left=2;local width=list.width-left*2-gutter;local height=list.itemheight-6
@@ -136,9 +136,12 @@ end
 function Panel:ApplyData(data,initial)
  local old=self.data and self.data.story;local story=data.story
  local same=not initial and old and story and old.session==story.session and old.revision==story.revision
- self.data=data;self.busy=false;self.pendingUntil=nil;self.polling=false
- self.status=""
- if story and messages[story.message] and story.message~="submitted" and story.message~="goal_ready" then self.status=I.Message(story.message) end
+ local acknowledged=story and story.ack~=nil and story.ack==self.pendingRequest
+ if initial or acknowledged then self.busy=false;self.pendingUntil=nil;self.pendingRequest=nil;self.status="" end
+ -- A late acknowledgement can unlock its own request, but never roll back a newer push.
+ if old and story and old.session==story.session and story.revision<old.revision then return end
+ self.data=data
+ if acknowledged and messages[story.message] and story.message~="submitted" and story.message~="goal_ready" then self.status=I.Message(story.message) end
  if same then return end
  local rows={}
  if story then
@@ -160,9 +163,10 @@ end
 function Panel:SendStory(operation,option)
  if self.busy then return end
  local story=self.data.story;if not story then return end
- if operation~="refresh" then self.busy=true;self.status="" else self.polling=true end
+ self.busy=true;self.status=""
+ self.actionSerial=(self.actionSerial or 0)+1;self.pendingRequest=self.actionSerial
  self.pendingUntil=getTimestampMs()+5000
- N.Client.Send(self.player,"story",{id=self.selectedID,lease=self.data.lease,session=story.session,revision=story.revision,operation=operation,option=option})
+ N.Client.Send(self.player,"story",{id=self.selectedID,lease=self.data.lease,session=story.session,revision=story.revision,operation=operation,option=option,request=self.pendingRequest})
 end
 function Panel:Refresh(nearby)
  local found
@@ -170,7 +174,7 @@ function Panel:Refresh(nearby)
  if not found then self:Close() end
 end
 function Panel:OnAction(action)
- if not action or self.busy or self.polling then return end
+ if not action or self.busy then return end
  if not action.ready then self.status=I.Message(action.reason or U.Text("StoryChoiceUnavailable"));return end
  local found
  for _,e in ipairs(N.Client.Nearby(self.player)) do if e.id==self.selectedID and e.lease==self.data.lease then found=e end end
@@ -211,10 +215,7 @@ function Panel:prerender()
  end
  local now=getTimestampMs()
  if self.pendingUntil and now>=self.pendingUntil then
-  self.busy=false;self.polling=false;self.pendingUntil=nil;self.status=U.Text("StoryResponseTimeout")
- end
- if self:isVisible() and self.data.story and not self.busy and not self.polling and now>=(self.nextStoryRefresh or 0) then
-  self.nextStoryRefresh=now+1500;self:SendStory("refresh")
+  self.busy=false;self.pendingUntil=nil;self.pendingRequest=nil;self.status=U.Text("StoryResponseTimeout")
  end
  self:LayoutStatus()
 end

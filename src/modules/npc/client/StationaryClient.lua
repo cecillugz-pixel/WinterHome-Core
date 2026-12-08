@@ -83,7 +83,9 @@ function C.Receive(cmd,data,player)
         local ui=N.InteractionUI;local current=ui and ui.panels[player:getPlayerNum()]
         local initial=C.interacting and C.dialogueRequest and data.request==C.dialogueRequest
         local continuing=C.interacting and current and current.data.story and data.story
-            and current.data.story.session==data.story.session and data.story.revision>=current.data.story.revision
+            and current.data.story.session==data.story.session
+            and (data.story.revision>=current.data.story.revision
+                or (data.story.ack~=nil and data.story.ack==current.pendingRequest))
         if not initial and not continuing then return end
         C.dialogueRequest=nil;C.dialoguePending=nil
         local e=C.entries[data.id]

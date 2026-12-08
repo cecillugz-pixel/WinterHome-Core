@@ -23,7 +23,7 @@ end
 local function valid(player,s)
  local S=N.Server;local d=S.db.entries[s.id]
  if not d or d.lease~=s.lease or d.dialogueMode~="story" or not S.EffectiveStory(d)
-  or s.username~=player:getUsername() or s.online~=player:getOnlineID() or getTimestampMs()>s.expires then return nil,"stale_dialogue" end
+  or s.username~=player:getUsername() or s.online~=player:getOnlineID() or player:isDead() then return nil,"stale_dialogue" end
  local body=S.Body(d.id)
  if not body or not N.Near(player,{x=body:getX(),y=body:getY(),z=body:getZ()},N.Config.interactRadius) then return nil,"too_far" end
  return d
@@ -53,9 +53,19 @@ function H.StartInteraction(player,d)
   if accepted then Main.syncNPC(player) end
   return accepted,reason
 end
-function H.Invalidate(id)
- for player,s in pairs(H.sessions) do if s.id==id then H.sessions[player]=nil end end
+local function closed(player,s,reason)
+ H.sessions[player]=nil
+ send(player,"storyClosed",{id=s.id,session=s.token,lease=s.lease,message=reason})
 end
+function H.Invalidate(id)
+ for player,s in pairs(H.sessions) do if s.id==id then closed(player,s,"stale_dialogue") end end
+end
+-- Coalesce committed mainline changes in the existing session lifecycle tick.
+function H.MarkDirty(player)
+ if player then local s=H.sessions[player];if s then s.dirty=true end
+ else for _,s in pairs(H.sessions) do s.dirty=true end end
+end
+Main.onNPCStateChanged=H.MarkDirty
 local function entry(d,ctx)
  local story=N.Server.EffectiveStory(d)
  local nodes=D.Index(story)
@@ -98,27 +108,27 @@ local function payload(player,s,d)
   story={session=s.token,revision=s.revision,node=node.id,page=s.page,pages=D.Pages(node),options=options,
    canContinue=s.page<D.Pages(node) or nextReady,canBack=false}}
 end
-local function reply(player,s,d,message,force)
- local data=payload(player,s,d);data.request=s.request
+local function reply(player,s,d,message,force,push,ack)
+ local data=payload(player,s,d)
  local signature=JSON.encode(data)
- if force or s.signature~=signature then
+ local changed=s.signature~=signature
+ s.dirty=nil
+ if push and not changed then return end
+ if force or changed then
   s.revision=s.revision+1;data.story.revision=s.revision
+  signature=JSON.encode(data)
  end
- -- signature includes the current revision; rebuild it after advancing.
- s.signature=JSON.encode(data);data.story.message=message
- s.expires=getTimestampMs()+N.Config.ticketMS
+ s.signature=signature
+ data.request=s.request;data.story.message=message;data.story.ack=ack
+ if push then data.story.push=true end
  send(player,"dialogue",data)
 end
 function H.Open(player,d,request)
  if d.dialogueMode~="story" or not N.Server.EffectiveStory(d) then H.sessions[player]=nil;return false end
  local selected=entry(d,context(player,d))
  local s={id=d.id,lease=d.lease,username=player:getUsername(),online=player:getOnlineID(),token=getRandomUUID(),
-  revision=0,node=selected,entry=selected,page=1,history={},used={},receipts={},steps=0,expires=getTimestampMs()+N.Config.ticketMS}
+  revision=0,node=selected,entry=selected,page=1,history={},used={},receipts={},steps=0}
  s.request=request;H.sessions[player]=s;reply(player,s,d,nil,true);s.request=nil;return true
-end
-local function closed(player,s,reason)
- H.sessions[player]=nil
- send(player,"storyClosed",{id=s.id,session=s.token,lease=s.lease,message=reason})
 end
 local function move(s,key)
  if key and key~=s.node then
@@ -153,6 +163,7 @@ end
 function H.Command(player,args)
  if type(args.id)~="string" or #args.id>128 or type(args.session)~="string" or #args.session>128
   or type(args.operation)~="string" or #args.operation>16
+  or (args.request~=nil and (type(args.request)~="number" or args.request<1 or args.request>2147483647 or args.request~=math.floor(args.request)))
   or (args.option~=nil and (type(args.option)~="string" or #args.option>64)) then return end
  local s=H.sessions[player]
  if not s then
@@ -163,16 +174,18 @@ function H.Command(player,args)
  local d,why=valid(player,s)
  if not d then closed(player,s,why);return end
  if args.operation=="end" then closed(player,s);return end
- if args.lease~=s.lease or args.revision~=s.revision then reply(player,s,d,N.Text("IGUI_MewrenBandit_StoryStateUpdated"),true);return end
- if args.operation=="refresh" then reply(player,s,d);return end
+ -- Legacy clients may still send refresh; new clients never do.
+ local function respond(message,force) reply(player,s,d,message,force,false,args.request) end
+ if args.lease~=s.lease or args.revision~=s.revision then respond(N.Text("IGUI_MewrenBandit_StoryStateUpdated"),true);return end
+ if args.operation=="refresh" then respond();return end
  local now=getTimestampMs()
- if H.rates[player] and now-H.rates[player]<150 then reply(player,s,d,N.Text("IGUI_MewrenBandit_StoryRateLimited"),true);return end
+ if H.rates[player] and now-H.rates[player]<150 then respond(N.Text("IGUI_MewrenBandit_StoryRateLimited"),true);return end
  H.rates[player]=now
  s.steps=s.steps+1
  if s.steps>512 then closed(player,s,N.Text("IGUI_MewrenBandit_StoryMaxSteps"));return end
  local previousNode=s.node;local previousPage=s.page
  local nodes,ctx=normalize(player,s,d)
- if previousNode~=s.node or previousPage~=s.page then reply(player,s,d,N.Text("IGUI_MewrenBandit_StoryTaskStateUpdated"),true);return end
+ if previousNode~=s.node or previousPage~=s.page then respond(N.Text("IGUI_MewrenBandit_StoryTaskStateUpdated"),true);return end
  local node=nodes[s.node]
  if args.operation=="continue" and s.page<D.Pages(node) then s.page=s.page+1
  elseif args.operation=="continue" and node.next and D.Match(nodes[node.next].when,ctx) then move(s,node.next)
@@ -180,23 +193,23 @@ function H.Command(player,args)
   local option
   for _,o in ipairs(node.options or {}) do if o.id==args.option then option=o;break end end
   if not option or s.used[node.id..":"..option.id] or not D.Match(option.when,ctx) or not D.Match(option.enabledWhen,ctx) then
-   reply(player,s,d,option and (option.disabledText or N.Text("IGUI_MewrenBandit_StoryChoiceBlocked")) or N.Text("IGUI_MewrenBandit_StoryInvalidChoice"),true);return
+   respond(option and (option.disabledText or N.Text("IGUI_MewrenBandit_StoryChoiceBlocked")) or N.Text("IGUI_MewrenBandit_StoryInvalidChoice"),true);return
   end
   local destination=option.next or option.topic
   if destination and not option.event and not option.submit and not option.setFlag and not D.Match(nodes[destination].when,ctx) then
-   reply(player,s,d,N.Text("IGUI_MewrenBandit_StoryNextBlocked"),true);return
+   respond(N.Text("IGUI_MewrenBandit_StoryNextBlocked"),true);return
   end
   if option.service then
    local ok,reason=N.Server.OpenService(player,d.id,option.service,nil,s.lease,nil,s.token)
-   if ok then H.sessions[player]=nil else reply(player,s,d,reason or N.Text("IGUI_MewrenBandit_StoryServiceOpenFailed"),true) end
+   if ok then H.sessions[player]=nil else respond(reason or N.Text("IGUI_MewrenBandit_StoryServiceOpenFailed"),true) end
    return
   end
   local ok,reason=confirm(player,s,d,node,option)
-  if not ok then reply(player,s,d,reason or N.Text("IGUI_MewrenBandit_StoryOperationFailed"),true);return end
+  if not ok then respond(reason or N.Text("IGUI_MewrenBandit_StoryOperationFailed"),true);return end
   if option.close then closed(player,s,reason);return end
-  move(s,destination);reply(player,s,d,reason or N.Text("IGUI_MewrenBandit_StoryOperationSuccess"),true);return
- else reply(player,s,d,N.Text("IGUI_MewrenBandit_StoryOperationUnavailable"),true);return end
- reply(player,s,d,nil,true)
+  move(s,destination);respond(reason or N.Text("IGUI_MewrenBandit_StoryOperationSuccess"),true);return
+ else respond(N.Text("IGUI_MewrenBandit_StoryOperationUnavailable"),true);return end
+ respond(nil,true)
 end
 function H.Tick()
  local connected
@@ -205,7 +218,18 @@ function H.Tick()
   for i=0,players:size()-1 do connected[players:get(i)]=true end
  end
  for player,s in pairs(H.sessions) do
-  if (connected and not connected[player]) or not valid(player,s) then H.sessions[player]=nil end
+  if connected and not connected[player] then H.sessions[player]=nil
+  else
+   local d,why=valid(player,s)
+   if not d then closed(player,s,why)
+   elseif s.dirty then
+    local ok,err=pcall(reply,player,s,d,nil,false,true)
+    if not ok then
+     print("[MewrenNPC/Story] state push failed: "..tostring(err))
+     closed(player,s,"storage_error")
+    end
+   end
+  end
  end
 end
 return H

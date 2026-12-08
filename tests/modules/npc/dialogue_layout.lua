@@ -7,7 +7,8 @@ function getPlayerScreenWidth()return sw end
 function getPlayerScreenHeight()return sh end
 function getPlayerScreenLeft()return left end
 function getPlayerScreenTop()return top end
-function getTimestampMs()return 100 end
+local now=100
+function getTimestampMs()return now end
 UIFont={Small='small',Medium='medium'}
 Keyboard={KEY_ESCAPE=1}
 function getTextManager()return {getFontHeight=function(_,f)return f=='medium' and 20 or 14 end,MeasureStringX=function(_,_,s)return #s*7 end}end
@@ -72,9 +73,16 @@ sw,sh,left,top=1920,1080,0,0
 local story={session='s',revision=1,page=1,pages=2,canContinue=true,options={{id='choice',label='choose',ready=true},{id='blocked',label='blocked',ready=false,reason='unavailable'}}}
 local p=I.Show({},0,data(1,story));assert(#p.actions.items==4)
 assert(p.actions.items[1].item.kind=='choice' and p.actions.items[2].item.id=='blocked' and p.actions.items[3].item.kind=='continue' and p.actions.items[4].item.kind=='service')
+-- Idle ten minutes: no story packets.
+for i=1,400 do now=now+1500;p:prerender() end
+assert(#sent==0 and not p.busy)
 p:OnAction(p.actions.items[2].item);assert(p.status~='' and #sent==0)
 p:OnAction(p.actions.items[1].item);assert(sent[1][2].operation=='choose' and sent[1][2].option=='choice')
 p:OnAction(p.actions.items[3].item);assert(#sent==1)
-p.busy=false;p:OnAction(p.actions.items[3].item);assert(sent[2][2].operation=='continue')
+local push={session='s',revision=3,page=1,pages=2,canContinue=true,options=story.options,push=true}
+p:ApplyData(data(1,push));assert(p.busy and p.pendingRequest==sent[1][2].request)
+local ack={session='s',revision=2,page=1,pages=2,canContinue=true,options=story.options,ack=sent[1][2].request}
+p:ApplyData(data(1,ack));assert(not p.busy and p.data.story.revision==3)
+p:OnAction(p.actions.items[3].item);assert(sent[2][2].operation=='continue')
 p.busy=false;p:OnAction(p.actions.items[4].item);assert(sent[3][2].operation=='end' and sent[4][1]=='open' and sent[4][3]=='shop')
 print('NPC dialogue layout, scrolling geometry, state, existing dispatch: passed')
