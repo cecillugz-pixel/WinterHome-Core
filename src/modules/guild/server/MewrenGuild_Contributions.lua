@@ -180,32 +180,6 @@ function M.save(m,user,id)
  row.revision=(row.revision or 0)+1
  Store.save(route(m,user,id),saved)
 end
--- Persist the debit and its single latest proof in the same contribution row.
--- The per-character shop journal serializes pending purchases across guilds.
-function M.debitShopCurrency(m,user,price,token)
- local value=M.open(m,user)
- local key=route(m,user)
- local saved=Store.load(key,{})
- local row=rowFor(saved,user)
- assert(not saved.broken and row and row.value==value,'currency debit account unavailable')
- assert(type(token)=='number' and token>0 and token==math.floor(token),'invalid currency debit token')
- if row.shopCurrencyDebit==token then return true end
- assert(not row.shopCurrencyDebit or row.shopCurrencyDebit<token,'stale currency debit token')
- if value.available<price then return false end
- value.available=value.available-price
- row.shopCurrencyDebit=token
- row.revision=(row.revision or 0)+1
- Store.save(key,saved)
- return true
-end
-function M.shopDebitStatus(key,user,token)
- local saved=Store.load(key,{})
- assert(not saved.broken and type(saved.characters)=='table','currency debit ledger unavailable')
- local row=rowFor(saved,user)
- assert(row and row.value,'currency debit character unavailable')
- assert(not row.shopCurrencyDebit or row.shopCurrencyDebit<=token,'currency debit proof out of sequence')
- return row.shopCurrencyDebit==token
-end
 function M.creditDonation(m,user,id,day,week)
  local value=M.open(m,user,id)
  if not value.donationDay or value.donationDay<day then

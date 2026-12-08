@@ -128,7 +128,6 @@ local function roleIcon(rank) return rank=='owner' and 'crown' or rank=='officer
 local function rankName(rank) return tr(rank=='owner' and 'RoleOwner' or rank=='officer' and 'RoleOfficer' or 'RoleMember') end
 local function bonusValue(rep) return number(G.bonus(rep))..string.char(37) end
 local function itemTexture(item)
-    if item.type=='currency.recipePages' or item.type=='currency.researchData' then return nil end
     if getScriptManager then
         local ok,texture=pcall(function()
             local script=getScriptManager():FindItem(item.type)
@@ -144,8 +143,6 @@ local function productIcon(ui,item,x,y,size)
     else icon(ui,(item.id=='bandage' or item.id=='pills') and 'medical' or 'supplies',x,y,size,P.TextMuted) end
 end
 local function itemName(item)
-    if item.type=='currency.recipePages' then return tr('ShopRecipePages') end
-    if item.type=='currency.researchData' then return tr('ShopResearchData') end
     if getScriptManager then
         local ok,name=pcall(function()
             local script=getScriptManager():FindItem(item.type)
@@ -651,8 +648,8 @@ function W:visibleChildren()
         local soldout=item and item.remaining==0
         local enough=item and m and ((m.me and m.me.available) or 0)>=item.price
         button:setVisible(self.view=='shop' and item~=nil)
-        button:setEnable(item~=nil and enough and not limited and not soldout and not item.unavailable)
-        button:setTitle(item and item.unavailable and tr('ShopCurrencyUnavailable') or soldout and tr('ShopOutOfStock') or limited and tr('LimitReached') or not enough and tr('ContributionShort') or tr('Buy'))
+        button:setEnable(item~=nil and enough and not limited and not soldout)
+        button:setTitle(soldout and tr('ShopOutOfStock') or limited and tr('LimitReached') or not enough and tr('ContributionShort') or tr('Buy'))
     end
     for i,ops in ipairs(self.memberOps) do
         local r=self:currentRows()[self:rowIndex(i)]

@@ -4088,10 +4088,5 @@
   "IGUI_WHAppearance_SuccessFree": "Appearance updated!",
   "IGUI_WHAppearance_SuccessPaid": "Appearance updated! Paid %d Winter Coins.",
   "IGUI_WHAppearance_Title": "WinterHome · Appearance Center",
-  "IGUI_WHAppearance_TotalCost": "Total Cost",
-  "IGUI_MewrenGuild_ShopRecipePages": "Recipe Pages",
-  "IGUI_MewrenGuild_ShopResearchData": "Research Points",
-  "IGUI_MewrenGuild_ShopCurrencyUnavailable": "Currency unavailable",
-  "IGUI_MewrenGuild_ShopCurrencySuccess": "Exchange successful: currency credited",
-  "IGUI_MewrenGuild_ShopCurrencyReview": "Exchange recovery required; do not retry repeatedly"
+  "IGUI_WHAppearance_TotalCost": "Total Cost"
 }

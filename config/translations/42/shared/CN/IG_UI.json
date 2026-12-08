@@ -4374,10 +4374,5 @@
   "IGUI_WHAppearance_SuccessFree": "形象修改成功！",
   "IGUI_WHAppearance_SuccessPaid": "形象修改成功！已支付 %d 冬日币。",
   "IGUI_WHAppearance_Title": "冬日之家 · 形象设计中心",
-  "IGUI_WHAppearance_TotalCost": "本次费用",
-  "IGUI_MewrenGuild_ShopRecipePages": "配方残页",
-  "IGUI_MewrenGuild_ShopResearchData": "研究点数",
-  "IGUI_MewrenGuild_ShopCurrencyUnavailable": "成长货币暂不可兑换",
-  "IGUI_MewrenGuild_ShopCurrencySuccess": "兑换成功：成长货币已到账",
-  "IGUI_MewrenGuild_ShopCurrencyReview": "兑换记录待恢复，请勿重复尝试"
+  "IGUI_WHAppearance_TotalCost": "本次费用"
 }
