@@ -54,6 +54,15 @@ function M.Command(player,args)
     local S=N.Server;S.Init()
     if args.operation=="list" then M.List(player);return end
     local existing=S.db.entries[args.id]
+    -- Position-only operation bypasses unrelated story, name and outfit edits.
+    if args.operation=="move" then
+        if not existing then result(player,"not_found");return end
+        if args.expectedLease~=existing.lease then result(player,"edit_conflict");M.List(player,existing.id);return end
+        local ok,why,changed=S.Move(existing,args.position)
+        if not ok then result(player,why,existing.id);return end
+        if changed then invalidate(existing.id) end
+        result(player,"moved",existing.id);S.Snapshot(player);M.List(player,existing.id);return
+    end
     if existing and (args.operation=="update" or args.operation=="remove" or args.operation=="storyLoad") and args.expectedLease~=existing.lease then
         result(player,"edit_conflict");M.List(player);return
     end

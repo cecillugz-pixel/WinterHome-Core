@@ -10,6 +10,8 @@ local reasonKeys={live="IGUI_MewrenNPC_UI_003",placement_saved="IGUI_MewrenNPC_U
     removed="IGUI_MewrenNPC_UI_002",too_far="IGUI_MewrenNPC_UI_006",admin_required="IGUI_MewrenNPC_UI_011",
     invalid_test_position="IGUI_MewrenNPC_UI_012",service_error="IGUI_MewrenNPC_UI_013",
     waiting_for_loaded_area="IGUI_MewrenNPC_UI_005",npc_limit="IGUI_MewrenBandit_Limit",
+    moved="IGUI_MewrenBandit_Moved",move_invalid_position="IGUI_MewrenBandit_MoveInvalidPosition",
+    move_load_both="IGUI_MewrenBandit_MoveLoadBoth",move_conflict="IGUI_MewrenBandit_MoveConflict",
     updated="IGUI_MewrenBandit_Updated",invalid_name="IGUI_MewrenBandit_InvalidName",invalid_actions="IGUI_MewrenBandit_InvalidActions",
     empty_outfit="IGUI_MewrenBandit_EmptyOutfit",invalid_outfit="IGUI_MewrenBandit_InvalidOutfit",
     invalid_story_key="IGUI_MewrenBandit_StoryMissing",invalid_npc_key="IGUI_MewrenBandit_InvalidNPCKey",npc_key_locked="IGUI_MewrenBandit_NPCKeyLocked",

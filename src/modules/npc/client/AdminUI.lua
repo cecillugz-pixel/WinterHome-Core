@@ -64,6 +64,18 @@ function Panel:createChildren()
         list:drawText(U.Clip(N.Localize(a.label),list.width-50),32,y+7,.9,.9,.9,1,UIFont.Small)
         return y+list.itemheight
     end
+    -- Keep relocation separate from the general edit: do not rewrite story, outfit or name.
+    local cw=self.width-self.inputX-18
+    local moveW=math.min(118,math.floor(cw*.28))
+    local fieldW=math.floor((cw-moveW-3*8-3*14)/3)
+    local px=self.inputX;local py=self.height-88
+    self.coordFields={};self.coordLabels={}
+    for i,label in ipairs({"X","Y","Z"}) do
+        self.coordLabels[i]={label=label,x=px}
+        self.coordFields[i]=U.Entry(self,px+14,py,fieldW,26,"")
+        px=px+14+fieldW+8
+    end
+    self.moveButton=U.Button(self,px,py,moveW,26,U.Text("MovePosition"),self.Move)
     local gap=10;local bw=math.floor((self.width-self.formX-18-2*gap)/3)
     self.saveButton=U.Button(self,self.formX,self.height-54,bw,30,U.Text("Create"),self.Save)
     self.deleteButton=U.Button(self,self.formX+bw+gap,self.height-54,bw,30,U.Text("Delete"),self.Delete)
@@ -98,7 +110,8 @@ function Panel:createChildren()
         return y+list.itemheight
     end
     self.storyInfoY=by+36
-    self.generalControls={self.outfit,self.appearanceButton,self.pose,self.direction,self.keyField,self.functions}
+    self.generalControls={self.outfit,self.appearanceButton,self.pose,self.direction,self.keyField,self.functions,self.moveButton}
+    for _,field in ipairs(self.coordFields) do self.generalControls[#self.generalControls+1]=field end
     self.dialogueControls={self.mode,self.portrait}
     self.storyControls={self.storySelector,self.storyText,self.importStory,self.exportStory,self.reloadStory,self.nodeCombo,self.preview}
     self:SetTab("general")
@@ -128,6 +141,11 @@ function Panel:SetBusy(value)
     self.saveButton:setEnable(not value and self.storyReady~=false)
     self.deleteButton:setEnable(not value and self.selectedID~=nil)
     self.newButton:setEnable(not value);self.refreshButton:setEnable(not value)
+    local canMove=not value and self.selectedID~=nil
+    self.moveButton:setEnable(canMove)
+    for _,field in ipairs(self.coordFields) do
+        if field.javaObject then field.javaObject:setEditable(canMove) end
+    end
 end
 function Panel:FillFunctions()
     self.functions:clear()
@@ -162,6 +180,21 @@ function Panel:FillPoses(catalog,selected)
         self.pose.selected=#self.pose.options
     end
 end
+function Panel:SetCoordinates(pos)
+    self.coord=N.Copy(pos)
+    for i,k in ipairs({"x","y","z"}) do
+        self.coordFields[i]:setText(tostring(math.floor(pos[k])))
+    end
+end
+function Panel:Move()
+    if self.busy or not self.selectedID then return end
+    local pos=N.Position({x=tonumber(self.coordFields[1]:getText()),y=tonumber(self.coordFields[2]:getText()),z=tonumber(self.coordFields[3]:getText())})
+    if not pos or pos.x~=math.floor(pos.x) or pos.y~=math.floor(pos.y) then
+        self:ShowFeedback(U.Text("MoveInvalidPosition"));return
+    end
+    self:SetBusy(true);self.busyUntil=getTimestampMs()+8000
+    N.Client.Send(self.player,"admin",{operation="move",id=self.selectedID,expectedLease=self.selectedLease,position=pos})
+end
 function Panel:New()
     self.storyReady=true;self.savedStoryText="";self.previewData=nil
     self.mode.selected=1;self.storySelector.selected=1
@@ -174,7 +207,7 @@ function Panel:New()
     self.dialogueEntry:setText(N.Localize(P.DefaultText()));self.portrait.selected=1
     self:SetDirection(Anchor.DEFAULT_DIRECTION);self.selectedActions={}
     self.saveButton:setTitle(U.Text("Create"));self.deleteButton:setTitle(U.Text("Delete"))
-    self.coord=N.Copy(self.position);self:SetBusy(false);self:OnMode()
+    self:SetCoordinates(self.position);self:SetBusy(false);self:OnMode()
 end
 function Panel:Select(entry)
     if not entry then return end
@@ -195,7 +228,7 @@ function Panel:Select(entry)
     self.selectedActions={}
     for _,a in ipairs(entry.actions or {}) do self.selectedActions[a.id]=true end
     self.saveButton:setTitle(U.Text("Save"));self.deleteButton:setTitle(U.Text("Delete"))
-    self.coord=entry.position;self:SetBusy(false);self:OnMode()
+    self:SetCoordinates(entry.position);self:SetBusy(false);self:OnMode()
     self.storyLoadUntil=getTimestampMs()+5000
     N.Client.Send(self.player,"admin",{operation="storyLoad",id=self.selectedID,expectedLease=self.selectedLease})
 end
@@ -403,8 +436,15 @@ function Panel:render()
         end
     end
     local p=self.coord or self.position
-    self:drawText(U.Clip(U.Text("Position")..": "..string.format("%.1f, %.1f, %d",p.x,p.y,p.z),
-        self.width-self.formX-18),self.formX,self.height-84,C.TextMuted.r,C.TextMuted.g,C.TextMuted.b,1,UIFont.Small)
+    if self.tab=="general" then
+        self:drawText(U.Text("Position"),self.formX,self.height-83,C.TextMuted.r,C.TextMuted.g,C.TextMuted.b,1,UIFont.Small)
+        for _,label in ipairs(self.coordLabels) do
+            self:drawText(label.label,label.x,self.height-83,C.TextMuted.r,C.TextMuted.g,C.TextMuted.b,1,UIFont.Small)
+        end
+    else
+        self:drawText(U.Clip(U.Text("Position")..": "..string.format("%.1f, %.1f, %d",p.x,p.y,p.z),
+            self.width-self.formX-18),self.formX,self.height-84,C.TextMuted.r,C.TextMuted.g,C.TextMuted.b,1,UIFont.Small)
+    end
     self:drawText(U.Clip(N.Localize(self.status or ""),self.width-32),14,self.height-20,C.Action.r,C.Action.g,C.Action.b,1,UIFont.Small)
 end
 function G.Open(player,position)
@@ -426,7 +466,7 @@ end
 function G.Result(data,message)
     local panel=G.current
     if panel and panel:isVisible() then
-        if data.reason=="updated" or data.reason=="live" or data.reason=="placement_saved" then panel.savedResult=message end
+        if data.reason=="updated" or data.reason=="live" or data.reason=="placement_saved" or data.reason=="moved" then panel.savedResult=message end
         panel.busyUntil=nil;panel:SetBusy(false);panel:ShowFeedback(message) end
 end
 Events.OnGameStart.Add(function()if G.current then G.current:Close()end end)

@@ -113,6 +113,37 @@ function S.Spawn(d)
     S.presentation[d.id]=nil;S.EnsureWorld(d)
     return S.Actor(d.id)
 end
+-- Explicit admin relocation: both exact tiles must be loaded so no deferred
+-- deletion or world scan is needed. Place before committing the definition.
+function S.Move(d,position)
+    local pos=N.Position(position)
+    if not pos or pos.x~=math.floor(pos.x) or pos.y~=math.floor(pos.y) then return false,"move_invalid_position" end
+    local old=d.position
+    if postKey(old.x,old.y,old.z)==postKey(pos.x,pos.y,pos.z) then return true,nil,false end
+    pos.x=pos.x+.5;pos.y=pos.y+.5
+    local previous,oldStatus=Anchor.Find(d)
+    if oldStatus=="unloaded" then return false,"move_load_both" end
+    if oldStatus=="duplicate" then return false,"move_conflict" end
+    local candidate={}
+    for k,v in pairs(d) do candidate[k]=v end
+    candidate.position=pos
+    -- Keep the original facing even for an unmigrated legacy definition.
+    local direction=Anchor.DirectionID(d,previous)
+    candidate.direction=direction
+    local target,targetStatus,square=Anchor.Find(candidate)
+    if targetStatus=="unloaded" then return false,"move_load_both" end
+    if target or targetStatus=="duplicate" then return false,"move_conflict" end
+    local ok,object=pcall(Carrier.Place,candidate,square,previous)
+    if not ok or not object then
+        print("[WinterHomeNPC] WORLD_CARRIER_MOVE_FAILED service="..d.id.." reason="..tostring(object))
+        return false,"service_error"
+    end
+    d.position=pos;Anchor.FixDirection(d,direction);d.lease=d.lease+1
+    d.worldCarrierVersion=Anchor.VERSION
+    S.anchors[d.id]=nil;S.presentation[d.id]=nil;S.worldRetry[d.id]=nil
+    S.InvalidateMapMarkers()
+    return true,nil,true
+end
 -- Map locations are saved service definitions, independent of loaded carriers.
 -- Cache the compact public catalog until an administrator changes it.
 function S.InvalidateMapMarkers() S.mapCatalog=nil end

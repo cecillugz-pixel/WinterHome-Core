@@ -1,0 +1,3 @@
+# v0.9.50 NPC relocation
+
+The admin General tab exposes integer tile X/Y/Z with an independent Move here command. Existing NPC identity, story, appearance, services and pose remain unchanged; the server places a native mannequin on the target tile before committing the saved position and revoking old interaction leases. Both exact tiles must be loaded; a duplicate carrier or placement failure aborts without updating the definition. Same tile is a no-op. No new scan, timer or background thread. The existing map catalog and NPC snapshots synchronize the new location. Native game/MP and full offline gate remain unverified in this change.

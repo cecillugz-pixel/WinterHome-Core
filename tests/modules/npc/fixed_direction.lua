@@ -60,7 +60,43 @@ end
 loaded=false;edit.direction='SE';edit.expectedLease=d.lease;local old=turns
 S.Command(N.MODULE,'admin',admin,edit);assert(d.direction=='SE' and turns==old)
 loaded=true;assert(S.EnsureWorld(d)==body and body.direction=='SE' and turns==old+1)
-objects={};local o,status=S.EnsureWorld(d);assert(not o and status=='missing')
+-- Relocation uses exact source/destination squares, keeps the same NPC ID and
+-- config, and never touches the saved definition when placement fails.
+local oldPos=d.position;local oldLease=d.lease;local oldAppearance=d.appearance;local oldActions=d.actions
+local targetObjects={};local targetLoaded=true;local placed=0
+local targetSquare={getObjects=function()return {size=function()return #targetObjects end,get=function(_,i)return targetObjects[i+1]end}end}
+function getCell()return {getGridSquare=function(_,x,y,z)
+    if x==math.floor(oldPos.x) then return square end
+    if x==3 and targetLoaded then return targetSquare end
+end}end
+N.Position=function(pos)
+    if type(pos)~='table' or type(pos.x)~='number' or type(pos.y)~='number' or type(pos.z)~='number' or pos.z~=math.floor(pos.z) then return nil end
+    return {x=pos.x,y=pos.y,z=pos.z}
+end
+local move={operation='move',id=d.id,expectedLease=oldLease,position={x=3,y=1,z=0}}
+S.Command(N.MODULE,'admin',a,move);assert(last.args.reason=='admin_required' and d.position==oldPos)
+move.expectedLease=oldLease-1;S.Command(N.MODULE,'admin',admin,move);assert(d.position==oldPos and d.lease==oldLease)
+move.expectedLease=oldLease
+targetLoaded=false;S.Command(N.MODULE,'admin',admin,move);assert(last.args.reason=='move_load_both' and d.position==oldPos)
+targetLoaded=true
+Carrier.Place=function()error('simulated native publication failure')end
+S.Command(N.MODULE,'admin',admin,move);assert(last.args.reason=='service_error' and d.position==oldPos and #objects==1)
+local ticket={id=d.id};S.tickets.keep=ticket
+local oldMap=S.MapCatalog()
+Carrier.Place=function(candidate,sq,previous)
+    assert(candidate~=d and candidate.id==d.id and candidate.position.x==3.5 and candidate.direction=='SE')
+    assert(sq==targetSquare and previous==body)
+    placed=placed+1;objects={};targetObjects={body}
+    body.getSquare=function()return targetSquare end
+    return body
+end
+S.Command(N.MODULE,'admin',admin,move)
+assert(placed==1 and d.position.x==3.5 and d.position.y==1.5 and d.lease==oldLease+1)
+assert(d.appearance==oldAppearance and d.actions==oldActions and d.pose=='chair1' and d.appearanceRevision==2)
+assert(#objects==0 and #targetObjects==1 and S.Body(d.id) and S.tickets.keep==nil)
+assert(S.MapCatalog()~=oldMap and S.MapCatalog().rows[1].position.x==3.5)
+move.expectedLease=d.lease;S.Command(N.MODULE,'admin',admin,move);assert(placed==1 and d.lease==oldLease+1)
+targetObjects={};local o,status=S.EnsureWorld(d);assert(not o and status=='missing')
 -- Proximity resolver keeps interaction without exposing any outline/tint handle.
 function isServer()return false end
 mods['MewrenInteraction/QuickAccess']={buttons={},Register=noop,Block=noop}
