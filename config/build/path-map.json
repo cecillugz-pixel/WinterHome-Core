@@ -6410,6 +6410,22 @@
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait34.png"
     },
     {
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait35.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait35.png"
+    },
+    {
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait36.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait36.png"
+    },
+    {
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait37.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait37.png"
+    },
+    {
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait38.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait38.png"
+    },
+    {
       "source": "assets/vehicles/common/textures/MinidoracatPackThrow/smoke_S1_1.png",
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MinidoracatPackThrow/smoke_S1_1.png"
     },

@@ -1,6 +1,6 @@
 local N=require "MewrenBandit/API"
 local P={default="portrait01",aspect=16/9,portraits={}}
-for i=1,34 do
+for i=1,38 do
  local id=string.format("portrait%02d",i)
  P.portraits[#P.portraits+1]={id=id,label="IGUI_MewrenBandit_Portrait"..i,texture="media/textures/MewrenNPC/Portraits/"..id..".png"}
 end
