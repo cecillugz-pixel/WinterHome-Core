@@ -25,6 +25,12 @@ G.LEVEL_BONUS={3,6,9,12,15,18,21,24,27,30}
 -- Server catalog is loaded from Lua/MewrenGuild/MewrenGuildShop.txt (tab-separated).
 -- An absent/empty file means the shop starts empty.
 G.SHOP={}
+-- Reserved account-currency product types; client display uses the same
+-- registry as the server. These paths reuse the gunsmith UI art.
+G.SHOP_CURRENCIES={
+ ['currency.recipePages']={field='recipePages',name='IGUI_MewrenGuild_ShopRecipePages',texture='media/textures/WinterHomeGrowth/Gunsmith/Symbols/pages.png'},
+ ['currency.researchData']={field='researchData',name='IGUI_MewrenGuild_ShopResearchData',texture='media/textures/WinterHomeGrowth/Gunsmith/Symbols/research.png'},
+}
 function G.config(key,default,minVal,maxVal)
  local cfg=SandboxVars and SandboxVars.MewrenGuild
  local v=math.floor(tonumber(cfg and cfg[key]) or default)

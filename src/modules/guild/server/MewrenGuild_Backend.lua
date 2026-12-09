@@ -30,6 +30,49 @@ end
 local SHOP_FILE='MewrenGuild/MewrenGuildShop.txt'
 local LEGACY_SHOP_FILE='MewrenGuildShop.tsv'
 local SHOP_HEADER='# id\titem_type\tcount\tprice\tlimit\tstock\n'
+-- One bounded journal per character, with one pending operation, two
+-- cumulative currency totals and today's purchase counts. No tick or scan.
+local function currencyShopReady()
+ local service=WHG_R1Service
+ return service and service.guildShopCurrencyVersion==1 and type(service.account)=='function' and type(service.send)=='function'
+end
+local function shopInteger(n)
+ return type(n)=='number' and n>=0 and n==math.floor(n) and n<=9007199254740991
+end
+local function currencyJournal(user)
+ local key='guild_currency_shop_'..Store.characterKey(user)
+ local row=Store.load(key,{username=user,totals={recipePages=0,researchData=0},items={}})
+ assert(not row.broken and row.username==user,'currency shop ledger unavailable')
+ assert(type(row.totals)=='table' and type(row.items)=='table','invalid currency shop ledger')
+ for _,spec in pairs(G.SHOP_CURRENCIES) do
+  assert(shopInteger(row.totals[spec.field]),'invalid currency total')
+ end
+ if row.pending then
+  local p=row.pending
+  assert(type(p)=='table','invalid currency shop pending')
+  local spec=G.SHOP_CURRENCIES[p.itemType]
+  assert(shopInteger(p.token) and p.token>0 and shopInteger(p.day)
+   and shopInteger(p.count) and p.count>0 and p.count<=100 and spec and spec.field==p.currency
+   and type(p.id)=='string' and type(p.ledgerKey)=='string','invalid currency shop pending')
+  if Contributions.shopDebitStatus(p.ledgerKey,user,p.token) then
+   assert(not row.day or row.day<=p.day,'currency shop day moved backwards')
+   if row.day~=p.day then row.day=p.day;row.items={} end
+   local total=row.totals[p.currency]+p.count
+   local used=(row.items[p.id] or 0)+1
+   assert(shopInteger(total) and shopInteger(used),'currency shop total overflow')
+   row.totals[p.currency]=total;row.items[p.id]=used
+  end
+  row.pending=nil
+  Store.save(key,row)
+ end
+ return row,key
+end
+-- Server-only interface: Weapons reconciles the durable entitlement with
+-- a watermark stored in the same account bucket as the actual balance.
+function S.currencyShopTotals(user)
+ local row=currencyJournal(user)
+ return row.totals
+end
 local function readShopLines(reader)
  local lines={}
  local ok=pcall(function()
@@ -94,7 +137,8 @@ local function reloadShop(force)
    if not id:match('^[%w_%-]+$') or #id>48 or seen[id]
       or not itemType:match('^[%w_]+%.[%w_]+$') or #itemType>100
       or not integer(count,1,100) or not integer(price,0,1000000)
-      or not integer(limit,1,1000) or not integer(stock,-1,1000000000) then
+      or not integer(limit,1,1000) or not integer(stock,-1,1000000000)
+      or (itemType:match('^currency%.') and (not G.SHOP_CURRENCIES[itemType] or stock~=-1)) then
     print('[MewrenGuild] invalid shop row '..lineNo..'; keeping last valid catalog');return
    end
    seen[id]=true
@@ -355,7 +399,7 @@ local function snapshot(player)
  for _,item in ipairs(G.SHOP) do
   local sold=math.max(0,math.floor(tonumber(db().shopSold[item.id]) or 0))
   data.shop[#data.shop+1]={id=item.id,type=item.type,count=item.count,price=item.price,limit=item.limit,
-   remaining=item.stock<0 and -1 or math.max(0,item.stock-sold)}
+   remaining=item.stock<0 and -1 or math.max(0,item.stock-sold),unavailable=G.SHOP_CURRENCIES[item.type]~=nil and not currencyShopReady() or nil}
  end
  data.creationAvailable=true
  if isServer() and Faction and Faction.canCreateFaction and not pending then
@@ -388,6 +432,22 @@ local function snapshot(player)
   if type(globalShop)=='table' and globalShop.day==G.dayKey() then
    for id,count in pairs(globalShop.items or {}) do
     availablePurchases[id]={day=G.dayKey(),used=count}
+   end
+  end
+  local currencyRows=false
+  for _,item in ipairs(data.shop) do
+   if G.SHOP_CURRENCIES[item.type] then currencyRows=true;break end
+  end
+  if currencyRows and currencyShopReady() then
+   local ok,journal=pcall(currencyJournal,user)
+   if ok and journal.day==G.dayKey() then
+    for _,item in ipairs(data.shop) do
+     if G.SHOP_CURRENCIES[item.type] then
+      availablePurchases[item.id]={day=journal.day,used=math.max(journal.items[item.id] or 0,(availablePurchases[item.id] or {}).used or 0)}
+     end
+    end
+   elseif not ok then
+    for _,item in ipairs(data.shop) do if G.SHOP_CURRENCIES[item.type] then item.unavailable=true end end
    end
   end
   local applications={}
@@ -536,7 +596,50 @@ local function finishCreation(player)
  meta(f).owner=user;clearApplications(user);touch()
  syncNative(f);reply(player,true,G.tr('IGUI_MewrenGuild_CreateSuccess'))
 end
+local function purchaseCurrency(player,m,user,item)
+ if not currencyShopReady() then return false,G.tr('IGUI_MewrenGuild_ShopCurrencyUnavailable') end
+ local date=G.dayKey()
+ if not date then return false,G.tr("IGUI_MewrenGuild_V021_2129089e832d") end
+ local safe,ok,message=pcall(function()
+  local service=WHG_R1Service
+  local state=service.account(player)
+  if not state then return false,G.tr('IGUI_MewrenGuild_ShopCurrencyUnavailable') end
+  local row,key=currencyJournal(user)
+  assert(not row.day or row.day<=date,'currency shop day moved backwards')
+  local used=row.day==date and (row.items[item.id] or 0) or 0
+  local global=db().shopAccounts[user]
+  if global and global.day==date then used=math.max(used,tonumber((global.items or {})[item.id]) or 0) end
+  if used>=item.limit then return false,G.tr("IGUI_MewrenGuild_V021_1c9cb48727a3") end
+  local a=account(m,user)
+  if a.available<item.price then return false,G.tr("IGUI_MewrenGuild_V021_2cc0598bb43e") end
+  local currency=G.SHOP_CURRENCIES[item.type].field
+  local expected=row.totals[currency]+item.count
+  assert(shopInteger(expected) and shopInteger((state[currency] or 0)+item.count),'currency shop overflow')
+  local ledgerKey=Contributions.characterLedgerKey(m,user)
+  local token=row.seq+1
+  assert(shopInteger(token),'currency shop token overflow')
+  row.pending={token=token,day=date,id=item.id,itemType=item.type,currency=currency,count=item.count,ledgerKey=ledgerKey}
+  Store.save(key,row)
+  if not Contributions.debitShopCurrency(m,user,item.price,token) then
+   currencyJournal(user)
+   return false,G.tr("IGUI_MewrenGuild_V021_2cc0598bb43e")
+  end
+  -- account() first completes the proved debit journal, then reconciles
+  -- the balance. A sync failure cannot cause an additional grant.
+  local credited=service.account(player)
+  assert(credited and credited.guildShopGranted and credited.guildShopGranted[currency]==expected and row.totals[currency]==expected and not row.pending,'currency shop credit pending')
+  local sent,err=pcall(service.send,player)
+  if not sent then print('[MewrenGuild] currency credited; sync failed: '..tostring(err)) end
+  return true,G.tr('IGUI_MewrenGuild_ShopCurrencySuccess')
+ end)
+ if not safe then
+  print('[MewrenGuild] currency shop recovery required for '..user..': '..tostring(ok))
+  return false,G.tr('IGUI_MewrenGuild_ShopCurrencyReview')
+ end
+ return ok,message
+end
 local function purchase(player,m,user,item)
+ if G.SHOP_CURRENCIES[item.type] then return purchaseCurrency(player,m,user,item) end
  local a=account(m,user)
  local date=G.dayKey()
  if not date then return false,G.tr("IGUI_MewrenGuild_V021_2129089e832d") end

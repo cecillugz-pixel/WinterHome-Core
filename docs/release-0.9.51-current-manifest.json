@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "NPC administration uses God Mode capability rather than role name",
+  "source_delivery": "Guild shop account currencies, native icons, durable contribution debit and replay",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1769,8 +1769,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Window.lua",
-      "bytes": 68833,
-      "sha256": "0f235b8459affbf02174781bd4184346c468e4bb5512d217db8a5b9f2440ada3"
+      "bytes": 69206,
+      "sha256": "c1c56604b0a6f144173e9b04955423a7afeec25502a53a174e0fa10ac53d4638"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_Client.lua",
@@ -2839,8 +2839,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
-      "bytes": 51806,
-      "sha256": "7d588d494f0f683244c57b66808d65d10ba3d00810611a851244241423ad3d4d"
+      "bytes": 57182,
+      "sha256": "259b71614d9b701d2dfd7621b96aa04e90e53f96f5b7da7994745f488021e871"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua",
@@ -2849,8 +2849,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Contributions.lua",
-      "bytes": 22338,
-      "sha256": "a6974764696c2f4789a0a1d9e8dc26bd4bfb8735e13629251a395bda374df1e3"
+      "bytes": 23707,
+      "sha256": "16e6affd7359b543bc32b5c77159ff9e064f484df9bcf64de3b01e7124ae2835"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Server.lua",
@@ -3509,8 +3509,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua",
-      "bytes": 7626,
-      "sha256": "d9b3153f967a5312a9b65f7f6b54d27a2886f253fa0c10c214afff1d5da989ff"
+      "bytes": 8109,
+      "sha256": "ac88dac1bd0e4f8bfc0f8816430578bb87ab977a1affb18952ba9b01661a4905"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild_Backend.lua",
@@ -3674,8 +3674,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 301603,
-      "sha256": "175ec663ad89f73d856f04c49a10d9a2fc05764fd20e64958766c3ac645fbb10"
+      "bytes": 301946,
+      "sha256": "2f5d8a66d8292f92076084e93eb565f37b6a279d623bd2d50af57396c3c1e0c1"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -3709,8 +3709,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 312566,
-      "sha256": "36f318113fb13059543dc35b247d311ba1e5eaa496c56fb295aad720192c3fb3"
+      "bytes": 312909,
+      "sha256": "d16a5d057d9a84be556d14710a58c9ae780d8d764a303c7dcc29d6b27e820772"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3744,8 +3744,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 294012,
-      "sha256": "856dac2de2f2744e2959a32ff1017f37922b0f210531fffd75438823a4de2713"
+      "bytes": 294373,
+      "sha256": "3f26891306bc126daeb4b78cdd9f571a1ad12d91ec1c7cbc1f33f9efcace1ab6"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
