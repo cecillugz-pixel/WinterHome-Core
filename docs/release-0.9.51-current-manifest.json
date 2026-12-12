@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Fix guild ledger growth, bound client sync retries, and reject unverified ledger writes",
+  "source_delivery": "Fix guild ledger growth, bound client sync retries, and reject unverified ledger writes; NPC dialogue portraits 39–42 (Raymond)",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -3440,7 +3440,7 @@
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/Presentation.lua",
       "bytes": 602,
-      "sha256": "4d012d9d170eeef231dd2486905fbf6328967f5134388b0363781f10f622b6e5"
+      "sha256": "64f049d394686fc87c49b2e900ba6873667177a35943d20795bce8f207a66d31"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/SavedCarrier.lua",
@@ -3674,8 +3674,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 302210,
-      "sha256": "e7a495ed9103ce47630ab0bfbc430594c0cade352262ff3f3df031ac6fb30429"
+      "bytes": 302474,
+      "sha256": "f50e968927e8accf3a4a9879ee171fae7b09ba370e48495f46cfe2246a07d9c6"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -3709,8 +3709,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 313173,
-      "sha256": "18cf67416c156e87a645cc4fff3eb0c40b75bc209cddbca443fead2b812bb6fd"
+      "bytes": 313437,
+      "sha256": "ea62c8b45ddc8da7d67ed6488ec5688309df2b611dc79050308517d9668e0673"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3744,8 +3744,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 294637,
-      "sha256": "d8632c33a0b72ccb8777d83e92fa08f41f3a8869c2b0fd8fa911b6c65f6e118a"
+      "bytes": 294901,
+      "sha256": "7f3215e07ca139c02e0e02a3c59949a18c9524dd55fa6773e1467c5ddc44b148"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
@@ -8086,6 +8086,26 @@
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait38.png",
       "bytes": 224111,
       "sha256": "b4b000b8992934e847857a54650c4b78037baebf79080d518abd8393a0038ce4"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait39.png",
+      "bytes": 272493,
+      "sha256": "50adb19c6aba5093178c6e8f9ce097fa2e44c8e5bdf164168a785fc8d61bfbab"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait40.png",
+      "bytes": 273935,
+      "sha256": "bb75e09e5d896371f804fddc3d109f51378ca80a30a1c39d77a697dfd06cfb09"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait41.png",
+      "bytes": 278350,
+      "sha256": "44bce4758ccaa1f585488abf680affa419cf43fa008401fdfbfce41ee14dab41"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait42.png",
+      "bytes": 278981,
+      "sha256": "859552e638ecf0b68448ba9745cdce4a40aa3010fe5fe8573f3355ba2e99d633"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MinidoracatPackThrow/smoke_S1_1.png",
