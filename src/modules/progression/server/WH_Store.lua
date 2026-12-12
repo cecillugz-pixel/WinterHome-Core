@@ -9,7 +9,7 @@ function S.characterKey(username)
  return (username:gsub('.',function(c)return string.format('%02x',string.byte(c))end))
 end
 function S.load(key,initial)
- if cache[key] then return cache[key] end
+ if cache[key] then assert(not cache[key].broken,'ledger locked');return cache[key] end
  assert(key:match('^[%w_]+$'),'invalid ledger key')
  local row
  for slot=0,1 do

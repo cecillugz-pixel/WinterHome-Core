@@ -9,6 +9,7 @@ C.demo=false
 C.window=nil
 C._tick=0
 C._lastSyncAt=0
+C._syncAttempts=0
 function C.send(command,args)
  local player=getSpecificPlayer(0)
  if not player then return end
@@ -139,7 +140,7 @@ Events.AddXP.Add(function(character,perk,amount)
  if not success then pcall(function() xp:AddXP(perk,amount*bonus/100,false,false,false,false) end) end
  xpLock=false
 end)
-local function resetSync() C.data.username='';C._lastSyncAt=0 end
+local function resetSync() C.data.username='';C._lastSyncAt=0;C._syncAttempts=0 end
 Events.OnGameStart.Add(function() resetSync();C.refresh() end)
 Events.OnCreatePlayer.Add(function(num,_player) if num==0 then resetSync();C.refresh() end end)
 if Events.OnDisconnect then Events.OnDisconnect.Add(resetSync) end
@@ -164,9 +165,12 @@ Events.OnTick.Add(function()
   C._tick=0
   if getSpecificPlayer(0) then
    local loaded=C.data and C.data.username and C.data.username~=''
-   if not loaded then
+   if not loaded and C._syncAttempts<3 then
     local now=getTimestampMs and getTimestampMs() or 0
-    if C._lastSyncAt==0 or now<C._lastSyncAt or now-C._lastSyncAt>=15000 then C.refresh() end
+    if C._lastSyncAt==0 or now<C._lastSyncAt or now-C._lastSyncAt>=15000 then
+     C._syncAttempts=C._syncAttempts+1
+     C.refresh()
+    end
    end
   end
  end
