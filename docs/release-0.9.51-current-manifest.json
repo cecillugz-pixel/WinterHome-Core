@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Guild shop account currencies, native icons, durable contribution debit and replay; NPC dialogue portraits 35–38",
+  "source_delivery": "Fix guild ledger growth, bound client sync retries, and reject unverified ledger writes",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1414,8 +1414,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/KnoxGamble_Slots.lua",
-      "bytes": 20882,
-      "sha256": "922ab445fe3ebdc32669575499a2769b3ba55e9710fba7f1f5e2b378917b7ccc"
+      "bytes": 20829,
+      "sha256": "f5018aeb9c2040d3c37ec8c34df97780798da5ba77159a733f92bdb8aaa50261"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/KnoxGamble_Tables.lua",
@@ -1744,8 +1744,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_Client.lua",
-      "bytes": 7222,
-      "sha256": "bfa412ea8ba113742acd7ed381d6c838f1bc45b0bc57ae9cf58f4307760b3477"
+      "bytes": 7328,
+      "sha256": "50e83ceabf64199c9f3fda92b7babc767a4af2a635b421558794e6694eda7d19"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenGuild/MewrenGuild_HUDEntry.lua",
@@ -2719,8 +2719,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Tasks/MAT_Config.lua",
-      "bytes": 8398,
-      "sha256": "859f562a331c8d8a3891569642f411212a00b0cffdd85028c30e79da13516948"
+      "bytes": 8503,
+      "sha256": "b868c08055d489fc2a3b2ccdf744bfc4edfb62d0d796e3b6d4b29ebff7f60382"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Tasks/MAT_Server.lua",
@@ -2839,8 +2839,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
-      "bytes": 57182,
-      "sha256": "259b71614d9b701d2dfd7621b96aa04e90e53f96f5b7da7994745f488021e871"
+      "bytes": 57213,
+      "sha256": "b43df884b49c31ba63d157ac07136189f79fc5d03717a40664aa0ef980fd5e61"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua",
@@ -3089,8 +3089,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Store.lua",
-      "bytes": 1258,
-      "sha256": "96f59cb41461c9e80909096b107ef0954317bcf62f6baa13085198a8017fcec5"
+      "bytes": 1304,
+      "sha256": "986464e14bb5d37e490f730d2d70735968313453460d4998666546e169b9d8dc"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Applier.lua",
@@ -3579,8 +3579,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/AnimalActions.lua",
-      "bytes": 1941,
-      "sha256": "85de2241dfc4576f27106cdaf310c76a0e6aae7e8de583103805e4eaae556a37"
+      "bytes": 2851,
+      "sha256": "0862121d66caa81716b2822175e83f5293aa7324efd86de57137037054a86ecd"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/AnimalDamageGates.lua",
@@ -3589,8 +3589,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/AnimalProtection.lua",
-      "bytes": 2967,
-      "sha256": "7313e6bc81ffe2dc7eb7f049655b13e279c90a7110a4d20fd88b7ab1a2c8687d"
+      "bytes": 6573,
+      "sha256": "532528c2eb1a87bc192fe70a10f2cebd63741b811139d3ca20e895ec35aa5f89"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/Localization.lua",
@@ -5609,8 +5609,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_bar.png",
-      "bytes": 43314,
-      "sha256": "184855f50bb02c11ee5f53192bbfc5ded8f3b4f48b767b6629ddd28ac3519f0f"
+      "bytes": 3859,
+      "sha256": "41f619b23316886ab8d83c868407b054a3ed7199b750bcf81fe069d2386f8f91"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_bar2.png",
@@ -5619,13 +5619,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_bar3.png",
-      "bytes": 72163,
-      "sha256": "d4e61f151c5f418e43e30683d041c153c8ec9ffc5b6fec35d7d366a5c382474d"
+      "bytes": 6680,
+      "sha256": "a1aa67ef8cdb4d938b5664346775d947220c85c1ddf280fc565c0473062b7244"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_bell.png",
-      "bytes": 73896,
-      "sha256": "64e30d82b8852a8bd48f01fb9e17bebebdbe2e696a425da0c64a8e46846f3b9f"
+      "bytes": 7885,
+      "sha256": "89eed31e011ccad2b2504f579c4662106746b4623573be7d6533f0dc5e87462d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_blank.png",
@@ -5634,8 +5634,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_cherry.png",
-      "bytes": 78976,
-      "sha256": "f158690584ced90aa9905bc77fc2bdbf76bf34ba1eb873762812c0e1f557e848"
+      "bytes": 8721,
+      "sha256": "e249117d3db4392de1f0f0a798196d5bbe7516d08e84c49efa451a7054dbecde"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_knox.png",
@@ -5644,13 +5644,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_lemon.png",
-      "bytes": 79674,
-      "sha256": "01fe7e40f922d8fe6f1d68d40ebe638d3def3a9bcd647718070a8021f831f537"
+      "bytes": 9637,
+      "sha256": "ba74cdd7c0b1c8049cfc3c688613ff0c9ddb9d755d698ce626046c6c27df018a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_orange.png",
-      "bytes": 81483,
-      "sha256": "4da9526c885e090fe0b54d675ab621bfc58df48f9e10eaca4c481068adb582bb"
+      "bytes": 10420,
+      "sha256": "755478fee9e47ac224ea73e56e267ffee51e1e421626c7917221b81ca8214f4a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/KnoxGamble/Slots/Slot_seven.png",

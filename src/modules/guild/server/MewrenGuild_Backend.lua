@@ -237,16 +237,18 @@ function S.addGuildReputation(guildId,amount,token,info,sourceWeek)
  local receipt=tokens[token]
  if receipt~=nil and type(receipt)~='table' then return false,'unsupported_reputation_receipt' end
  if receipt and (receipt.amount~=amount or (sourceWeek~=nil and receipt.week~=sourceWeek)) then return false,'reputation_receipt_conflict' end
+ local leveledUp=false
  if not receipt then
   receipt={amount=amount,week=sourceWeek or W.week(),info=info};tokens[token]=receipt
   local before=G.level(ledger.reputation or 0)
   ledger.reputation=(tonumber(ledger.reputation) or 0)+amount;Store.save(guildId,ledger)
-  receipt._leveledUp=(G.level(ledger.reputation)~=before)
+  leveledUp=(G.level(ledger.reputation)~=before)
  end
- if receipt.week==W.week() then W.reputation(guildId,receipt.amount,receipt.info,token) end
- if not receipt.weekCommitted then receipt.weekCommitted=true;Store.save(guildId,ledger) end
- if receipt._leveledUp then
-  receipt._leveledUp=nil
+ if not receipt.weekCommitted then
+  if receipt.week==W.week() then W.reputation(guildId,receipt.amount,receipt.info or info,token) end
+  receipt.weekCommitted=true;receipt.info=nil;Store.save(guildId,ledger)
+ end
+ if leveledUp then
   if info and info.guildName then
    pcall(function()
     if isServer() and sendServerCommand then
@@ -283,6 +285,7 @@ function S.recoverReputation()
      -- is marked committed; retries never credit the same token twice.
      W.reputation(id,receipt.amount,receipt.info,token)
      receipt.weekCommitted=true
+     receipt.info=nil
      Store.save(id,ledger)
     end
    elseif receipt~=true then
