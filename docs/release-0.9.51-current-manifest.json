@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Capture character profiles hourly and keep method lookup protected; synchronize the frozen manifest with the NPC and leaderboard changes already on main",
+  "source_delivery": "Remove obsolete server-side static NPC migration event hooks after the map reset",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2764,8 +2764,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/StationaryServer.lua",
-      "bytes": 19685,
-      "sha256": "11fb73638208ab2dcf3bc123da3caddd5b29aa7e05bef5d3069fa708aef03f7b"
+      "bytes": 19527,
+      "sha256": "3187047d2f92c002fce1d2b107a833a55654d3e378d1a187bf2b73f4ba106ec5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/StoryLibrary.lua",

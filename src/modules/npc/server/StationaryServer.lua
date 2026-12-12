@@ -386,7 +386,4 @@ function S.RetireLegacy(body)
 end
 Events.OnClientCommand.Add(S.Command)
 Events.OnTick.Add(S.Tick)
-Events.OnZombieUpdate.Add(S.RetireLegacy)
-if Events.OnZombieCreate then Events.OnZombieCreate.Add(S.RetireLegacy) end
-Events.LoadGridsquare.Add(S.RetirePost)
 return S
