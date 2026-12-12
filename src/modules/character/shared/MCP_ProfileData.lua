@@ -1,13 +1,12 @@
 -- Primitive-only character snapshots. No inventory transfer or gameplay commands.
 local D={MODULE="MewrenCharacterPanel",DATA_KEY="Mewren_CharacterProfiles_v1"}
-local unpackArgs=unpack or table.unpack
+local function invoke(object,method,...)
+    local fn=object[method]
+    if fn then return fn(object,...) end
+end
 function D.call(object,method,...)
     if not object then return nil end
-    local args={...}
-    local ok,value=pcall(function()
-        local fn=object[method]
-        if fn then return fn(object,unpackArgs(args)) end
-    end)
+    local ok,value=pcall(invoke,object,method,...)
     if ok then return value end
 end
 function D.validName(name)

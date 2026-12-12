@@ -80,7 +80,7 @@ local function command(module,command,player,args)
         status=data and "ready" or (target and "error" or "missing")})
 end
 Events.OnClientCommand.Add(command)
-Events.EveryOneMinute.Add(captureOnline)
+Events.EveryHours.Add(captureOnline)
 if Events.OnSave then Events.OnSave.Add(captureOnline) end
 if Events.OnCharacterDeath then Events.OnCharacterDeath.Add(function(player)
     if D.call(player,"getUsername") then S.Capture(player) end

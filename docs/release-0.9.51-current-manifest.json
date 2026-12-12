@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Fix guild ledger growth, bound client sync retries, and reject unverified ledger writes; NPC dialogue portraits 39–42 (Raymond)",
+  "source_delivery": "Capture character profiles hourly and keep method lookup protected; synchronize the frozen manifest with the NPC and leaderboard changes already on main",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2764,8 +2764,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/StationaryServer.lua",
-      "bytes": 19337,
-      "sha256": "c3b06ed3f98c26be48f351b47d4e5be0eef79193675120e68e59267355a223bb"
+      "bytes": 19685,
+      "sha256": "11fb73638208ab2dcf3bc123da3caddd5b29aa7e05bef5d3069fa708aef03f7b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/StoryLibrary.lua",
@@ -2834,8 +2834,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_ProfileServer.lua",
-      "bytes": 5236,
-      "sha256": "67804e37859977a800b92897c2b442efd5939521dcfe5140b508eabc7f5c77c5"
+      "bytes": 5232,
+      "sha256": "150407119d3cdce1176ff51ebfeee83a3ae294413dcb4993f25470f32376add5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
@@ -2869,13 +2869,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_KillTracker.lua",
-      "bytes": 6961,
-      "sha256": "913e554b2baac6721907828ab0b1eeaff19fea4eb2435cd358baf0f03b0502da"
+      "bytes": 7063,
+      "sha256": "a2a42ee92a6c499f78b5d7afeade4b565e9a7f5eb71e5e58666963904c5fb444"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua",
-      "bytes": 53359,
-      "sha256": "c451a1ff2d2ac03e4126948269f691c819991d9b9e1efe79380fa3e840162a17"
+      "bytes": 56565,
+      "sha256": "e2c8c3592f56481ac03b91c510a1f80455bad7dcf8a287ea12d364ce4af6eacd"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Guild.lua",
@@ -3074,8 +3074,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
-      "bytes": 21318,
-      "sha256": "bc3e0095c33370306c24afd103586f005a0f4884b2e117ec549c8e5c21de3096"
+      "bytes": 24218,
+      "sha256": "31703809c6da3985a51966fcba848e4d9637044323f9481366e80a536aa53d6e"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua",
@@ -3369,8 +3369,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/MAC_JSON.lua",
-      "bytes": 5504,
-      "sha256": "9356905502325bc795fe6ee0f615c5b3f986946cec73588e751e5ae9f4845448"
+      "bytes": 5970,
+      "sha256": "9bda38232d194894506d140b423f6700846b4e7cb2e2d026bc784fd24202e57a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/MAC_Settings.lua",
@@ -3504,8 +3504,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenCharacterPanel/MCP_ProfileData.lua",
-      "bytes": 16769,
-      "sha256": "ad1e00da2702463fa77548581e5eb652f4b05abe17afa7869c93cbbb83f85972"
+      "bytes": 16738,
+      "sha256": "f006cccb159f375c761f5ec3baae7bf66ebdf7e383628249ed0cf16b06c1d1de"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua",
