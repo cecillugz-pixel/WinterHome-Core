@@ -33,9 +33,12 @@ function S.Init()
         end
     end
     for key,d in pairs(S.db.entries) do
-        local p=d.position;local tile=postKey(p.x,p.y,p.z)
-        S.retirementPosts[tile]=S.retirementPosts[tile] or {}
-        S.retirementPosts[tile][key]=true
+        local p=d.position
+        local ix,iy,iz=math.floor(p.x),math.floor(p.y),math.floor(p.z)
+        local col=S.retirementPosts[ix];if not col then col={};S.retirementPosts[ix]=col end
+        local lvl=col[iy];if not lvl then lvl={};col[iy]=lvl end
+        local rows=lvl[iz];if not rows then rows={};lvl[iz]=rows end
+        rows[key]=true
         if d.carrierIdentityVersion~=Identity.VERSION and d.carrierOutfitID then
             S.retiredLegacy[Identity.IDKey(d.carrierOutfitID)]=key
             local native=Identity.Normalize(d.carrierOutfitID)
@@ -341,13 +344,17 @@ end
 -- only saved post load events and an exact service tag; never sweep map props.
 function S.RetirePost(square)
     if not square then return end
-    S.Init()
-    local rows=S.retirementPosts[postKey(square:getX(),square:getY(),square:getZ())]
+    if not S.db then S.Init() end
+    local col=S.retirementPosts[square:getX()]
+    if not col then return end
+    local lvl=col[square:getY()]
+    if not lvl then return end
+    local rows=lvl[square:getZ()]
     if not rows then return end
     local objects=square:getObjects()
     for i=objects:size()-1,0,-1 do
         local object=objects:get(i)
-        if instanceof(object,"IsoMannequin") then
+        if instanceof(object,"IsoMannequin") and (not object.hasModData or object:hasModData()) then
             local md=object:getModData();local tag=md and md.MewrenNPC
             if type(tag)=="table" and Identity.IsService(tag.id) and rows[tag.id]
                 and tag.engine~="bandits-42.21" then
