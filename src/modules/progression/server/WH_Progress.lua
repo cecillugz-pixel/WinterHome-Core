@@ -4,7 +4,10 @@ local C=require 'MewrenActivity/Tasks/MAT_Core'
 local W={}
 WinterHomeProgress=W
 local sessions=setmetatable({},{__mode='k'})
-local samplingOnline,onlineDirty=false,false
+local samplingOnline,onlineDirty,weeksDirty=false,false,false
+local ONLINE_MAX_GAP_SECONDS=15
+local weeklyCache=nil
+local function invalidateWeeklyCache() weeklyCache=nil end
 local function now()return getTimestamp()end
 function W.week(at)return math.floor((math.floor(((at or now())+28800)/86400)-4)/7)end
 function W.ends(week)return ((week+1)*7+4)*86400-28800 end
@@ -136,7 +139,7 @@ function W.rotate()
  if not d.frozen then
   if W.beforeRotate then W.recovering=true;local ok,err=pcall(W.beforeRotate);W.recovering=false;if not ok then error(err) end end
   for player,session in pairs(sessions) do
-   if session.alive and session.at<W.ends(d.week) and now()-session.at<=5 and not player:isDead() then
+   if session.alive and session.at<W.ends(d.week) and now()-session.at<=ONLINE_MAX_GAP_SECONDS and not player:isDead() then
     local character=W.roleId(player);local seconds=W.ends(d.week)-session.at
     if character and seconds>0 then
      local row=d.players[character] or {username=player:getUsername(),kills=0,seconds=0}
@@ -168,7 +171,7 @@ function W.rotate()
  end
  -- Crash during awards resumes the same frozen week; per-account markers
  -- prevent incrementing a badge twice. Never touch cumulative statistics.
- d.week=week;d.players={};d.guilds={};d.frozen=nil;Store.save('weeks',d)
+ d.week=week;d.players={};d.guilds={};d.frozen=nil;Store.save('weeks',d);weeksDirty=false;invalidateWeeklyCache()
 end
 function W.deletePlayerRanking(username)
  local d=db()
@@ -184,6 +187,7 @@ function W.deletePlayerRanking(username)
    print('[WinterHome] failed to save weekly leaderboard removal: '..tostring(err))
    return false,'save_failed'
   end
+  weeksDirty=false;invalidateWeeklyCache()
  end
  for player in pairs(sessions) do
   if player:getUsername()==username then sessions[player]=nil end
@@ -191,26 +195,64 @@ function W.deletePlayerRanking(username)
  return row~=nil
 end
 
+function W.isDirty() return weeksDirty end
+function W.flush()
+ if not weeksDirty then return false end
+ Store.save('weeks',db())
+ weeksDirty=false
+ return true
+end
 function W.kill(player)
  W.rotate();local id=W.roleId(player);if not id then return end
  local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
  d.players[id]=p;p.username=player:getUsername();p.accountId=p.accountId or W.bind(player)
- p.kills=p.kills+1;Store.save('weeks',d)
+ p.kills=p.kills+1;weeksDirty=true;invalidateWeeklyCache()
 end
 function W.online(player,at)
  at=at or now();W.rotate()
  local id=W.roleId(player);if not id then return end
- local prior=sessions[player];sessions[player]={at=at,alive=not player:isDead(),week=W.week(at)}
- if player:isDead() or not prior or not prior.alive or at-prior.at>5 or at<prior.at then return end
+ local prior=sessions[player]
+ if prior and at<prior.at then return end
+ sessions[player]={at=at,alive=not player:isDead(),week=W.week(at)}
+ if player:isDead() or not prior or not prior.alive or at-prior.at>ONLINE_MAX_GAP_SECONDS then return end
  local start=math.max(prior.at,W.ends(W.week(at)-1))
  local seconds=at-start;if seconds<=0 then return end
  local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
  d.players[id]=p;p.seconds=p.seconds+seconds;p.username=player:getUsername()
  p.accountId=p.accountId or W.bind(player)
- if samplingOnline then onlineDirty=true else Store.save('weeks',d) end
+ if samplingOnline then onlineDirty=true else weeksDirty=true;invalidateWeeklyCache() end
 end
--- Batch only the synchronous online sampling pass. Kill/reward/reputation and
--- settlement journals retain immediate persistence; no timed dirty-data queue.
+function W.settleDeath(player,at)
+ at=at or now()
+ local id=W.roleId(player);if not id then W.rotate();return end
+ local prior=sessions[player]
+ if prior and at<prior.at then sessions[player]={at=prior.at,alive=false,week=W.week(prior.at)};W.rotate();return end
+ local canCredit=prior and prior.alive and at-prior.at<=ONLINE_MAX_GAP_SECONDS
+ local priorAt=prior and prior.at or nil
+ if canCredit then
+  local cur=db()
+  if not cur.frozen and cur.week<W.week(at) and priorAt<W.ends(cur.week) then
+   local oldSec=W.ends(cur.week)-priorAt
+   if oldSec>0 then
+    local p=cur.players[id] or {username=player:getUsername(),kills=0,seconds=0}
+    cur.players[id]=p;p.seconds=p.seconds+oldSec;p.username=player:getUsername()
+    p.accountId=p.accountId or W.bind(player)
+    priorAt=W.ends(cur.week);weeksDirty=true;invalidateWeeklyCache()
+   end
+  end
+ end
+ sessions[player]={at=at,alive=false,week=W.week(at)}
+ W.rotate()
+ if not canCredit then return end
+ local start=math.max(priorAt,W.ends(W.week(at)-1))
+ local seconds=at-start;if seconds<=0 then return end
+ local d=db();local p=d.players[id] or {username=player:getUsername(),kills=0,seconds=0}
+ d.players[id]=p;p.seconds=p.seconds+seconds;p.username=player:getUsername()
+ p.accountId=p.accountId or W.bind(player)
+ weeksDirty=true;invalidateWeeklyCache()
+end
+-- Accumulate kill and survival counters in memory; flush on the leaderboard
+-- persistence cadence. Rotation, guild reputation and admin deletes save immediately.
 function W.sampleOnline(each,at,after)
  W.rotate();samplingOnline=true
  local ok,err=pcall(each,function(player)
@@ -218,7 +260,7 @@ function W.sampleOnline(each,at,after)
   if after then after(player) end
  end)
  samplingOnline=false
- if onlineDirty then Store.save('weeks',db());onlineDirty=false end
+ if onlineDirty then weeksDirty=true;onlineDirty=false;invalidateWeeklyCache() end
  if not ok then error(err) end
 end
 -- Called by the sole server reputation mutation API, with stable guild ID.
@@ -236,7 +278,7 @@ function W.reputation(guildId,amount,info,token)
  row.reputation=(tonumber(row.reputation) or 0)+amount
  for k,v in pairs(info or {}) do row[k]=v end
  if token then row.tokens[token]=true end
- d.guilds[guildId]=row;Store.save('weeks',d);return row.reputation
+ d.guilds[guildId]=row;Store.save('weeks',d);weeksDirty=false;invalidateWeeklyCache();return row.reputation
 end
 local function equal(a,b)
  if type(a)~=type(b) then return false end
@@ -250,25 +292,54 @@ function W.updateGuildInfo(id,info)
  if not row then return end
  local changed=false
  for key,value in pairs(info) do if not equal(row[key],value) then row[key]=value;changed=true end end
- if changed then Store.save('weeks',d) end
+ if changed then Store.save('weeks',d);weeksDirty=false;invalidateWeeklyCache() end
 end
 function W.guildActivity(id)W.rotate();local row=db().guilds[id];return row and row.reputation or 0 end
-function W.snapshot(player)
- W.rotate();local d=db();local id=W.roleId(player);local boards={}
- for _,spec in ipairs({{'weeklyKills','kills',d.players},{'weeklySurvival','seconds',d.players},{'weeklyGuild','reputation',d.guilds}}) do
-  local rows,selfRow={},nil
-  local faction=spec[1]=='weeklyGuild' and MewrenGuild and MewrenGuild.playerFaction(player)
-  local myGuild=faction and MewrenGuild.factionName(faction)
-  for i,row in ipairs(W.rank(spec[3],spec[2])) do
-   row.value=spec[2]=='seconds' and row.value/3600 or row.value
-   row.tokens=nil;row.members=nil;row.unresolved=nil
-   -- Never expose the authenticated account key or migration provenance to clients.
-   row.accountId=nil
-   if (myGuild and row.guildName==myGuild) or (spec[1]~='weeklyGuild' and row.id==id) then selfRow=row end
-   if i<=20 then rows[#rows+1]=row end
+local function buildSanitizedWeeklyBoard(records,field,isGuild)
+ local ranked={}
+ for id,record in pairs(records) do
+  local value=record[field] or 0
+  if value>0 then
+   local row={}
+   for k,v in pairs(record) do
+    if k~='tokens' and k~='members' and k~='unresolved' and k~='accountId' then row[k]=v end
+   end
+   row.id=id;row.value=value;ranked[#ranked+1]=row
   end
-  boards[spec[1]]={rows=rows,selfRow=selfRow,status='ready',viewerHasGuild=myGuild~=nil}
  end
+ table.sort(ranked,function(a,b)if a.value~=b.value then return a.value>b.value end return a.id<b.id end)
+ local rank,previous=0,nil
+ local top,byKey={},{}
+ for i,row in ipairs(ranked) do
+  if row.value~=previous then rank=i;previous=row.value end
+  row.rank=rank
+  if field=='seconds' then row.value=row.value/3600 end
+  if i<=20 then top[#top+1]=row end
+  if isGuild then
+   if row.guildName then byKey[row.guildName]=row end
+  else
+   byKey[row.id]=row
+  end
+ end
+ return {rows=top,byKey=byKey}
+end
+local function getWeeklyCache(d)
+ if weeklyCache and weeklyCache.week==d.week then return weeklyCache end
+ weeklyCache={
+  week=d.week,
+  weeklyKills=buildSanitizedWeeklyBoard(d.players,'kills',false),
+  weeklySurvival=buildSanitizedWeeklyBoard(d.players,'seconds',false),
+  weeklyGuild=buildSanitizedWeeklyBoard(d.guilds,'reputation',true),
+ }
+ return weeklyCache
+end
+function W.snapshot(player)
+ W.rotate();local d=db();local id=W.roleId(player);local cached=getWeeklyCache(d);local boards={}
+ local faction=MewrenGuild and MewrenGuild.playerFaction(player)
+ local myGuild=faction and MewrenGuild.factionName(faction)
+ boards.weeklyKills={rows=cached.weeklyKills.rows,selfRow=id and cached.weeklyKills.byKey[id] or nil,status='ready',viewerHasGuild=true}
+ boards.weeklySurvival={rows=cached.weeklySurvival.rows,selfRow=id and cached.weeklySurvival.byKey[id] or nil,status='ready',viewerHasGuild=true}
+ boards.weeklyGuild={rows=cached.weeklyGuild.rows,selfRow=myGuild and cached.weeklyGuild.byKey[myGuild] or nil,status='ready',viewerHasGuild=myGuild~=nil}
  return boards,id and W.honor(player) or nil
 end
 function W.titleDefinition(board,rank)

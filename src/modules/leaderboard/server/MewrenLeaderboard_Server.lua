@@ -44,10 +44,18 @@ local MAX_SPECIES = 128
 local speciesWinnersCache = nil
 local speciesRowsCache = nil
 local speciesCacheExcludeAdmins = nil
+local boardCache = nil
+local boardCacheExcludeAdmins = nil
+
+local function invalidateBoardCache()
+    boardCache = nil
+    boardCacheExcludeAdmins = nil
+end
 
 local function invalidateSpeciesCache()
     speciesWinnersCache = nil
     speciesRowsCache = nil
+    invalidateBoardCache()
 end
 
 local function nowSeconds()
@@ -100,13 +108,14 @@ local function cleanNumber(v)
     return math.max(0, n)
 end
 
+local LB_ENCODE_MAP = {
+    ["%"] = "%25",
+    ["|"] = "%7C",
+    ["\r"] = "%0D",
+    ["\n"] = "%0A",
+}
 local function encode(s)
-    s = tostring(s or "")
-    s = s:gsub("%%", "%%25")
-    s = s:gsub("|", "%%7C")
-    s = s:gsub("\r", "%%0D")
-    s = s:gsub("\n", "%%0A")
-    return s
+    return (string.gsub(tostring(s or ""), "[%%|\r\n]", LB_ENCODE_MAP))
 end
 
 local function decode(s)
@@ -528,6 +537,7 @@ local function mergeFloor(e, field, value)
     if value > cleanNumber(e[field]) then
         e[field] = value
         dirty = true
+        invalidateBoardCache()
         return true
     end
     return false
@@ -719,6 +729,7 @@ local function importSavedPlayers()
                     end
                     if changed then
                         dirty = true
+                        invalidateBoardCache()
                         imported = imported + 1
                     end
                 end
@@ -801,10 +812,17 @@ local function samplePlayer(p)
     dirty = true
 end
 
+local function getOnlineList()
+    if getOnlinePlayers then
+        local ok, list = pcall(getOnlinePlayers)
+        if ok and list and list.size and list.get then return list end
+    end
+    return nil
+end
+
 local function eachOnline(fn)
-    local list = nil
-    pcall(function() list = getOnlinePlayers() end)
-    if list and list.size and list.get and list:size() > 0 then
+    local list = getOnlineList()
+    if list and list:size() > 0 then
         for i = 0, list:size() - 1 do
             local p = list:get(i)
             if p then pcall(fn, p) end
@@ -816,16 +834,23 @@ local function eachOnline(fn)
 end
 
 local function onlinePlayerForAccount(name)
-    local found = nil
-    eachOnline(function(p)
-        if safeCall(p, "getUsername") == name then found = p end
-    end)
-    return found
+    local list = getOnlineList()
+    if list and list:size() > 0 then
+        for i = 0, list:size() - 1 do
+            local p = list:get(i)
+            if p and p.getUsername and p:getUsername() == name then return p end
+        end
+        return nil
+    elseif getSpecificPlayer then
+        local p = getSpecificPlayer(0)
+        if p and p.getUsername and p:getUsername() == name then return p end
+    end
+    return nil
 end
 
 killsTracker = KillTracker.new({
     entry = entry, nameOk = nameOk, safeCall = safeCall, cleanNumber = cleanNumber,
-    changed = function() dirty = true end,
+    changed = function() dirty = true; invalidateBoardCache() end,
     eligible = function(p, e)
         local staff = isStaffPlayer(p) and 1 or 0
         if e.isStaff ~= staff then e.isStaff = staff; dirty = true; invalidateSpeciesCache() end
@@ -835,22 +860,34 @@ killsTracker = KillTracker.new({
     onKill = W.kill,
 })
 
-local function killTick()
+-- Lightweight 2s RAM-only session tick: tracks survival seconds, kill ownership
+-- and endurance effects in memory across all DayLength settings with zero disk I/O.
+local function onlineTick()
     local now = nowSeconds()
     if now - lastKillSampleAt < KILL_SAMPLE_SECONDS then return end
     lastKillSampleAt = now
-    load()
-    W.rotate()
-    if sampledWeek~=W.week() and Server.SampleBoundary then Server.SampleBoundary(now);sampledWeek=W.week() end
-    killsTracker:sampleOnline(eachOnline)
-    W.sampleOnline(function(visit)
-        eachOnline(function(player) if not (excludeAdminsEnabled() and isStaffPlayer(player)) then visit(player) end end)
-    end,math.floor(now),Effects.sampleEndurance)
+    if killsTracker and killsTracker.sampleOnline then
+        killsTracker:sampleOnline(eachOnline)
+    end
+    local excludeAdmins = excludeAdminsEnabled()
+    local sampleEndurance = Effects and Effects.sampleEndurance or nil
+    if W.sampleOnline then
+        local ok, err = pcall(W.sampleOnline, function(visit)
+            eachOnline(function(player)
+                if not (excludeAdmins and isStaffPlayer(player)) then visit(player) end
+            end)
+        end, math.floor(now), sampleEndurance)
+        if not ok then print("[MewrenLeaderboard] weekly online sample failed: " .. tostring(err)) end
+    elseif sampleEndurance then
+        eachOnline(function(player)
+            if not (excludeAdmins and isStaffPlayer(player)) then sampleEndurance(player) end
+        end)
+    end
 end
 if Events.OnTickEvenPaused then
-    Events.OnTickEvenPaused.Add(killTick)
+    Events.OnTickEvenPaused.Add(onlineTick)
 else
-    Events.OnTick.Add(killTick)
+    Events.OnTick.Add(onlineTick)
 end
 local KillRouter=require 'MewrenActivity/MAC_KillRouter'
 KillRouter.subscribe('leaderboard',{
@@ -864,26 +901,46 @@ KillRouter.subscribe('leaderboard',{
     end,
 })
 
+local function flushWeekly()
+    if not W.flush then return end
+    local ok, err = pcall(W.flush)
+    if not ok then
+        print("[MewrenLeaderboard] failed to flush weekly leaderboard: " .. tostring(err))
+    end
+end
+
 local function sampleFullNow(now)
     load()
     eachOnline(samplePlayer)
     sampleMarketBalances()
     LB.Guild.Sample(metricEnabled(LB.MetricByKey.guild))
+    invalidateBoardCache()
     lastSampleAt = now
 end
 
 Server.SampleBoundary=sampleFullNow
 
--- Only the server clock decides when a full scan occurs. The request handler
--- below is read-only and never imports or samples player statistics.
+-- Only the server clock decides when sampling and persistence occur.
+-- EveryOneMinute maintains RAM survival/kill sessions; disk writes align to
+-- the sandbox sampleIntervalSeconds() (e.g. 15 minutes).
 local function minuteTick()
     local now = nowSeconds()
     load()
-    if lastSampleAt == 0 or now - lastSampleAt >= sampleIntervalSeconds() then
+    if W.rotate then
+        local ok, err = pcall(W.rotate)
+        if not ok then print("[MewrenLeaderboard] weekly rotation failed: " .. tostring(err)) end
+    end
+    if sampledWeek ~= W.week() and Server.SampleBoundary then
+        Server.SampleBoundary(now)
+        sampledWeek = W.week()
+    end
+    local interval = sampleIntervalSeconds()
+    if lastSampleAt == 0 or now - lastSampleAt >= interval then
         sampleFullNow(now)
         importKnownUserRoles()
+        flushWeekly()
     end
-    if dirty and now - lastSaveAt >= SAVE_INTERVAL_SECONDS then save() end
+    if dirty and now - lastSaveAt >= math.max(SAVE_INTERVAL_SECONDS, interval) then save() end
 end
 Events.EveryOneMinute.Add(minuteTick)
 
@@ -902,6 +959,10 @@ local function onDeath(c)
     local state, finalized = killsTracker:finishLife(c)
     if not finalized then return end
     if excludeAdminsEnabled() and isStaffPlayer(c) then return end
+    if W.settleDeath then
+        local ok, err = pcall(W.settleDeath, c, math.floor(nowSeconds()))
+        if not ok then print("[MewrenLeaderboard] weekly death settle failed: " .. tostring(err)) end
+    end
     if state then e.totalKills = state.total end
     e.deaths = cleanNumber(e.deaths) + 1
     if hours > cleanNumber(e.bestHours) then e.bestHours = hours end
@@ -909,10 +970,16 @@ local function onDeath(c)
     e.currentHours = 0
     e.playerLevel = 0
     dirty = true
+    invalidateBoardCache()
     save()
 end
 Events.OnCharacterDeath.Add(onDeath)
-if Events.OnSave then Events.OnSave.Add(save) end
+local function flushAllOnSave()
+    flushWeekly()
+    if dirty then save() end
+end
+if Events.OnSave then Events.OnSave.Add(flushAllOnSave) end
+if Events.OnServerFinishSaving then Events.OnServerFinishSaving.Add(flushAllOnSave) end
 
 -- One row means one actual landed fish. Vanilla can deliver a
 -- successfully caught item either into inventory OR onto the ground (for
@@ -944,6 +1011,7 @@ local function recordFishCatch(character, item)
     end)
     while #fishTop > LB.TOP_LIMIT do table.remove(fishTop) end
     dirty = true
+    invalidateBoardCache()
     return true
 end
 
@@ -1077,6 +1145,7 @@ function Server.RegisterFishSource(id)
             end
         end
         dirty = true
+        invalidateBoardCache()
         return true
     end
     return fishSourceRecord
@@ -1149,31 +1218,47 @@ local function metricValue(e, def)
     return cleanNumber(e[def.field or def.key])
 end
 
+local function sortBoardRows(a, b)
+    if a.value ~= b.value then return a.value > b.value end
+    return tostring(a.username) < tostring(b.username)
+end
+
 local function boardFor(def, selfName)
-    local list = {}
-    for username, e in pairs(players) do
-        local value=metricValue(e,def)
-        if not (excludeAdminsEnabled() and cleanNumber(e.isStaff) > 0)
-                and (def.key ~= "balance" or e.hasBalance)
-                and (not LB.FishingMetricByKey[def.key] or value>0) then
-            table.insert(list, { username = username, value = value })
+    local excludeAdmins = excludeAdminsEnabled()
+    if boardCache == nil or boardCacheExcludeAdmins ~= excludeAdmins then
+        boardCache = {}
+        boardCacheExcludeAdmins = excludeAdmins
+    end
+    local cached = boardCache[def.key]
+    if not cached then
+        local list = {}
+        local isBalance = def.key == "balance"
+        local isFishing = LB.FishingMetricByKey[def.key] ~= nil
+        for username, e in pairs(players) do
+            if not (excludeAdmins and cleanNumber(e.isStaff) > 0)
+                    and (not isBalance or e.hasBalance) then
+                local value = metricValue(e, def)
+                if not isFishing or value > 0 then
+                    list[#list + 1] = { username = username, value = value }
+                end
+            end
         end
+        table.sort(list, sortBoardRows)
+        local rows = {}
+        local byName = {}
+        for i = 1, #list do
+            local row = list[i]
+            local rank = i
+            if i > 1 and row.value == list[i - 1].value then rank = list[i - 1].rank end
+            row.rank = rank
+            local packed = { rank = rank, username = row.username, value = row.value }
+            if i <= LB.TOP_LIMIT then rows[#rows + 1] = packed end
+            byName[row.username] = packed
+        end
+        cached = { rows = rows, byName = byName, totalPlayers = #list }
+        boardCache[def.key] = cached
     end
-    table.sort(list, function(a, b)
-        if a.value ~= b.value then return a.value > b.value end
-        return tostring(a.username) < tostring(b.username)
-    end)
-    local rows = {}
-    local selfRow = nil
-    for i, row in ipairs(list) do
-        local rank=i
-        if i>1 and row.value==list[i-1].value then rank=list[i-1].rank end
-        row.rank=rank
-        local packed = { rank = rank, username = row.username, value = row.value }
-        if i <= LB.TOP_LIMIT then table.insert(rows, packed) end
-        if row.username == selfName then selfRow = packed end
-    end
-    return { rows = rows, selfRow = selfRow, totalPlayers = #list }
+    return { rows = cached.rows, selfRow = selfName and cached.byName[selfName] or nil, totalPlayers = cached.totalPlayers }
 end
 
 local function reply(player, command, args)
@@ -1310,7 +1395,7 @@ function Server.SetMetricValue(username, key, value)
     if not nameOk(username) or type(key) ~= "string" or key == "" then return false end
     local e = entry(username)
     e.extra[key] = cleanNumber(value)
-    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then invalidateSpeciesCache() end
+    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then invalidateSpeciesCache() else invalidateBoardCache() end
     dirty = true
     return true
 end
@@ -1319,12 +1404,15 @@ function Server.AddMetricValue(username, key, delta)
     if not nameOk(username) or type(key) ~= "string" or key == "" then return false end
     local e = entry(username)
     e.extra[key] = cleanNumber(e.extra[key]) + cleanNumber(delta)
-    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then invalidateSpeciesCache() end
+    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then invalidateSpeciesCache() else invalidateBoardCache() end
     dirty = true
     return true
 end
 
-function Server.SaveNow() save() end
+function Server.SaveNow()
+    flushWeekly()
+    save()
+end
 
 local function onServerStarted()
     load()

@@ -106,27 +106,61 @@ function MAC_JSON.decode(source, nullAsFalse)
     return value
 end
 
-function MAC_JSON.encode(value)
-    local function quote(s)
-        return '"'..s:gsub('\\','\\\\'):gsub('"','\\"'):gsub("\r","\\r"):gsub("\n","\\n"):gsub("\t","\\t")..'"'
+local ENCODE_ESCAPES = {
+    ["\\"] = "\\\\",
+    ['"'] = '\\"',
+    ["\r"] = "\\r",
+    ["\n"] = "\\n",
+    ["\t"] = "\\t",
+}
+local function quoteJson(s)
+    return '"' .. string.gsub(s, '[\\"\r\n\t]', ENCODE_ESCAPES) .. '"'
+end
+local function encodeInto(v, depth, buf)
+    if depth > 12 then error("JSON nesting too deep") end
+    local t = type(v)
+    if t == "string" then
+        buf[#buf + 1] = quoteJson(v)
+        return
     end
-    local function encode(v,depth)
-        if depth>12 then error("JSON nesting too deep") end
-        local t=type(v)
-        if t=="string" then return quote(v) end
-        if t=="number" and v==v and math.abs(v)<1e100 then return tostring(v) end
-        if t=="boolean" then return v and "true" or "false" end
-        if t~="table" then error("unsupported JSON value: "..t) end
-        local out={}
-        if #v>0 then
-            for i=1,#v do out[#out+1]=encode(v[i],depth+1) end
-            return "["..table.concat(out,",").."]"
+    if t == "number" and v == v and math.abs(v) < 1e100 then
+        buf[#buf + 1] = tostring(v)
+        return
+    end
+    if t == "boolean" then
+        buf[#buf + 1] = v and "true" or "false"
+        return
+    end
+    if t ~= "table" then error("unsupported JSON value: " .. t) end
+    local n = #v
+    if n > 0 then
+        buf[#buf + 1] = "["
+        for i = 1, n do
+            if i > 1 then buf[#buf + 1] = "," end
+            encodeInto(v[i], depth + 1, buf)
         end
-        local keys={};for k in pairs(v) do if type(k)~="string" then error("JSON key") end;keys[#keys+1]=k end
-        table.sort(keys)
-        for _,k in ipairs(keys) do out[#out+1]=quote(k)..":"..encode(v[k],depth+1) end
-        return "{"..table.concat(out,",").."}"
+        buf[#buf + 1] = "]"
+        return
     end
-    return encode(value,0)
+    local keys = {}
+    for k in pairs(v) do
+        if type(k) ~= "string" then error("JSON key") end
+        keys[#keys + 1] = k
+    end
+    table.sort(keys)
+    buf[#buf + 1] = "{"
+    for i = 1, #keys do
+        if i > 1 then buf[#buf + 1] = "," end
+        local k = keys[i]
+        buf[#buf + 1] = quoteJson(k)
+        buf[#buf + 1] = ":"
+        encodeInto(v[k], depth + 1, buf)
+    end
+    buf[#buf + 1] = "}"
+end
+function MAC_JSON.encode(value)
+    local buf = {}
+    encodeInto(value, 0, buf)
+    return table.concat(buf)
 end
 return MAC_JSON

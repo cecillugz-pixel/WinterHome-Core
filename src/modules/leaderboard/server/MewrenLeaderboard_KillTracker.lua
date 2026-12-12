@@ -8,8 +8,7 @@ local COUNTED_KEY = "MewrenLeaderboardKillCounted"
 
 local function kindOf(object, className)
     if not object or type(instanceof) ~= "function" then return false end
-    local ok, result = pcall(instanceof, object, className)
-    return ok and result == true
+    return instanceof(object, className) == true
 end
 
 function M.new(context)
@@ -104,6 +103,7 @@ function M.new(context)
 
     function tracker:onZombieCreate(zombie)
         if not kindOf(zombie, "IsoZombie") then return end
+        if zombie.hasModData and not zombie:hasModData() then return end
         local data = call(zombie, "getModData")
         if not data then return end
         -- A pooled zombie is a new life. Keep player totals and other modules'
@@ -128,6 +128,7 @@ function M.new(context)
 
     function tracker:onZombieDead(zombie)
         if not kindOf(zombie, "IsoZombie") then return end
+        if zombie.hasModData and not zombie:hasModData() then return end
         local data = call(zombie, "getModData")
         if not data or data[COUNTED_KEY] then return end
         local name, life = data[OWNER_KEY], data[LIFE_KEY]
