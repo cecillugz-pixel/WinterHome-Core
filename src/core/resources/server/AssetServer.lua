@@ -8,6 +8,7 @@ local ENCODE_BUDGET_MS=2
 local CACHE_BUDGET_BYTES=32*1024*1024
 local CMD_RATE_MS=50
 local ERROR_TTL_MS=5000
+local RELOAD_COOLDOWN_MS=5000
 local function user(p) return p and p.getUsername and p:getUsername() or "local" end
 local function reply(p,cmd,args)
     if isServer and isServer() then sendServerCommand(p,A.MODULE,cmd,args)
@@ -49,6 +50,12 @@ local function broadcast(cmd,args)
         WinterHomeAssetClient.receive(cmd,args)
     end
 end
+local function isAdminPlayer(p)
+    if not (isServer and isServer()) then return true end
+    if not p or not p.getAccessLevel then return false end
+    local ok,access=pcall(function() return p:getAccessLevel() end)
+    return ok and type(access)=="string" and string.lower(access)=="admin"
+end
 function S.invalidateScope(scope)
     if type(scope)~="string" or not A.ROOT[scope] then return end
     local prefix=scope.."/"
@@ -59,7 +66,20 @@ function S.invalidateScope(scope)
         if S.job.input then pcall(function() S.job.input:close() end) end
         S.job=nil
     end
+    for _,s in pairs(S.clients) do
+        for i=#s.transfers,1,-1 do
+            local t=s.transfers[i]
+            if t and t.e and type(t.e.key)=="string" and t.e.key:sub(1,#prefix)==prefix then
+                table.remove(s.transfers,i)
+            end
+        end
+    end
     broadcast("invalidate",{scope=scope})
+end
+function S.invalidateAll()
+    for scope in pairs(A.ROOT) do
+        S.invalidateScope(scope)
+    end
 end
 local function evict()
     while S.cacheBytes>CACHE_BUDGET_BYTES do
@@ -199,6 +219,27 @@ local function stateFor(p)
     s.player=p;s.used=A.now();return s
 end
 function S.request(p,cmd,args)
+    if cmd=="reload" then
+        if not isAdminPlayer(p) then return end
+        local s=stateFor(p);local now=A.now()
+        local last=s.lastCmd.reload or 0
+        if last>0 and now>=last and now-last<RELOAD_COOLDOWN_MS then
+            reply(p,"reloadResult",{ok=false,reason="cooldown"})
+            return
+        end
+        s.lastCmd.reload=now
+        local scope=type(args)=="table" and type(args.scope)=="string" and args.scope or "all"
+        if A.ROOT[scope] then
+            S.invalidateScope(scope)
+            print("[WinterHomeAssets] admin reload user="..tostring(user(p)).." scope="..scope)
+            reply(p,"reloadResult",{ok=true,scope=scope})
+        else
+            S.invalidateAll()
+            print("[WinterHomeAssets] admin reload user="..tostring(user(p)).." scope=all")
+            reply(p,"reloadResult",{ok=true,scope="all"})
+        end
+        return
+    end
     if type(args)~="table" or not A.path(args.key) then return end
     if cmd~="describe" and cmd~="get" then return end
     local s=stateFor(p);local now=A.now()
@@ -233,8 +274,7 @@ local function serve(s,now)
             return true
         end
         local e=S.entries[key]
-        local ttl=e and e.error and ERROR_TTL_MS or A.TTL
-        if e and now-e.checked<ttl then
+        if e and (not e.error or now-e.checked<ERROR_TTL_MS) then
             table.remove(s.requests,1);e.used=now
             reply(s.player,"info",{key=key,hash=e.hash,bytes=e.bytes,width=e.width,height=e.height,error=e.error})
             return true

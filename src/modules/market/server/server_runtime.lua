@@ -693,7 +693,9 @@ function YeseMarketServer.PlayerData(player)
     data.extraLifeLastNonce = data.extraLifeLastNonce and tostring(data.extraLifeLastNonce) or nil
     data.traitShopAddedCount = math.max(0, math.floor(tonumber(data.traitShopAddedCount) or 0))
     data.traitShopAddedTraits = type(data.traitShopAddedTraits) == "table" and data.traitShopAddedTraits or {}
-    data.skillRestorePool = YeseMarketServer.NormalizeSkillRestorePool and YeseMarketServer.NormalizeSkillRestorePool(data.skillRestorePool) or (type(data.skillRestorePool) == "table" and data.skillRestorePool or { skills = {}, skillOrder = {}, recipes = {}, autoRecipes = {} })
+    if type(data.skillRestorePool) ~= "table" then
+        data.skillRestorePool = { skills = {}, skillOrder = {}, recipes = {}, autoRecipes = {} }
+    end
     data.version = YeseMarket.Version or data.version or 1
     return data
 end
@@ -716,7 +718,9 @@ function YeseMarketServer.PlayerDataByKey(playerKey)
     data.extraLifeLastNonce = data.extraLifeLastNonce and tostring(data.extraLifeLastNonce) or nil
     data.traitShopAddedCount = math.max(0, math.floor(tonumber(data.traitShopAddedCount) or 0))
     data.traitShopAddedTraits = type(data.traitShopAddedTraits) == "table" and data.traitShopAddedTraits or {}
-    data.skillRestorePool = YeseMarketServer.NormalizeSkillRestorePool and YeseMarketServer.NormalizeSkillRestorePool(data.skillRestorePool) or (type(data.skillRestorePool) == "table" and data.skillRestorePool or { skills = {}, skillOrder = {}, recipes = {}, autoRecipes = {} })
+    if type(data.skillRestorePool) ~= "table" then
+        data.skillRestorePool = { skills = {}, skillOrder = {}, recipes = {}, autoRecipes = {} }
+    end
     data.version = YeseMarket.Version or data.version or 1
     return data
 end

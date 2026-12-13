@@ -243,6 +243,8 @@ local function normalizeStringList(source)
     return result
 end
 
+local normalizedPools = setmetatable({}, { __mode = "k" })
+
 function YeseMarketServer.NormalizeSkillRestorePool(pool)
     pool = type(pool) == "table" and pool or {}
     pool.skills = type(pool.skills) == "table" and pool.skills or {}
@@ -280,7 +282,15 @@ function YeseMarketServer.NormalizeSkillRestorePool(pool)
     pool.skillOrder = ordered
     pool.storedDay = math.floor(tonumber(pool.storedDay) or 0)
     pool.version = YeseMarket.Version or pool.version or 1
+    normalizedPools[pool] = true
     return pool
+end
+
+function YeseMarketServer.EnsureNormalizedSkillRestorePool(pool)
+    if type(pool) == "table" and normalizedPools[pool] then
+        return pool
+    end
+    return YeseMarketServer.NormalizeSkillRestorePool(pool)
 end
 
 local function playerKnownRecipes(player)
@@ -1041,7 +1051,7 @@ local function mergeSkillRestorePool(player, pdata)
 end
 
 local function skillRestoreState(player, pool, pdata)
-    pool = YeseMarketServer.NormalizeSkillRestorePool(pool)
+    pool = YeseMarketServer.EnsureNormalizedSkillRestorePool(pool)
     local creationLevels = creationBaseline(player)
     local mediaPerks = pdata and excludeMediaXpEnabled() and mediaXpPerks(player, pdata) or nil
     local rows = {}
@@ -1094,7 +1104,7 @@ end
 
 function YeseMarketServer.SkillRestorePlayerState(player, pdata)
     pdata = pdata or YeseMarketServer.PlayerData(player)
-    pdata.skillRestorePool = YeseMarketServer.NormalizeSkillRestorePool(pdata.skillRestorePool)
+    pdata.skillRestorePool = YeseMarketServer.EnsureNormalizedSkillRestorePool(pdata.skillRestorePool)
     -- 旧版快照基线字段已废弃（创建起点改为定义重算）
     pdata.skillRestoreBaseline = nil
     pdata.skillRestoreCharDead = nil
@@ -1117,7 +1127,7 @@ function YeseMarketServer.RestoreSkillPool(player, args)
         return
     end
     local data = YeseMarketServer.PlayerData(player)
-    local pool = YeseMarketServer.NormalizeSkillRestorePool(data.skillRestorePool)
+    local pool = YeseMarketServer.EnsureNormalizedSkillRestorePool(data.skillRestorePool)
     data.skillRestorePool = pool
     local creationLevels = creationBaseline(player)
     local mediaPerks = excludeMediaXpEnabled() and mediaXpPerks(player, data) or nil

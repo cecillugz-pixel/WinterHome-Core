@@ -229,11 +229,31 @@ local function receive(cmd,a)
         local scope=a.scope
         if type(scope)~="string" or not A.ROOT[scope] then return end
         local prefix=scope.."/"
-        for key,r in pairs(C.refs) do
-            if key:sub(1,#prefix)==prefix then
-                r.checked=nil;r.asked=nil;r.retry=nil
+        for h,p in pairs(C.pending) do
+            if type(p.key)=="string" and p.key:sub(1,#prefix)==prefix then
+                C.pending[h]=nil
             end
         end
+        for i=#C.queue,1,-1 do
+            local j=C.queue[i]
+            if type(j.key)=="string" and j.key:sub(1,#prefix)==prefix then
+                if j.writer then pcall(function()j.writer:close()end) end
+                table.remove(C.queue,i)
+            end
+        end
+        for key,r in pairs(C.refs) do
+            if key:sub(1,#prefix)==prefix then
+                r.checked=nil;r.asked=nil;r.retry=nil;r.hash=nil;r.bytes=nil
+            end
+        end
+        return
+    elseif cmd=="reloadResult" then
+        C.reloadSeq=(C.reloadSeq or 0)+1
+        C.lastReloadOk=a.ok==true
+        C.lastReloadAt=A.now()
+        C.lastReloadScope=a.scope
+        C.lastReloadReason=a.reason
+        C.version=C.version+1
         return
     end
     if type(a.key)~="string" then return end
@@ -254,7 +274,7 @@ local function receive(cmd,a)
                         table.remove(C.queue,i)
                     end
                 end
-                r.displayHash=nil;r.displayBytes=nil;r.displayTexture=nil;r.retry=now+ERROR_RETRY_MS;r.prefetch=nil;C.diskDirty=true
+                r.checked=nil;r.displayHash=nil;r.displayBytes=nil;r.displayTexture=nil;r.retry=now+ERROR_RETRY_MS;r.prefetch=nil;C.diskDirty=true
             else
                 -- Keep previous displayTexture visible during transient server read failures and retry quickly.
                 r.checked=nil;r.retry=now+TRANSIENT_RETRY_MS
@@ -388,7 +408,7 @@ function C.tick()
     for _,v in ipairs(ordered) do
         local key,r=v.key,v.r
         if (not r.retry or now>=r.retry) then
-            if (not r.checked or now-r.checked>=A.TTL) and (not r.asked or now-r.asked>=DESCRIBE_TIMEOUT_MS) and asked<6 then
+            if not r.checked and (not r.asked or now-r.asked>=DESCRIBE_TIMEOUT_MS) and asked<6 then
                 if r.asked and now-r.asked>=DESCRIBE_TIMEOUT_MS and r.prefetch then
                     r.prefetchTries=(r.prefetchTries or 0)+1
                     if r.prefetchTries>=3 then r.prefetch=nil;r.asked=nil end
@@ -404,6 +424,9 @@ function C.tick()
             end
         end
     end
+end
+function C.requestReload(scope)
+    return send("reload",{scope=type(scope)=="string" and scope or "all"})
 end
 function C.reset()
     for _,j in ipairs(C.queue) do if j.writer then pcall(function()j.writer:close()end) end end

@@ -17,6 +17,18 @@ local FIRST_Y,VIEW_TOP,VIEW_BOTTOM=78,72,591
 local VIEW_H=VIEW_BOTTOM-VIEW_TOP
 local PHOTO_W=324
 local PHOTO_FADE_W=112
+local RELOAD_BTN={x=1044,y=15,w=132,h=32}
+local function isAdminUser()
+    if not (isClient and isClient()) then return true end
+    local p=getSpecificPlayer and getSpecificPlayer(0) or nil
+    if p and p.getAccessLevel then
+        local ok,access=pcall(function() return p:getAccessLevel() end)
+        if ok and type(access)=="string" then
+            return string.lower(access)=="admin"
+        end
+    end
+    return (isAdmin and isAdmin())==true
+end
 local function tx(key,fallback)
     local name="IGUI_MewrenActivity_"..key
     local value=getText(name)
@@ -80,6 +92,19 @@ function Page:onMouseUp(x,y)
     self.pressedX=nil;self.pressedY=nil
     if dx>self:px(12) or dy>self:px(12) then return true end
     local lx,ly=x/self.unit,y/self.unit
+    if isAdminUser() and lx>=RELOAD_BTN.x and lx<=RELOAD_BTN.x+RELOAD_BTN.w
+        and ly>=RELOAD_BTN.y and ly<=RELOAD_BTN.y+RELOAD_BTN.h then
+        local nowMs=getTimestampMs and getTimestampMs() or 0
+        self.reloadPendingSeq=Images and (Images.reloadSeq or 0) or 0
+        if Images and Images.requestReload and Images.requestReload("all") then
+            self.reloadState="pending"
+            self.reloadFeedbackUntil=nowMs+5000
+        else
+            self.reloadState="failed"
+            self.reloadFeedbackUntil=nowMs+3000
+        end
+        return true
+    end
     if lx<CARD_X or lx>CARD_X+CARD_W or ly<VIEW_TOP or ly>=VIEW_BOTTOM then return true end
     for _,hit in ipairs(self.hits or {}) do
         if ly>=hit.y and ly<hit.y+hit.h then
@@ -136,6 +161,41 @@ function Page:prerender()
     Style.rule(self,px(0),px(0),px(1208),.88)
     rect(221,14,1,34,.65,.70,.54,.34)
     word(tx("AllEvents","All Activities"),246,12,UIFont.Large,C.Action,32,790)
+    if isAdminUser() then
+        local nowMs=getTimestampMs and getTimestampMs() or 0
+        if self.reloadState=="pending" and Images and (Images.reloadSeq or 0)>(self.reloadPendingSeq or 0) then
+            if Images.lastReloadOk then
+                self.reloadState="done"
+            elseif Images.lastReloadReason=="cooldown" then
+                self.reloadState="cooldown"
+            else
+                self.reloadState="failed"
+            end
+            self.reloadFeedbackUntil=nowMs+3000
+        elseif self.reloadState and (not self.reloadFeedbackUntil or nowMs>=self.reloadFeedbackUntil) then
+            self.reloadState=nil
+        end
+        local hoverReload=self:isMouseOver() and self:getMouseX()>=px(RELOAD_BTN.x)
+            and self:getMouseX()<=px(RELOAD_BTN.x+RELOAD_BTN.w)
+            and self:getMouseY()>=px(RELOAD_BTN.y)
+            and self:getMouseY()<=px(RELOAD_BTN.y+RELOAD_BTN.h)
+        local st=self.reloadState
+        local btnFill=st=="done" and {a=.95,r=.13,g=.29,b=.19}
+            or ((st=="failed" or st=="cooldown") and {a=.95,r=.37,g=.19,b=.14}
+            or (hoverReload and {a=.95,r=.28,g=.22,b=.14} or {a=.92,r=.18,g=.16,b=.13}))
+        softPill(RELOAD_BTN.x,RELOAD_BTN.y,RELOAD_BTN.w,RELOAD_BTN.h,btnFill)
+        local btnLabel=st=="done" and tx("ReloadImagesDone","Cache Cleared")
+            or (st=="pending" and tx("ReloadImagesPending","Reloading...")
+            or (st=="cooldown" and tx("ReloadImagesCooldown","Wait 5s")
+            or (st=="failed" and tx("ReloadImagesFailed","Reload Failed")
+            or tx("ReloadImages","Reload Images"))))
+        local btnTone=st=="done" and {r=.89,g=.96,b=.86,a=1}
+            or ((st=="failed" or st=="cooldown") and {r=.96,g=.82,b=.70,a=1} or C.Action)
+        local btnFont=16*u
+        local fittedBtn=Style.fit(btnLabel,UIFont.Small,btnFont,px(RELOAD_BTN.w-16))
+        local btnW=Style.width(fittedBtn,UIFont.Small,btnFont)/u
+        word(fittedBtn,RELOAD_BTN.x+(RELOAD_BTN.w-btnW)/2,RELOAD_BTN.y+7,UIFont.Small,btnTone,16)
+    end
     -- One subtle textured divider, not an extra header frame or solid rule.
     Style.rule(self,px(24),px(60),px(1152),.74)
 

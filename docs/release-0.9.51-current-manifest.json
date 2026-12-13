@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Remove obsolete server-side static NPC migration event hooks after the map reset",
+  "source_delivery": "同步图片缓存 v3（停止重复编码并在重载时取消旧传输）与技能恢复 v2（移除普通读取时的恢复池重复归一化）",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1434,8 +1434,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Events/MACE_CatalogPage.lua",
-      "bytes": 11857,
-      "sha256": "edc7a88dc2eb840e75aa9675bd21787cff19e2740cc56507bbef16fface15e56"
+      "bytes": 14945,
+      "sha256": "168f22bcf0ee5b1eeebebeb2dc311c25f2a31348b04f2d9afbd068b91681fd64"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Events/MACE_Client.lua",
@@ -1549,8 +1549,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenAssets/AssetClient.lua",
-      "bytes": 17760,
-      "sha256": "45feb862adeb2fb88d441f5de196be595b4ae448971e88c5e93d3f661c56a589"
+      "bytes": 18593,
+      "sha256": "e32ee8c48e8e8424c577d9249e8210fdefdaccb3d7e70e0bd60f00681579dc57"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/AdminUI.lua",
@@ -2739,8 +2739,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenAssets/AssetServer.lua",
-      "bytes": 11884,
-      "sha256": "9ffe0840a395bea3ca270668a48bc1616ecf420a5d8d38d06116b196405dba18"
+      "bytes": 13461,
+      "sha256": "bc68d6b778efae5c21e457c23e790f0820851a268ef8d050e1c68a90a705786d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/AdminServer.lua",
@@ -3014,8 +3014,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_runtime.lua",
-      "bytes": 100910,
-      "sha256": "9f678fd301faf9bd07df4779be2738a23e696f7d74699a860d01262ae69ace16"
+      "bytes": 100664,
+      "sha256": "32ed4863d0ce2f95f106b27d20f547d1f84e4713f96790bb80755cc4fb86b6d2"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_settings.lua",
@@ -3024,8 +3024,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/skill_restore_service.lua",
-      "bytes": 42761,
-      "sha256": "c93916434ea17f920eea7312d078c23d253921a43d9dcefd6458b02135b86417"
+      "bytes": 43093,
+      "sha256": "11266959aad3b95b644610618c5e6daa468158b7224a0b5b34cc5edd3d34b2a7"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/state_sync.lua",
