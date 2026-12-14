@@ -1,307 +1,239 @@
 package winterhome.safehouse;
 
-import org.objectweb.asm.*;
-import org.objectweb.asm.tree.*;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 /**
- * Single authoritative ASM bytecode transforms for Project Zomboid B42.22.2.
- * Used at runtime by SafehouseAgent (-javaagent) without ever modifying the signed projectzomboid.jar.
+ * WinterHomeSafehouseAgent v2.1.1 (B42.22.2) — Safehouse Subtraction Refactor.
+ * Owns ONLY safehouse area protection, asset mutation hooks, native packet anti-bypass,
+ * login renewal trigger, and a narrow bridge (SafeHouse.whSyncVanillaChat) to invoke
+ * vanilla ChatServer from Lua. Chat UI stays 100% vanilla; death/respawn ownership is
+ * transferred to WinterHomeKeepGearAgent.
  */
 public final class ClassTransforms implements Opcodes {
     static final String BR = "winterhome/safehouse/HousingBridge";
+    static final String CHAT_BR = "winterhome/safehouse/VanillaChatBridge";
     static final String SH = "zombie/iso/areas/SafeHouse";
 
-    private static MethodNode method(ClassNode c, String name, String desc) {
-        for (MethodNode m : c.methods) {
-            if (m.name.equals(name) && (desc == null || m.desc.equals(desc))) return m;
+    private static MethodNode method(ClassNode cn, String name, String desc) {
+        for (MethodNode m : cn.methods) {
+            if (m.name.equals(name) && (desc == null || m.desc.equals(desc))) {
+                return m;
+            }
         }
-        throw new IllegalStateException(c.name + " missing " + name + (desc != null ? desc : ""));
+        throw new IllegalStateException("Missing method " + cn.name + "." + name + (desc != null ? desc : ""));
     }
 
-    private static MethodNode delegate(ClassNode c, String name, String desc, String dest) {
-        MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, name, desc, null, null);
-        int local = 0;
+    private static MethodNode delegateTo(ClassNode cn, String name, String desc, String owner, String target) {
+        MethodNode mn = new MethodNode(ACC_PUBLIC | ACC_STATIC, name, desc, null, null);
+        int slot = 0;
         for (Type t : Type.getArgumentTypes(desc)) {
-            m.instructions.add(new VarInsnNode(t.getOpcode(ILOAD), local));
-            local += t.getSize();
+            mn.instructions.add(new VarInsnNode(t.getOpcode(ILOAD), slot));
+            slot += t.getSize();
         }
-        m.instructions.add(new MethodInsnNode(INVOKESTATIC, BR, dest, desc, false));
-        m.instructions.add(new InsnNode(Type.getReturnType(desc).getOpcode(IRETURN)));
-        c.methods.add(m);
-        return m;
+        mn.instructions.add(new MethodInsnNode(INVOKESTATIC, owner, target, desc, false));
+        mn.instructions.add(new InsnNode(Type.getReturnType(desc).getOpcode(IRETURN)));
+        cn.methods.add(mn);
+        return mn;
     }
 
-    private static byte[] emit(ClassNode c) {
-        ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-        c.accept(w);
-        return w.toByteArray();
+    private static MethodNode delegate(ClassNode cn, String name, String desc, String target) {
+        return delegateTo(cn, name, desc, BR, target);
     }
 
-    private static ClassNode parse(byte[] raw) {
-        ClassNode c = new ClassNode();
-        new ClassReader(raw).accept(c, 0);
-        return c;
+    private static byte[] emit(ClassNode cn) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cn.accept(cw);
+        return cw.toByteArray();
     }
 
-    public static byte[] transform(String internalName, byte[] raw) {
-        if (internalName == null || raw == null) return null;
-        return switch (internalName) {
-            case SH -> transformSafeHouse(raw);
-            case "zombie/network/packets/character/CreatePlayerPacket" -> transformCreatePlayer(raw);
-            case "zombie/iso/IsoWorld" -> transformIsoWorld(raw);
-            case "zombie/network/GameServer" -> transformGameServer(raw);
-            case "zombie/chat/ChatManager" -> transformChatManager(raw);
-            case "zombie/network/packets/connection/LoadPlayerProfilePacket" -> transformLoadProfile(raw);
-            case "zombie/network/packets/safehouse/SafehouseChangeOwnerPacket" -> transformSafehousePacket(raw, true, false);
-            case "zombie/network/packets/safehouse/SafehouseChangeRespawnPacket" -> transformSafehousePacket(raw, false, true);
-            case "zombie/network/packets/safehouse/SafehouseAcceptPacket",
-                 "zombie/network/packets/safehouse/SafehouseInvitePacket",
-                 "zombie/network/packets/safehouse/SafehouseChangeMemberPacket",
-                 "zombie/network/packets/safehouse/SafehouseChangeTitlePacket",
-                 "zombie/network/packets/safehouse/SafehouseReleasePacket",
-                 "zombie/network/packets/safehouse/SafehouseClaimPacket" -> transformSafehousePacket(raw, false, false);
-            default -> null;
+    private static ClassNode parse(byte[] bytes) {
+        ClassNode cn = new ClassNode();
+        new ClassReader(bytes).accept(cn, 0);
+        return cn;
+    }
+
+    public static byte[] transform(String className, byte[] bytes) {
+        if (className == null || bytes == null) {
+            return null;
+        }
+        switch (className) {
+            case "zombie/iso/areas/SafeHouse":
+                return transformSafeHouse(bytes);
+            case "zombie/network/GameServer":
+                return transformGameServer(bytes);
+            case "zombie/network/packets/safehouse/SafehouseChangeOwnerPacket":
+                return transformSafehousePacket(bytes, true, false);
+            case "zombie/network/packets/safehouse/SafehouseChangeRespawnPacket":
+                return transformSafehousePacket(bytes, false, true);
+            case "zombie/network/packets/safehouse/SafehouseAcceptPacket":
+            case "zombie/network/packets/safehouse/SafehouseInvitePacket":
+            case "zombie/network/packets/safehouse/SafehouseChangeMemberPacket":
+            case "zombie/network/packets/safehouse/SafehouseChangeTitlePacket":
+            case "zombie/network/packets/safehouse/SafehouseReleasePacket":
+            case "zombie/network/packets/safehouse/SafehouseClaimPacket":
+                return transformSafehousePacket(bytes, false, false);
+            default:
+                return null;
+        }
+    }
+
+    private static byte[] transformSafeHouse(byte[] bytes) {
+        ClassNode cn = parse(bytes);
+        String policyDesc = "(Lzombie/iso/IsoGridSquare;Lzombie/characters/IsoPlayer;)Z";
+
+        method(cn, "isSafehouseAllowTrepass", policyDesc).name = "whOriginalTrepass";
+        delegate(cn, "isSafehouseAllowTrepass", policyDesc, "allowEnter");
+
+        method(cn, "isSafehouseAllowLoot", policyDesc).name = "whOriginalLoot";
+        delegate(cn, "isSafehouseAllowLoot", policyDesc, "allowLoot");
+
+        MethodNode allowed = method(cn, "isPlayerAllowedOnSquare", null);
+        allowed.instructions.clear();
+        allowed.tryCatchBlocks.clear();
+        allowed.localVariables = null;
+        allowed.instructions.add(new VarInsnNode(ALOAD, 1));
+        allowed.instructions.add(new VarInsnNode(ALOAD, 0));
+        allowed.instructions.add(new MethodInsnNode(INVOKESTATIC, BR, "allowEnter", policyDesc, false));
+        allowed.instructions.add(new InsnNode(IRETURN));
+
+        delegate(cn, "whVersion", "()I", "version");
+        delegate(cn, "whInit", "()V", "init");
+        delegate(cn, "whBind", "(Ljava/lang/String;IIIII)V", "bind");
+        delegate(cn, "whRemovePolicy", "(Ljava/lang/String;)V", "remove");
+        delegate(cn, "whCanRespawn", "(Ljava/lang/String;IIII)Z", "canRespawn");
+        delegateTo(cn, "whSyncVanillaChat", "(Lzombie/iso/areas/SafeHouse;Z)V", CHAT_BR, "syncVanillaChat");
+
+        MethodNode add = method(cn, "addSafeHouse", "(IIIILjava/lang/String;)Lzombie/iso/areas/SafeHouse;");
+        for (AbstractInsnNode insn : add.instructions.toArray()) {
+            if (insn.getOpcode() == ARETURN) {
+                InsnList il = new InsnList();
+                il.add(new InsnNode(DUP));
+                il.add(new InsnNode(ICONST_0));
+                il.add(new LdcInsnNode("created"));
+                il.add(new InsnNode(ACONST_NULL));
+                il.add(new MethodInsnNode(INVOKESTATIC, BR, "changed",
+                        "(Lzombie/iso/areas/SafeHouse;ZLjava/lang/String;Ljava/lang/String;)V", false));
+                add.instructions.insertBefore(insn, il);
+            }
+        }
+
+        String[] mutators = {
+            "addPlayer", "removePlayer", "setOwner", "setTitle",
+            "setX", "setY", "setW", "setH", "setPlayers"
         };
-    }
-
-    private static byte[] transformSafeHouse(byte[] raw) {
-        ClassNode c = parse(raw);
-        String sq = "(Lzombie/iso/IsoGridSquare;Lzombie/characters/IsoPlayer;)Z";
-        method(c, "isSafehouseAllowTrepass", sq).name = "whOriginalTrepass";
-        delegate(c, "isSafehouseAllowTrepass", sq, "allowEnter");
-        method(c, "isSafehouseAllowLoot", sq).name = "whOriginalLoot";
-        delegate(c, "isSafehouseAllowLoot", sq, "allowLoot");
-
-        MethodNode m = method(c, "isPlayerAllowedOnSquare", null);
-        m.instructions.clear();
-        m.tryCatchBlocks.clear();
-        m.localVariables = null;
-        m.instructions.add(new VarInsnNode(ALOAD, 1));
-        m.instructions.add(new VarInsnNode(ALOAD, 0));
-        m.instructions.add(new MethodInsnNode(INVOKESTATIC, BR, "allowEnter", sq, false));
-        m.instructions.add(new InsnNode(IRETURN));
-
-        delegate(c, "whVersion", "()I", "version");
-        delegate(c, "whInit", "()V", "init");
-        delegate(c, "whBind", "(Ljava/lang/String;IIIII)V", "bind");
-        delegate(c, "whRemovePolicy", "(Ljava/lang/String;)V", "remove");
-        delegate(c, "whSetDeath", "(Ljava/lang/String;III)V", "setDeath");
-        delegate(c, "whClearDeath", "(Ljava/lang/String;)V", "clearDeath");
-        delegate(c, "whGetDeath", "(Ljava/lang/String;)Ljava/lang/String;", "getDeath");
-        delegate(c, "whChatId", "(Ljava/lang/String;)I", "chatId");
-        delegate(c, "whSelectChat", "(I)V", "selectChat");
-        delegate(c, "whCanRespawn", "(Ljava/lang/String;IIII)Z", "canRespawn");
-
-        m = method(c, "addSafeHouse", "(IIIILjava/lang/String;)L" + SH + ";");
-        for (AbstractInsnNode n : m.instructions.toArray()) {
-            if (n.getOpcode() == ARETURN) {
-                InsnList a = new InsnList();
-                a.add(new InsnNode(DUP));
-                a.add(new InsnNode(ICONST_0));
-                a.add(new LdcInsnNode("created"));
-                a.add(new InsnNode(ACONST_NULL));
-                a.add(new MethodInsnNode(INVOKESTATIC, BR, "changed", "(L" + SH + ";ZLjava/lang/String;Ljava/lang/String;)V", false));
-                m.instructions.insertBefore(n, a);
-            }
-        }
-
-        for (String name : new String[]{"addPlayer", "removePlayer", "setOwner", "setTitle", "setX", "setY", "setW", "setH", "setPlayers"}) {
-            m = method(c, name, null);
-            for (AbstractInsnNode n : m.instructions.toArray()) {
-                if (n.getOpcode() == RETURN) {
-                    InsnList a = new InsnList();
-                    a.add(new VarInsnNode(ALOAD, 0));
-                    a.add(new InsnNode(ICONST_0));
-                    a.add(new LdcInsnNode(name));
-                    a.add(new InsnNode(ACONST_NULL));
-                    a.add(new MethodInsnNode(INVOKESTATIC, BR, "changed", "(L" + SH + ";ZLjava/lang/String;Ljava/lang/String;)V", false));
-                    m.instructions.insertBefore(n, a);
+        for (String name : mutators) {
+            MethodNode m = method(cn, name, null);
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn.getOpcode() == RETURN) {
+                    InsnList il = new InsnList();
+                    il.add(new VarInsnNode(ALOAD, 0));
+                    il.add(new InsnNode(ICONST_0));
+                    il.add(new LdcInsnNode(name));
+                    il.add(new InsnNode(ACONST_NULL));
+                    il.add(new MethodInsnNode(INVOKESTATIC, BR, "changed",
+                            "(Lzombie/iso/areas/SafeHouse;ZLjava/lang/String;Ljava/lang/String;)V", false));
+                    m.instructions.insertBefore(insn, il);
                 }
             }
         }
 
-        m = method(c, "removeSafeHouse", "(L" + SH + ";)V");
-        for (AbstractInsnNode n : m.instructions.toArray()) {
-            if (n.getOpcode() == RETURN) {
-                InsnList a = new InsnList();
-                a.add(new VarInsnNode(ALOAD, 0));
-                a.add(new InsnNode(ICONST_1));
-                a.add(new LdcInsnNode("removed"));
-                a.add(new InsnNode(ACONST_NULL));
-                a.add(new MethodInsnNode(INVOKESTATIC, BR, "changed", "(L" + SH + ";ZLjava/lang/String;Ljava/lang/String;)V", false));
-                m.instructions.insertBefore(n, a);
+        MethodNode remove = method(cn, "removeSafeHouse", "(Lzombie/iso/areas/SafeHouse;)V");
+        for (AbstractInsnNode insn : remove.instructions.toArray()) {
+            if (insn.getOpcode() == RETURN) {
+                InsnList il = new InsnList();
+                il.add(new VarInsnNode(ALOAD, 0));
+                il.add(new InsnNode(ICONST_1));
+                il.add(new LdcInsnNode("removed"));
+                il.add(new InsnNode(ACONST_NULL));
+                il.add(new MethodInsnNode(INVOKESTATIC, BR, "changed",
+                        "(Lzombie/iso/areas/SafeHouse;ZLjava/lang/String;Ljava/lang/String;)V", false));
+                remove.instructions.insertBefore(insn, il);
             }
         }
 
-        m = method(c, "isSafeHouseExpired", null);
-        m.instructions.clear();
-        m.tryCatchBlocks.clear();
-        m.localVariables = null;
-        m.instructions.add(new VarInsnNode(ALOAD, 0));
-        m.instructions.add(new VarInsnNode(LLOAD, 1));
-        m.instructions.add(new VarInsnNode(LLOAD, 3));
-        m.instructions.add(new MethodInsnNode(INVOKESTATIC, BR, "expired", "(L" + SH + ";JJ)Z", false));
-        m.instructions.add(new InsnNode(IRETURN));
+        MethodNode expired = method(cn, "isSafeHouseExpired", null);
+        expired.instructions.clear();
+        expired.tryCatchBlocks.clear();
+        expired.localVariables = null;
+        expired.instructions.add(new VarInsnNode(ALOAD, 0));
+        expired.instructions.add(new VarInsnNode(LLOAD, 1));
+        expired.instructions.add(new VarInsnNode(LLOAD, 3));
+        expired.instructions.add(new MethodInsnNode(INVOKESTATIC, BR, "expired",
+                "(Lzombie/iso/areas/SafeHouse;JJ)Z", false));
+        expired.instructions.add(new InsnNode(IRETURN));
 
-        return emit(c);
+        return emit(cn);
     }
 
-    private static byte[] transformCreatePlayer(byte[] raw) {
-        ClassNode c = parse(raw);
-        MethodNode m = method(c, "processServer", null);
-        int forced = 0;
-        FieldInsnNode xa = null, ya = null, za = null;
-        for (AbstractInsnNode n : m.instructions.toArray()) {
-            if (n instanceof MethodInsnNode call && call.owner.equals(SH) && call.name.equals("hasSafehouse")) {
-                call.owner = BR;
-                call.name = "noForcedSafehouse";
-                forced++;
-            }
-            if (n instanceof FieldInsnNode f && f.getOpcode() == PUTSTATIC && f.owner.equals("zombie/iso/IsoChunkMap")) {
-                if (f.name.equals("worldXa")) xa = f;
-                if (f.name.equals("worldYa")) ya = f;
-                if (f.name.equals("worldZa")) za = f;
-            }
-        }
-        if (forced != 1 || xa == null || ya == null || za == null) {
-            throw new IllegalStateException("unexpected CreatePlayerPacket bytecode: forced=" + forced);
-        }
-        VarInsnNode x = (VarInsnNode) xa.getPrevious();
-        VarInsnNode y = (VarInsnNode) ya.getPrevious();
-        VarInsnNode v = (VarInsnNode) za.getPrevious();
-        int temp = m.maxLocals;
-        m.maxLocals++;
-        InsnList a = new InsnList();
-        a.add(new VarInsnNode(ALOAD, 2));
-        a.add(new VarInsnNode(ALOAD, 0));
-        a.add(new FieldInsnNode(GETFIELD, c.name, "playerIndex", "B"));
-        a.add(new VarInsnNode(ALOAD, 0));
-        a.add(new FieldInsnNode(GETFIELD, c.name, "spawnRegionName", "Ljava/lang/String;"));
-        a.add(new VarInsnNode(ILOAD, x.var));
-        a.add(new VarInsnNode(ILOAD, y.var));
-        a.add(new VarInsnNode(ILOAD, v.var));
-        a.add(new MethodInsnNode(INVOKESTATIC, BR, "resolve", "(Lzombie/core/raknet/UdpConnection;BLjava/lang/String;III)[I", false));
-        a.add(new VarInsnNode(ASTORE, temp));
-        int i = 0;
-        for (int index : new int[]{x.var, y.var, v.var}) {
-            a.add(new VarInsnNode(ALOAD, temp));
-            a.add(new InsnNode(ICONST_0 + i++));
-            a.add(new InsnNode(IALOAD));
-            a.add(new VarInsnNode(ISTORE, index));
-        }
-        m.instructions.insertBefore(x, a);
-        return emit(c);
-    }
-
-    private static byte[] transformIsoWorld(byte[] raw) {
-        ClassNode c = parse(raw);
-        MethodNode m = method(c, "init", "()V");
+    private static byte[] transformGameServer(byte[] bytes) {
+        ClassNode cn = parse(bytes);
+        MethodNode m = method(cn, "receivePlayerConnect", null);
         int count = 0;
-        for (AbstractInsnNode n : m.instructions.toArray()) {
-            if (n instanceof MethodInsnNode call && call.owner.equals(SH) && call.name.equals("isRespawnInSafehouse")) {
-                call.setOpcode(INVOKESTATIC);
-                call.owner = BR;
-                call.name = "allowClientSafehousePreload";
-                call.desc = "(L" + SH + ";Ljava/lang/String;)Z";
-                call.itf = false;
-                count++;
-            }
-        }
-        if (count < 1) throw new IllegalStateException("unexpected IsoWorld.init bytecode");
-        return emit(c);
-    }
-
-    private static byte[] transformGameServer(byte[] raw) {
-        ClassNode c = parse(raw);
-        MethodNode m = method(c, "receivePlayerConnect", null);
-        int count = 0;
-        for (AbstractInsnNode n : m.instructions.toArray()) {
-            if (n instanceof MethodInsnNode call && call.name.equals("setFullyConnected")) {
-                InsnList a = new InsnList();
-                a.add(new VarInsnNode(ALOAD, 1));
-                a.add(new MethodInsnNode(INVOKESTATIC, BR, "login", "(Lzombie/network/IConnection;)V", false));
-                m.instructions.insert(n, a);
-                count++;
-            }
-        }
-        if (count != 1) throw new IllegalStateException("unexpected GameServer.receivePlayerConnect bytecode: count=" + count);
-        return emit(c);
-    }
-
-    private static byte[] transformChatManager(byte[] raw) {
-        ClassNode c = parse(raw);
-        MethodNode m = method(c, "getChat", null);
-        int count = 0;
-        for (AbstractInsnNode n : m.instructions.toArray()) {
-            if (n instanceof FieldInsnNode f && f.getOpcode() == GETFIELD && f.name.equals("safehouseChat")) {
-                m.instructions.set(n, new MethodInsnNode(INVOKESTATIC, BR, "activeChat", "(Lzombie/chat/ChatManager;)Lzombie/chat/defaultChats/SafehouseChat;", false));
-                count++;
-            }
-        }
-        if (count != 1) throw new IllegalStateException("unexpected ChatManager.getChat bytecode: count=" + count);
-        return emit(c);
-    }
-
-    private static byte[] transformLoadProfile(byte[] raw) {
-        ClassNode c = parse(raw);
-        MethodNode m = method(c, "processClient", null);
-        InsnList a = new InsnList();
-        a.add(new VarInsnNode(ALOAD, 0));
-        a.add(new FieldInsnNode(GETFIELD, c.name, "playerIndex", "B"));
-        for (String f : new String[]{"isExist", "isDead", "x", "y", "z"}) {
-            a.add(new VarInsnNode(ALOAD, 0));
-            a.add(new FieldInsnNode(GETFIELD, c.name, f, f.startsWith("is") ? "Z" : "F"));
-        }
-        a.add(new MethodInsnNode(INVOKESTATIC, BR, "captureProfile", "(BZZFFF)V", false));
-        m.instructions.insert(a);
-
-        m = method(c, "processServer", null);
-        for (AbstractInsnNode n : m.instructions.toArray()) {
-            if (n.getOpcode() == RETURN) {
-                InsnList hook = new InsnList();
-                hook.add(new VarInsnNode(ALOAD, 2));
-                hook.add(new VarInsnNode(ALOAD, 0));
-                hook.add(new FieldInsnNode(GETFIELD, c.name, "playerIndex", "B"));
-                for (String f : new String[]{"isExist", "isDead", "x", "y", "z"}) {
-                    hook.add(new VarInsnNode(ALOAD, 0));
-                    hook.add(new FieldInsnNode(GETFIELD, c.name, f, f.startsWith("is") ? "Z" : "F"));
+        for (AbstractInsnNode insn : m.instructions.toArray()) {
+            if (insn instanceof MethodInsnNode) {
+                MethodInsnNode mi = (MethodInsnNode) insn;
+                if ("setFullyConnected".equals(mi.name)) {
+                    InsnList il = new InsnList();
+                    il.add(new VarInsnNode(ALOAD, 1));
+                    il.add(new MethodInsnNode(INVOKESTATIC, BR, "login",
+                            "(Lzombie/network/IConnection;)V", false));
+                    m.instructions.insert(insn, il);
+                    count++;
                 }
-                hook.add(new MethodInsnNode(INVOKESTATIC, BR, "captureServerProfile", "(Lzombie/core/raknet/UdpConnection;BZZFFF)V", false));
-                m.instructions.insertBefore(n, hook);
             }
         }
-        return emit(c);
+        if (count != 1) {
+            throw new IllegalStateException("Expected 1 setFullyConnected call in GameServer.receivePlayerConnect, found " + count);
+        }
+        return emit(cn);
     }
 
-    private static byte[] transformSafehousePacket(byte[] raw, boolean ownerTransferHook, boolean allowSelfRespawn) {
-        ClassNode c = parse(raw);
-        MethodNode m = method(c, "processServer", null);
-        InsnList a = new InsnList();
-        if (allowSelfRespawn) {
-            a.add(new VarInsnNode(ALOAD, 2));
-            a.add(new VarInsnNode(ALOAD, 0));
-            a.add(new MethodInsnNode(INVOKEVIRTUAL, c.name, "getSafehouse", "()L" + SH + ";", false));
-            a.add(new VarInsnNode(ALOAD, 0));
-            a.add(new MethodInsnNode(INVOKEVIRTUAL, c.name, "getUsername", "()Ljava/lang/String;", false));
-            a.add(new MethodInsnNode(INVOKESTATIC, BR, "requireNativeAdminOrSelf", "(Lzombie/core/raknet/UdpConnection;L" + SH + ";Ljava/lang/String;)V", false));
+    private static byte[] transformSafehousePacket(byte[] bytes, boolean ownerPacket, boolean allowSelf) {
+        ClassNode cn = parse(bytes);
+        MethodNode m = method(cn, "processServer", null);
+        InsnList guard = new InsnList();
+        if (allowSelf) {
+            guard.add(new VarInsnNode(ALOAD, 2));
+            guard.add(new VarInsnNode(ALOAD, 0));
+            guard.add(new MethodInsnNode(INVOKEVIRTUAL, cn.name, "getSafehouse",
+                    "()Lzombie/iso/areas/SafeHouse;", false));
+            guard.add(new VarInsnNode(ALOAD, 0));
+            guard.add(new MethodInsnNode(INVOKEVIRTUAL, cn.name, "getUsername",
+                    "()Ljava/lang/String;", false));
+            guard.add(new MethodInsnNode(INVOKESTATIC, BR, "requireNativeAdminOrSelf",
+                    "(Lzombie/core/raknet/UdpConnection;Lzombie/iso/areas/SafeHouse;Ljava/lang/String;)V", false));
         } else {
-            a.add(new VarInsnNode(ALOAD, 2));
-            a.add(new MethodInsnNode(INVOKESTATIC, BR, "requireNativeAdmin", "(Lzombie/core/raknet/UdpConnection;)V", false));
+            guard.add(new VarInsnNode(ALOAD, 2));
+            guard.add(new MethodInsnNode(INVOKESTATIC, BR, "requireNativeAdmin",
+                    "(Lzombie/core/raknet/UdpConnection;)V", false));
         }
-        m.instructions.insert(a);
+        m.instructions.insert(guard);
 
-        if (ownerTransferHook) {
-            for (AbstractInsnNode n : m.instructions.toArray()) {
-                if (n.getOpcode() == RETURN) {
+        if (ownerPacket) {
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn.getOpcode() == RETURN) {
                     InsnList post = new InsnList();
                     post.add(new VarInsnNode(ALOAD, 0));
-                    post.add(new MethodInsnNode(INVOKEVIRTUAL, c.name, "getSafehouse", "()L" + SH + ";", false));
+                    post.add(new MethodInsnNode(INVOKEVIRTUAL, cn.name, "getSafehouse",
+                            "()Lzombie/iso/areas/SafeHouse;", false));
                     post.add(new VarInsnNode(ALOAD, 2));
-                    post.add(new MethodInsnNode(INVOKESTATIC, BR, "onAdminOwnerChanged", "(L" + SH + ";Lzombie/core/raknet/UdpConnection;)V", false));
-                    m.instructions.insertBefore(n, post);
+                    post.add(new MethodInsnNode(INVOKESTATIC, BR, "onAdminOwnerChanged",
+                            "(Lzombie/iso/areas/SafeHouse;Lzombie/core/raknet/UdpConnection;)V", false));
+                    m.instructions.insertBefore(insn, post);
                 }
             }
         }
-        return emit(c);
+        return emit(cn);
     }
 }

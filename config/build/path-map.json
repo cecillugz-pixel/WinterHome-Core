@@ -1554,10 +1554,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Map.lua"
     },
     {
-      "source": "src/modules/safehouse/client/Spawn.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Spawn.lua"
-    },
-    {
       "source": "src/modules/safehouse/client/Window.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenSafehouse/Window.lua"
     },
@@ -2828,18 +2824,6 @@
     {
       "source": "src/modules/notices/shared/MNC_Text.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenNotice/MNC_Text.lua"
-    },
-    {
-      "source": "src/modules/safehouse/shared/AnimalActions.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/AnimalActions.lua"
-    },
-    {
-      "source": "src/modules/safehouse/shared/AnimalDamageGates.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/AnimalDamageGates.lua"
-    },
-    {
-      "source": "src/modules/safehouse/shared/AnimalProtection.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenSafehouse/AnimalProtection.lua"
     },
     {
       "source": "src/modules/safehouse/shared/Localization.lua",

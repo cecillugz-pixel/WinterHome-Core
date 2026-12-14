@@ -15,7 +15,7 @@ MANIFEST = (
     "Premain-Class: winterhome.safehouse.SafehouseAgent\r\n"
     "Can-Retransform-Classes: true\r\n"
     "Implementation-Title: WinterHome Safehouse Engine Agent\r\n"
-    "Implementation-Version: 2.0.0-B42.22.2\r\n"
+    "Implementation-Version: 2.1.1-B42.22.2\r\n"
     "\r\n"
 ).encode("utf-8")
 
@@ -28,8 +28,9 @@ def build_agent(game_jar: Path, asm_jar: Path, asm_tree_jar: Path, javac: str, o
             str(ROOT / "src/winterhome/safehouse/HousingBridge.java"),
             str(ROOT / "src/winterhome/safehouse/ClassTransforms.java"),
             str(ROOT / "src/winterhome/safehouse/SafehouseAgent.java"),
+            str(ROOT / "src/winterhome/safehouse/VanillaChatBridge.java"),
         ]
-        subprocess.run([javac, "--release", "21", "-encoding", "UTF-8", "-cp", cp, "-d", str(classes_dir), *sources], check=True)
+        subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-cp", cp, "-d", str(classes_dir), *sources], check=True)
 
         output_jar.parent.mkdir(parents=True, exist_ok=True)
         seen = set()

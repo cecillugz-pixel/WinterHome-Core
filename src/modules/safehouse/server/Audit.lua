@@ -1,11 +1,10 @@
--- Event-driven safehouse lifecycle and respawn diagnostic logging.
--- Modeled on Core's VCM writeLog("VCM", ...) pattern: append-only via PZ's
--- LoggerManager, independent of safehouses_*.json state, zero periodic scans.
+-- Event-driven safehouse asset lifecycle audit logging.
+-- Append-only via PZ's LoggerManager, independent of safehouses_*.json state, zero periodic scans.
+-- Respawn diagnostics are owned exclusively by KeepGear.
 if isClient() and not isServer() then return {} end
 
 local A = {}
 local SAFEHOUSE_LOG = 'Safehouse'
-local RESPAWN_LOG = 'SafehouseRespawn'
 
 local function sanitize(value, maxLen)
     if value == nil then return '-' end
@@ -74,7 +73,7 @@ local EXTRA_KEYS = {
     'oldBounds', 'newBounds', 'addedArea', 'releasedArea', 'extraTiles', 'cost',
     'field', 'oldValue', 'newValue', 'prevLastVisited', 'newLastVisited',
     'expiresAt', 'reason', 'engine', 'engineVersion', 'removalHours',
-    'allowRespawn', 'respawnWithSelf', 'houses', 'recovered', 'zombiesCleaned',
+    'allowRespawn', 'houses', 'recovered', 'zombiesCleaned',
     'note',
 }
 
@@ -107,27 +106,6 @@ function A.safehouse(event, info)
         end
     end
     return emit(SAFEHOUSE_LOG, table.concat(parts, ' '))
-end
-
-local RESPAWN_KEYS = {
-    'user', 'deathPos', 'requestedRegion', 'resolvedMode', 'finalPos',
-    'inSafehouseId', 'fallbackReason', 'source', 'engine', 'allowRespawn',
-    'respawnWithSelf', 'note',
-}
-
-function A.respawn(event, info)
-    info = type(info) == 'table' and info or {}
-    local parts = {
-        '[' .. ts() .. ']',
-        'event=' .. sanitize(event, 48),
-    }
-    for _, key in ipairs(RESPAWN_KEYS) do
-        local val = info[key]
-        if val ~= nil then
-            parts[#parts + 1] = key .. '=' .. quote(val, 96)
-        end
-    end
-    return emit(RESPAWN_LOG, table.concat(parts, ' '))
 end
 
 A.boundsStr = boundsStr

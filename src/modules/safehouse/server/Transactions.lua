@@ -340,18 +340,6 @@ local function sendSafehouseSync(safehouse, previousBounds)
     return sendMarketSafehouseSync(safehouse)
 end
 
-local function syncSafehouseChat(safehouse)
-    if T.isLocal() then return end
-    if not ChatServer or not ChatServer.getInstance or not safehouse then
-        return
-    end
-    pcall(function()
-        local server = ChatServer.getInstance()
-        if not MewrenSafehouse.engine() or SafeHouse.whChatId(safehouse:getId())<0 then server:createSafehouseChat(safehouse:getId()) end
-        server:syncSafehouseChatMembers(safehouse:getId(), safehouse:getOwner(), safehouse:getPlayers())
-    end)
-end
-
 local function playerSafehouse(player)
     return H.OwnedHouse(player)
 end
@@ -1076,8 +1064,8 @@ function H.BuySafehouse(player, args)
         end
     end
 
-    syncSafehouseChat(safehouse)
     -- Clients missing the object can request the indexed native house again.
+    H.SyncVanillaChat(safehouse, false)
     local pushed, pushError = pcall(H.Push, safehouse, false, true)
     if not pushed then
         print("[MewrenSafehouse] purchase state broadcast failed for "..id..": "..tostring(pushError))
@@ -1120,12 +1108,12 @@ local function resizeInPlace(h,old,final)
         setBounds(final,SafeHouse.getOnlineID(final.x,final.y))
         H.Index(h);H.Save()
         if not sendSafehouseSync(h,old) then error("SyncFailed") end
-        syncSafehouseChat(h);H.Push(h)
+        H.Push(h)
     end)
     if ok then return true end
     local restored,why=pcall(function()
         setBounds(old,oldOnlineId);H.Index(h);H.Save()
-        sendSafehouseSync(h,final);syncSafehouseChat(h);H.Push(h)
+        sendSafehouseSync(h,final);H.Push(h)
     end)
     if not restored then print("[MewrenSafehouse][CRITICAL] resize rollback: "..tostring(why)) end
     print("[MewrenSafehouse] resize failed: "..tostring(err))
@@ -1449,7 +1437,7 @@ function H.RedrawSafehouse(player,args)
         H.Save()
         if not sendSafehouseSync(replacement,oldBounds) then error('SyncFailed') end
         if SafeHouse.updateSafehousePlayersConnected then SafeHouse.updateSafehousePlayersConnected() end
-        syncSafehouseChat(replacement)
+        H.SyncVanillaChat(replacement, false)
         H.ApplyPolicy(replacement)
         H.Push(replacement)
         clearIntent()
@@ -1466,7 +1454,7 @@ function H.RedrawSafehouse(player,args)
             if not removedNew then print('[MewrenSafehouse][CRITICAL] relocation rollback left duplicate new house; id='..id) end
             if removedNew and refundPaid() then pcall(clearIntent) end
             pcall(function() sendSafehouseSync(restored,final) end)
-            pcall(function() syncSafehouseChat(restored);H.ApplyPolicy(restored);H.Push(restored) end)
+            pcall(function() H.SyncVanillaChat(restored, false);H.ApplyPolicy(restored);H.Push(restored) end)
         else
             -- Keep a replacement house if the native engine cannot recreate the old one.
             H.ids[replacement]=id
@@ -1479,7 +1467,7 @@ function H.RedrawSafehouse(player,args)
         end
         H.Reply(player,'SafehouseRedrawFailed');return
     end
-    H.RemoveChat(old)
+    H.SyncVanillaChat(old, true)
     if H.Audit then
         H.Audit.safehouse("RELOCATE", {
             houseId = id,
@@ -1506,5 +1494,4 @@ end
 
 H.SyncHouse = sendSafehouseSync
 H.SyncNativeHouse = sendNativeSafehouseSync
-H.SyncChat = syncSafehouseChat
 H.SnapshotNative = safehouseSnapshot

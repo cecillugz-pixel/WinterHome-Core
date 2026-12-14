@@ -19,14 +19,12 @@ LUA_LIFECYCLE_TEST = r"""
 -- Enforce B42.22.2 Kahlua constraint: no global next().
 next = nil
 
-local function runSuite(engineVersion)
+local function runSuite()
     package.loaded["MewrenSafehouse/Shared"] = nil
     package.loaded["MewrenSafehouse/Audit"] = nil
     package.loaded["MewrenSafehouse/ServerCore"] = nil
     package.loaded["MewrenSafehouse/Server"] = nil
     package.loaded["MewrenSafehouse/Transactions"] = true
-    package.loaded["MewrenSafehouse/AnimalProtection"] = true
-    package.loaded["MewrenSafehouse/AnimalActions"] = true
     package.loaded["MewrenSafehouse/Permissions"] = true
     package.loaded["MewrenSafehouse/SpawnPoints"] = true
     package.loaded["MewrenTrading/settings"] = true
@@ -108,6 +106,7 @@ local function runSuite(engineVersion)
     SandboxVars = { YeseMarket = { SafehousePurchaseEnabled = true, SafehouseTilePrice = 4, SafehouseMaxWidth = 100, SafehouseMaxHeight = 100 } }
 
     local coins, accounts, memory = {}, {}, {}
+    local safehouseWrites = 0
     local function clone(v)
         if type(v) ~= "table" then return v end
         local t = {}
@@ -116,7 +115,10 @@ local function runSuite(engineVersion)
     end
     package.loaded["WinterHome/WH_Store"] = {
         load = function(k, initial) memory[k] = memory[k] or clone(initial); return memory[k] end,
-        save = function(k, row) memory[k] = clone(row) end,
+        save = function(k, row)
+            if k == "safehouses" then safehouseWrites = safehouseWrites + 1 end
+            memory[k] = clone(row)
+        end,
     }
     package.loaded["MewrenActivity/MAC_Transport"] = {
         registerServer = function() end,
@@ -188,7 +190,6 @@ local function runSuite(engineVersion)
         return o
     end
 
-    local engineDeaths = {}
     SafeHouse = {
         getSafehouseList = function() return houses end,
         addSafeHouse = function(x, y, w, h, owner)
@@ -210,14 +211,13 @@ local function runSuite(engineVersion)
         updateSafehousePlayersConnected = function() end,
         getOnlineID = function(x, y) return x * 10000 + y end,
     }
-    if engineVersion >= 1 then
-        SafeHouse.whVersion = function() return engineVersion end
-        SafeHouse.whInit = function() end
-        SafeHouse.whBind = function() end
-        SafeHouse.whRemovePolicy = function() end
-        SafeHouse.whSetDeath = function(u, x, y, z) engineDeaths[u] = { x = x, y = y, z = z } end
-        SafeHouse.whClearDeath = function(u) engineDeaths[u] = nil end
-        SafeHouse.whChatId = function() return -1 end
+    local removedChats = {}
+    SafeHouse.whVersion = function() return 2 end
+    SafeHouse.whInit = function() end
+    SafeHouse.whBind = function() end
+    SafeHouse.whRemovePolicy = function() end
+    SafeHouse.whSyncVanillaChat = function(house, removed)
+        if removed then removedChats[#removedChats + 1] = house:getId() end
     end
     INetworkPacket = { sendToAll = function() end }
     PacketTypes = { PacketType = { SafehouseSync = 1, SafehouseRelease = 2 } }
@@ -275,7 +275,7 @@ local function runSuite(engineVersion)
     -- Start server
     H.Init()
     assert(H.live == true)
-    assert(H.DB().houses.whsh_zombie.deleted == true, "zombie house missing on startup must be marked deleted")
+    assert(H.DB().houses.whsh_zombie == nil, "orphaned safehouse metadata must be pruned")
     assert(H.DB().primary.YeseMarketPlayer_Ghost == nil, "stale primary pointer to zombie house must be cleaned")
     assert(H.DB().invites["1"] == nil, "stale invite to zombie house must be cleaned")
 
@@ -283,22 +283,14 @@ local function runSuite(engineVersion)
     now = now + 10000
     willow:setOwner("Admin")
     willow:addPlayer("OrigOwner")
-    if engineVersion >= 1 then
-        fire("OnWinterHomeSafehouseMutation", willow, false, "admin_owner_change", "Admin")
-    else
-        fire("EveryOneMinute")
-    end
+    fire("OnWinterHomeSafehouseMutation", willow, false, "admin_owner_change", "Admin")
     assert(willow:getLastVisited() == now, "admin transfer #1 must refresh lastVisited")
     assert(H.DB().primary.YeseMarketPlayer_Admin == "whsh_1", "primary must track Admin after transfer #1")
 
     now = now + 10000
     willow:setOwner("8号")
     willow:addPlayer("Admin")
-    if engineVersion >= 1 then
-        fire("OnWinterHomeSafehouseMutation", willow, false, "admin_owner_change", "Admin")
-    else
-        fire("EveryOneMinute")
-    end
+    fire("OnWinterHomeSafehouseMutation", willow, false, "admin_owner_change", "Admin")
     assert(willow:getLastVisited() == now, "admin transfer #2 must refresh lastVisited")
     assert(H.DB().primary.YeseMarketPlayer_Admin == nil, "Admin primary cleared after transfer #2")
     assert(H.DB().primary["YeseMarketPlayer_8号"] == "whsh_1", "8号 primary set after transfer #2")
@@ -307,14 +299,10 @@ local function runSuite(engineVersion)
     now = now + 24 * 3600000 -- +1 day
     local p8 = makePlayer("8号", 12000, 2000) -- far away!
     local p6_last_before = fallas:getLastVisited()
-    if engineVersion >= 1 then
-        fire("OnWinterHomePlayerLogin", p8)
-    else
-        -- Simulate ANY client command (e.g. ISLogSystem.writeLog) arriving on login!
-        H.Route("ISLogSystem", "writeLog", p8, {})
-    end
-    assert(willow:getLastVisited() == now, "8号 login far away MUST renew transferred safehouse! engine=" .. engineVersion)
-    assert(H.Meta(willow).renewedAt == now, "renewedAt must persist on login")
+    local writesBeforeLogin = safehouseWrites
+    fire("OnWinterHomePlayerLogin", p8)
+    assert(willow:getLastVisited() == now, "8号 login far away MUST renew transferred safehouse! engine=")
+    assert(safehouseWrites == writesBeforeLogin, "login renewal must not write Core JSON")
     assert(fallas:getLastVisited() == p6_last_before, "8号 login MUST NOT renew 6号's safehouse!")
 
     -- TEST 4: 8号 stays offline for 2 days (48h < 144h SafeHouseRemovalTime) -> MUST NOT BE EXPIRED!
@@ -325,19 +313,21 @@ local function runSuite(engineVersion)
     now = t_check
     local willow_last_before_6 = willow:getLastVisited()
     local p6 = makePlayer("6号", 1000, 1000)
-    if engineVersion >= 1 then
-        fire("OnWinterHomePlayerLogin", p6)
-    else
-        H.Route("VCM", "requestQuota", p6, {})
-    end
+    fire("OnWinterHomePlayerLogin", p6)
     assert(fallas:getLastVisited() == now, "6号 login must renew fallas")
     assert(willow:getLastVisited() == willow_last_before_6, "6号 login must NOT renew 8号's willow")
 
     -- TEST 6: Server restart preserves renewedAt even if map_meta.bin had an older lastVisited!
     local savedRenewed = willow:getLastVisited()
     willow:setLastVisited(savedRenewed - 10 * 86400000) -- simulate stale native save
+    H.DB().houses.whsh_1.renewedAt = savedRenewed
+    H.initialized = false
     H.Init()
     assert(willow:getLastVisited() == savedRenewed, "H.Init() must restore newer renewedAt on startup")
+    assert(H.DB().houses.whsh_1.renewedAt == savedRenewed, "keep legacy renewal until native storage catches up")
+    H.initialized = false
+    H.Init()
+    assert(H.DB().houses.whsh_1.renewedAt == nil, "remove legacy renewal once native storage catches up")
 
     -- TEST 7: Already-expired safehouse MUST NOT be revived by login!
     local expHouse = SafeHouse.addSafeHouse(9000, 9000, 10, 10, "OldPlayer")
@@ -353,11 +343,7 @@ local function runSuite(engineVersion)
     H.Index(mystery)
     local mysteryId = H.Id(mystery)
     houses:remove(mystery)
-    if engineVersion >= 1 then
-        fire("OnWinterHomeSafehouseMutation", mystery, true, "removed", "")
-    else
-        H.ReconcileNative("test_unknown")
-    end
+    fire("OnWinterHomeSafehouseMutation", mystery, true, "removed", "")
     local foundUnknown = false
     for _, line in ipairs(logs.Safehouse) do
         if line:find("event=DELETE", 1, true) and line:find("id=" .. mysteryId, 1, true) then
@@ -366,30 +352,29 @@ local function runSuite(engineVersion)
         end
     end
     assert(foundUnknown, "external removal must emit DELETE audit record")
+    assert(#removedChats == 1 and removedChats[1] == mystery:getId(), "external removal must close the vanilla chat once")
 
-    -- TEST 9: Death -> Respawn clears db().deaths and logs respawn diagnostics!
-    H.Death(p8)
-    assert(H.DB().deaths["YeseMarketPlayer_8号"] ~= nil, "death must be recorded")
-    local p8_new = makePlayer("8号", 12000, 2000, false)
-    H.Login(p8_new, "post_respawn")
-    assert(H.DB().deaths["YeseMarketPlayer_8号"] == nil, "death record must be cleared once character logs in alive")
+    -- Keep legacy data until Optimizer confirms the handoff.
+    local legacy = { ["YeseMarketPlayer_8号"] = { x = 12000, y = 2000, z = 0, time = now } }
+    H.DB().deaths = legacy
+    WHKeepGearRespawn = { importLegacyDeaths = function() return false end }
+    assert(not H.HandoffLegacyDeaths() and H.DB().deaths == legacy, "failed handoff must keep legacy records")
+    WHKeepGearRespawn.importLegacyDeaths = function(records, prefix)
+        return records == legacy and prefix == "YeseMarketPlayer_"
+    end
+    assert(H.HandoffLegacyDeaths() and H.DB().deaths == nil, "successful handoff must clear legacy records")
 
-    -- Verify audit logs recorded key lifecycle events
-    local hasStatus, hasTransfer, hasRenew, hasDeath = false, false, false, false
+    local hasStatus, hasTransfer = false, false
     for _, line in ipairs(logs.Safehouse) do
         if line:find("event=ENGINE_STATUS", 1, true) then hasStatus = true end
         if line:find("event=TRANSFER", 1, true) then hasTransfer = true end
-        if line:find("event=RENEW", 1, true) then hasRenew = true end
+        assert(not line:find("event=RENEW", 1, true), "login renewal must not emit a renewal audit")
     end
-    for _, line in ipairs(logs.SafehouseRespawn) do
-        if line:find("event=DEATH", 1, true) then hasDeath = true end
-    end
-    assert(hasStatus and hasTransfer and hasRenew and hasDeath, "audit logs missing required lifecycle/respawn events")
+    assert(hasStatus and hasTransfer, "audit logs missing required lifecycle events")
 end
 
-runSuite(0) -- Unpatched vanilla B42.22.2 mode
-runSuite(2) -- EnginePatch v2 mode
-print("PASS safehouse lifecycle, transfer, renewal, and audit behavioral suite (engine=0 and engine=2)")
+runSuite()
+print("PASS safehouse lifecycle, renewal migration, death handoff and audit suite")
 """
 
 so = ctypes.util.find_library("lua5.4") or ctypes.util.find_library("lua5.3")

@@ -178,7 +178,7 @@ function W:buildManage(pane,pw,ph)
         if item then self:confirm(tr('RemoveConfirm',item.item),function()C.send('Remove',{houseId=self.selected,target=item.item})end) end
     end)
     self.toggles={}
-    local fields={{'membersInvite','MembersInvite'},{'protectAnimals','ProtectAnimals'},{'memberBuild','MemberBuild'},{'memberUse','MemberUse'},{'memberMove','MemberMove'},{'memberFarm','MemberFarm'}}
+    local fields={{'membersInvite','MembersInvite'},{'memberBuild','MemberBuild'},{'memberUse','MemberUse'},{'memberMove','MemberMove'},{'memberFarm','MemberFarm'}}
     for i,f in ipairs(fields) do local key=f[1]
         local column=math.floor((i-1)/3)
         local line=(i-1)%3
@@ -189,7 +189,6 @@ function W:buildManage(pane,pw,ph)
             if not C.send('Policy',{houseId=self.selected,field=key,value=value}) then self:refreshManage() end
         end,{value=false})
         toggle:setHeight(px(pane,34));self.toggles[key]=add(pane,toggle)
-        if key=='protectAnimals' then toggle.tooltip=tr('AnimalProtectionHint') end
     end
     -- Owner-only vanilla respawn preference; changed only by an explicit click.
     self.ownerRespawn=add(pane,P.CreateToggle(px(pane,right),px(pane,245),px(pane,60),self,function(_,_,value)

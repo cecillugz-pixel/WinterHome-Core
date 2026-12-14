@@ -49,9 +49,8 @@ function S.engine()
     return S.engineVersion()>=1
 end
 S.ClientAPI=setmetatable({Const=S.Config,Protocol=S.Protocol,ApplySandboxOptions=S.ApplyConfig},{__index=function(_,k)return YeseMarket and YeseMarket[k] end})
--- Port of VCMShared.PUBLIC_PERMISSION_KEYS / isVehiclePermissionField.
--- Vehicle IDs and identity/account binding are deliberately not imported.
-S.PERMISSION_KEYS={membersInvite=true,protectAnimals=true,memberBuild=true,memberUse=true,memberMove=true,memberFarm=true}
+-- Asset permissions only; claimed-animal protection is owned exclusively by Mewren_AnimalHusbandry.
+S.PERMISSION_KEYS={membersInvite=true,memberBuild=true,memberUse=true,memberMove=true,memberFarm=true}
 function S.isPermissionField(field)return S.PERMISSION_KEYS[field]==true end
 S.ApplyConfig()
 return S
