@@ -9,8 +9,10 @@ local LB = MewrenLeaderboard
 LB.Server = LB.Server or {}
 local Server = LB.Server
 
-local FILE = "Mewren_ServerLeaderboard/stats.txt"
-local DELETE_BACKUP_FILE = "Mewren_ServerLeaderboard/stats.before-admin-delete.txt"
+local FILE_DIR = "Mewren_ServerLeaderboard"
+local FILE_NAME = "stats.txt"
+local FILE = FILE_DIR .. "/" .. FILE_NAME
+local DELETE_BACKUP_FILE = FILE_DIR .. "/stats.before-admin-delete.txt"
 local MAX_LINES = 50000
 local REQUEST_INTERVAL = 2
 local KILL_SAMPLE_SECONDS = 2
@@ -28,8 +30,6 @@ local deadPlayers = setmetatable({}, { __mode = "k" })
 local requestAt = {}
 local lastSampleAt = 0
 local ledgerSchema = 1
-local historicalBootstrapped = false
-local historicalBootstrapRunning = false
 
 -- Fish records are event based: all-time length histogram + only the largest
 -- 50 individual catches are retained. Per-account personal bests are separate.
@@ -131,11 +131,31 @@ local function nameOk(name)
     return type(name) == "string" and name ~= "" and #name <= 64 and not name:find("[%c]")
 end
 
-local function ensureFile()
-    pcall(function()
-        local w = getFileWriter(FILE, true, true)
-        if w then w:close() end
-    end)
+local function openStorage()
+    if not getModStorage then error("getModStorage unavailable") end
+    local storage = getModStorage()
+    if not storage then error("mod storage unavailable") end
+    return storage
+end
+
+local function storageHasFile(storage, dir, targetName)
+    if not (storage and storage.list) then error("storage:list unavailable") end
+    local entries = storage:list(dir)
+    if not entries then error("storage:list returned nil for " .. dir) end
+    if entries.size and entries.get then
+        for i = 0, entries:size() - 1 do
+            local entryName = tostring(entries:get(i) or ""):gsub("\\", "/"):match("([^/]+)$")
+            if entryName == targetName then return true end
+        end
+        return false
+    elseif type(entries) == "table" then
+        for _, item in pairs(entries) do
+            local entryName = tostring(item or ""):gsub("\\", "/"):match("([^/]+)$")
+            if entryName == targetName then return true end
+        end
+        return false
+    end
+    error("storage:list returned unsupported type for " .. dir)
 end
 
 local function defaultEntry()
@@ -181,11 +201,10 @@ local function excludeAdminsEnabled()
     return v == true
 end
 
--- B42 gives ordinary players the access level "user". A non-empty
--- access-level string therefore does NOT mean staff. Resolve the level
--- through the role registry, mirroring the proven Aegis approach.
+-- B42 gives ordinary players the access level "user". Classify real role
+-- permissions with strict tri-state semantics: true (confirmed staff), false
+-- (confirmed non-staff), or nil (unknown/partial failure; never clear isStaff).
 local PLAIN_LEVELS = {
-    [""] = true,
     none = true,
     user = true,
     banned = true,
@@ -200,161 +219,295 @@ local VANILLA_STAFF_LEVELS = {
     observer = true,
 }
 
-local function accessLevelOf(p)
-    local fn = p and p.getAccessLevel or nil
-    if not fn then return "" end
-    local ok, level = pcall(function() return fn(p) end)
-    if not ok then return "" end
-    return tostring(level or ""):lower()
-end
-
 local function roleForLevel(level)
     local found, readable = nil, false
-    pcall(function()
+    local ok = pcall(function()
         local roles = getRoles and getRoles() or nil
         if not roles or not roles.size or not roles.get then return end
-        if roles:size() <= 0 then return end
-        readable = true
-        for i = 0, roles:size() - 1 do
+        local n = roles:size()
+        if n <= 0 then return end
+        for i = 0, n - 1 do
             local role = roles:get(i)
             if role and role.getName and tostring(role:getName() or ""):lower() == level then
                 found = role
+                readable = true
                 return
             end
         end
+        readable = true
     end)
+    if not ok then return found, false end
     return found, readable
 end
 
-local function roleIsStaff(role)
-    if not role then return false end
-    local ok, result = pcall(function()
-        return role:hasAdminTool() == true
-    end)
-    return ok and result == true
+local function classifyRole(role)
+    if not role then return nil end
+    local checked = 0
+    local hadError = false
+    if role.hasAdminTool then
+        local ok, result = pcall(function() return role:hasAdminTool() end)
+        if ok and result == true then
+            return true
+        elseif ok and result == false then
+            checked = checked + 1
+        else
+            hadError = true
+        end
+    end
+    if role.hasAdminPower then
+        local ok, result = pcall(function() return role:hasAdminPower() end)
+        if ok and result == true then
+            return true
+        elseif ok and result == false then
+            checked = checked + 1
+        else
+            hadError = true
+        end
+    end
+    if role.getName then
+        local ok, name = pcall(function() return tostring(role:getName() or ""):lower() end)
+        if ok and name ~= "" then
+            if VANILLA_STAFF_LEVELS[name] then return true end
+            if PLAIN_LEVELS[name] and not hadError then return false end
+        end
+    end
+    if hadError or checked == 0 then return nil end
+    return false
 end
 
-local function levelIsStaff(level)
-    level = tostring(level or ""):lower()
+local function classifyLevel(level)
+    if type(level) ~= "string" then return nil end
+    level = level:lower()
+    if level == "" then return nil end
     if PLAIN_LEVELS[level] then return false end
     if VANILLA_STAFF_LEVELS[level] then return true end
 
     local role, readable = roleForLevel(level)
     if role then
-        return roleIsStaff(role)
+        return classifyRole(role)
     end
-
-    -- If the role registry is readable and the level is not present, it is
-    -- only a label/rank. If the registry itself cannot be read, err on the
-    -- side of excluding a non-plain level from competitive rankings.
     if readable then return false end
-    return level ~= ""
+    return nil
+end
+
+local function classifyPlayer(p)
+    if not p then return nil end
+    if p.getRole then
+        local ok, role = pcall(function() return p:getRole() end)
+        if ok and role then
+            return classifyRole(role)
+        end
+    end
+    if p.getAccessLevel then
+        local ok, level = pcall(function() return p:getAccessLevel() end)
+        if ok and type(level) == "string" then
+            return classifyLevel(level)
+        end
+    end
+    return nil
+end
+
+local function syncPlayerStaff(p, e)
+    local verdict = classifyPlayer(p)
+    if verdict ~= nil then
+        local staff = verdict and 1 or 0
+        if e and e.isStaff ~= staff then
+            e.isStaff = staff
+            dirty = true
+            invalidateSpeciesCache()
+        end
+        return verdict
+    end
+    return e ~= nil and cleanNumber(e.isStaff) > 0
 end
 
 local function isStaffPlayer(p)
-    return levelIsStaff(accessLevelOf(p))
+    local name = nil
+    if p and p.getUsername then
+        local ok, value = pcall(function() return p:getUsername() end)
+        if ok then name = value end
+    end
+    local e = nameOk(name) and players[name] or nil
+    return syncPlayerStaff(p, e)
+end
+
+local function finiteNumber(v)
+    local n = tonumber(v)
+    if not n or n ~= n or n == math.huge or n == -math.huge then return nil end
+    return n
 end
 
 local function load()
     if loaded then return end
     loaded = true
+    incomplete = false
     players = {}
+    fishTop = {}
+    fishCounts = {}
+    fishSequence = 0
+    ledgerSchema = 1
     invalidateSpeciesCache()
-    ensureFile()
     local reader = nil
-    local ok = pcall(function()
-        reader = getFileReader(FILE, true)
-        if not reader then return end
+    local failReason = nil
+    local ok, err = pcall(function()
+        local storage = openStorage()
+        reader = storage:reader(FILE)
+        if not reader then
+            if storageHasFile(storage, FILE_DIR, FILE_NAME) then
+                incomplete = true
+                failReason = "file exists in ModStorage but reader returned nil"
+            else
+                ledgerSchema = 3
+            end
+            return
+        end
         local count = 0
+        local validRecords = 0
         local line = reader:readLine()
         while line ~= nil do
             if count >= MAX_LINES then
                 incomplete = true
+                failReason = "exceeded the read cap"
                 break
             end
             count = count + 1
             local parts = {}
             for field in string.gmatch(line .. "|", "([^|]*)|") do table.insert(parts, field) end
-            if parts[1] == "M" and parts[2] == "schema" then
-                ledgerSchema = math.max(1, math.floor(tonumber(parts[3]) or 1))
-            elseif parts[1] == "M" and parts[2] == "fishSequence" then
+            if parts[1] == "M" and parts[2] == "schema" and #parts == 3 and finiteNumber(parts[3]) then
+                ledgerSchema = math.max(1, math.floor(tonumber(parts[3])))
+                validRecords = validRecords + 1
+            elseif parts[1] == "M" and parts[2] == "fishSequence" and #parts == 3 and finiteNumber(parts[3]) then
                 fishSequence = math.max(fishSequence, math.floor(cleanNumber(parts[3])))
+                validRecords = validRecords + 1
             elseif parts[1] == "P" then
+                local minFields = ledgerSchema >= 3 and 13 or 11
                 local user = decode(parts[2])
-                if nameOk(user) then
-                    local e = defaultEntry()
-                    e.deaths = cleanNumber(parts[3])
-                    e.totalKills = cleanNumber(parts[4])
-                    e.distanceM = cleanNumber(parts[5])
-                    e.bestHours = cleanNumber(parts[6])
-                    e.currentKills = cleanNumber(parts[7])
-                    e.currentHours = cleanNumber(parts[8])
-                    e.playMinutes = cleanNumber(parts[9])
-                    e.playerLevel = cleanNumber(parts[11])
-                    -- v0.1.2 marked every ordinary "user" as staff. Never
-                    -- trust that legacy flag; schema 2+ is produced only after
-                    -- the corrected role-aware classifier has run.
-                    if ledgerSchema >= 2 then
-                        e.isStaff = cleanNumber(parts[10]) > 0 and 1 or 0
-                    else
-                        e.isStaff = 0
+                local fieldsOk = #parts >= minFields and nameOk(user)
+                if fieldsOk then
+                    for idx = 3, 11 do
+                        if not finiteNumber(parts[idx]) then fieldsOk = false; break end
                     end
-                    -- Appended fields are optional for older 0.1.x ledgers.
-                    if parts[12] ~= nil and parts[12] ~= "" then
-                        e.balance = cleanNumber(parts[12])
-                        e.hasBalance = true
-                    end
-                    e.bestFishCm = cleanNumber(parts[13])
-                    players[user] = e
                 end
+                if fieldsOk and parts[12] ~= nil and parts[12] ~= "" and not finiteNumber(parts[12]) then
+                    fieldsOk = false
+                end
+                if fieldsOk and parts[13] ~= nil and parts[13] ~= "" and not finiteNumber(parts[13]) then
+                    fieldsOk = false
+                end
+                if not fieldsOk then
+                    incomplete = true
+                    failReason = "corrupt or truncated P record at line " .. tostring(count)
+                    break
+                end
+                validRecords = validRecords + 1
+                local e = defaultEntry()
+                e.deaths = cleanNumber(parts[3])
+                e.totalKills = cleanNumber(parts[4])
+                e.distanceM = cleanNumber(parts[5])
+                e.bestHours = cleanNumber(parts[6])
+                e.currentKills = cleanNumber(parts[7])
+                e.currentHours = cleanNumber(parts[8])
+                e.playMinutes = cleanNumber(parts[9])
+                e.playerLevel = cleanNumber(parts[11])
+                -- v0.1.2 marked every ordinary "user" as staff. Never
+                -- trust that legacy flag; schema 2+ is produced only after
+                -- the corrected role-aware classifier has run.
+                if ledgerSchema >= 2 then
+                    e.isStaff = cleanNumber(parts[10]) > 0 and 1 or 0
+                else
+                    e.isStaff = 0
+                end
+                -- Appended fields are optional for older 0.1.x ledgers.
+                if parts[12] ~= nil and parts[12] ~= "" then
+                    e.balance = cleanNumber(parts[12])
+                    e.hasBalance = true
+                end
+                e.bestFishCm = cleanNumber(parts[13])
+                players[user] = e
             elseif parts[1] == "K" then
                 local user = decode(parts[2])
-                if nameOk(user) then
-                    local e = players[user] or defaultEntry()
-                    players[user] = e
-                    e.killState = {
-                        current = math.floor(cleanNumber(parts[3])),
-                        total = math.max(cleanNumber(e.totalKills), math.floor(cleanNumber(parts[4]))),
-                        character = decode(parts[5]),
-                        hours = cleanNumber(parts[6]),
-                        life = math.max(1, math.floor(cleanNumber(parts[7]))),
-                        dead = parts[8] == "1",
-                    }
+                local fieldsOk = #parts == 8 and nameOk(user)
+                    and finiteNumber(parts[3]) and finiteNumber(parts[4])
+                    and finiteNumber(parts[6]) and finiteNumber(parts[7])
+                    and (parts[8] == "0" or parts[8] == "1")
+                if not fieldsOk then
+                    incomplete = true
+                    failReason = "corrupt or truncated K record at line " .. tostring(count)
+                    break
                 end
+                validRecords = validRecords + 1
+                local e = players[user] or defaultEntry()
+                players[user] = e
+                e.killState = {
+                    current = math.floor(cleanNumber(parts[3])),
+                    total = math.max(cleanNumber(e.totalKills), math.floor(cleanNumber(parts[4]))),
+                    character = decode(parts[5]),
+                    hours = cleanNumber(parts[6]),
+                    life = math.max(1, math.floor(cleanNumber(parts[7]))),
+                    dead = parts[8] == "1",
+                }
             elseif parts[1] == "F" then
-                local order = math.floor(cleanNumber(parts[2]))
+                local order = finiteNumber(parts[2]) and math.floor(cleanNumber(parts[2])) or 0
                 local username = decode(parts[3])
-                local length = math.floor(cleanNumber(parts[4]) * 100 + 0.5) / 100
-                if order > 0 and nameOk(username) and length > 0 and length <= 10000 then
-                    fishSequence = math.max(fishSequence, order)
-                    fishTop[#fishTop + 1] = { order = order, username = username, value = length }
+                local length = finiteNumber(parts[4]) and (math.floor(cleanNumber(parts[4]) * 100 + 0.5) / 100) or 0
+                if #parts ~= 4 or order <= 0 or not nameOk(username) or length <= 0 or length > 10000 then
+                    incomplete = true
+                    failReason = "corrupt or truncated F record at line " .. tostring(count)
+                    break
                 end
+                validRecords = validRecords + 1
+                fishSequence = math.max(fishSequence, order)
+                fishTop[#fishTop + 1] = { order = order, username = username, value = length }
             elseif parts[1] == "H" then
-                local length = math.floor(cleanNumber(parts[2]) * 100 + 0.5) / 100
-                local count = math.floor(cleanNumber(parts[3]))
-                if length > 0 and length <= 10000 and count > 0 then
-                    fishCounts[tostring(length)] = count
+                local length = finiteNumber(parts[2]) and (math.floor(cleanNumber(parts[2]) * 100 + 0.5) / 100) or 0
+                local countVal = finiteNumber(parts[3]) and math.floor(cleanNumber(parts[3])) or 0
+                if #parts ~= 3 or length <= 0 or length > 10000 or countVal <= 0 then
+                    incomplete = true
+                    failReason = "corrupt or truncated H record at line " .. tostring(count)
+                    break
                 end
+                validRecords = validRecords + 1
+                fishCounts[tostring(length)] = countVal
             elseif parts[1] == "X" then
                 local user = decode(parts[2])
                 local key = decode(parts[3])
-                if nameOk(user) and key ~= "" then
-                    local e = players[user] or defaultEntry()
-                    players[user] = e
-                    e.extra[key] = cleanNumber(parts[4])
+                if #parts ~= 4 or not nameOk(user) or key == "" or not finiteNumber(parts[4]) then
+                    incomplete = true
+                    failReason = "corrupt or truncated X record at line " .. tostring(count)
+                    break
                 end
+                validRecords = validRecords + 1
+                local e = players[user] or defaultEntry()
+                players[user] = e
+                e.extra[key] = cleanNumber(parts[4])
+            else
+                incomplete = true
+                failReason = "unrecognized record at line " .. tostring(count)
+                break
             end
             line = reader:readLine()
+        end
+        if not incomplete and validRecords == 0 then
+            incomplete = true
+            failReason = count == 0
+                and "existing file is empty (0 lines)"
+                or "file contains no valid leaderboard records"
         end
     end)
     if reader then pcall(function() reader:close() end) end
     if not ok then
-        loaded = false
         incomplete = true
         players = {}
-        print("[MewrenLeaderboard] failed to read " .. FILE .. "; writes are protected")
+        fishTop = {}
+        fishCounts = {}
+        print("[MewrenLeaderboard] failed to read " .. FILE .. " (" .. tostring(err) .. "); writes are protected")
     elseif incomplete then
-        print("[MewrenLeaderboard] " .. FILE .. " exceeded the read cap; writes are protected")
+        if failReason ~= "exceeded the read cap" then
+            players = {}
+            fishTop = {}
+            fishCounts = {}
+        end
+        print("[MewrenLeaderboard] " .. FILE .. " read anomaly (" .. tostring(failReason) .. "); writes are protected")
     end
 end
 
@@ -426,24 +579,29 @@ local function save()
     end
     local content = table.concat(lines, "\n")
     if #lines > 0 then content = content .. "\n" end
-    local ok = pcall(function()
-        local w = getFileWriter(FILE, true, false)
-        if not w then error("getFileWriter returned nil") end
-        w:write(content)
-        w:close()
+    local writer = nil
+    local ok, err = pcall(function()
+        local storage = openStorage()
+        writer = storage:writer(FILE)
+        if not writer then error("storage:writer returned nil") end
+        writer:write(content)
+        writer:close()
+        writer = nil
     end)
+    if writer then pcall(function() writer:close() end) end
     if ok then
         dirty = false
         ledgerSchema = 3
         lastSaveAt = nowSeconds()
         return true
     end
-    print("[MewrenLeaderboard] failed to save " .. FILE)
+    print("[MewrenLeaderboard] failed to save " .. FILE .. ": " .. tostring(err))
     return false
 end
 
 local function readLedger(path)
-    local reader = getFileReader(path, false)
+    local storage = openStorage()
+    local reader = storage:reader(path)
     if not reader then error("reader unavailable: " .. path) end
     local lines = {}
     local ok, err = pcall(function()
@@ -454,20 +612,22 @@ local function readLedger(path)
             lines[#lines + 1] = line
         end
     end)
-    reader:close()
+    pcall(function() reader:close() end)
     if not ok then error(err) end
     return lines
 end
 
 local function writeVerifiedLedger(path, lines)
-    local writer = getFileWriter(path, true, false)
+    local storage = openStorage()
+    local writer = storage:writer(path)
     if not writer then error("writer unavailable: " .. path) end
     local content = table.concat(lines, "\n")
     local ok, err = pcall(function()
         writer:write(content .. (#lines > 0 and "\n" or ""))
     end)
-    writer:close()
+    local closeOk, closeErr = pcall(function() writer:close() end)
     if not ok then error(err) end
+    if not closeOk then error(closeErr) end
     if table.concat(readLedger(path), "\n") ~= content then
         error("write verification failed: " .. path)
     end
@@ -530,74 +690,6 @@ local function safeCall(obj, methodName)
     local ok, result = pcall(function() return fn(obj) end)
     if ok then return result end
     return nil
-end
-
-local function mergeFloor(e, field, value)
-    value = cleanNumber(value)
-    if value > cleanNumber(e[field]) then
-        e[field] = value
-        dirty = true
-        invalidateBoardCache()
-        return true
-    end
-    return false
-end
-
-local function importAegisStats()
-    local reader = nil
-    local imported = 0
-    local ok = pcall(function()
-        reader = getFileReader("Aegis/Player/stats.txt", false)
-        if not reader then return end
-        local line = reader:readLine()
-        local count = 0
-        while line ~= nil and count < MAX_LINES do
-            count = count + 1
-            local parts = {}
-            for field in string.gmatch(line .. "|", "([^|]*)|") do table.insert(parts, field) end
-            if parts[1] == "S" and nameOk(parts[2]) then
-                local e = entry(parts[2])
-                local changed = false
-                changed = mergeFloor(e, "deaths", parts[3]) or changed
-                changed = mergeFloor(e, "totalKills", parts[4]) or changed
-                changed = mergeFloor(e, "bestHours", parts[8]) or changed
-                if changed then imported = imported + 1 end
-            end
-            line = reader:readLine()
-        end
-    end)
-    if reader then pcall(function() reader:close() end) end
-    if not ok then
-        print("[MewrenLeaderboard] Aegis history import failed; continuing without it")
-        return 0
-    end
-    return imported
-end
-
-local function importYeseHistory()
-    local imported = 0
-    local ok = pcall(function()
-        if not (ModData and ModData.get) then return end
-        local data = ModData.get("YeseMarketStats")
-        local rankData = type(data) == "table" and data.rankData or nil
-        if type(rankData) ~= "table" then return end
-        for username, row in pairs(rankData) do
-            if nameOk(username) and type(row) == "table" then
-                local e = entry(username)
-                local changed = false
-                -- Yese stores the latest character snapshot, not a lifetime
-                -- total. Use it only as a historical floor, never as a sum.
-                changed = mergeFloor(e, "totalKills", row.kills) or changed
-                changed = mergeFloor(e, "bestHours", row.hoursSurvived) or changed
-                if changed then imported = imported + 1 end
-            end
-        end
-    end)
-    if not ok then
-        print("[MewrenLeaderboard] Yese history import failed; continuing without it")
-        return 0
-    end
-    return imported
 end
 
 -- The market authoritative store is one bucket per *server username*.
@@ -679,71 +771,7 @@ local function totalSkillLevels(p)
     return ok and total or nil
 end
 
-local function importSavedPlayers()
-    local imported = 0
-    local ok = pcall(function()
-        if not (IsoPlayer and IsoPlayer.getAllSavedPlayers) then return end
-        local list = IsoPlayer.getAllSavedPlayers()
-        if not (list and list.size and list.get) then return end
-        for i = 0, list:size() - 1 do
-            local p = list:get(i)
-            if p then
-                local username = safeCall(p, "getUsername")
-                if nameOk(username) then
-                    if MewrenCharacterProfiles and MewrenCharacterProfiles.Capture then
-                        -- Optional profile collection must not interrupt history recovery.
-                        pcall(MewrenCharacterProfiles.Capture,p)
-                    end
-                    local e = entry(username)
-                    local hours = cleanNumber(safeCall(p, "getHoursSurvived"))
-                    local levels = totalSkillLevels(p)
-                    local changed = false
-                    -- Saved-player data represents the character the server can
-                    -- still recover from players.db. It is authoritative for the
-                    -- current-character snapshot and a safe lower bound for
-                    -- lifetime/best values.
-                    local state = killsTracker:observe(p, true)
-                    if state then
-                        local current = state.dead and 0 or state.current
-                        if current ~= cleanNumber(e.currentKills) then
-                            e.currentKills = current
-                            changed = true
-                        end
-                        changed = mergeFloor(e, "totalKills", state.total) or changed
-                    end
-                    local currentHours = state and state.dead and 0 or hours
-                    if currentHours ~= cleanNumber(e.currentHours) then
-                        e.currentHours = currentHours
-                        changed = true
-                    end
-                    changed = mergeFloor(e, "bestHours", hours) or changed
-                    if levels ~= nil and cleanNumber(e.playerLevel) ~= levels then
-                        e.playerLevel = levels
-                        changed = true
-                    end
-                    local staff = isStaffPlayer(p) and 1 or 0
-                    if e.isStaff ~= staff then
-                        e.isStaff = staff
-                        invalidateSpeciesCache()
-                        changed = true
-                    end
-                    if changed then
-                        dirty = true
-                        invalidateBoardCache()
-                        imported = imported + 1
-                    end
-                end
-            end
-        end
-    end)
-    if not ok then
-        print("[MewrenLeaderboard] saved-player history import failed; continuing with live sampling")
-        return 0
-    end
-    return imported
-end
-
-local function importKnownUserRoles()
+local function syncKnownUserRoles()
     local updated = 0
     local ok = pcall(function()
         if not getUsers then return end
@@ -755,39 +783,25 @@ local function importKnownUserRoles()
                 local name = tostring(user:getUsername() or "")
                 local e = players[name]
                 if e and nameOk(name) then
-                    local role = user.getRole and user:getRole() or nil
-                    local staff = roleIsStaff(role) and 1 or 0
-                    if e.isStaff ~= staff then
-                        e.isStaff = staff
-                        invalidateSpeciesCache()
-                        dirty = true
-                        updated = updated + 1
+                    local verdict = classifyPlayer(user)
+                    if verdict ~= nil then
+                        local staff = verdict and 1 or 0
+                        if e.isStaff ~= staff then
+                            e.isStaff = staff
+                            invalidateSpeciesCache()
+                            dirty = true
+                            updated = updated + 1
+                        end
                     end
                 end
             end
         end
     end)
     if not ok then
-        print("[MewrenLeaderboard] user-role import failed; online role checks remain active")
+        print("[MewrenLeaderboard] user-role sync failed; cached staff flags and online checks remain active")
         return 0
     end
     return updated
-end
-
-local function bootstrapHistoricalData()
-    if historicalBootstrapped or historicalBootstrapRunning then return end
-    historicalBootstrapRunning = true
-    load()
-    local a = importAegisStats()
-    local y = importYeseHistory()
-    local p = importSavedPlayers()
-    local r = importKnownUserRoles()
-    historicalBootstrapped = true
-    historicalBootstrapRunning = false
-    if dirty then save() end
-    print("[MewrenLeaderboard] historical bootstrap: Aegis=" .. tostring(a)
-        .. ", Yese=" .. tostring(y) .. ", savedPlayers=" .. tostring(p)
-        .. ", userRoles=" .. tostring(r))
 end
 
 
@@ -798,8 +812,9 @@ local function samplePlayer(p)
     local name = safeCall(p, "getUsername")
     if not nameOk(name) then return end
     local e = entry(name)
+    local staff = syncPlayerStaff(p, e)
     local state = killsTracker:observe(p)
-    if excludeAdminsEnabled() and isStaffPlayer(p) then return end
+    if excludeAdminsEnabled() and staff then return end
     if state then
         e.currentKills = state.dead and 0 or state.current
         e.totalKills = state.total
@@ -852,9 +867,8 @@ killsTracker = KillTracker.new({
     entry = entry, nameOk = nameOk, safeCall = safeCall, cleanNumber = cleanNumber,
     changed = function() dirty = true; invalidateBoardCache() end,
     eligible = function(p, e)
-        local staff = isStaffPlayer(p) and 1 or 0
-        if e.isStaff ~= staff then e.isStaff = staff; dirty = true; invalidateSpeciesCache() end
-        return not (excludeAdminsEnabled() and staff > 0)
+        local staff = syncPlayerStaff(p, e)
+        return not (excludeAdminsEnabled() and staff)
     end,
     onlinePlayer = onlinePlayerForAccount,
     onKill = W.kill,
@@ -937,7 +951,7 @@ local function minuteTick()
     local interval = sampleIntervalSeconds()
     if lastSampleAt == 0 or now - lastSampleAt >= interval then
         sampleFullNow(now)
-        importKnownUserRoles()
+        if not incomplete then syncKnownUserRoles() end
         flushWeekly()
     end
     if dirty and now - lastSaveAt >= math.max(SAVE_INTERVAL_SECONDS, interval) then save() end
@@ -956,9 +970,10 @@ local function onDeath(c)
     deadPlayers[c] = true
     local hours = cleanNumber(safeCall(c, "getHoursSurvived"))
     local e = entry(name)
+    local staff = syncPlayerStaff(c, e)
     local state, finalized = killsTracker:finishLife(c)
     if not finalized then return end
-    if excludeAdminsEnabled() and isStaffPlayer(c) then return end
+    if excludeAdminsEnabled() and staff then return end
     if W.settleDeath then
         local ok, err = pcall(W.settleDeath, c, math.floor(nowSeconds()))
         if not ok then print("[MewrenLeaderboard] weekly death settle failed: " .. tostring(err)) end
@@ -993,9 +1008,8 @@ local function recordFishCatch(character, item)
     if not length or length ~= length or length <= 0 or length > 10000 then return false end
     length = math.floor(length * 100 + 0.5) / 100
     local e = entry(username)
-    local staff = isStaffPlayer(character) and 1 or 0
-    if e.isStaff ~= staff then e.isStaff = staff; invalidateSpeciesCache() end
-    if excludeAdminsEnabled() and staff > 0 then return false end
+    local staff = syncPlayerStaff(character, e)
+    if excludeAdminsEnabled() and staff then return false end
 
     -- Individual catches, not one row per account. Memory stays bounded even
     -- after millions of caught fish; the compact histogram enables exact
@@ -1122,9 +1136,8 @@ function Server.RegisterFishSource(id)
         load()
         if incomplete then return false end
         local e = entry(username)
-        local staff = isStaffPlayer(character) and 1 or 0
-        if e.isStaff ~= staff then e.isStaff=staff;dirty=true;invalidateSpeciesCache() end
-        if excludeAdminsEnabled() and e.isStaff > 0 then return false end
+        local staff = syncPlayerStaff(character, e)
+        if excludeAdminsEnabled() and staff then return false end
         recordedFish[item] = true
         data.WH_FishRankRecorded = true -- persist on this landed item; never mark inventory scans
         local x = e.extra
@@ -1417,7 +1430,13 @@ end
 local function onServerStarted()
     load()
     lastSaveAt = nowSeconds()
-    bootstrapHistoricalData()
+    if not incomplete then
+        local synced = syncKnownUserRoles()
+        if dirty then save() end
+        if synced > 0 then
+            print("[MewrenLeaderboard] synced " .. tostring(synced) .. " user role(s) at startup")
+        end
+    end
     LB.Guild.Sample(metricEnabled(LB.MetricByKey.guild))
     installFishCatchHook()
     local clock, offset = serverLocalClock(nowSeconds())
@@ -1440,13 +1459,3 @@ if Events.OnGameStart then
     end)
 end
 
--- Yese rankData lives in GlobalModData, whose initialization can complete
--- after server Lua has loaded. If startup ran too early, this event gives the
--- bootstrap another safe opportunity before players request the board.
-if Events.OnInitGlobalModData then
-    Events.OnInitGlobalModData.Add(function()
-        load()
-        local imported = importYeseHistory()
-        if imported > 0 and dirty then save() end
-    end)
-end
