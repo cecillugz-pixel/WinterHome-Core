@@ -1,0 +1,38 @@
+{
+  "id": "hb_10_03",
+  "designId": "10-03",
+  "chapterId": "ch_10",
+  "title": "精益求精",
+  "conditionText": "成功完成一次武器配方升星",
+  "guideText": "在武器工作台中为已解锁的武器配方成功完成一次升星。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "GUNSMITH_OPERATION"
+    ],
+    "filter": {
+      "operation": "Upgrade"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "whg_research_data",
+      "provider": "whg_research_data",
+      "label": "研究点数",
+      "amount": 10
+    },
+    {
+      "key": "mat_alloy_steel",
+      "item": "WinterHomeGrowth.AlloySteelSheet",
+      "label": "高性能合金钢板",
+      "amount": 1
+    },
+    {
+      "key": "mat_armor_steel",
+      "item": "WinterHomeGrowth.ArmorSteelSheet",
+      "label": "军规装甲钢板",
+      "amount": 1
+    }
+  ]
+}

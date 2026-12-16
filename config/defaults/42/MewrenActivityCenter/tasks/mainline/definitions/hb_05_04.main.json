@@ -1,0 +1,23 @@
+{
+  "id": "hb_05_04",
+  "designId": "05-04",
+  "chapterId": "ch_05",
+  "title": "幸运时刻",
+  "conditionText": "完成一次刮刮乐刮奖",
+  "guideText": "在背包中使用幸运刮刮乐并完成一次刮奖结算。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "CASINO_TICKET_SCRATCHED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "casino_bonus",
+      "provider": "casino_bonus",
+      "label": "奖励筹码",
+      "amount": 100
+    }
+  ]
+}

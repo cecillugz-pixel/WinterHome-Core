@@ -1,0 +1,35 @@
+{
+  "id": "hb_07_05",
+  "designId": "07-05",
+  "chapterId": "ch_07",
+  "title": "智能家园",
+  "conditionText": "使用Q键成功开启一次自动门",
+  "guideText": "在已安装自动门控制器的门附近按下 Q 键，成功遥控开启一次自动门。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "AUTOGATE_REMOTE_OPENED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "mat_precision_elec",
+      "item": "WinterHomeGrowth.PrecisionElectronics",
+      "label": "精密电子零件",
+      "amount": 1
+    },
+    {
+      "key": "plank",
+      "item": "Base.Plank",
+      "label": "木板",
+      "amount": 20
+    },
+    {
+      "key": "nails",
+      "item": "Base.Nails",
+      "label": "钉子",
+      "amount": 100
+    }
+  ]
+}

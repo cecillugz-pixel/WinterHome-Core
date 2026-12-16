@@ -1,0 +1,30 @@
+{
+  "id": "hb_08_03",
+  "designId": "08-03",
+  "chapterId": "ch_08",
+  "title": "安全转移",
+  "conditionText": "成功收纳一只动物",
+  "guideText": "将您已认领的一只动物成功收纳至动物资产列表。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "ANIMAL_STOWED"
+    ],
+    "target": 1,
+    "chapterFlag": "animal_stowed"
+  },
+  "rewards": [
+    {
+      "key": "animal_feed",
+      "item": "Base.AnimalFeedBag",
+      "label": "动物饲料",
+      "amount": 3
+    },
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 100
+    }
+  ]
+}

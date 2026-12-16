@@ -1,0 +1,45 @@
+{
+  "id": "hb_14_02",
+  "designId": "14-02",
+  "chapterId": "ch_14",
+  "title": "第一防线",
+  "conditionText": "完成B堡Ⅰ区通关目标",
+  "guideText": "后续内容尚未开放（待 V6.1 布拉沃地堡Ⅰ区结算接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "DUNGEON_CLEARED"
+    ],
+    "filter": {
+      "dungeonId": "bravo_bunker",
+      "stage": 1
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "whg_research_data",
+      "provider": "whg_research_data",
+      "label": "研究点数",
+      "amount": 6
+    },
+    {
+      "key": "whg_recipe_pages",
+      "provider": "whg_recipe_pages",
+      "label": "配方残页",
+      "amount": 3
+    },
+    {
+      "key": "mat_armor_steel",
+      "item": "WinterHomeGrowth.ArmorSteelSheet",
+      "label": "军规装甲钢板",
+      "amount": 1
+    },
+    {
+      "key": "mat_calcified_bone",
+      "item": "WinterHomeGrowth.CalcifiedBoneFragment",
+      "label": "钙化骨片",
+      "amount": 1
+    }
+  ]
+}

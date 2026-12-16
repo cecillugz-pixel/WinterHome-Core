@@ -1,0 +1,36 @@
+{
+  "id": "hb_07_02",
+  "designId": "07-02",
+  "chapterId": "ch_07",
+  "title": "生活空间",
+  "conditionText": "成功建造一个指定类型的储物箱",
+  "guideText": "通过建造菜单成功建造一个木箱（基础/进阶/精工木箱均可）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "BUILD_ENTITY"
+    ],
+    "filter": {
+      "recipeIn": [
+        "WoodCrate(Shoddy)",
+        "WoodCrate(Poor)",
+        "WoodCrate"
+      ]
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "sheet_metal",
+      "item": "Base.SheetMetal",
+      "label": "钢板",
+      "amount": 10
+    },
+    {
+      "key": "screws",
+      "item": "Base.Screws",
+      "label": "螺丝",
+      "amount": 80
+    }
+  ]
+}

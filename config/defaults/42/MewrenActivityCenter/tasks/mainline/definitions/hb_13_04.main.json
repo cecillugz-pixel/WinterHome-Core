@@ -1,0 +1,35 @@
+{
+  "id": "hb_13_04",
+  "designId": "13-04",
+  "chapterId": "ch_13",
+  "title": "幸存者事件",
+  "conditionText": "成功完成一次幸存者事件",
+  "guideText": "后续内容尚未开放（待 SurvivorPDA 幸存者事件结算接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "PDA_EVENT_COMPLETED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "whg_recipe_pages",
+      "provider": "whg_recipe_pages",
+      "label": "配方残页",
+      "amount": 2
+    },
+    {
+      "key": "classified_dossier",
+      "item": "WinterHomeGrowth.ClassifiedBlueprintDossier",
+      "label": "保密级配方资料",
+      "amount": 2
+    },
+    {
+      "key": "mat_fibrotic_tissue",
+      "item": "WinterHomeGrowth.FibroticTissue",
+      "label": "纤维化组织",
+      "amount": 1
+    }
+  ]
+}

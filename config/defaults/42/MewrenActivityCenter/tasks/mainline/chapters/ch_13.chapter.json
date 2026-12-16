@@ -1,0 +1,16 @@
+{
+  "id": "ch_13",
+  "order": 13,
+  "title": "第13章 · 无线电通讯",
+  "shortName": "无线电通讯",
+  "available": false,
+  "status": "unopened",
+  "parallelMode": "sequential",
+  "dependencyNote": "后续内容尚未开放（需 V6.1 副本 / SurvivorPDA 模块接入）",
+  "tasks": [
+    "hb_13_01",
+    "hb_13_02",
+    "hb_13_03",
+    "hb_13_04"
+  ]
+}

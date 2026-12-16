@@ -1,0 +1,41 @@
+{
+  "id": "hb_07_03",
+  "designId": "07-03",
+  "chapterId": "ch_07",
+  "title": "自动化建设",
+  "conditionText": "成功制作一个自动门控制器",
+  "guideText": "通过合成菜单成功制作 1 个自动门控制器（MakeAutomaticDoorController）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "CRAFT_RECIPE"
+    ],
+    "filter": {
+      "recipeIn": [
+        "Base.MakeAutomaticDoorController",
+        "MakeAutomaticDoorController"
+      ]
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "electric_wire",
+      "item": "Base.ElectricWire",
+      "label": "电线",
+      "amount": 10
+    },
+    {
+      "key": "electronics_scrap",
+      "item": "Base.ElectronicsScrap",
+      "label": "电子废料",
+      "amount": 10
+    },
+    {
+      "key": "battery",
+      "item": "Base.Battery",
+      "label": "电池",
+      "amount": 5
+    }
+  ]
+}

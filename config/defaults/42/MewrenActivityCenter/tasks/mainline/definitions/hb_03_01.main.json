@@ -1,0 +1,27 @@
+{
+  "id": "hb_03_01",
+  "designId": "03-01",
+  "chapterId": "ch_03",
+  "title": "安家落户",
+  "conditionText": "创建或加入一处安全屋",
+  "guideText": "购买或加入一处安全屋；若您已是安全屋成员，点击确认即可完成。",
+  "objective": {
+    "type": "STATE",
+    "condition": "SAFEHOUSE_MEMBER",
+    "events": [
+      "SAFEHOUSE_PURCHASE_CONFIRMED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "starter_vehicle",
+      "item": "YeseMarket.VehicleTicket",
+      "vehicleScript": "Base.SmallCar",
+      "ticketName": "前哨基础车辆兑换券",
+      "bindingKey": "mainline_starter_vehicle",
+      "label": "基础车辆兑换券",
+      "amount": 1
+    }
+  ]
+}

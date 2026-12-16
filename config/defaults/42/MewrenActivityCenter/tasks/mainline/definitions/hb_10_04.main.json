@@ -1,0 +1,62 @@
+{
+  "id": "hb_10_04",
+  "designId": "10-04",
+  "chapterId": "ch_10",
+  "title": "武器改造",
+  "conditionText": "成功完成一次武器配方改造",
+  "guideText": "在武器工作台中为已升星的武器配方成功完成一次词条改造。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "GUNSMITH_OPERATION"
+    ],
+    "filter": {
+      "operation": "Reroll"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "gun_metal_parts",
+      "item": "Base.part2_cat",
+      "label": "枪体金属零件",
+      "amount": 4
+    },
+    {
+      "key": "gun_polymer_parts",
+      "item": "Base.part3_cat",
+      "label": "枪体聚合物零件",
+      "amount": 4
+    },
+    {
+      "key": "metal_pipe",
+      "item": "Base.MetalPipe",
+      "label": "金属管",
+      "amount": 5
+    },
+    {
+      "key": "small_sheet_metal",
+      "item": "Base.SmallSheetMetal",
+      "label": "小金属板",
+      "amount": 5
+    },
+    {
+      "key": "screws",
+      "item": "Base.Screws",
+      "label": "螺丝",
+      "amount": 10
+    },
+    {
+      "key": "mat_tempered_steel",
+      "item": "WinterHomeGrowth.TemperedSteelSheet",
+      "label": "强化调质钢板",
+      "amount": 1
+    },
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 100
+    }
+  ]
+}

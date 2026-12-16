@@ -1,0 +1,23 @@
+{
+  "id": "hb_08_02",
+  "designId": "08-02",
+  "chapterId": "ch_08",
+  "title": "新的伙伴",
+  "conditionText": "成功认领一只动物",
+  "guideText": "右键一只可认领的动物并成功完成动物认领。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "ANIMAL_CLAIMED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "animal_feed",
+      "item": "Base.AnimalFeedBag",
+      "label": "动物饲料",
+      "amount": 3
+    }
+  ]
+}

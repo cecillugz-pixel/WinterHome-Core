@@ -1,0 +1,50 @@
+{
+  "id": "hb_10_02",
+  "designId": "10-02",
+  "chapterId": "ch_10",
+  "title": "技术研究",
+  "conditionText": "成功解锁一个武器配方",
+  "guideText": "在武器工作台中消耗配方残页与材料，成功解锁任意一个武器配方。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "GUNSMITH_OPERATION"
+    ],
+    "filter": {
+      "operation": "Unlock"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "whg_recipe_pages",
+      "provider": "whg_recipe_pages",
+      "label": "配方残页",
+      "amount": 5
+    },
+    {
+      "key": "classified_dossier",
+      "item": "WinterHomeGrowth.ClassifiedBlueprintDossier",
+      "label": "保密级配方资料",
+      "amount": 5
+    },
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 1400
+    },
+    {
+      "key": "mat_tempered_steel",
+      "item": "WinterHomeGrowth.TemperedSteelSheet",
+      "label": "强化调质钢板",
+      "amount": 1
+    },
+    {
+      "key": "mat_plywood",
+      "item": "WinterHomeGrowth.Plywood",
+      "label": "改良胶合板",
+      "amount": 1
+    }
+  ]
+}

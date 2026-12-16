@@ -426,54 +426,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenActivity/sign_in.json"
     },
     {
-      "source": "config/content/mainline/42/Casino/branches/wh4_casino.branch.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/branches/wh4_casino.branch.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_01.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_01.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_02.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_02.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_03.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_03.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_04.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_04.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_05.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_05.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_06.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_06.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_07.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_07.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_08.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_08.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/definitions/wh4_casino_09.main.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/definitions/wh4_casino_09.main.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/guide.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/guide.json"
-    },
-    {
-      "source": "config/content/mainline/42/Casino/index.json",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/index.json"
-    },
-    {
       "source": "config/content/mainline/42/Casino/stories/wh4_casino_01.CN.txt",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/MewrenMainline/Casino/stories/wh4_casino_01.CN.txt"
     },
@@ -1238,20 +1190,12 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_JournalStyle.lua"
     },
     {
-      "source": "src/modules/tasks/client/MAT_Client.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Tasks/MAT_Client.lua"
-    },
-    {
       "source": "src/modules/npc/client/AdminUI.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/AdminUI.lua"
     },
     {
       "source": "src/modules/npc/client/AppearanceEditor.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/AppearanceEditor.lua"
-    },
-    {
-      "source": "src/modules/npc/client/CasinoStoryContext.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/CasinoStoryContext.lua"
     },
     {
       "source": "src/modules/npc/client/Client.lua",
@@ -2126,18 +2070,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_Server.lua"
     },
     {
-      "source": "src/modules/mainline/server/MML_CasinoContent.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_CasinoContent.lua"
-    },
-    {
-      "source": "src/modules/mainline/server/MML_CasinoStoryUpdate.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_CasinoStoryUpdate.lua"
-    },
-    {
-      "source": "src/modules/mainline/server/MML_CasinoTest.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_CasinoTest.lua"
-    },
-    {
       "source": "src/modules/mainline/server/MML_Config.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Config.lua"
     },
@@ -2168,10 +2100,6 @@
     {
       "source": "src/modules/tasks/server/MAT_Server.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Tasks/MAT_Server.lua"
-    },
-    {
-      "source": "src/modules/tasks/server/MAT_Store.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Tasks/MAT_Store.lua"
     },
     {
       "source": "src/integrations/casino/server/MewrenActivity_CasinoLink.lua",
@@ -2688,10 +2616,6 @@
     {
       "source": "src/modules/tasks/shared/MAT_Core.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/Tasks/MAT_Core.lua"
-    },
-    {
-      "source": "src/modules/tasks/shared/MAT_Draw.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/Tasks/MAT_Draw.lua"
     },
     {
       "source": "src/modules/tasks/shared/MAT_JSON.lua",
@@ -6560,7 +6484,319 @@
     {
       "source": "src/modules/appearance/client/Editor.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeAppearance/Editor.lua"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_01.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_01.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_02.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_02.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_03.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_03.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_04.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_04.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_05.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_05.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_06.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_06.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_07.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_07.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_08.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_08.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_09.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_09.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_10.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_10.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_11.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_11.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_12.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_12.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_13.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_13.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_14.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_14.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/chapters/ch_15.chapter.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/chapters/ch_15.chapter.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/config.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/config.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_01_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_01_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_01_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_01_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_01_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_01_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_02_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_02_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_02_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_02_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_02_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_02_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_02_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_02_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_03_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_03_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_03_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_03_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_03_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_03_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_03_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_03_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_03_05.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_03_05.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_03_06.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_03_06.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_04_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_04_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_04_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_04_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_05_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_05_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_05_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_05_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_05_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_05_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_05_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_05_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_05_05.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_05_05.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_05_06.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_05_06.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_06_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_06_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_06_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_06_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_06_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_06_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_07_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_07_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_07_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_07_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_07_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_07_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_07_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_07_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_07_05.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_07_05.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_08_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_08_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_08_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_08_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_08_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_08_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_08_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_08_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_08_05.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_08_05.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_08_06.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_08_06.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_09_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_09_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_09_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_09_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_09_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_09_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_09_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_09_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_10_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_10_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_10_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_10_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_10_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_10_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_10_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_10_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_10_05.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_10_05.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_11_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_11_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_11_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_11_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_11_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_11_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_12_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_12_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_12_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_12_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_13_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_13_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_13_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_13_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_13_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_13_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_13_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_13_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_14_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_14_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_14_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_14_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_14_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_14_03.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_14_04.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_14_04.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_15_01.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_15_01.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_15_02.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_15_02.main.json"
+    },
+    {
+      "source": "config/defaults/42/MewrenActivityCenter/tasks/mainline/definitions/hb_15_03.main.json",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/definitions/hb_15_03.main.json"
+    },
+    {
+      "source": "src/modules/activity/server/MAC_HandbookBridge.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_HandbookBridge.lua"
+    },
+    {
+      "source": "src/modules/mainline/server/MML_Migration.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Migration.lua"
     }
   ],
-  "shared_source_files": 7
+  "shared_source_files": 9
 }

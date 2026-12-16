@@ -1,22 +1,178 @@
 -- Optional bridge: existing casino business stays usable without Activity Center.
 -- Only quest receipts live here; no alternate wallet, task graph or client completion command.
+-- Rev 3.4: B42.23.0 ModStorage A/B dual-slot with collision-free hex-escaped namespace,
+-- dual-slot initialization on creation/migration, persistent book.recoveryLock across restarts,
+-- post-migration missing-slot detection, and rollback-safe lookup.
 if isClient() then return end
 local C=require "MewrenCasino/Config"
 local Q={};C.Quest=Q
 local books,reported={},{}
 local Main,Actions,F,JSON,Identity
 local proof
+local MAX_FILE_SIZE=4194304
+local LEGACY_DIR="MewrenActivityCenter/tasks/casino/"
+
 local function warn(key,err)
     if reported[key] then return end;reported[key]=true
     print("[MewrenCasino/Quest] "..key..": "..tostring(err))
 end
 local function copy(v) return JSON.decode(JSON.encode(v)) end
-local function save(book)
-    assert(not book.broken,"quest receipt storage locked")
-    book.seq=book.seq+1
-    local ok,err=pcall(F.write,"MewrenActivityCenter/tasks/casino/"..(book.storageKey or book.sid).."_"..(book.seq%2)..".json",JSON.encode(book),4194304)
-    if not ok then book.broken=true;error(err) end
+
+-- Collision-free filesystem-safe escaping: keep [A-Za-z0-9-], hex-escape every other byte as _XX.
+local function encodeSeg(s)
+    s=tostring(s or "")
+    if s=="" then return "default" end
+    return (s:gsub("[^A-Za-z0-9%-]",function(c)
+        return string.format("_%02X",string.byte(c))
+    end))
 end
+local function worldNamespace()
+    local serverName=""
+    if type(getServerName)=="function" then
+        local okS,s=pcall(getServerName)
+        if okS and type(s)=="string" and s~="" then serverName=s end
+    end
+    local worldName=""
+    if type(getWorld)=="function" then
+        local okW,w=pcall(function() local g=getWorld(); return g and g:getWorld() end)
+        if okW and type(w)=="string" and w~="" then worldName=w end
+    end
+    if serverName~="" and worldName~="" and serverName~=worldName then
+        return encodeSeg(serverName).."__"..encodeSeg(worldName)
+    end
+    return encodeSeg(serverName~="" and serverName or (worldName~="" and worldName or "default"))
+end
+local function msSlotPath(storageKey,slot)
+    return "worlds/"..worldNamespace().."/handbook/casino/"..tostring(storageKey).."_"..tostring(slot)..".json"
+end
+local function msMarkerPath(storageKey)
+    return "worlds/"..worldNamespace().."/handbook/casino/"..tostring(storageKey)..".migrated"
+end
+local function openStorage()
+    if type(getModStorage)~="function" then return nil,"modstorage_unavailable" end
+    local ok,storage=pcall(getModStorage)
+    if not ok or not storage then return nil,"modstorage_unavailable" end
+    return storage,nil
+end
+local function msExists(storage,path)
+    local ok,res=pcall(function() return storage:exists(path) end)
+    if not ok then return nil,"storage_io_error" end
+    return res==true,nil
+end
+local function msRead(storage,path)
+    local ex,exErr=msExists(storage,path)
+    if exErr then return nil,"io_error" end
+    if not ex then return nil,"missing" end
+    local reader
+    local ok,text=pcall(function()
+        reader=storage:reader(path)
+        if not reader then error("reader_nil") end
+        local lines,size={},0
+        while true do
+            local line=reader:readLine()
+            if line==nil then break end
+            size=size+#line+1
+            if size>MAX_FILE_SIZE then error("file_too_large") end
+            lines[#lines+1]=line
+        end
+        return table.concat(lines,"\n")
+    end)
+    if reader then pcall(function() reader:close() end) end
+    if not ok then return nil,"io_error" end
+    if type(text)~="string" or #text==0 then return nil,"empty" end
+    return text,nil
+end
+local function msWriteVerified(storage,path,payload)
+    if #payload+1>MAX_FILE_SIZE then return false,"file_too_large" end
+    local writer
+    local ok,err=pcall(function()
+        writer=storage:writer(path)
+        if not writer then error("writer_unavailable") end
+        writer:write(payload)
+        writer:close()
+        writer=nil
+    end)
+    if writer then pcall(function() writer:close() end) end
+    if not ok then return false,"storage_io_error" end
+    local verify,vErr=msRead(storage,path)
+    if vErr or verify~=payload then return false,"verify_failed" end
+    return true,nil
+end
+
+local function save(book,markMigrated)
+    assert(not book.broken,"quest receipt storage locked")
+    local storage,sErr=openStorage()
+    if not storage then book.broken=true;error(sErr) end
+    local prevSeq=book.seq
+    book.seq=prevSeq+1
+    local encoded=JSON.encode(book)
+    local path=msSlotPath(book.storageKey or book.sid,book.seq%2)
+    local ok,err=msWriteVerified(storage,path,encoded)
+    if not ok then
+        book.seq=prevSeq
+        book.broken=true
+        error(err)
+    end
+    if markMigrated then
+        -- Establish partner slot AND .migrated marker before allowing normal quest receipt use.
+        book.seq=book.seq+1
+        local encoded2=JSON.encode(book)
+        local path2=msSlotPath(book.storageKey or book.sid,book.seq%2)
+        local ok2,err2=msWriteVerified(storage,path2,encoded2)
+        if not ok2 then
+            book.seq=book.seq-1
+            book.broken=true
+            error(err2 or "migration_partner_write_failed")
+        end
+        local mOk,mErr=msWriteVerified(storage,msMarkerPath(book.storageKey or book.sid),"1")
+        if not mOk then
+            book.broken=true
+            error(mErr or "migration_marker_write_failed")
+        end
+    end
+end
+
+local function readBookSlots(readFn,pathFn,sid,identity)
+    local newest=nil
+    local missingCount,ioErrCount,damageCount=0,0,0
+    for slot=0,1 do
+        local raw,rState=readFn(pathFn(slot))
+        if rState=="missing" then
+            missingCount=missingCount+1
+        elseif rState=="io_error" then
+            ioErrCount=ioErrCount+1;damageCount=damageCount+1
+        elseif rState=="empty" then
+            damageCount=damageCount+1
+        elseif raw then
+            local ok,row=pcall(JSON.decode,raw)
+            local valid=ok and type(row)=="table" and row.schemaVersion==1 and row.sid==sid
+                and (not row.taskAccount or row.taskAccount==identity)
+                and type(row.seq)=="number" and row.seq%2==slot
+                and type(row.grants)=="table" and type(row.events)=="table"
+            if valid then
+                if not newest or row.seq>newest.seq then newest=row end
+            else
+                damageCount=damageCount+1
+            end
+        else
+            damageCount=damageCount+1
+        end
+    end
+    local err=nil
+    if not newest and missingCount<2 then
+        err=ioErrCount>0 and "quest_storage_io_error" or "invalid_casino_quest_receipts"
+    end
+    return newest,missingCount,(missingCount==2),(newest~=nil and damageCount>0),err
+end
+
+local function legacyRead(path)
+    local ok,raw=pcall(F.read,path,MAX_FILE_SIZE)
+    if not ok then return nil,"io_error" end
+    if raw==nil then return nil,"missing" end
+    if #raw==0 then return nil,"empty" end
+    return raw,nil
+end
+
 local function bookFor(p)
     if not Q.install() then return nil end
     local E=C.Accounts;local sid=E and E.id(p);local identity=Identity.identity(p)
@@ -27,23 +183,80 @@ local function bookFor(p)
     if not storageKey or not storageKey:match("^[%w_]+$") then return nil end
     if books[sid]==false then error("quest receipt storage unavailable") end
     if books[sid] then assert(not books[sid].broken,"quest receipt storage locked");return books[sid] end
-    local newest
-    local ok,err=pcall(function()
-        for slot=0,1 do
-            local raw=F.read("MewrenActivityCenter/tasks/casino/"..storageKey.."_"..slot..".json",4194304)
-            if raw then
-                local row=JSON.decode(raw)
-                assert(row.schemaVersion==1 and row.sid==sid and (not row.taskAccount or row.taskAccount==identity) and type(row.seq)=="number" and row.seq%2==slot
-                    and type(row.grants)=="table" and type(row.events)=="table","invalid casino quest receipts")
-                if not newest or row.seq>newest.seq then newest=row end
+
+    local storage,sErr=openStorage()
+    if not storage then books[sid]=false;error(sErr) end
+    local marker=msMarkerPath(storageKey)
+    local migrated,mErr=msExists(storage,marker)
+    if mErr then books[sid]=false;error(mErr) end
+
+    local newest,missingCount,allMissing,hadDamage,rErr=readBookSlots(
+        function(path) return msRead(storage,path) end,
+        function(slot) return msSlotPath(storageKey,slot) end,
+        sid,identity
+    )
+
+    if newest then
+        newest.storageKey=storageKey;newest.taskAccount=identity
+        local missingEstablished=(migrated==true and missingCount>0)
+        if not migrated then
+            -- Complete unfinished initial creation/migration before caching usable book; retryable on next access.
+            if missingCount>0 then
+                newest.seq=newest.seq+1
+                local pOk,pErr=msWriteVerified(storage,msSlotPath(storageKey,newest.seq%2),JSON.encode(newest))
+                if not pOk then
+                    newest.seq=newest.seq-1
+                    error(pErr or "migration_incomplete")
+                end
+            end
+            local mOk,mErr=msWriteVerified(storage,marker,"1")
+            if not mOk then
+                error(mErr or "migration_marker_write_failed")
             end
         end
-    end)
-    if not ok then books[sid]=false;error(err) end
-    newest=newest or {schemaVersion=1,sid=sid,seq=0,grants={},events={}}
-    newest.storageKey=storageKey;newest.taskAccount=identity
-    books[sid]=newest;return newest
+        if hadDamage or missingEstablished then
+            -- Persist recoveryLock inside the book JSON so it survives future saves & server restarts!
+            newest.recoveryLock=true
+            local lOk,lErr=pcall(save,newest)
+            if not lOk then error(lErr) end
+        end
+        books[sid]=newest;return newest
+    end
+
+    if migrated or not allMissing then
+        books[sid]=false;error(rErr or "invalid_casino_quest_receipts")
+    end
+
+    -- First access: one-time lazy read from legacy MewrenActivityCenter/tasks/casino/
+    local legBook,legMissingCount,legMissing,legDamage,legErr=readBookSlots(
+        legacyRead,
+        function(slot) return LEGACY_DIR..storageKey.."_"..slot..".json" end,
+        sid,identity
+    )
+    if not legBook and not legMissing then
+        books[sid]=false;error(legErr or "invalid_casino_quest_receipts")
+    end
+
+    if legBook then
+        legBook.storageKey=storageKey;legBook.taskAccount=identity
+        if legDamage or (legBook.recoveryLock==true) then
+            legBook.recoveryLock=true
+        end
+        local sOk,saveErr=pcall(save,legBook,true)
+        if not sOk then
+            -- Leave books[sid] uncached so next access reuses any valid ModStorage slot to finish migration.
+            error(saveErr)
+        end
+        books[sid]=legBook;return legBook
+    end
+
+    -- Brand-new casino quest ledger
+    local fresh={schemaVersion=1,sid=sid,seq=0,grants={},events={},storageKey=storageKey,taskAccount=identity}
+    local sOk,saveErr=pcall(save,fresh,true)
+    if not sOk then error(saveErr) end
+    books[sid]=fresh;return fresh
 end
+
 local function receipt(key,g)
     return {grantKey=key,ticketId=g.ticketId,ownerId=g.owner,amount=g.amount}
 end
@@ -63,8 +276,20 @@ local function reconcileBonus(p,key,g)
     a.questGrants[key]=true;return true
 end
 local function lookup(p,key)
-    local book=bookFor(p);if not book then return "review" end
-    local g=book.grants[key];if not g then return "unpaid" end
+    local okB,book=pcall(bookFor,p)
+    if not okB or not book then return "review" end
+    local g=book.grants[key]
+    if not g then
+        -- Rev 3.4 persistent rollback guard: survives saves & server restarts until explicitly audited!
+        if book.recoveryLock then
+            local a=C.Accounts.account(p)
+            if a and a.questGrants and a.questGrants[key] then
+                return "done",{grantKey=key,ownerId=book.sid}
+            end
+            return "review"
+        end
+        return "unpaid"
+    end
     if g.kind=="bonus" then
         if g.status=="done" then
             if not reconcileBonus(p,key,g) then return "review" end
@@ -118,6 +343,20 @@ local function ticket(p,key,reward)
     local item=C.Services.issue(p,g.record.kind,{ticketId=g.ticketId,record=g.record,owner=g.owner,grantKey=key})
     if not item then return false end
     g.status="done";save(book);return true,receipt(key,g)
+end
+function Q.clearRecoveryLock(p,reference)
+    assert(type(reference)=="string" and #reference>=3 and #reference<=240,"audit reference required")
+    local book=assert(bookFor(p),"quest book unavailable")
+    local prev=book.recoveryLock
+    book.recoveryLock=nil
+    local ok,err=pcall(save,book)
+    if not ok then
+        book.recoveryLock=prev
+        book.broken=nil
+        error(err)
+    end
+    print("[MewrenCasino/Quest] clearRecoveryLock "..tostring(book.sid).." ref="..reference)
+    return true
 end
 function Q.install()
     if Main then return true end
@@ -219,12 +458,12 @@ function Q.atTable(p)
     end end
     return false
 end
-local nextTick=0
-Events.OnTick.Add(function()
-    local now=getTimestampMs();if now<nextTick then return end;nextTick=now+5000
-    if not Q.install() then return end
-    if isServer() then
-        local players=getOnlinePlayers();for i=0,players:size()-1 do Q.restore(players:get(i)) end
-    elseif getSpecificPlayer then local p=getSpecificPlayer(0);if p then Q.restore(p) end end
-end)
+function Q._resetForTests()
+    books={}
+    reported={}
+end
+-- P0-4: Removed 5-second OnTick polling loop (Services.handshake & Services.ticket already call Q.restore(p)).
+if Events and Events.OnServerStarted then Events.OnServerStarted.Add(function() pcall(Q.install) end) end
+if Events and Events.OnGameStart then Events.OnGameStart.Add(function() pcall(Q.install) end) end
+pcall(Q.install)
 return Q

@@ -1,0 +1,45 @@
+{
+  "id": "hb_14_04",
+  "designId": "14-04",
+  "chapterId": "ch_14",
+  "title": "最终攻坚",
+  "conditionText": "完成B堡Ⅲ区通关目标",
+  "guideText": "后续内容尚未开放（待 V6.1 布拉沃地堡Ⅲ区结算接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "DUNGEON_CLEARED"
+    ],
+    "filter": {
+      "dungeonId": "bravo_bunker",
+      "stage": 3
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "classified_dossier",
+      "item": "WinterHomeGrowth.ClassifiedBlueprintDossier",
+      "label": "保密级配方资料",
+      "amount": 4
+    },
+    {
+      "key": "whg_research_data",
+      "provider": "whg_research_data",
+      "label": "研究点数",
+      "amount": 8
+    },
+    {
+      "key": "whg_recipe_pages",
+      "provider": "whg_recipe_pages",
+      "label": "配方残页",
+      "amount": 4
+    },
+    {
+      "key": "mat_mutated_tissue",
+      "item": "WinterHomeGrowth.MutatedTissue",
+      "label": "异变组织",
+      "amount": 1
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "hb_12_01",
+  "designId": "12-01",
+  "chapterId": "ch_12",
+  "title": "港口行动",
+  "conditionText": "成功进入查理军事港（C港）副本",
+  "guideText": "后续内容尚未开放（待 V6.1 查理军事港入口接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "DUNGEON_ENTERED"
+    ],
+    "filter": {
+      "dungeonId": "charlie_port"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "bullets_9mm",
+      "item": "Base.Bullets9mm",
+      "label": "9mm子弹",
+      "amount": 300
+    },
+    {
+      "key": "bandage",
+      "item": "Base.Bandage",
+      "label": "绷带",
+      "amount": 10
+    },
+    {
+      "key": "painkillers",
+      "item": "Base.Pills",
+      "label": "止痛药",
+      "amount": 3
+    }
+  ]
+}

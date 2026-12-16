@@ -1,0 +1,20 @@
+{
+  "id": "hb_09_03",
+  "designId": "09-03",
+  "chapterId": "ch_09",
+  "title": "火力支援",
+  "conditionText": "使用枪械击杀10只僵尸",
+  "guideText": "使用枪械击杀 10 只僵尸，由服务端按实际远程武器确认统计。",
+  "objective": {
+    "type": "KILL_ZOMBIE_FIREARM",
+    "target": 10
+  },
+  "rewards": [
+    {
+      "key": "basic_optic",
+      "item": "Base.RedDot",
+      "label": "基础瞄具",
+      "amount": 1
+    }
+  ]
+}

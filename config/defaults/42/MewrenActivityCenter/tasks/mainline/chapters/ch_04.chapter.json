@@ -1,0 +1,14 @@
+{
+  "id": "ch_04",
+  "order": 4,
+  "title": "第04章 · 重返文明",
+  "shortName": "重返文明",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_04_01",
+    "hb_04_02"
+  ]
+}

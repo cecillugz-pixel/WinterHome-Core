@@ -1,0 +1,15 @@
+{
+  "id": "ch_01",
+  "order": 1,
+  "title": "第01章 · 初入末日",
+  "shortName": "初入末日",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_01_01",
+    "hb_01_02",
+    "hb_01_03"
+  ]
+}

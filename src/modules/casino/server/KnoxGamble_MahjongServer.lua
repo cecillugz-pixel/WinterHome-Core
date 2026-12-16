@@ -378,7 +378,20 @@ local function afterMove(tbl)
     tbl.turnStart, tbl.think = nil, nil
     if t.phase == "done" then
         tbl.nextHandAt = now() + MS.NEXT_HAND_MS
-        for _, s in ipairs(t.seats) do saveStack(tbl, s) end
+        for _, s in ipairs(t.seats) do
+            saveStack(tbl, s)
+            if s.owner and not s.ai then
+                local pl = online(s.owner)
+                if pl then
+                    pcall(function()
+                        local q = require "MewrenCasino/QuestBridge"
+                        if q and type(q.record) == "function" then
+                            q.record(pl, "CASINO_ROUND_SETTLED", { game = "mahjong" }, 1, "mj:" .. tostring(tbl.key) .. ":" .. tostring(tbl.nextHandAt) .. ":" .. tostring(s.owner))
+                        end
+                    end)
+                end
+            end
+        end
     end
     MS.broadcast(tbl)
 end

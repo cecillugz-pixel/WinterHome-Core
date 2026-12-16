@@ -1,0 +1,16 @@
+{
+  "id": "ch_09",
+  "order": 9,
+  "title": "第09章 · 武装自己",
+  "shortName": "武装自己",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_09_01",
+    "hb_09_02",
+    "hb_09_03",
+    "hb_09_04"
+  ]
+}

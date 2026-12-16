@@ -1,0 +1,24 @@
+{
+  "id": "hb_09_01",
+  "designId": "09-01",
+  "chapterId": "ch_09",
+  "title": "第一把枪",
+  "conditionText": "将任意一把枪械装备至主手",
+  "guideText": "将任意一把枪械装备至主手；若已手持枪械，点击确认即可完成。",
+  "objective": {
+    "type": "STATE",
+    "condition": "EQUIPPED_FIREARM",
+    "events": [
+      "FIREARM_EQUIPPED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "bullets_9mm",
+      "item": "Base.Bullets9mm",
+      "label": "9mm子弹",
+      "amount": 100
+    }
+  ]
+}

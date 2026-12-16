@@ -1,0 +1,18 @@
+{
+  "id": "ch_03",
+  "order": 3,
+  "title": "第03章 · 安身立命",
+  "shortName": "安身立命",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_03_01",
+    "hb_03_02",
+    "hb_03_03",
+    "hb_03_04",
+    "hb_03_05",
+    "hb_03_06"
+  ]
+}

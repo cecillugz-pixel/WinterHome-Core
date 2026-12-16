@@ -1,0 +1,23 @@
+{
+  "id": "hb_09_02",
+  "designId": "09-02",
+  "chapterId": "ch_09",
+  "title": "弹药准备",
+  "conditionText": "成功完成一次枪械装填",
+  "guideText": "为手持枪械成功完成一次装弹或装填操作。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "FIREARM_RELOADED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "bullets_9mm",
+      "item": "Base.Bullets9mm",
+      "label": "9mm子弹",
+      "amount": 150
+    }
+  ]
+}

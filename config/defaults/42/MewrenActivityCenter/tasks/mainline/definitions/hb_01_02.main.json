@@ -1,0 +1,32 @@
+{
+  "id": "hb_01_02",
+  "designId": "01-02",
+  "chapterId": "ch_01",
+  "title": "危险的街道",
+  "conditionText": "击杀10只僵尸",
+  "guideText": "使用任意武器击杀 10 只僵尸，服务端确认击杀后自动累计进度。",
+  "objective": {
+    "type": "KILL_ZOMBIE",
+    "target": 10
+  },
+  "rewards": [
+    {
+      "key": "tinned_beans",
+      "item": "Base.TinnedBeans",
+      "label": "豆类罐头",
+      "amount": 6
+    },
+    {
+      "key": "bandage",
+      "item": "Base.Bandage",
+      "label": "绷带",
+      "amount": 6
+    },
+    {
+      "key": "water_bottle",
+      "item": "Base.WaterBottle",
+      "label": "瓶装饮用水",
+      "amount": 3
+    }
+  ]
+}

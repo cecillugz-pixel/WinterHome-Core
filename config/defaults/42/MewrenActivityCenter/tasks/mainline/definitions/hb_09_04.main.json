@@ -1,0 +1,41 @@
+{
+  "id": "hb_09_04",
+  "designId": "09-04",
+  "chapterId": "ch_09",
+  "title": "战术改装",
+  "conditionText": "成功安装一个枪械配件",
+  "guideText": "为兼容枪械成功安装一个枪械配件（如上一项奖励的红点瞄具）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "FIREARM_ATTACHMENT_INSTALLED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "sheet_metal",
+      "item": "Base.SheetMetal",
+      "label": "钢板",
+      "amount": 20
+    },
+    {
+      "key": "screws",
+      "item": "Base.Screws",
+      "label": "螺丝",
+      "amount": 100
+    },
+    {
+      "key": "plank",
+      "item": "Base.Plank",
+      "label": "木板",
+      "amount": 20
+    },
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 600
+    }
+  ]
+}

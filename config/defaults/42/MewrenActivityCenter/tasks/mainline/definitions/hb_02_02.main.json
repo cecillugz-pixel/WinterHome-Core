@@ -1,0 +1,23 @@
+{
+  "id": "hb_02_02",
+  "designId": "02-02",
+  "chapterId": "ch_02",
+  "title": "自由贸易",
+  "conditionText": "成功发布一张出售订单",
+  "guideText": "在交易站自由市场中选择一件物品并成功发布一张出售订单。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "MARKET_SELL_ORDER_PUBLISHED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 100
+    }
+  ]
+}

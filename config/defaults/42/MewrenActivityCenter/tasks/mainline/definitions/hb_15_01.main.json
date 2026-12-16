@@ -1,0 +1,26 @@
+{
+  "id": "hb_15_01",
+  "designId": "15-01",
+  "chapterId": "ch_15",
+  "title": "侦察技术",
+  "conditionText": "成功解锁军用侦察无人机配方",
+  "guideText": "后续内容尚未开放（待 V6.1 军用侦察无人机科技解锁接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "TECH_RECIPE_UNLOCKED"
+    ],
+    "filter": {
+      "techId": "recon_drone"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "mat_hp_comp",
+      "item": "WinterHomeGrowth.HighPrecisionComponents",
+      "label": "尖端微处理器",
+      "amount": 1
+    }
+  ]
+}

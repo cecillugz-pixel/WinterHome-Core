@@ -1,0 +1,23 @@
+{
+  "id": "hb_07_04",
+  "designId": "07-04",
+  "chapterId": "ch_07",
+  "title": "进出自如",
+  "conditionText": "成功安装一个自动门控制器",
+  "guideText": "右键可安装门/大门，消耗自动门控制器并成功完成安装。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "AUTOGATE_INSTALLED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 100
+    }
+  ]
+}

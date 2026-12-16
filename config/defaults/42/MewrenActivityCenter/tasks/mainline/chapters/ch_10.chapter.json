@@ -1,0 +1,17 @@
+{
+  "id": "ch_10",
+  "order": 10,
+  "title": "第10章 · 武器工坊",
+  "shortName": "武器工坊",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_10_01",
+    "hb_10_02",
+    "hb_10_03",
+    "hb_10_04",
+    "hb_10_05"
+  ]
+}

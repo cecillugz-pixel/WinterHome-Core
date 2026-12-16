@@ -1,0 +1,29 @@
+{
+  "id": "hb_06_03",
+  "designId": "06-03",
+  "chapterId": "ch_06",
+  "title": "公会补给",
+  "conditionText": "在公会商店成功购买一次商品",
+  "guideText": "使用公会贡献在公会商店成功兑换或购买任意一件商品。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "GUILD_SHOP_PURCHASED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "whg_recipe_pages",
+      "provider": "whg_recipe_pages",
+      "label": "配方残页",
+      "amount": 2
+    },
+    {
+      "key": "whg_research_data",
+      "provider": "whg_research_data",
+      "label": "研究点数",
+      "amount": 4
+    }
+  ]
+}

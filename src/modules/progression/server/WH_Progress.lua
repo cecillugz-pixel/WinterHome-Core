@@ -448,6 +448,26 @@ function W.grantTitle(player,username,board,rank)
  Store.save('honor_'..id,h)
  return true,'title_added',key
 end
+-- Server-authoritative system title grant (e.g. Survivor Handbook V3.2 permanent commemorative title, bonus=0).
+function W.grantSystemTitle(player, board, rank, sourceKey)
+ if not player or board ~= 'special' or type(rank) ~= 'number' or rank ~= math.floor(rank) or rank < 1 or rank > 64 then
+  return false, 'invalid_request'
+ end
+ local id = W.account(player)
+ if not id then return false, 'target_not_found' end
+ local d = W.titleDefinition(board, rank)
+ if not d or not d.enabled then return false, 'title_unavailable' end
+ local h = honors(id)
+ for key, t in pairs(h.titles) do
+  if t.board == board and t.rank == rank and t.claimed and not t.revoked and t.expires > now() then
+   return true, 'title_already_added', key
+  end
+ end
+ local key = 'system:special:' .. tostring(rank)
+ h.titles[key] = { board = board, rank = rank, hasTitle = true, claimed = true, expires = 253402300799, systemGrant = { source = tostring(sourceKey or 'handbook'), at = now() } }
+ Store.save('honor_' .. id, h)
+ return true, 'title_added', key
+end
 function W.removeTitle(player,username,key)
  if not W.isTitleAdmin(player) then return false,'admin_required' end
  if type(username)~='string' or #username==0 or #username>128 or type(key)~='string' or #key>64 then return false,'invalid_request' end

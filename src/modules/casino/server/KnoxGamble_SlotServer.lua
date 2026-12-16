@@ -118,7 +118,7 @@ end
         print("[KnoxGamble] Slot jackpot: " .. S.keyOf(player) .. " won " .. won)
     end
     E.house(player,"slots",won)
-    if bet>=5 then Quest.record(player,"CASINO_ROUND_SETTLED",{game="slots",bet=bet,returned=won},1,questRound) end
+    if bet and bet > 0 then Quest.record(player,"CASINO_ROUND_SETTLED",{game="slots",bet=bet,returned=won},1,questRound) end
     view(player, session, nil, result)
 end
 

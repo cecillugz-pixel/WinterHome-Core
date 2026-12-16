@@ -1,0 +1,26 @@
+{
+  "id": "hb_15_02",
+  "designId": "15-02",
+  "chapterId": "ch_15",
+  "title": "空中之眼",
+  "conditionText": "成功制造军用侦察无人机",
+  "guideText": "后续内容尚未开放（待 V6.1 军用侦察无人机制造接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "TECH_ITEM_CRAFTED"
+    ],
+    "filter": {
+      "techId": "recon_drone"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "mat_carbon_plank",
+      "item": "WinterHomeGrowth.CarbonCompositePlank",
+      "label": "特种碳纤复合板",
+      "amount": 1
+    }
+  ]
+}

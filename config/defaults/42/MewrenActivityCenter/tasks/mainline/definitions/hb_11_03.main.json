@@ -1,0 +1,38 @@
+{
+  "id": "hb_11_03",
+  "designId": "11-03",
+  "chapterId": "ch_11",
+  "title": "战略物资",
+  "conditionText": "成功开启或兑换A区战略箱",
+  "guideText": "后续内容尚未开放（待 V6.1 A区战略箱开启/兑换接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "DUNGEON_CRATE_CLAIMED"
+    ],
+    "filter": {
+      "dungeonId": "alpha_quarantine"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "classified_dossier",
+      "item": "WinterHomeGrowth.ClassifiedBlueprintDossier",
+      "label": "保密级配方资料",
+      "amount": 2
+    },
+    {
+      "key": "mat_mil_elec",
+      "item": "WinterHomeGrowth.MilitaryElectronics",
+      "label": "军规电子零件",
+      "amount": 1
+    },
+    {
+      "key": "mat_fibrotic_tissue",
+      "item": "WinterHomeGrowth.FibroticTissue",
+      "label": "纤维化组织",
+      "amount": 1
+    }
+  ]
+}

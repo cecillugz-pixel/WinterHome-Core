@@ -8,6 +8,7 @@ D.special={
  {name=getText('IGUI_WH_title_special4'),enabled=true,bonus=0,color={r=0.89,g=0.32,b=0.32}},
  {name=getText('IGUI_WH_title_special5'),enabled=true,bonus=0,color={r=0.45,g=0.77,b=0.67}},
  {name=getText('IGUI_WH_title_special6'),enabled=true,bonus=0,color={r=0.67,g=0.55,b=0.91}},
+ {name=getText('IGUI_WH_title_special7'),enabled=true,bonus=0,color={r=0.96,g=0.78,b=0.28}},
 }
 function D.get(definitions,board,rank)
  local group=board=='special' and ((definitions and definitions.special) or D.special) or (definitions or D.defaults)[board]

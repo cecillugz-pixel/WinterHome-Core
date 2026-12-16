@@ -1,0 +1,18 @@
+{
+  "id": "ch_05",
+  "order": 5,
+  "title": "第05章 · 末日消遣",
+  "shortName": "末日消遣",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_05_01",
+    "hb_05_02",
+    "hb_05_03",
+    "hb_05_04",
+    "hb_05_05",
+    "hb_05_06"
+  ]
+}

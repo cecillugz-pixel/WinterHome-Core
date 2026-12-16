@@ -115,7 +115,7 @@ local function validate(root)
             check(a.target==1,"activity.json sign-in and market actions require target=1")
         end
         if a.type=="DAILY_TASKS_COMPLETED" then
-            check(a.target==2 and not dailyTasks,"activity.json requires one daily-task action with target=2")
+            check(a.target==2 and not dailyTasks,"activity.json allows at most one daily-task action with target=2")
             dailyTasks=true
         end
         check(str(a.label,180),getText("IGUI_WinterHome0844_929ef1ff19c2"))

@@ -1,0 +1,24 @@
+{
+  "id": "hb_03_02",
+  "designId": "03-02",
+  "chapterId": "ch_03",
+  "title": "第一辆车",
+  "conditionText": "成功使用车辆兑换券兑换车辆",
+  "guideText": "在交易站车辆兑换页面使用前哨基础车辆兑换券，成功兑换一辆载具。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "VEHICLE_VOUCHER_REDEEMED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "petrol_can",
+      "item": "Base.PetrolCan",
+      "fullFluid": "Petrol",
+      "label": "满装汽油桶",
+      "amount": 2
+    }
+  ]
+}

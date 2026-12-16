@@ -1,0 +1,23 @@
+{
+  "id": "hb_02_03",
+  "designId": "02-03",
+  "chapterId": "ch_02",
+  "title": "寻找货源",
+  "conditionText": "成功发布一张求购订单",
+  "guideText": "在交易站自由市场中成功发布一张求购订单。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "MARKET_BUY_ORDER_PUBLISHED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "silver_bar",
+      "item": "Base.SilverBar",
+      "label": "银锭",
+      "amount": 1
+    }
+  ]
+}

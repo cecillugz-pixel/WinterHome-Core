@@ -132,6 +132,12 @@ local function commitAppearance(player, sessionID, fresh)
 
     -- Step 3: Transaction committed! Finalize timers, model broadcast, ledger, balance & voice sync.
     pcall(Applier.finalize, player, applyResult)
+    pcall(function()
+        local bridge = require "MewrenActivity/MAC_HandbookBridge"
+        if bridge and type(bridge.emit) == "function" then
+            bridge.emit("appearance", player, "APPEARANCE_CHANGED", { paid = total })
+        end
+    end)
 
     if total > 0 then
         if E.RecordPlayerFlow then

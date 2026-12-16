@@ -1,564 +1,996 @@
-if isClient and isClient() then return end
-local C=require "MewrenActivity/Mainline/MML_Core"
-local O=require "MewrenActivity/Mainline/MML_Objectives"
-local VehicleClaim=require "MewrenActivity/Mainline/MML_VehicleClaim"
-local F=require "MewrenActivity/Mainline/MML_Config"
-local D=require "MewrenActivity/Mainline/MML_Store"
-local R=require "MewrenActivity/Mainline/MML_Rewards"
-local RewardState=require "MewrenActivity/MAC_TaskRewardState"
-local T=require "MewrenActivity/MAC_Transport"
-local Feedback=require "MewrenActivity/MAC_ProgressBanners"
-local Identity=require "MewrenActivity/Tasks/MAT_Core"
-local Actions=require "MewrenActivity/MAC_ActionCore"
-local B=require "MewrenActivity/Events/MACE_Behavior"
-local Kills=require "MewrenActivity/MAC_KillRouter"
-local Scheduler=require "MewrenActivity/MAC_ConfigScheduler"
-MML_Server=MML_Server or {}
-local S=MML_Server
-if S.loaded then return S end
-S.loaded=true
-local cfg,files,initialized,initialScanPending=nil,nil,false,true
-local cache,locks,rates={},{},setmetatable({},{__mode="k"})
-local actionRates=setmetatable({},{__mode="k"})
-local lastTick=0
-local function log(message) print("[MewrenMainline] "..tostring(message)) end
-local function notifyNPC(player)
-    if S.onNPCStateChanged then S.onNPCStateChanged(player) end
+-- WinterHome Survivor Handbook V3.2 server engine (Rev 3.4).
+-- ZERO polling loops; real MAC_ActionCore/MAC_Conditions/MAC_ActionInventory/QuestBridge integration;
+-- strict lethal-weapon firearm kill attribution (P1-1); lean delta progress sync (P1-7);
+-- offline player cleanup (P1-8); checked ModStorage A/B saves everywhere;
+-- persistent row.recoveryLock across saves & restarts (Rev 3.4);
+-- safe recheck_legacy separation & admin recovery memory rollback.
+if isClient and isClient() then return {} end
+
+local Core = require "MewrenActivity/Mainline/MML_Core"
+local Obj = require "MewrenActivity/Mainline/MML_Objectives"
+local Config = require "MewrenActivity/Mainline/MML_Config"
+local Store = require "MewrenActivity/Mainline/MML_Store"
+local Migration = require "MewrenActivity/Mainline/MML_Migration"
+local Rewards = require "MewrenActivity/Mainline/MML_Rewards"
+local Identity = require "MewrenActivity/Tasks/MAT_Core"
+local Actions = require "MewrenActivity/MAC_ActionCore"
+local KillRouter = require "MewrenActivity/MAC_KillRouter"
+local VehicleClaim = require "MewrenActivity/Mainline/MML_VehicleClaim"
+local Bridge = require "MewrenActivity/MAC_HandbookBridge"
+local Conditions = require "MewrenActivity/MAC_Conditions"
+local Transport = require "MewrenActivity/MAC_Transport"
+
+MML_Server = MML_Server or {}
+local S = MML_Server
+
+S.cfg = nil
+S.configError = nil
+local cache = {}
+local dirty = {}
+local locks = {}
+local rates = {} -- keyed by string accountId (never retains offline IsoPlayer objects)
+
+-- P1-1: Track actual lethal weapon per zombie using weak keys (auto-GC, O(1), zero polling).
+-- Prevents melee-kill -> switch-to-gun spoofing on 09-03.
+local lastWeaponByZombie = setmetatable({}, { __mode = "k" })
+local countedKills = setmetatable({}, { __mode = "k" })
+
+local function nowSec()
+    if getTimestamp then return getTimestamp() end
+    return os.time()
 end
-local function saveRow(player,row)
-    D.save(row);notifyNPC(player)
+
+local function nowMs()
+    if getTimestampMs then return getTimestampMs() end
+    return os.time() * 1000
 end
-local function configFailure(err) S.configError=tostring(err);log(getText("IGUI_MewrenMainline_Text019")..tostring(err)) end
-local function sameFiles(a,b)
-    if not a or not b then return false end
-    for path,value in pairs(a) do if b[path]~=value then return false end end
-    for path,value in pairs(b) do if a[path]~=value then return false end end
-    return true
-end
-local status
-local function broadcastAttention()
-    if not status then return end
-    local players=T.players()
-    if players then for i=0,players:size()-1 do pcall(status,players:get(i),nil,true) end end
-end
-local function accept(candidate,captured)
-    local prevConfigured,prevEnabled=(cfg~=nil),(cfg and cfg.enabled or false)
-    -- Removing the external entry disables content without deleting progress.
-    if not candidate then cfg=nil;files=nil;S.configError=nil;if prevConfigured or prevEnabled then broadcastAttention();notifyNPC(nil) end;return end
-    if cfg and sameFiles(files,captured) then S.configError=nil;return end
-    -- Preserve an immutable archived copy while allowing edits to config/TXT/JSON
-    -- without requiring the maintainer to bump the external releaseId each time.
-    local originalId=candidate.releaseId
-    if (cfg and cfg.releaseId==originalId)
-        or D.archiveStatus(originalId,captured)=="different" then
-        candidate.releaseId=F.revisionId(originalId,captured)
+
+local function sendToPlayer(player, command, payload)
+    if not player then return end
+    if Transport and type(Transport.reply) == "function" then
+        Transport.reply(player, Core.MODULE, command, payload)
+    elseif sendServerCommand then
+        sendServerCommand(player, Core.MODULE, command, payload)
     end
-    -- This still rejects corruption or a theoretical digest collision.
-    assert(D.archiveStatus(candidate.releaseId,captured)~="different",
-        "internal mainline revision collision")
-    for _,row in pairs(cache) do if type(row)=="table" then
-        for _,group in ipairs({row.chapters,row.branches}) do for _,snapshot in pairs(group) do
-            if not snapshot.completedAt then for _,id in ipairs(snapshot.definition.tasks or {}) do
-                assert(row.tasks[id] or candidate.tasks[id],"cannot remove an accepted sequence's future task: "..id)
-            end end
-        end end
-    end end
-    D.saveConfig(candidate,captured);cfg=candidate;files=captured;S.configError=nil;notifyNPC(nil)
-    log(getText("IGUI_MewrenMainline_Text031")..candidate.releaseId)
-    if (cfg~=nil)~=prevConfigured or (cfg and cfg.enabled or false)~=prevEnabled then broadcastAttention() end
 end
-function S.reload()
-    return F.scan(accept,configFailure)
+
+local function isReceiptSeen(row, receiptId)
+    if type(receiptId) ~= "string" or #receiptId == 0 then return false end
+    return row.receipts and row.receipts[receiptId] ~= nil
 end
-local function initialize()
-    if initialized then return end;initialized=true
-    -- A saved archive is recovery data, never an implicitly installed task pack.
-    if not F.read(F.base.."config.json") then return end
-    local ok,saved,captured=pcall(D.loadConfig)
-    if ok then cfg,files=saved,captured else configFailure(saved) end
-end
-local function account(player,create)
-    initialize()
-    local id,err=Identity.identity(player);if not id then return nil,err end
-    if cache[id]==false then return nil,"storage_error" end
-    local row=cache[id]
-    if not row then
-        local ok,value=pcall(D.load,id)
-        if not ok then cache[id]=false;log(value);return nil,"storage_error" end
-        row=value
-        if not row and create then row=C.newRow(id) end
-        if row then cache[id]=row end
-    end
-    if row and row.broken then return nil,"storage_error" end
-    if row and cfg and cfg.enabled and not locks[row.account] and C.updateVehicleTask(row,cfg,getTimestamp()) then
-        C.advance(row,cfg,getTimestamp());saveRow(player,row)
-    end
-    Feedback.prime(player,"main",row)
-    return row
-end
-local function finish(row,task)
-    if not task.completedAt and C.satisfied(task.definition.objective,task.progress) then
-        task.completedAt=getTimestamp();return true
-    end
-    return false
-end
--- Generic initialization, controlled entirely by the external configuration.
-local function begin(row)
-    if row.started then return false end
-    row.started=true;row.read.invite=true;row.unread.invite=nil
-    C.advance(row,cfg,getTimestamp())
-    local first=cfg.chapters[cfg.chapterOrder[1]].tasks[1]
-    local task=assert(row.tasks[first],"missing initial task")
-    task.progress[task.definition.objective.key]=1
-    row.read["task:"..first]=true;row.unread["task:"..first]=nil
-    finish(row,task);C.advance(row,cfg,getTimestamp())
-    return true
-end
-local function autoStart(player)
-    if not cfg or not cfg.enabled or not cfg.autoStart then return nil end
-    local row=account(player,true)
-    if row and not row.pending and not locks[row.account] and begin(row) then saveRow(player,row) end
-    return row
-end
-local function sample(player,row)
-    if not cfg or not cfg.enabled or not row.started or row.pending then return false end
-    local changed=require("MewrenActivity/Mainline/MML_QuickClaimTest").apply(row,cfg)
-    local completedAny=false
-    if require("MewrenActivity/Mainline/MML_CasinoStoryUpdate").apply(row,cfg) then changed=true end
-    for _,task in pairs(row.tasks) do
-        if R.reconcile(player,row,task) then changed=true end
-    end
-    if C.advance(row,cfg,getTimestamp()) then changed=true end
-    -- Freeze this list: a newly activated task never consumes the same sample/action.
-    local active=C.active(row)
-    for _,id in ipairs(active) do
-        local task=row.tasks[id]
-        -- 旧 v0.8.10/11 会给尚未完成的任务按“名下已有车辆”自动加进度。
-        -- 首次升级后清掉这类旧进度；新成功认领事件会先设置 v2 标记，不会误清。
-        if not task.vehicleClaimActionV2 then
-            local containsClaim=false
-            C.leaves(task.definition.objective,function(c)
-                if c.type=="VEHICLE_CLAIM_CONFIRMED" then
-                    containsClaim=true
-                    task.progress[c.key]=nil
-                end
-            end)
-            if containsClaim then task.vehicleClaimActionV2=true;changed=true end
+
+local function recordReceipt(row, receiptId)
+    if type(receiptId) ~= "string" or #receiptId == 0 then return end
+    row.receipts = row.receipts or {}
+    row.receipts[receiptId] = nowSec()
+    local count, oldestKey, oldestTs = 0, nil, nil
+    for k, ts in pairs(row.receipts) do
+        count = count + 1
+        if not oldestTs or ts < oldestTs then
+            oldestTs = ts
+            oldestKey = k
         end
-        C.leaves(task.definition.objective,function(c)
-            if c.area and not B.inside(c.area,player) then return end
-            local value
-            -- 车辆认领是“任务激活后的一次成功操作”，不能通过已有车辆状态补判。
-            -- 进度仅由 VCM 服务端认领成功回调增加，不在周期采样中修改。
-            if c.type~="VEHICLE_CLAIM_CONFIRMED" then value=O.native(c,player) end
-            if value~=nil and task.progress[c.key]~=value then task.progress[c.key]=value;changed=true end
-        end)
-        Feedback.sampled(player,row,id)
-        if finish(row,task) then changed=true;completedAny=true end
     end
-    if C.advance(row,cfg,getTimestamp()) then changed=true end
-    if changed then saveRow(player,row);if completedAny and status then status(player,nil,true) end end
-    return changed
-end
-local function bump(player,kind,identifier,amount,subject)
-    if not cfg or not cfg.enabled then return end
-    local row=account(player,false)
-    if not row or not row.started or row.pending or locks[row.account] then return end
-    local changed,completedAny=false,false
-    for _,id in ipairs(C.active(row)) do
-        local task=row.tasks[id]
-        C.leaves(task.definition.objective,function(c)
-            local matches=c.type==kind
-            if matches and B.types[kind] then matches=B.matchesAction(c,kind,identifier,player,true) end
-            if matches and c.area then matches=B.inside(c.area,subject or player) end
-            if matches then
-                -- 真正收到服务端 VCM 成功认领动作时才标记 v2，避免升级时的存量进度清理。
-                if kind=="VEHICLE_CLAIM_CONFIRMED" and not task.vehicleClaimActionV2 then
-                    task.vehicleClaimActionV2=true
-                    changed=true
-                end
-                local before=task.progress[c.key] or 0
-                task.progress[c.key]=math.min(c.amount,before+math.floor(amount))
-                if task.progress[c.key]~=before then changed=true end
-            end
-        end)
-        if finish(row,task) then changed=true;completedAny=true end
+    if count > Core.MAX_RECEIPTS and oldestKey then
+        row.receipts[oldestKey] = nil
     end
-    if changed then C.advance(row,cfg,getTimestamp());saveRow(player,row);if completedAny and status then status(player,nil,true) end end
 end
--- 只接受车辆认领管理模组已经成功写入的服务端操作，不接受客户端自行发送完成消息。
+
 local function confirmedVehicleClaim(player)
-    initialize()
-    bump(player,"VEHICLE_CLAIM_CONFIRMED",nil,1)
+    if not player then return end
+    S.initialize()
+    Bridge.emit("vehicle", player, "VEHICLE_CLAIM_CONFIRMED", {})
 end
--- 尽量在脚本加载时绑定，tick 会兼容后加载的车辆管理模组。
-VehicleClaim.install(confirmedVehicleClaim)
--- Server-only success callback from the committed VCM pack transaction.
+
+-- P0-1: Restore mature VCMStorage/Controller.lua server callbacks (zero polling).
 function S.confirmedVehicleStorage(player)
-    initialize()
-    bump(player,"VEHICLE_STORAGE_CONFIRMED",nil,1)
+    if not player then return end
+    S.initialize()
+    Bridge.emit("vehicle", player, "VEHICLE_STORAGE_CONFIRMED", {})
 end
+
 function S.confirmedVehicleSummon(player)
-    initialize()
-    bump(player,"VEHICLE_SUMMON_CONFIRMED",nil,1)
+    if not player then return end
+    S.initialize()
+    Bridge.emit("vehicle", player, "VEHICLE_SUMMON_CONFIRMED", {})
 end
-local function event(player,event)
-    if not cfg or not cfg.enabled then return true end
-    local row,identityError=account(player,false)
-    if not row then return identityError==nil end
-    if not row.started then return true end
-    if row.pending then return false end
-    if locks[row.account] then return false end
-    local receipt=event.source..":"..event.receiptId
-    if row.receipts[receipt] then return true end
-    local changed,notify=false,false
-    local function apply(task)
-        if event.data.taskId and event.data.taskId~=task.definition.id then return end
-        if event.occurredAt<task.acceptedAt then return end
-        C.leaves(task.definition.objective,function(c)
-            if O.matches(c,event,row) and (not c.area or B.inside(c.area,player)) then
-                local before=task.progress[c.key] or 0
-                if before<c.amount then
-                    task.progress[c.key]=math.min(c.amount,before+(event.amount or 1));changed=true
-                    row.bindings=row.bindings or {}
-                    for field,binding in pairs(c.bind or {}) do row.bindings[binding]=event.data[field] end
-                end
-            end
-        end)
-        if finish(row,task) then changed=true;notify=true end
+
+function S.initialize()
+    VehicleClaim.install(confirmedVehicleClaim)
+    if S.cfg then return true end
+    local cfg, err = Config.load()
+    if not cfg then
+        S.configError = tostring(err)
+        print("[Handbook] config load failed: " .. S.configError)
+        return false
     end
-    -- Before activation, only branches already unlocked by the current chapter
-    -- can consume their opening NPC dialogue. Starting one does not start others.
-    local active=C.active(row)
-    for _,id in ipairs(active) do apply(row.tasks[id]) end
-    for _,id in ipairs(cfg.branchOrder) do
-        local d=cfg.branches[id]
-        local chapter=row.chapters[d.chapterId]
-        if d.enabled and not row.branches[id] and row.currentChapter==d.chapterId and chapter
-            and event.occurredAt>=chapter.enteredAt
-            and O.matches(d.trigger,event,row) then
-            row.branches[id]={definition=C.copy(d),startedAt=event.occurredAt}
-            local first=C.activate(row,cfg.tasks[d.tasks[1]],event.occurredAt)
-            -- The verified opening event itself is the first story node.
-            apply(first);changed=true;notify=true
-        end
-    end
-    if changed then
-        local count=0;for _ in pairs(row.receipts) do count=count+1 end
-        assert(count<100000,"receipt archive full; administrator migration required")
-        row.receipts[receipt]={type=event.type,at=event.occurredAt}
-        C.advance(row,cfg,getTimestamp());saveRow(player,row)
-        if notify and status then status(player,nil,true) end
-    end
+    S.cfg = cfg
+    S.configError = nil
     return true
 end
-local function submit(player,row,task,goalKey)
-    if not task or task.completedAt then return "invalid_task" end
-    local goal
-    C.leaves(task.definition.objective,function(c)if c.key==goalKey and c.type=="TURN_IN_ITEM" then goal=c end end)
-    if not goal then return "invalid_action" end
-    if goal.area and not B.inside(goal.area,player) then return "area" end
-    local needed=goal.amount-(task.progress[goal.key] or 0);if needed<=0 then return "goal_ready" end
-    local selected=Actions.inventory.collectPlayer(player,function(item)return O.itemsMatch(goal,item)end,{limit=needed})
-    if #selected==0 then return "no_items" end
-    local ok=Actions.inventory.consume(selected,function()
-        local ids={};for _,entry in ipairs(selected) do ids[#ids+1]=tostring(entry.item:getID()) end
-        row.pending={kind="SUBMIT",task=task.definition.id,goal=goal.key,items=ids,amount=#selected,
-            before=task.progress[goal.key] or 0,at=getTimestamp()};saveRow(player,row)
-    end,function()
-        task.progress[goal.key]=(task.progress[goal.key] or 0)+#selected
-        row.pending=nil;finish(row,task);C.advance(row,cfg,getTimestamp());saveRow(player,row)
-    end)
-    return ok and "submitted" or "review_required"
+
+local function currentChapter(row, cfg)
+    local chId = cfg.chapterOrder[row.chapterIdx]
+    return chId and cfg.chapters[chId] or nil
 end
-status=function(player,code,attentionOnly)
-    local row,err=account(player,false)
-    if attentionOnly then
-        local claimableCount,hasUnread=0,false
-        if row and cfg then
-            if cfg.enabled and not row.pending then
-                for _,task in pairs(row.tasks or {}) do
-                    local rewards=task.definition and task.definition.rewards
-                    if task.completedAt~=nil and task.reward and task.reward.status=="unclaimed" and type(rewards)=="table" and #rewards>0 then
-                        claimableCount=claimableCount+1
-                    end
+
+local function advanceCursor(row, cfg)
+    local changed = false
+    while true do
+        local ch = currentChapter(row, cfg)
+        if not ch then break end
+        if not ch.available then
+            row.taskIdx = 1
+            row.activeProgress = 0
+            break
+        end
+        if ch.parallelMode == "chapter_parallel" then
+            local allClaimed = true
+            row.ch8 = row.ch8 or { done = {}, claimed = {}, flags = {} }
+            for _, tid in ipairs(ch.tasks) do
+                if not row.skippedTasks[tid] and not row.ch8.claimed[tid] then
+                    allClaimed = false
+                    break
                 end
             end
-            if cfg.enabled and row.unread then
-                for _ in pairs(row.unread) do hasUnread=true;break end
+            if allClaimed then
+                row.chapterIdx = row.chapterIdx + 1
+                row.taskIdx = 1
+                row.activeProgress = 0
+                row.reward = { status = "unclaimed", entries = {} }
+                changed = true
+            else
+                break
             end
         else
-            hasUnread=cfg and cfg.enabled or false
-        end
-        return T.reply(player,C.MODULE,"attention",{seq=row and row.seq or 0,releaseId=cfg and cfg.releaseId,
-            enabled=cfg and cfg.enabled or false,configured=cfg~=nil,claimableCount=claimableCount,unread=hasUnread,error=code or err or (not cfg and "mainline_empty" or nil)})
-    end
-    local response={title=cfg and cfg.title,releaseId=cfg and cfg.releaseId,
-        configured=cfg~=nil,autoStart=cfg and cfg.autoStart or false,
-        enabled=cfg and cfg.enabled or false,error=code or err,configError=S.configError,
-        inviteRead=row and row.read.invite or false,started=row and row.started or false,seq=row and row.seq or 0,tasks={},chapters={},branches={},previewTitles={},unread=false}
-    if not cfg and not response.error then response.error="mainline_empty" end
-    if row and cfg then
-        response.completedAt=row.completedAt
-        response.pending=row.pending~=nil
-        for _ in pairs(row.unread) do response.unread=true;break end
-        response.currentChapter=row.currentChapter
-        local chapterIds,chapterSeen={},{}
-        for _,id in ipairs(cfg and cfg.chapterOrder or {}) do chapterIds[#chapterIds+1]=id;chapterSeen[id]=true end
-        for id in pairs(row.chapters) do if not chapterSeen[id] then chapterIds[#chapterIds+1]=id end end
-        for _,id in ipairs(chapterIds) do
-            local saved=row.chapters[id];local d=saved and saved.definition or cfg.chapters[id];local display=cfg.chapters[id] or d
-            response.chapters[#response.chapters+1]={id=id,title=display.title,mode=d.mode,
-                completedAt=saved and saved.completedAt,entered=saved~=nil,tasks=d.tasks,guide=saved and display.guide or nil}
-            if saved then
-                for _,taskId in ipairs(d.tasks or {}) do
-                    local definition=cfg.tasks[taskId] or (row.tasks[taskId] and row.tasks[taskId].definition)
-                    if definition then response.previewTitles[taskId]=definition.title end
-                end
+            local tid = ch.tasks[row.taskIdx]
+            if not tid then
+                row.chapterIdx = row.chapterIdx + 1
+                row.taskIdx = 1
+                row.activeProgress = 0
+                row.reward = { status = "unclaimed", entries = {} }
+                changed = true
+            elseif row.skippedTasks[tid] then
+                row.taskIdx = row.taskIdx + 1
+                row.activeProgress = 0
+                row.reward = { status = "unclaimed", entries = {} }
+                changed = true
+            else
+                break
             end
         end
-        for id,task in pairs(row.tasks) do
-            local d=task.definition;local display=cfg.tasks[id] or d;local goals={}
-            if id=="main_02_02" and (d.contentVersion or 1)<8 then display=d end
-            -- 已领取任务的判定与进度保持快照；仅展示名称以当前有效热更新配置为准。
-            -- 不再写死车辆认领目标的中文文案，避免覆盖配置或显示历史错误标签。
-            local currentGoalLabels={}
-            if type(display.objective)=="table" then
-                C.leaves(display.objective,function(entry)
-                    if entry.key and type(entry.label)=="string" and entry.label~="" then
-                        currentGoalLabels[entry.key]={type=entry.type,label=entry.label}
+    end
+    return changed
+end
+
+function S.activeTasks(row, cfg)
+    local ch = currentChapter(row, cfg)
+    if not ch or not ch.available then return {} end
+    if ch.parallelMode == "chapter_parallel" then
+        row.ch8 = row.ch8 or { done = {}, claimed = {}, flags = {} }
+        local out = {}
+        for _, tid in ipairs(ch.tasks) do
+            if not row.skippedTasks[tid] and not row.ch8.claimed[tid] then
+                out[#out + 1] = cfg.tasks[tid]
+            end
+        end
+        return out
+    end
+    local tid = ch.tasks[row.taskIdx]
+    if not tid or row.skippedTasks[tid] then return {} end
+    return { cfg.tasks[tid] }
+end
+
+local function checkActiveState(player, row, cfg)
+    local active = S.activeTasks(row, cfg)
+    local changed = false
+    for _, def in ipairs(active) do
+        if Obj.isStateObjective(def) then
+            local target = Obj.target(def)
+            if (row.activeProgress or 0) < target and Obj.checkState(def, player, Conditions) then
+                row.activeProgress = target
+                changed = true
+            end
+        end
+    end
+    return changed
+end
+
+function S.account(player)
+    if not S.initialize() then return nil, "config_unavailable" end
+    local id, err = Identity.identity(player)
+    if not id then return nil, err or "identity_unavailable" end
+    if cache[id] then return cache[id], nil end
+
+    local loaded, _, loadErr, meta = Store.load(id)
+    if loadErr then return nil, loadErr end
+
+    local recovered = (meta and meta.recoveredFromOlderSlot == true) or false
+    local row
+    if not loaded then
+        row = Migration.newFresh(id, S.cfg)
+        local ok, serr = Store.save(row, true)
+        if not ok then return nil, serr or "storage_error" end
+    elseif loaded.schemaVersion == 1 then
+        local migrated, _, mErr = Migration.migrate(loaded, S.cfg, nowSec())
+        if not migrated then return nil, mErr or "migration_failed" end
+        if recovered then migrated.recoveryLock = true end
+        advanceCursor(migrated, S.cfg)
+        local sOk, sErr = Store.save(migrated, true)
+        if not sOk then return nil, sErr or "storage_error" end
+        row = migrated
+    elseif loaded.schemaVersion == Core.SCHEMA_VERSION then
+        row = loaded
+        local needsMigration = meta and meta.needsMigration == true
+        local lockAdded = false
+        if recovered and not row.recoveryLock then
+            row.recoveryLock = true
+            lockAdded = true
+        end
+        local cursorChanged = advanceCursor(row, S.cfg)
+        -- Persist row.recoveryLock immediately so protection survives future saves & server restarts.
+        if needsMigration or cursorChanged or lockAdded then
+            local sOk, sErr = Store.save(row, needsMigration)
+            if not sOk then return nil, sErr or "storage_error" end
+        end
+    else
+        return nil, "unsupported_schema"
+    end
+
+    cache[id] = row
+    return row, nil
+end
+
+function S.buildView(row, cfg, messageCode)
+    local chaptersView = {}
+    local skippedChSet = {}
+    for _, chId in ipairs(row.skippedChapters or {}) do skippedChSet[chId] = true end
+
+    for idx, chId in ipairs(cfg.chapterOrder) do
+        local ch = cfg.chapters[chId]
+        local chStatus
+        if not ch.available then
+            chStatus = "unopened"
+        elseif idx < row.chapterIdx or skippedChSet[chId] then
+            chStatus = "completed"
+        elseif idx == row.chapterIdx then
+            chStatus = "active"
+        else
+            chStatus = "locked"
+        end
+
+        local tasksView = {}
+        for tIdx, tid in ipairs(ch.tasks) do
+            local def = cfg.tasks[tid]
+            local target = Obj.target(def)
+            local tStatus, progress = "locked", 0
+            local claimable = false
+
+            if not ch.available then
+                tStatus = "unopened"
+            elseif row.skippedTasks[tid] then
+                tStatus = "migrated_skipped"
+                progress = target
+            elseif idx < row.chapterIdx then
+                tStatus = "claimed"
+                progress = target
+            elseif idx == row.chapterIdx then
+                if ch.parallelMode == "chapter_parallel" then
+                    row.ch8 = row.ch8 or { done = {}, claimed = {}, flags = {} }
+                    if row.ch8.claimed[tid] then
+                        tStatus = "claimed"
+                        progress = target
+                    elseif row.ch8.done[tid] then
+                        tStatus = "completed"
+                        progress = target
+                        claimable = true
+                    else
+                        tStatus = "active"
+                        progress = 0
                     end
-                end)
-            end
-            C.leaves(d.objective,function(c)
-                local missing=C.eventTypes[c.type] and not Actions.hasEventSource(c.source,c.type)
-                -- 认领事件由服务端车辆模块成功操作回调提供；旧配置的绑定车 ID 要求对本目标无效。
-                if c.type=="VEHICLE_CLAIM_CONFIRMED" then missing=not VehicleClaim.available() end
-                if c.type=="VEHICLE_STORAGE_CONFIRMED" then missing=not (VCMStorage and VCMStorage.Play and type(VCMStorage.Play.pack)=="function") end
-                if c.type=="VEHICLE_SUMMON_CONFIRMED" then missing=not (VCMStorage and VCMStorage.Play and type(VCMStorage.Play.summon)=="function") end
-                local live=currentGoalLabels[c.key]
-                local label=(live and live.type==c.type and live.label) or c.label
-                goals[#goals+1]={key=c.key,type=c.type,label=label,current=task.progress[c.key] or 0,target=c.amount,
-                    missing=missing or nil,canSubmit=c.type=="TURN_IN_ITEM" and not task.completedAt and not row.pending}
-            end)
-            local rewards={};for _,r in ipairs(d.rewards or {}) do rewards[#rewards+1]={label=r.label,amount=r.amount,item=r.item,currency=r.currency,provider=r.provider} end
-            response.tasks[#response.tasks+1]={id=id,title=display.title,body=display.body,storyBody=display.storyBody,
-                completedAt=task.completedAt,acceptedAt=task.acceptedAt,goals=goals,rewardStatus=task.reward.status,
-                rewards=rewards,unread=row.unread["task:"..id] or false}
-        end
-        local branchIds,branchSeen={},{}
-        for _,id in ipairs(cfg and cfg.branchOrder or {}) do branchIds[#branchIds+1]=id;branchSeen[id]=true end
-        for id in pairs(row.branches) do if not branchSeen[id] then branchIds[#branchIds+1]=id end end
-        for _,id in ipairs(branchIds) do
-            local d=cfg.branches[id];local saved=row.branches[id]
-            if saved or (d and d.enabled and not d.hiddenUntilStarted and row.currentChapter==d.chapterId) then
-                local definition=saved and saved.definition or d
-                local display=d or definition
-                response.branches[#response.branches+1]={id=id,title=display.title,body=display.body,
-                    storyBody=display.storyBody,tasks=definition.tasks,started=saved~=nil,
-                    completedAt=saved and saved.completedAt,chapterId=definition.chapterId,
-                    unread=row.unread["clue:"..id..":"..definition.contentVersion] or false,clueKey="clue:"..id..":"..definition.contentVersion,triggerAvailable=Actions.hasEventSource(definition.trigger.source,definition.trigger.type)}
-            end
-        end
-    else response.unread=cfg and cfg.enabled or false end
-    table.sort(response.tasks,function(a,b)return a.acceptedAt==b.acceptedAt and a.id<b.id or a.acceptedAt<b.acceptedAt end)
-    RewardState.annotate("main",response)
-    if attentionOnly then
-        return T.reply(player,C.MODULE,"attention",{seq=response.seq,releaseId=response.releaseId,
-            enabled=response.enabled,configured=response.configured,claimableCount=response.claimableCount,error=response.error})
-    end
-    T.reply(player,C.MODULE,"status",response)
-end
-local function command(module,kind,player,args)
-    if module~=C.MODULE or not player then return end
-    initialize()
-    if kind=="status" or kind=="attention" then
-        local now=getTimestampMs();if rates[player] and now>=rates[player] and now-rates[player]<250 then return end;rates[player]=now
-        local ok,err=pcall(function()local row=account(player,false);if row and kind=="status" then sample(player,row) end;status(player,nil,kind=="attention")end)
-        if not ok then log(err);status(player,"storage_error",kind=="attention") end
-        return
-    end
-    if kind~="start" and kind~="claim" and kind~="submit" and kind~="read" then return end
-    local now=getTimestampMs()
-    if actionRates[player] and now>=actionRates[player] and now-actionRates[player]<200 then return end
-    actionRates[player]=now
-    if not cfg or not cfg.enabled then return status(player,"mainline_empty") end
-    if type(args)~="table" or args.releaseId~=cfg.releaseId then return status(player,"stale_config") end
-    local row,err=account(player,true);if not row then return status(player,err) end
-    if row.seq~=args.seq then return status(player,"stale_state") end
-    if locks[row.account] then return status(player,"busy") end
-    locks[row.account]=true
-    local ok,code=pcall(function()
-        if row.pending then return "review_required" end
-        if kind=="read" then
-            local key=args.key
-            if (key=="invite" and not row.read.invite) or (type(key)=="string" and row.unread[key]) then
-                row.read[key]=true;row.unread[key]=nil
-                local branchId=type(key)=="string" and key:match("^clue:([%w_%-]+):%d+$")
-                if branchId then
-                    local prefix="clue:"..branchId..":"
-                    for old in pairs(row.unread) do if old:sub(1,#prefix)==prefix then row.unread[old]=nil end end
+                else
+                    if tIdx < row.taskIdx then
+                        tStatus = "claimed"
+                        progress = target
+                    elseif tIdx == row.taskIdx then
+                        progress = math.min(target, row.activeProgress or 0)
+                        if Obj.isStart(def) or progress >= target then
+                            tStatus = "completed"
+                            progress = target
+                            claimable = true
+                        else
+                            tStatus = "active"
+                        end
+                    end
                 end
-                saveRow(player,row)
             end
-            return
+
+            tasksView[#tasksView + 1] = {
+                id = def.id,
+                designId = def.designId,
+                title = def.title,
+                conditionText = def.conditionText,
+                guideText = def.guideText,
+                status = tStatus,
+                progress = progress,
+                target = target,
+                claimable = claimable,
+                canSubmit = (tStatus == "active") and Obj.isTurnIn(def),
+                canConfirm = (tStatus == "active") and Obj.isStateObjective(def),
+                rewards = def.rewards,
+            }
         end
-        if kind=="start" then
-            if row.started then return "already_started" end
-            begin(row);saveRow(player,row);return "started"
-        end
-        local task=row.tasks[args.id]
-        if not task then return "invalid_task" end
-        if kind=="submit" then return submit(player,row,task,args.goal) end
-        local _,why=R.claim(player,row,task)
-        C.advance(row,cfg,getTimestamp());saveRow(player,row);return why
-    end)
-    locks[row.account]=nil
-    if not ok then log(code);code=row.broken and "storage_error" or "review_required" end
-    status(player,code)
-end
--- Server-only NPC bridge. Read copies of accepted task snapshots; never expose
--- account rows or activate arbitrary tasks. Delivery uses the same submit/locks
--- and write-ahead inventory transaction as the journal command above.
-function S.queryNPC(player,taskId)
-    initialize()
-    if not C.id(taskId) then return nil,"invalid_task" end
-    if not cfg or not cfg.enabled then return nil,"mainline_empty" end
-    local row,err=account(player,false)
-    if err then return nil,err end
-    if row and (row.pending or locks[row.account]) then return nil,row.pending and "review_required" or "busy" end
-    local task=row and row.tasks[taskId]
-    if not task and not cfg.tasks[taskId] then return nil,"invalid_task" end
-    local result={state="inactive",goals={},seq=row and row.seq or 0,releaseId=cfg.releaseId}
-    if task then
-        result.state=task.completedAt and (task.reward.status=="done" and "claimed" or "completed") or "active"
-        C.leaves(task.definition.objective,function(goal)result.goals[goal.key]=task.progress[goal.key] or 0 end)
+
+        chaptersView[#chaptersView + 1] = {
+            id = ch.id,
+            order = ch.order,
+            title = ch.title,
+            shortName = ch.shortName,
+            available = ch.available,
+            status = chStatus,
+            parallelMode = ch.parallelMode,
+            dependencyNote = ch.dependencyNote,
+            tasks = tasksView,
+        }
     end
-    return result
+
+    local pendingLegacyView = {}
+    if row.legacy and type(row.legacy.pendingRewards) == "table" then
+        for legacyId, entry in pairs(row.legacy.pendingRewards) do
+            pendingLegacyView[#pendingLegacyView + 1] = {
+                legacyId = legacyId,
+                title = entry.title or legacyId,
+                status = entry.status or "unclaimed",
+                rewards = entry.rewards,
+            }
+        end
+    end
+
+    local claimableCount = 0
+    for _, chv in ipairs(chaptersView) do
+        if chv.available then
+            for _, tv in ipairs(chv.tasks) do
+                if tv.claimable then claimableCount = claimableCount + 1 end
+            end
+        end
+    end
+    for _, lv in ipairs(pendingLegacyView) do
+        if lv.status ~= "review" then claimableCount = claimableCount + 1 end
+    end
+
+    return {
+        schemaVersion = Core.SCHEMA_VERSION,
+        releaseId = cfg.releaseId,
+        title = cfg.title,
+        configured = true,
+        enabled = cfg.enabled == true,
+        claimableCount = claimableCount,
+        currentChapterIdx = row.chapterIdx,
+        chapters = chaptersView,
+        pendingLegacy = pendingLegacyView,
+        message = messageCode,
+    }
 end
-function S.eventReadyNPC(player)
-    initialize()
-    local row,err=account(player,false)
-    if err then return false,err end
-    if row and (row.pending or locks[row.account]) then return false,row.pending and "review_required" or "busy" end
-    if row then sample(player,row) end
+
+local function pushStatus(player, row, code)
+    if not player or not row or not S.cfg then return end
+    sendToPlayer(player, "status", S.buildView(row, S.cfg, code))
+end
+
+-- P1-7: Lightweight progress delta sync (avoids rebuilding/sending all 60 tasks on intermediate counts).
+local function pushProgressDelta(player, taskId, progress, target, completed)
+    if not player then return end
+    sendToPlayer(player, "progress", {
+        taskId = taskId,
+        progress = progress,
+        target = target,
+        completed = completed == true,
+    })
+end
+
+-- Server-side event handler called by MAC_ActionCore.publishEvent.
+-- P0-3 CRITICAL CONTRACT: Return true when cleanly handled OR ignored (unrelated/inactive/duplicate);
+-- return false ONLY when genuinely blocked by lock or storage failure so other consumers are not aborted!
+function S.onEvent(player, event)
+    if not player or type(event) ~= "table" or event.committed == false then return true end
+    if not S.cfg or not S.cfg.enabled then return true end
+    if not Core.EVENTS[event.type] then return true end
+
+    local row = S.account(player)
+    if not row then return true end
+    if locks[row.account] then return false end
+    if event.receiptId and isReceiptSeen(row, event.receiptId) then return true end
+
+    local ch = currentChapter(row, S.cfg)
+    if not ch or not ch.available then return true end
+
+    -- P1-3: Late events carrying an explicit target taskId (e.g. QuestBridge) may only match that task.
+    local targetTaskId = (type(event.data) == "table" and type(event.data.taskId) == "string" and #event.data.taskId > 0) and event.data.taskId or nil
+
+    -- P1-4: Snapshot pre-mutation state so Store.save failure rolls back cleanly without poisoning receipts.
+    local prevProgress = row.activeProgress or 0
+    local prevCh8 = ch.parallelMode == "chapter_parallel" and Core.copy(row.ch8 or { done = {}, claimed = {}, flags = {} }) or nil
+    local prevReceipts = event.receiptId and Core.copy(row.receipts or {}) or nil
+
+    local changed, completedTaskId, deltaTaskId, deltaProg, deltaTarget = false, nil, nil, 0, 1
+    if ch.parallelMode == "chapter_parallel" then
+        row.ch8 = row.ch8 or { done = {}, claimed = {}, flags = {} }
+        if event.type == "ANIMAL_STOWED" then row.ch8.flags.animal_stowed = true end
+        if event.type == "CROP_HARVESTED" or event.type == "ANIMAL_PRODUCE_COLLECTED" or event.type == "ANIMAL_BUTCHERED" then
+            row.ch8.flags.ch8_production = true
+        end
+
+        for _, tid in ipairs(ch.tasks) do
+            if (not targetTaskId or targetTaskId == tid) and not row.skippedTasks[tid] and not row.ch8.claimed[tid] and not row.ch8.done[tid] then
+                local def = S.cfg.tasks[tid]
+                local delta = Obj.matchEvent(def, event)
+                if delta > 0 then
+                    row.ch8.done[tid] = true
+                    changed = true
+                    completedTaskId = tid
+                    deltaTaskId, deltaProg, deltaTarget = tid, 1, 1
+                end
+            end
+        end
+    else
+        local tid = ch.tasks[row.taskIdx]
+        local def = tid and S.cfg.tasks[tid] or nil
+        if def and (not targetTaskId or targetTaskId == tid) and not row.skippedTasks[tid] then
+            local target = Obj.target(def)
+            if (row.activeProgress or 0) < target then
+                local delta = Obj.matchEvent(def, event)
+                if delta > 0 then
+                    row.activeProgress = math.min(target, (row.activeProgress or 0) + delta)
+                    changed = true
+                    deltaTaskId, deltaProg, deltaTarget = tid, row.activeProgress, target
+                    if row.activeProgress >= target then completedTaskId = tid end
+                end
+            end
+        end
+    end
+
+    if changed then
+        if event.receiptId then recordReceipt(row, event.receiptId) end
+        -- Persist synchronously on event progress so receipt deduplication is durable
+        local saved = Store.save(row)
+        if not saved then
+            -- P1-4: Roll back in-memory progress & receipt so unpersisted receipt is never treated as settled!
+            row.activeProgress = prevProgress
+            if prevCh8 then row.ch8 = prevCh8 end
+            if prevReceipts then row.receipts = prevReceipts end
+            return false
+        end
+        dirty[row.account] = nil
+        if completedTaskId then
+            pushStatus(player, row, "progress_updated")
+        else
+            pushProgressDelta(player, deltaTaskId, deltaProg, deltaTarget, false)
+        end
+    end
     return true
 end
-function S.wantsInteraction(d)
-    initialize()
-    if not cfg or not cfg.enabled then return false end
-    local event={type="NPC_INTERACTION_STARTED",source="npc",data={npcId=d.id,npcKey=d.npcKey or d.id,storyKey=d.storyKey or ""}}
-    for _,id in ipairs(cfg.branchOrder) do
-        local b=cfg.branches[id]
-        if b.enabled and b.trigger.type==event.type and O.matches(b.trigger,event,{}) then return true end
+
+-- Confirmed server kill handler (P1-1: uses recorded lethal weapon from OnWeaponHitCharacter, NEVER current hand).
+function S.onKill(player, zombie)
+    if not player or not S.cfg or not S.cfg.enabled then return false end
+    if zombie then
+        if countedKills[zombie] then return false end
+        countedKills[zombie] = true
     end
-    return false
-end
-function S.canConsumeEvents(player)
-    initialize()
-    if not cfg or not cfg.enabled then return false end
-    local row=account(player,false)
-    return row~=nil and row.started and not row.pending and not locks[row.account] and not row.broken
-end
-function S.captureEvent(player,kind,source)
-    initialize()
-    if not cfg or not cfg.enabled then return {} end
-    local row=account(player,false)
-    if not row or not row.started or row.broken then return {} end
-    local result={}
-    for _,id in ipairs(C.active(row)) do
-        local interested=false
-        C.leaves(row.tasks[id].definition.objective,function(c)
-            if c.type==kind and c.source==source then interested=true end
-        end)
-        if interested then result[#result+1]={taskId=id,acceptedAt=row.tasks[id].acceptedAt} end
+    local row = S.account(player)
+    if not row then return false end
+    local ch = currentChapter(row, S.cfg)
+    if not ch or not ch.available or ch.parallelMode == "chapter_parallel" then return false end
+
+    local tid = ch.tasks[row.taskIdx]
+    local def = tid and S.cfg.tasks[tid] or nil
+    if not def then return false end
+    local target = Obj.target(def)
+    if (row.activeProgress or 0) >= target then return false end
+
+    local lethal = zombie and lastWeaponByZombie[zombie] or nil
+    if zombie then lastWeaponByZombie[zombie] = nil end
+    local isFirearm = (lethal ~= nil and lethal.player == player and lethal.ranged == true)
+
+    local delta = Obj.matchKill(def, isFirearm)
+    if delta <= 0 then return false end
+
+    row.activeProgress = math.min(target, (row.activeProgress or 0) + delta)
+    local reached = row.activeProgress >= target
+    if reached then
+        local saved = Store.save(row)
+        if saved then dirty[row.account] = nil else dirty[row.account] = true end
+        pushStatus(player, row, "progress_updated")
+    else
+        -- P1-7: Intermediate kill count: mark dirty (flushed on completion/disconnect) + send tiny delta
+        dirty[row.account] = true
+        pushProgressDelta(player, tid, row.activeProgress, target, false)
     end
-    return result
+    return true
 end
-function S.syncNPC(player) initialize();status(player) end
-function S.submitNPC(player,taskId,goalKey)
-    initialize()
-    if not cfg or not cfg.enabled then return false,"mainline_empty" end
-    if not C.id(taskId) or not C.id(goalKey) then return false,"invalid_action" end
-    local row,err=account(player,false)
-    if not row then return false,err or "invalid_task" end
-    if locks[row.account] then return false,"busy" end
-    if row.pending then return false,"review_required" end
-    locks[row.account]=true
-    local ok,code=pcall(submit,player,row,row.tasks[taskId],goalKey)
-    locks[row.account]=nil
-    if not ok then log(code);code=row.broken and "storage_error" or "review_required" end
-    status(player,code)
-    return ok and code=="submitted",code
-end
-function S.registerRewardProvider(name,provider) R.register(name,provider) end
--- Server-only administration: resolving an uncertain reward is an audited
--- decision, never a client 'complete task' command.
-function S.resolveReward(player,taskId,slotId,paid,reference)
-    assert(type(reference)=="string" and #reference>=3 and #reference<=240,"audit reference required")
-    assert(type(paid)=="boolean","paid boolean required")
-    local row=assert(account(player,false));assert(not locks[row.account],"busy")
-    local task=assert(row.tasks[taskId]);local entry=assert(task.reward.entries and task.reward.entries[slotId])
-    assert(entry.status=="review" or entry.status=="attempting","no uncertain reward")
-    entry.status=paid and "done" or "unclaimed";entry.resolution=reference;task.reward.status="unclaimed";saveRow(player,row)
-    if status then status(player,nil,true) end
-    log("reward review "..row.account.."/"..taskId.."/"..slotId.." paid="..tostring(paid).." ref="..reference)
-end
-function S.resolveSubmission(player,credited,reference)
-    assert(type(reference)=="string" and #reference>=3 and #reference<=240,"audit reference required")
-    assert(type(credited)=="boolean","credited boolean required")
-    local row=assert(account(player,false));assert(not locks[row.account],"busy")
-    local pending=assert(row.pending);assert(pending.kind=="SUBMIT","no pending delivery")
-    local task=assert(row.tasks[pending.task]);local goal
-    C.leaves(task.definition.objective,function(c)if c.key==pending.goal then goal=c end end)
-    assert(goal and C.integer(pending.before,0,goal.amount) and C.integer(pending.amount,1,100),"invalid delivery reservation")
-    task.progress[goal.key]=math.min(goal.amount,pending.before+(credited and pending.amount or 0))
-    row.resolutions=row.resolutions or {};row.resolutions[#row.resolutions+1]={kind="SUBMIT",task=pending.task,
-        at=getTimestamp(),credited=credited,reference=reference,items=pending.items}
-    row.pending=nil;finish(row,task);if cfg then C.advance(row,cfg,getTimestamp()) end;saveRow(player,row)
-    if status then status(player,nil,true) end
-    log("delivery review "..row.account.."/"..pending.task.." credited="..tostring(credited).." ref="..reference)
-end
-local function tick()
-    initialize()
-    VehicleClaim.install(confirmedVehicleClaim)
-    if initialScanPending and not require("MewrenActivity/MAC_ConfigScan").busy() then initialScanPending=not S.reload() end
-    local now=getTimestampMs();if now>=lastTick and now-lastTick<1000 then return end;lastTick=now
-    local players=T.players();local online={}
-    if players then for i=0,players:size()-1 do
-        local player=players:get(i)
-        local ok,err=pcall(function()
-            local row=autoStart(player) or account(player,false);if row then online[row.account]=true;sample(player,row);Feedback.observe(player,"main",row,cfg) end
-        end)
-        if not ok then log(err) end
-    end end
-    for id in pairs(cache) do if not online[id] then cache[id]=nil end end
-end
-Actions.subscribe("mainline",{hasInterest=function(kind,id)
-    if not cfg or not cfg.enabled then return false end
-    for _,row in pairs(cache) do if type(row)=="table" and not row.broken and not row.pending then
-        for _,tid in ipairs(C.active(row)) do
-            local interested=false
-            C.leaves(row.tasks[tid].definition.objective,function(c)
-                if c.type==kind and B.matchesAction(c,kind,id,nil,false) then interested=true end
-            end)
-            if interested then return true end
+
+-- Claim reward for an active completed task (Rev 3.4: persistent row.recoveryLock guard).
+function S.claimTask(player, taskId)
+    local row, err = S.account(player)
+    if not row then return false, err end
+    if locks[row.account] then return false, "busy" end
+    locks[row.account] = true
+
+    local recoveredGuard = (row.recoveryLock == true)
+    local ok, code = pcall(function()
+        local ch = currentChapter(row, S.cfg)
+        if not ch or not ch.available then return "chapter_unopened" end
+
+        local def = S.cfg.tasks[taskId]
+        if not def or def.chapterId ~= ch.id then return "task_not_active" end
+        if row.skippedTasks[taskId] then return "already_skipped" end
+
+        local target = Obj.target(def)
+        if ch.parallelMode == "chapter_parallel" then
+            row.ch8 = row.ch8 or { done = {}, claimed = {}, flags = {} }
+            if row.ch8.claimed[taskId] then return "already_claimed" end
+            if def.objective.chapterFlag and row.ch8.flags[def.objective.chapterFlag] then
+                row.ch8.done[taskId] = true
+            end
+            if not row.ch8.done[taskId] then return "not_completed" end
+
+            row.ch8.rewards = row.ch8.rewards or {}
+            row.ch8.rewards[taskId] = row.ch8.rewards[taskId] or { status = "unclaimed", entries = {} }
+            local gOk, gCode = Rewards.grantAll(player, row, taskId, def.rewards, row.ch8.rewards[taskId], function() return Store.save(row) end, false, recoveredGuard)
+            if not gOk then return gCode end
+
+            row.ch8.claimed[taskId] = true
+            row.ch8.rewards[taskId] = nil
+            advanceCursor(row, S.cfg)
+            local saved, sErr = Store.save(row)
+            if not saved then return "storage_error:" .. tostring(sErr) end
+            dirty[row.account] = nil
+            return "claimed"
+        else
+            local activeTid = ch.tasks[row.taskIdx]
+            if activeTid ~= taskId then return "task_not_active" end
+            if Obj.isStart(def) then
+                row.started = true
+                row.activeProgress = target
+            elseif Obj.isStateObjective(def) and (row.activeProgress or 0) < target then
+                checkActiveState(player, row, S.cfg)
+            end
+            if (row.activeProgress or 0) < target then return "not_completed" end
+
+            row.reward = row.reward or { status = "unclaimed", entries = {} }
+            local gOk, gCode = Rewards.grantAll(player, row, taskId, def.rewards, row.reward, function() return Store.save(row) end, false, recoveredGuard)
+            if not gOk then return gCode end
+
+            row.taskIdx = row.taskIdx + 1
+            row.activeProgress = 0
+            row.reward = { status = "unclaimed", entries = {} }
+            advanceCursor(row, S.cfg)
+            checkActiveState(player, row, S.cfg)
+            local saved, sErr = Store.save(row)
+            if not saved then return "storage_error:" .. tostring(sErr) end
+            dirty[row.account] = nil
+            return "claimed"
         end
-    end end
-    return false
-end,onBehavior=function(player,kind,id,amount)bump(player,kind,id,amount)end,
-    onKill=function(player,zombie)bump(player,"KILL_ZOMBIE",nil,1,zombie)end,onEvent=event})
-local seen=setmetatable({},{__mode="k"})
-Kills.subscribe("mainline_legacy",{onCreate=function(zombie)seen[zombie]=nil end,onDead=function(zombie)
-    if not zombie or seen[zombie] or not zombie:isDead() then return end
-    local player=zombie:getAttackedBy()
-    if player and instanceof(player,"IsoPlayer") then seen[zombie]=true;bump(player,"KILL_ZOMBIE",nil,1,zombie) end
-end})
-Scheduler.register("mainline",function()return Scheduler.minutes("TaskConfigCheckMinutes")end,2/3,S.reload)
-T.registerServer(C.MODULE,command,initialize)
-Events.OnClientCommand.Add(command)
-local tickEvent=Events.OnTickEvenPaused or Events.OnTick;tickEvent.Add(tick)
-if Events.OnServerStarted then Events.OnServerStarted.Add(initialize) end
-if Events.OnGameStart then Events.OnGameStart.Add(initialize) end
-if Events.OnPlayerLogin then Events.OnPlayerLogin.Add(function(player)initialize();autoStart(player)end) end
+    end)
+
+    locks[row.account] = nil
+    if not ok then
+        print("[Handbook] claim error: " .. tostring(code))
+        return false, "internal_error"
+    end
+    pushStatus(player, row, code)
+    return code == "claimed", code
+end
+
+-- Claim a preserved legacy unclaimed reward entitlement (Rev 3.4: persistent row.recoveryLock guard).
+function S.claimLegacy(player, legacyId)
+    local row, err = S.account(player)
+    if not row then return false, err end
+    if locks[row.account] then return false, "busy" end
+    locks[row.account] = true
+
+    local recoveredGuard = (row.recoveryLock == true)
+    local ok, code = pcall(function()
+        local pending = row.legacy and row.legacy.pendingRewards and row.legacy.pendingRewards[legacyId]
+        if not pending then return "legacy_not_found" end
+
+        -- P0-3: Pass original legacyId (no "legacy_" prefix) so historical receipts (account:taskId:rewardId) match!
+        local gOk, gCode = Rewards.grantAll(player, row, legacyId, pending.rewards, pending, function() return Store.save(row) end, true, recoveredGuard)
+        if not gOk then return gCode end
+
+        row.legacy.pendingRewards[legacyId] = nil
+        local saved, sErr = Store.save(row)
+        if not saved then
+            row.legacy.pendingRewards[legacyId] = pending
+            return "storage_error:" .. tostring(sErr)
+        end
+        dirty[row.account] = nil
+        return "legacy_claimed"
+    end)
+
+    locks[row.account] = nil
+    if not ok then
+        print("[Handbook] claimLegacy error: " .. tostring(code))
+        return false, "internal_error"
+    end
+    pushStatus(player, row, code)
+    return code == "legacy_claimed", code
+end
+
+-- Rev 3.3: Safe receipt-only verification for legacy review rewards (NEVER grants pending items).
+function S.recheckLegacy(player, legacyId)
+    local row, err = S.account(player)
+    if not row then return false, err end
+    if locks[row.account] then return false, "busy" end
+    locks[row.account] = true
+
+    local ok, code = pcall(function()
+        local pending = row.legacy and row.legacy.pendingRewards and row.legacy.pendingRewards[legacyId]
+        if not pending then return "legacy_not_found" end
+
+        local rOk, rCode = Rewards.recheckOnly(player, row, legacyId, pending.rewards, pending, function() return Store.save(row) end, true)
+        if not rOk then return rCode end
+
+        if rCode == "legacy_rechecked_settled" then
+            row.legacy.pendingRewards[legacyId] = nil
+            local saved, sErr = Store.save(row)
+            if not saved then
+                row.legacy.pendingRewards[legacyId] = pending
+                return "storage_error:" .. tostring(sErr)
+            end
+        end
+        dirty[row.account] = nil
+        return rCode
+    end)
+
+    locks[row.account] = nil
+    if not ok then
+        print("[Handbook] recheckLegacy error: " .. tostring(code))
+        return false, "internal_error"
+    end
+    pushStatus(player, row, code)
+    return (code == "legacy_rechecked_settled" or code == "legacy_rechecked_ready"), code
+end
+
+-- P0-1: Submit turn-in item reusing REAL Actions.inventory.collectPlayer + Conditions.itemsMatch + Actions.inventory.consume!
+function S.submitTurnIn(player, taskId)
+    local row, err = S.account(player)
+    if not row then return false, err end
+    if locks[row.account] then return false, "busy" end
+    locks[row.account] = true
+
+    local ok, code = pcall(function()
+        -- P0-4 & Rev 3.4: Never consume player items while pendingSubmit or persistent recoveryLock is active!
+        if row.pendingSubmit ~= nil or row.recoveryLock == true then return "review_required" end
+
+        local ch = currentChapter(row, S.cfg)
+        if not ch or not ch.available then return "chapter_unopened" end
+        local activeTid = ch.tasks[row.taskIdx]
+        if activeTid ~= taskId then return "task_not_active" end
+        local def = S.cfg.tasks[taskId]
+        if not def or not Obj.isTurnIn(def) then return "invalid_submit" end
+        local target = Obj.target(def)
+        local needed = target - (row.activeProgress or 0)
+        if needed <= 0 then return "already_completed" end
+
+        local inv = Actions and Actions.inventory
+        if not inv or type(inv.collectPlayer) ~= "function" or type(inv.consume) ~= "function" then
+            return "inventory_helper_unavailable"
+        end
+
+        local matchSpec = { category = def.objective.itemCategory }
+        local selected = inv.collectPlayer(player, function(item)
+            return Conditions.itemsMatch(matchSpec, item)
+        end, { limit = needed })
+        if #selected < needed then return "missing_items" end
+
+        local consumed, why = inv.consume(selected, function()
+            local ids = {}
+            for _, entry in ipairs(selected) do
+                ids[#ids + 1] = tostring(entry.item and entry.item.getID and entry.item:getID() or "")
+            end
+            row.pendingSubmit = { taskId = taskId, before = row.activeProgress or 0, items = ids, amount = #selected, at = nowSec() }
+            local preOk, preErr = Store.save(row)
+            if not preOk then
+                row.pendingSubmit = nil
+                error("storage_error:" .. tostring(preErr))
+            end
+        end, function()
+            local prevProgress = row.activeProgress
+            local prevPending = row.pendingSubmit
+            row.activeProgress = math.min(target, (prevProgress or 0) + #selected)
+            row.pendingSubmit = nil
+            local postOk, postErr = Store.save(row)
+            if not postOk then
+                row.activeProgress = prevProgress
+                row.pendingSubmit = prevPending
+                error("storage_error:" .. tostring(postErr))
+            end
+            dirty[row.account] = nil
+        end)
+
+        if not consumed then return why or "review_required" end
+        return "submitted"
+    end)
+
+    locks[row.account] = nil
+    if not ok then
+        print("[Handbook] submit error: " .. tostring(code))
+        return false, "internal_error"
+    end
+    pushStatus(player, row, code)
+    return code == "submitted", code
+end
+
+-- P0-4 & P1-6 & Rev 3.4: Minimal server-only admin recovery interfaces with save-failure memory rollback.
+function S.resolveSubmission(player, credited, reference)
+    assert(type(reference) == "string" and #reference >= 3 and #reference <= 240, "audit reference required")
+    assert(type(credited) == "boolean", "credited boolean required")
+    local row = assert(S.account(player))
+    assert(not locks[row.account], "busy")
+    local pending = assert(row.pendingSubmit, "no pending delivery")
+
+    local prevProgress = row.activeProgress
+    local prevPending = row.pendingSubmit
+    local ch = currentChapter(row, S.cfg)
+    local activeTid = ch and ch.tasks and ch.tasks[row.taskIdx] or nil
+    if activeTid == pending.taskId then
+        local def = S.cfg.tasks[activeTid]
+        local target = def and Obj.target(def) or 1
+        local base = tonumber(pending.before) or 0
+        row.activeProgress = math.min(target, base + (credited and (tonumber(pending.amount) or 1) or 0))
+    end
+    row.pendingSubmit = nil
+
+    local saved, sErr = Store.save(row)
+    if not saved then
+        row.activeProgress = prevProgress
+        row.pendingSubmit = prevPending
+        error("storage_error:" .. tostring(sErr))
+    end
+    dirty[row.account] = nil
+    pushStatus(player, row, "submission_resolved")
+    print("[Handbook] resolveSubmission " .. tostring(row.account) .. "/" .. tostring(pending.taskId) .. " credited=" .. tostring(credited) .. " ref=" .. reference)
+    return true
+end
+
+function S.resolveReward(player, taskId, slotId, paid, reference)
+    assert(type(reference) == "string" and #reference >= 3 and #reference <= 240, "audit reference required")
+    assert(type(paid) == "boolean", "paid boolean required")
+    local row = assert(S.account(player))
+    assert(not locks[row.account], "busy")
+
+    local container = nil
+    local isLegacy = false
+    if row.legacy and row.legacy.pendingRewards and row.legacy.pendingRewards[taskId] then
+        container = row.legacy.pendingRewards[taskId]
+        isLegacy = true
+    elseif row.ch8 and type(row.ch8.rewards) == "table" and row.ch8.rewards[taskId] then
+        container = row.ch8.rewards[taskId]
+    else
+        local ch = currentChapter(row, S.cfg)
+        local activeTid = ch and ch.parallelMode ~= "chapter_parallel" and ch.tasks and ch.tasks[row.taskIdx] or nil
+        if activeTid == taskId and row.reward and type(row.reward.entries) == "table" and row.reward.entries[slotId] then
+            container = row.reward
+        end
+    end
+    assert(container and type(container.entries) == "table" and container.entries[slotId], "no matching reward slot")
+    local entry = container.entries[slotId]
+    assert(entry.status == "review" or entry.status == "attempting", "no uncertain reward")
+
+    local prevEntryStatus = entry.status
+    local prevResolution = entry.resolution
+    local prevContainerStatus = container.status
+
+    entry.status = paid and "done" or "pending"
+    entry.resolution = reference
+    container.status = "pending"
+
+    local saved, sErr = Store.save(row)
+    if not saved then
+        entry.status = prevEntryStatus
+        entry.resolution = prevResolution
+        container.status = prevContainerStatus
+        error("storage_error:" .. tostring(sErr))
+    end
+    -- Rev 3.4: Do NOT clear account-wide row.recoveryLock here; single-slot resolution only covers this slot.
+    dirty[row.account] = nil
+    pushStatus(player, row, "reward_resolved")
+    print("[Handbook] resolveReward " .. tostring(row.account) .. "/" .. tostring(taskId) .. "/" .. tostring(slotId) .. " paid=" .. tostring(paid) .. " legacy=" .. tostring(isLegacy) .. " ref=" .. reference)
+    return true
+end
+
+-- Rev 3.4: Explicit server-only admin interface to lift account-wide recoveryLock after full audit.
+function S.clearRecoveryLock(player, reference)
+    assert(type(reference) == "string" and #reference >= 3 and #reference <= 240, "audit reference required")
+    local row = assert(S.account(player))
+    assert(not locks[row.account], "busy")
+
+    local prevLock = row.recoveryLock
+    row.recoveryLock = nil
+
+    local saved, sErr = Store.save(row)
+    if not saved then
+        row.recoveryLock = prevLock
+        error("storage_error:" .. tostring(sErr))
+    end
+    dirty[row.account] = nil
+    pushStatus(player, row, "reward_resolved")
+    print("[Handbook] clearRecoveryLock " .. tostring(row.account) .. " ref=" .. reference)
+    return true
+end
+
+-- P0-4: QuestBridge compatibility surface (minimal, zero polling)
+function S.registerRewardProvider(name, handler)
+    return Rewards.registerProvider(name, handler)
+end
+
+function S.captureEvent(player, kind, source)
+    if not player or not S.cfg or not S.cfg.enabled then return {} end
+    local row = S.account(player)
+    if not row then return {} end
+    local active = S.activeTasks(row, S.cfg)
+    local out = {}
+    for _, def in ipairs(active) do
+        local obj = def.objective
+        if obj and type(obj.events) == "table" and Core.inList(obj.events, kind) then
+            out[#out + 1] = { taskId = def.id }
+        end
+    end
+    return out
+end
+
+function S.canConsumeEvents(player)
+    if not player or not S.cfg or not S.cfg.enabled then return false end
+    local id = Identity.identity(player)
+    if not id or locks[id] then return false end
+    return true
+end
+
+function S.syncNPC() end
+function S.queryNPC() return nil end
+
+-- P1-8: Flush dirty progress and evict offline player state cleanly on disconnect.
+function S.onPlayerDisconnect(player)
+    if not player then return end
+    local id = Identity.identity(player)
+    if not id then return end
+    if dirty[id] and cache[id] then
+        pcall(Store.save, cache[id])
+    end
+    dirty[id] = nil
+    cache[id] = nil
+    locks[id] = nil
+    rates[id] = nil
+end
+
+local function onClientCommand(module, command, player, args)
+    if module ~= Core.MODULE or not player then return end
+    local id = Identity.identity(player)
+    if not id then
+        return sendToPlayer(player, "status", { error = "identity_unavailable" })
+    end
+    local now = nowMs()
+    local rate = rates[id] or {}; rates[id] = rate
+    local rKey = (command == "status") and "status" or "action"
+    if rate[rKey] and now >= rate[rKey] and (now - rate[rKey]) < 250 then return end
+    rate[rKey] = now
+
+    local row, err = S.account(player)
+    if not row then
+        return sendToPlayer(player, "status", { error = err or "unavailable" })
+    end
+
+    if command == "attention" then
+        if checkActiveState(player, row, S.cfg) then
+            local saved = Store.save(row)
+            if saved then dirty[row.account] = nil else dirty[row.account] = true end
+        end
+        local view = S.buildView(row, S.cfg)
+        return sendToPlayer(player, "attention", {
+            configured = true,
+            enabled = S.cfg.enabled == true,
+            claimableCount = view.claimableCount or 0,
+        })
+    elseif command == "status" or command == "confirm" then
+        if checkActiveState(player, row, S.cfg) then
+            local saved = Store.save(row)
+            if saved then dirty[row.account] = nil else dirty[row.account] = true end
+        end
+        return pushStatus(player, row, command == "confirm" and "confirmed" or nil)
+    elseif command == "claim" or command == "start" then
+        local tid = type(args) == "table" and args.taskId or nil
+        if not tid and command == "start" then tid = "hb_01_01" end
+        return S.claimTask(player, tid)
+    elseif command == "claim_legacy" then
+        local lid = type(args) == "table" and args.legacyId or nil
+        return S.claimLegacy(player, lid)
+    elseif command == "recheck_legacy" then
+        local lid = type(args) == "table" and args.legacyId or nil
+        return S.recheckLegacy(player, lid)
+    elseif command == "submit" then
+        local tid = type(args) == "table" and args.taskId or nil
+        return S.submitTurnIn(player, tid)
+    end
+end
+
+-- Subscribe to REAL MAC_ActionCore with exact (kind, id) hasInterest signature (P0-3)
+if Actions and type(Actions.subscribe) == "function" then
+    Actions.subscribe("mainline", {
+        hasInterest = function(kind, id)
+            if not S.cfg or not S.cfg.enabled then return false end
+            if kind == "CRAFT_RECIPE" then
+                return id == nil or id == "Base.MakeAutomaticDoorController" or id == "MakeAutomaticDoorController"
+            end
+            return false
+        end,
+        onEvent = function(player, event)
+            return S.onEvent(player, event)
+        end,
+        onBehavior = function(player, kind, id, amount)
+            if kind == "CRAFT_RECIPE" then
+                S.onEvent(player, {
+                    type = "CRAFT_RECIPE",
+                    amount = amount or 1,
+                    data = { recipe = tostring(id or "") },
+                    committed = true,
+                })
+            end
+        end,
+        onKill = function(player, zombie)
+            S.onKill(player, zombie)
+        end,
+    })
+end
+
+-- Subscribe to KillRouter for lethal weapon tracking (P1-1) and standalone fallback
+if KillRouter and type(KillRouter.subscribe) == "function" then
+    KillRouter.subscribe("mainline_legacy", {
+        onCreate = function(zombie)
+            if zombie then lastWeaponByZombie[zombie] = nil; countedKills[zombie] = nil end
+        end,
+        onWeaponHit = function(attacker, target, weapon)
+            if not attacker or not target or not weapon or not S.cfg or not S.cfg.enabled then return end
+            -- P1-7: Ignore non-zombie targets and only record when attacker has an active KILL_ZOMBIE_FIREARM task!
+            if type(instanceof) == "function" then
+                if not instanceof(target, "IsoZombie") then return end
+            end
+            local row = S.account(attacker)
+            if not row then return end
+            local ch = currentChapter(row, S.cfg)
+            if not ch or not ch.available or ch.parallelMode == "chapter_parallel" then return end
+            local tid = ch.tasks[row.taskIdx]
+            local def = tid and S.cfg.tasks[tid] or nil
+            if not def or not def.objective or def.objective.type ~= "KILL_ZOMBIE_FIREARM" then return end
+            local okR, ranged = pcall(function() return weapon.isRanged and weapon:isRanged() == true end)
+            lastWeaponByZombie[target] = { player = attacker, ranged = (okR and ranged == true) }
+        end,
+        onDead = function(zombie)
+            if not zombie then return end
+            local lethal = lastWeaponByZombie[zombie]
+            if lethal and lethal.player then
+                S.onKill(lethal.player, zombie)
+            end
+        end,
+    })
+end
+
+VehicleClaim.install(confirmedVehicleClaim)
+if Transport and type(Transport.registerServer) == "function" then Transport.registerServer(Core.MODULE, onClientCommand, S.initialize) end
+if Events and Events.OnClientCommand then Events.OnClientCommand.Add(onClientCommand) end
+if Events and Events.OnServerStarted then Events.OnServerStarted.Add(S.initialize) end
+if Events and Events.OnGameStart then Events.OnGameStart.Add(S.initialize) end
+if Events and Events.OnPlayerDisconnect then Events.OnPlayerDisconnect.Add(S.onPlayerDisconnect) end
+
+function S._resetForTests()
+    cache = {}
+    dirty = {}
+    locks = {}
+    rates = {}
+    lastWeaponByZombie = setmetatable({}, { __mode = "k" })
+    countedKills = setmetatable({}, { __mode = "k" })
+    S.cfg = nil
+    S.configError = nil
+end
+
 return S

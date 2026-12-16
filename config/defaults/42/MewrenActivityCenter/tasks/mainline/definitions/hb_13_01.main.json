@@ -1,0 +1,32 @@
+{
+  "id": "hb_13_01",
+  "designId": "13-01",
+  "chapterId": "ch_13",
+  "title": "通讯技术",
+  "conditionText": "成功解锁军用电台配方",
+  "guideText": "后续内容尚未开放（待 V6.1 军用电台科技解锁接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "TECH_RECIPE_UNLOCKED"
+    ],
+    "filter": {
+      "techId": "military_radio"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "mat_mil_elec",
+      "item": "WinterHomeGrowth.MilitaryElectronics",
+      "label": "军规电子零件",
+      "amount": 1
+    },
+    {
+      "key": "mat_mil_comp",
+      "item": "WinterHomeGrowth.MilitaryComponents",
+      "label": "军规接插件",
+      "amount": 1
+    }
+  ]
+}

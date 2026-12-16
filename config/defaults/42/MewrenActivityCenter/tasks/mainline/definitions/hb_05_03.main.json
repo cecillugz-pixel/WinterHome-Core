@@ -1,0 +1,29 @@
+{
+  "id": "hb_05_03",
+  "designId": "05-03",
+  "chapterId": "ch_05",
+  "title": "试一局",
+  "conditionText": "完成一次老虎机游戏结算",
+  "guideText": "在娱乐中心老虎机上完成一次有效下注与结算（不要求中奖）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "CASINO_ROUND_SETTLED"
+    ],
+    "filter": {
+      "game": "slots"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "casino_ticket",
+      "provider": "casino_ticket",
+      "params": {
+        "ticketKind": "lucky"
+      },
+      "label": "幸运刮刮乐",
+      "amount": 1
+    }
+  ]
+}

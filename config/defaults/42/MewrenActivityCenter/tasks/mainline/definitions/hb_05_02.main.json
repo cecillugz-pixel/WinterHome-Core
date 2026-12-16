@@ -1,0 +1,27 @@
+{
+  "id": "hb_05_02",
+  "designId": "05-02",
+  "chapterId": "ch_05",
+  "title": "小小的筹码",
+  "conditionText": "成功兑换100筹码",
+  "guideText": "在娱乐中心筹码柜台累计成功兑换至少 100 筹码。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "CASINO_EXCHANGE_SETTLED"
+    ],
+    "filter": {
+      "direction": "in"
+    },
+    "sumField": "value",
+    "target": 100
+  },
+  "rewards": [
+    {
+      "key": "casino_bonus",
+      "provider": "casino_bonus",
+      "label": "奖励筹码",
+      "amount": 40
+    }
+  ]
+}

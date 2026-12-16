@@ -1,0 +1,17 @@
+{
+  "id": "ch_07",
+  "order": 7,
+  "title": "第07章 · 建设家园",
+  "shortName": "建设家园",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_07_01",
+    "hb_07_02",
+    "hb_07_03",
+    "hb_07_04",
+    "hb_07_05"
+  ]
+}

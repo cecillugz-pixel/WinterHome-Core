@@ -298,4 +298,164 @@ function H.installVRO()
     Events.OnGameStart.Add(finishVRO)
     H.vroLifecycleRegistered=true
 end
+-- Survivor Handbook V3.2 minimal server-side action hooks (zero polling; verified commit results only).
+-- Routed through MAC_HandbookBridge -> real MAC_ActionCore.publishEvent.
+local function installHandbookServerHooks()
+    if not authority() or H.handbookHooksInstalled then return end
+    H.handbookHooksInstalled = true
+
+    local function push(source, player, evType, extra)
+        if not player then return end
+        local ok, bridge = pcall(require, "MewrenActivity/MAC_HandbookBridge")
+        if ok and bridge and type(bridge.emit) == "function" then
+            pcall(bridge.emit, source, player, evType, extra)
+        end
+    end
+
+    local function squareObjectCount(sq)
+        if not sq or not sq.getObjects then return 0 end
+        local objs = sq:getObjects()
+        return (objs and objs.size and objs:size()) or 0
+    end
+
+    -- 1. B42 Building (Ch 7 wooden wall / crate, Ch 10 gunsmith bench): verify square object actually added
+    if ISBuildIsoEntity and type(ISBuildIsoEntity.create) == "function" and not ISBuildIsoEntity._whHbWrapped then
+        local origCreate = ISBuildIsoEntity.create
+        ISBuildIsoEntity._whHbWrapped = true
+        function ISBuildIsoEntity:create(x, y, z, north, sprite)
+            local cell = getCell and getCell() or nil
+            local sq = cell and cell.getGridSquare and cell:getGridSquare(x, y, z) or nil
+            local beforeCount = squareObjectCount(sq)
+            local res = origCreate(self, x, y, z, north, sprite)
+            local afterSq = (cell and cell.getGridSquare and cell:getGridSquare(x, y, z)) or self.sq or sq
+            local afterCount = squareObjectCount(afterSq)
+            local ch = self.character
+            if ch and afterSq and afterCount > beforeCount then
+                local entityName = (self.objectInfo and self.objectInfo.getName and self.objectInfo:getName()) or ""
+                local recipeName = (self.craftRecipe and self.craftRecipe.getName and self.craftRecipe:getName()) or ""
+                push("building", ch, "BUILD_ENTITY", { entity = entityName, recipe = recipeName })
+            end
+            return res
+        end
+    end
+
+    -- 2. Vanilla Vehicle Refueling (Ch 3-04): require explicit complete() == true and fuel increase when readable
+    for _, clsName in ipairs({ "ISAddGasolineToVehicle", "ISRefuelFromGasPump" }) do
+        local cls = _G[clsName]
+        if cls and type(cls.complete) == "function" and not cls._whHbWrapped then
+            local origComplete = cls.complete
+            cls._whHbWrapped = true
+            function cls:complete()
+                local part = self.part
+                local beforeAmt = part and part.getContainerContentAmount and tonumber(part:getContainerContentAmount()) or nil
+                local ok = origComplete(self)
+                local afterAmt = part and part.getContainerContentAmount and tonumber(part:getContainerContentAmount()) or nil
+                local fuelIncreased = (beforeAmt == nil or afterAmt == nil) or (afterAmt > beforeAmt)
+                if ok == true and fuelIncreased and self.character then
+                    push("fuel", self.character, "VEHICLE_REFUELED", { method = clsName })
+                end
+                return ok
+            end
+        end
+    end
+
+    -- 3. Vanilla B42 Farming seed & harvest (Ch 8-01, 8-06)
+    -- Prefer B42 ISSeedActionNew / ISHarvestPlantAction when present; guard SFarmingSystem fallback with state change.
+    local hookedSeedAction = false
+    if ISSeedActionNew and type(ISSeedActionNew.complete) == "function" and not ISSeedActionNew._whHbWrapped then
+        local origSeedComplete = ISSeedActionNew.complete
+        ISSeedActionNew._whHbWrapped = true
+        hookedSeedAction = true
+        function ISSeedActionNew:complete()
+            local ok = origSeedComplete(self)
+            if ok == true and self.character then
+                push("farming", self.character, "CROP_PLANTED", { seed = tostring(self.typeOfSeed or "") })
+            end
+            return ok
+        end
+    end
+    local hookedHarvestAction = false
+    if ISHarvestPlantAction and type(ISHarvestPlantAction.complete) == "function" and not ISHarvestPlantAction._whHbWrapped then
+        local origHarvestComplete = ISHarvestPlantAction.complete
+        ISHarvestPlantAction._whHbWrapped = true
+        hookedHarvestAction = true
+        function ISHarvestPlantAction:complete()
+            local ok = origHarvestComplete(self)
+            if ok == true and self.character then
+                push("farming", self.character, "CROP_HARVESTED", {})
+            end
+            return ok
+        end
+    end
+    if not hookedSeedAction and SFarmingSystem and type(SFarmingSystem.seed) == "function" and not SFarmingSystem._whHbSeedWrapped then
+        local origSeed = SFarmingSystem.seed
+        SFarmingSystem._whHbSeedWrapped = true
+        function SFarmingSystem:seed(luaObject, typeOfSeed, skill, player)
+            local beforeState = luaObject and luaObject.state or nil
+            local res = origSeed(self, luaObject, typeOfSeed, skill, player)
+            local afterState = luaObject and luaObject.state or nil
+            if player and afterState == "seeded" and beforeState ~= "seeded" then
+                push("farming", player, "CROP_PLANTED", { seed = tostring(typeOfSeed or "") })
+            end
+            return res
+        end
+    end
+    if not hookedHarvestAction and SFarmingSystem and type(SFarmingSystem.harvest) == "function" and not SFarmingSystem._whHbHarvestWrapped then
+        local origHarvest = SFarmingSystem.harvest
+        SFarmingSystem._whHbHarvestWrapped = true
+        function SFarmingSystem:harvest(luaObject, player)
+            local hadVeg = luaObject and (luaObject.hasVegetable == true or (tonumber(luaObject.nbOfVeg) or 0) > 0) or false
+            local res = origHarvest(self, luaObject, player)
+            local nowEmpty = luaObject and (luaObject.hasVegetable ~= true or (tonumber(luaObject.nbOfVeg) or 0) == 0) or false
+            if player and hadVeg and nowEmpty then
+                push("farming", player, "CROP_HARVESTED", {})
+            end
+            return res
+        end
+    end
+
+    -- 4. Animal butcher (Ch 8-06): ISButcherAnimal:complete explicitly returns true on success
+    if ISButcherAnimal and type(ISButcherAnimal.complete) == "function" and not ISButcherAnimal._whHbWrapped then
+        local origButcher = ISButcherAnimal.complete
+        ISButcherAnimal._whHbWrapped = true
+        function ISButcherAnimal:complete()
+            local ok = origButcher(self)
+            if ok == true and self.character then
+                push("animal", self.character, "ANIMAL_BUTCHERED", {})
+            end
+            return ok
+        end
+    end
+
+    -- 5. Firearm Reload & Attachment Install (Ch 9-02, 9-04): verify actual ammo count increase / complete == true
+    if ISReloadWeaponAction and type(ISReloadWeaponAction.loadAmmo) == "function" and not ISReloadWeaponAction._whHbWrapped then
+        local origLoad = ISReloadWeaponAction.loadAmmo
+        ISReloadWeaponAction._whHbWrapped = true
+        function ISReloadWeaponAction:loadAmmo()
+            local gun = self.gun
+            local beforeAmmo = gun and gun.getCurrentAmmoCount and tonumber(gun:getCurrentAmmoCount()) or nil
+            local res = origLoad(self)
+            local afterAmmo = gun and gun.getCurrentAmmoCount and tonumber(gun:getCurrentAmmoCount()) or nil
+            if self.character and beforeAmmo ~= nil and afterAmmo ~= nil and afterAmmo > beforeAmmo then
+                push("firearm", self.character, "FIREARM_RELOADED", { delta = afterAmmo - beforeAmmo })
+            end
+            return res
+        end
+    end
+    if ISUpgradeWeapon and type(ISUpgradeWeapon.complete) == "function" and not ISUpgradeWeapon._whHbWrapped then
+        local origUp = ISUpgradeWeapon.complete
+        ISUpgradeWeapon._whHbWrapped = true
+        function ISUpgradeWeapon:complete()
+            local ok = origUp(self)
+            if ok == true and self.character then
+                push("firearm", self.character, "FIREARM_ATTACHMENT_INSTALLED", {})
+            end
+            return ok
+        end
+    end
+end
+if Events and Events.OnServerStarted then Events.OnServerStarted.Add(installHandbookServerHooks) end
+if Events and Events.OnGameStart then Events.OnGameStart.Add(installHandbookServerHooks) end
+H.installHandbookServerHooks = installHandbookServerHooks
 return H
+

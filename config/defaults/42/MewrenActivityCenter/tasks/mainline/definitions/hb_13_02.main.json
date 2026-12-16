@@ -1,0 +1,38 @@
+{
+  "id": "hb_13_02",
+  "designId": "13-02",
+  "chapterId": "ch_13",
+  "title": "恢复通讯",
+  "conditionText": "成功制造军用电台",
+  "guideText": "后续内容尚未开放（待 V6.1 军用电台制造接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "TECH_ITEM_CRAFTED"
+    ],
+    "filter": {
+      "techId": "military_radio"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "electronics_scrap",
+      "item": "Base.ElectronicsScrap",
+      "label": "电子废料",
+      "amount": 20
+    },
+    {
+      "key": "battery",
+      "item": "Base.Battery",
+      "label": "电池",
+      "amount": 5
+    },
+    {
+      "key": "whg_research_data",
+      "provider": "whg_research_data",
+      "label": "研究点数",
+      "amount": 4
+    }
+  ]
+}

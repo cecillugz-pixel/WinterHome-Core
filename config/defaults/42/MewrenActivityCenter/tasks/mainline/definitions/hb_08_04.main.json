@@ -1,0 +1,30 @@
+{
+  "id": "hb_08_04",
+  "designId": "08-04",
+  "chapterId": "ch_08",
+  "title": "重返牧场",
+  "conditionText": "成功召唤一只动物",
+  "guideText": "从动物资产列表中将已收纳的动物成功召唤到身边。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "ANIMAL_SUMMONED"
+    ],
+    "target": 1,
+    "chapterFlag": "animal_summoned"
+  },
+  "rewards": [
+    {
+      "key": "fishing_rod",
+      "item": "Base.FishingRod",
+      "label": "钓鱼竿",
+      "amount": 5
+    },
+    {
+      "key": "fishing_bait",
+      "item": "Base.Worm",
+      "label": "鱼饵",
+      "amount": 30
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "ch_06",
+  "order": 6,
+  "title": "第06章 · 众志成城",
+  "shortName": "众志成城",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_06_01",
+    "hb_06_02",
+    "hb_06_03"
+  ]
+}

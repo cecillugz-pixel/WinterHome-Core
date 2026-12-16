@@ -59,6 +59,12 @@ function WS.handle(p,cmd,args)
         -- Only an accepted, committed real spin reaches the activity observer.
         local actions=require "MewrenActivity/MAC_ActionCore"
         actions.recordBehavior(p,"PRIZE_WHEEL_SPIN","daily_wheel",1)
+        pcall(function()
+            local q = require "MewrenCasino/QuestBridge"
+            if q and type(q.record) == "function" then
+                q.record(p, "CASINO_ROUND_SETTLED", { game = "wheel", kind = kind }, 1, E.uid("wheel_hb"))
+            end
+        end)
         st=state(p);st.result=result;E.push(p)
     end
     KG.Server.reply(p,"pwState",st)

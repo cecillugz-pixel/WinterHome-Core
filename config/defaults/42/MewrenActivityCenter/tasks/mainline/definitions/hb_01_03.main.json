@@ -1,0 +1,22 @@
+{
+  "id": "hb_01_03",
+  "designId": "01-03",
+  "chapterId": "ch_01",
+  "title": "第一份补给",
+  "conditionText": "提交1个罐头食品",
+  "guideText": "在背包中准备任意 1 个未开封的罐头食品，点击下方提交按钮交付。",
+  "objective": {
+    "type": "TURN_IN_ITEM",
+    "target": 1,
+    "itemCategory": "CANNED_FOOD",
+    "consume": true
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 300
+    }
+  ]
+}

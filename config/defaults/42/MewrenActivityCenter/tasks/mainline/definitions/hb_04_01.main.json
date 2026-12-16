@@ -1,0 +1,28 @@
+{
+  "id": "hb_04_01",
+  "designId": "04-01",
+  "chapterId": "ch_04",
+  "title": "幸存者的家园",
+  "conditionText": "抵达冬日之家前哨指定区域（含下城区引导）",
+  "guideText": "前往冬日之家前哨区域（含下城区，坐标约 X:11504-12000, Y:7936-8400），抵达后打开手册或点击确认完成。",
+  "objective": {
+    "type": "STATE",
+    "condition": "IN_AREA",
+    "area": {
+      "id": "winterhome_outpost",
+      "x1": 11504,
+      "y1": 7936,
+      "x2": 12000,
+      "y2": 8400
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 150
+    }
+  ]
+}

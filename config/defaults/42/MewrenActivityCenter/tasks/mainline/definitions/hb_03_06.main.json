@@ -1,0 +1,29 @@
+{
+  "id": "hb_03_06",
+  "designId": "03-06",
+  "chapterId": "ch_03",
+  "title": "随时启程",
+  "conditionText": "成功召唤一辆车辆",
+  "guideText": "在空旷安全处通过载具管理功能成功召唤一辆已收纳的载具。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "VEHICLE_SUMMON_CONFIRMED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 100
+    },
+    {
+      "key": "mat_plywood",
+      "item": "WinterHomeGrowth.Plywood",
+      "label": "改良胶合板",
+      "amount": 1
+    }
+  ]
+}

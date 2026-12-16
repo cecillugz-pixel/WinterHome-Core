@@ -1,0 +1,38 @@
+{
+  "id": "hb_10_05",
+  "designId": "10-05",
+  "chapterId": "ch_10",
+  "title": "自主制造",
+  "conditionText": "成功制造一把武器",
+  "guideText": "在武器工作台中按已解锁配方成功制造出一把武器。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "GUNSMITH_OPERATION"
+    ],
+    "filter": {
+      "operation": "Craft"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "classified_dossier",
+      "item": "WinterHomeGrowth.ClassifiedBlueprintDossier",
+      "label": "保密级配方资料",
+      "amount": 2
+    },
+    {
+      "key": "mat_armor_steel",
+      "item": "WinterHomeGrowth.ArmorSteelSheet",
+      "label": "军规装甲钢板",
+      "amount": 1
+    },
+    {
+      "key": "bullets_9mm",
+      "item": "Base.Bullets9mm",
+      "label": "9mm子弹",
+      "amount": 200
+    }
+  ]
+}

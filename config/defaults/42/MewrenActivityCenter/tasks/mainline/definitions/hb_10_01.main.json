@@ -1,0 +1,35 @@
+{
+  "id": "hb_10_01",
+  "designId": "10-01",
+  "chapterId": "ch_10",
+  "title": "武器工坊",
+  "conditionText": "成功建造自己的武器工作台",
+  "guideText": "收集材料并由本人亲手建造一座武器工作台（WHG_GunsmithBench）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "BUILD_ENTITY"
+    ],
+    "filter": {
+      "entityIn": [
+        "WHG_GunsmithBench",
+        "Base.WHG_GunsmithBench"
+      ]
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "whg_recipe_pages",
+      "provider": "whg_recipe_pages",
+      "label": "配方残页",
+      "amount": 6
+    },
+    {
+      "key": "whg_research_data",
+      "provider": "whg_research_data",
+      "label": "研究点数",
+      "amount": 4
+    }
+  ]
+}

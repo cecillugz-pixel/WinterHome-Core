@@ -1,0 +1,35 @@
+{
+  "id": "hb_13_03",
+  "designId": "13-03",
+  "chapterId": "ch_13",
+  "title": "来自远方的声音",
+  "conditionText": "通过军用电台成功接收一次幸存者通讯",
+  "guideText": "后续内容尚未开放（待 SurvivorPDA 军用电台通讯接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "RADIO_COMM_RECEIVED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 100
+    },
+    {
+      "key": "tinned_beans",
+      "item": "Base.TinnedBeans",
+      "label": "豆类罐头",
+      "amount": 6
+    },
+    {
+      "key": "water_bottle",
+      "item": "Base.WaterBottle",
+      "label": "瓶装饮用水",
+      "amount": 3
+    }
+  ]
+}

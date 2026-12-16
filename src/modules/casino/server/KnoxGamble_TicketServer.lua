@@ -28,7 +28,7 @@ function TS.handle(p,cmd,args)
         if isServer() then pcall(function() sendReplaceItemInContainer(inv,item,fresh) end) end
         V.sync(p,fresh);item=fresh
         rec.scratchedAt=getTimestamp();Quest.ticketChanged(p,id,rec)
-        if rec.grantKey then Quest.record(p,"CASINO_TICKET_SCRATCHED",{ticketId=id,grantKey=rec.grantKey},1,id) end
+        Quest.record(p,"CASINO_TICKET_SCRATCHED",{ticketId=id,grantKey=rec.grantKey},1,id)
     end
     state(p,item,rec,id)
 end

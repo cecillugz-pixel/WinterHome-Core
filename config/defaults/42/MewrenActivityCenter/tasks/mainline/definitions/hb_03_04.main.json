@@ -1,0 +1,29 @@
+{
+  "id": "hb_03_04",
+  "designId": "03-04",
+  "chapterId": "ch_03",
+  "title": "继续前行",
+  "conditionText": "成功为一辆车辆添加燃油",
+  "guideText": "使用汽油桶或在加油站为任意一辆载具成功添加燃油。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "VEHICLE_REFUELED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "tire_pump",
+      "item": "Base.TirePump",
+      "label": "轮胎打气筒",
+      "amount": 1
+    },
+    {
+      "key": "lug_wrench",
+      "item": "Base.LugWrench",
+      "label": "轮胎扳手",
+      "amount": 1
+    }
+  ]
+}

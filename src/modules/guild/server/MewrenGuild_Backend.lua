@@ -633,6 +633,12 @@ local function purchaseCurrency(player,m,user,item)
   assert(credited and credited.guildShopGranted and credited.guildShopGranted[currency]==expected and row.totals[currency]==expected and not row.pending,'currency shop credit pending')
   local sent,err=pcall(service.send,player)
   if not sent then print('[MewrenGuild] currency credited; sync failed: '..tostring(err)) end
+  pcall(function()
+   local bridge = require "MewrenActivity/MAC_HandbookBridge"
+   if bridge and type(bridge.emit) == "function" then
+    bridge.emit("guild", player, "GUILD_SHOP_PURCHASED", { itemId = item.id, kind = "currency" })
+   end
+  end)
   return true,G.tr('IGUI_MewrenGuild_ShopCurrencySuccess')
  end)
  if not safe then
@@ -692,6 +698,12 @@ local function purchase(player,m,user,item)
    end
   end
  end
+ pcall(function()
+  local bridge = require "MewrenActivity/MAC_HandbookBridge"
+  if bridge and type(bridge.emit) == "function" then
+   bridge.emit("guild", player, "GUILD_SHOP_PURCHASED", { itemId = item.id, itemType = item.type })
+  end
+ end)
  return true,G.tr("IGUI_MewrenGuild_V021_18af41bddef2")..item.type
 end
 function S.captureGuild(player)
@@ -717,6 +729,15 @@ function S.finishDonation(id,donations)
  if not ok then return false,code end
  donations.day=pending.day;donations.lastUsername=user;donations.lastGuild=pending.guild;donations.pending=nil;Store.save(Contributions.donationKey(user),donations)
  target.donations=target.donations or {};target.donations[user]=donations.day;db().dailyAccounts[user]=donations.day;touch()
+ pcall(function()
+  local pl = getPlayerFromUsername and getPlayerFromUsername(user) or nil
+  if pl then
+   local bridge = require "MewrenActivity/MAC_HandbookBridge"
+   if bridge and type(bridge.emit) == "function" then
+    bridge.emit("guild", pl, "GUILD_DONATED", { guild = pending.guild, day = pending.day })
+   end
+  end
+ end)
  return true
 end
 -- Retry only proved-paid receipts during player synchronization; never charge again.

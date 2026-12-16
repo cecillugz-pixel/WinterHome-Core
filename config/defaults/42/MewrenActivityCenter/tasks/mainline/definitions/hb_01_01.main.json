@@ -1,0 +1,26 @@
+{
+  "id": "hb_01_01",
+  "designId": "01-01",
+  "chapterId": "ch_01",
+  "title": "生存的第一步",
+  "conditionText": "领取初始生存补给",
+  "guideText": "在手册页面点击领取，即可获得初始生存补给并正式开启幸存者手册。",
+  "objective": {
+    "type": "MAINLINE_START",
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "hunting_knife",
+      "item": "Base.HuntingKnife",
+      "label": "猎刀",
+      "amount": 1
+    },
+    {
+      "key": "starter_bag",
+      "item": "Base.Bag_Schoolbag",
+      "label": "基础背包",
+      "amount": 1
+    }
+  ]
+}

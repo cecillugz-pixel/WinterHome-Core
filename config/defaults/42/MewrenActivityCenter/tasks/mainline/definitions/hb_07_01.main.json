@@ -1,0 +1,36 @@
+{
+  "id": "hb_07_01",
+  "designId": "07-01",
+  "chapterId": "ch_07",
+  "title": "亲手建造",
+  "conditionText": "成功建造一面指定类型的木墙",
+  "guideText": "通过建造菜单成功建造一面木墙（一级/二级/三级木墙均可）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "BUILD_ENTITY"
+    ],
+    "filter": {
+      "entityIn": [
+        "WoodenWallLvl1",
+        "WoodenWallLvl2",
+        "WoodenWallLvl3"
+      ]
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "plank",
+      "item": "Base.Plank",
+      "label": "木板",
+      "amount": 20
+    },
+    {
+      "key": "nails",
+      "item": "Base.Nails",
+      "label": "钉子",
+      "amount": 100
+    }
+  ]
+}

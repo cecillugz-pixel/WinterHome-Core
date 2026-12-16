@@ -1,0 +1,29 @@
+{
+  "id": "hb_03_03",
+  "designId": "03-03",
+  "chapterId": "ch_03",
+  "title": "专属座驾",
+  "conditionText": "成功认领一辆车辆",
+  "guideText": "靠近您的载具并通过载具管理菜单成功认领一辆专属座驾。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "VEHICLE_CLAIM_CONFIRMED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "wrench",
+      "item": "Base.Wrench",
+      "label": "扳手",
+      "amount": 1
+    },
+    {
+      "key": "jack",
+      "item": "Base.Jack",
+      "label": "千斤顶",
+      "amount": 1
+    }
+  ]
+}

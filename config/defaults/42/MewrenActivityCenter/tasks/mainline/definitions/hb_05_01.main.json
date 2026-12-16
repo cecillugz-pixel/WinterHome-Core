@@ -1,0 +1,27 @@
+{
+  "id": "hb_05_01",
+  "designId": "05-01",
+  "chapterId": "ch_05",
+  "title": "尊贵会员",
+  "conditionText": "成功办理赌场会员卡（已有本人有效会员卡可认定）",
+  "guideText": "在前哨娱乐中心办理赌场会员卡；若已持有本人有效会员卡，点击确认即可完成。",
+  "objective": {
+    "type": "STATE",
+    "condition": "CASINO_MEMBER_CARD",
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 100
+    },
+    {
+      "key": "casino_bonus",
+      "provider": "casino_bonus",
+      "label": "奖励筹码",
+      "amount": 40
+    }
+  ]
+}

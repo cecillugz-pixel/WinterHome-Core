@@ -55,7 +55,7 @@ function C.state(row,task)
     if row.claims>=row.rules.maxRewardClaims then return "ENDED" end
     return task.progress>=task.definition.objective.target and "COMPLETED" or "IN_PROGRESS"
 end
-function C.draw(pool,random)
-    return require("MewrenActivity/Tasks/MAT_Draw").draw(pool,random,C.copy)
+function C.draw()
+    return {}
 end
 return C

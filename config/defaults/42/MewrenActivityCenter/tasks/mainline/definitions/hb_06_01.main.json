@@ -1,0 +1,21 @@
+{
+  "id": "hb_06_01",
+  "designId": "06-01",
+  "chapterId": "ch_06",
+  "title": "寻找同伴",
+  "conditionText": "创建或加入一个公会",
+  "guideText": "打开公会面板创建或加入一个公会；若已在公会中，点击确认即可完成。",
+  "objective": {
+    "type": "STATE",
+    "condition": "FACTION_MEMBER",
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 200
+    }
+  ]
+}

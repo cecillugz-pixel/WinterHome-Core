@@ -1,0 +1,40 @@
+{
+  "id": "hb_15_03",
+  "designId": "15-03",
+  "chapterId": "ch_15",
+  "title": "空中侦察",
+  "conditionText": "成功使用一次军用侦察无人机功能",
+  "guideText": "后续内容尚未开放（待 V6.1 军用侦察无人机功能接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "DRONE_RECON_USED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "mat_hetero_bone",
+      "item": "WinterHomeGrowth.HeterogeneousBoneFragment",
+      "label": "异质骨片",
+      "amount": 1
+    },
+    {
+      "key": "classified_dossier",
+      "item": "WinterHomeGrowth.ClassifiedBlueprintDossier",
+      "label": "保密级配方资料",
+      "amount": 3
+    },
+    {
+      "key": "title_apocalypse_survivor",
+      "provider": "wh_title",
+      "params": {
+        "board": "special",
+        "rank": 7,
+        "titleName": "末日幸存者"
+      },
+      "label": "永久专属称号「末日幸存者」",
+      "amount": 1
+    }
+  ]
+}

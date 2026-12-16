@@ -1,0 +1,16 @@
+{
+  "id": "ch_14",
+  "order": 14,
+  "title": "第14章 · 地堡攻坚",
+  "shortName": "地堡攻坚",
+  "available": false,
+  "status": "unopened",
+  "parallelMode": "sequential",
+  "dependencyNote": "后续内容尚未开放（需 V6.1 副本 / SurvivorPDA 模块接入）",
+  "tasks": [
+    "hb_14_01",
+    "hb_14_02",
+    "hb_14_03",
+    "hb_14_04"
+  ]
+}

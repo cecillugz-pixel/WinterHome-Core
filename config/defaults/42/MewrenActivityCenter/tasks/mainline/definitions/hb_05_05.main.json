@@ -1,0 +1,32 @@
+{
+  "id": "hb_05_05",
+  "designId": "05-05",
+  "chapterId": "ch_05",
+  "title": "命运的转盘",
+  "conditionText": "完成一次转盘游戏结算",
+  "guideText": "在娱乐中心命运转盘完成一次有效转动与结算。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "CASINO_ROUND_SETTLED"
+    ],
+    "filter": {
+      "game": "wheel"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "chocolate",
+      "item": "Base.Chocolate",
+      "label": "巧克力",
+      "amount": 5
+    },
+    {
+      "key": "casino_bonus",
+      "provider": "casino_bonus",
+      "label": "奖励筹码",
+      "amount": 100
+    }
+  ]
+}

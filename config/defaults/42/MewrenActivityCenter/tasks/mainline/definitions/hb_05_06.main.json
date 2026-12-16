@@ -1,0 +1,32 @@
+{
+  "id": "hb_05_06",
+  "designId": "05-06",
+  "chapterId": "ch_05",
+  "title": "方寸之间",
+  "conditionText": "完成一次麻将或指定桌面小游戏",
+  "guideText": "在娱乐中心麻将桌完成一局有效对局结算。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "CASINO_ROUND_SETTLED"
+    ],
+    "filter": {
+      "game": "mahjong"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 150
+    },
+    {
+      "key": "mat_alloy_steel",
+      "item": "WinterHomeGrowth.AlloySteelSheet",
+      "label": "高性能合金钢板",
+      "amount": 1
+    }
+  ]
+}

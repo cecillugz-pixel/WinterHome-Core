@@ -1,0 +1,40 @@
+{
+  "id": "hb_02_04",
+  "designId": "02-04",
+  "chapterId": "ch_02",
+  "title": "物尽其用",
+  "conditionText": "通过回收中心成功回收1个银锭",
+  "guideText": "携带上一项任务获得的银锭，在交易站回收中心成功回收 1 个银锭。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "MARKET_SELL_SETTLED"
+    ],
+    "filter": {
+      "kind": "recycle",
+      "direction": "in",
+      "item": "Base.SilverBar"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 100
+    },
+    {
+      "key": "plank",
+      "item": "Base.Plank",
+      "label": "木板",
+      "amount": 20
+    },
+    {
+      "key": "nails",
+      "item": "Base.Nails",
+      "label": "钉子",
+      "amount": 100
+    }
+  ]
+}

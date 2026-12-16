@@ -1,0 +1,28 @@
+{
+  "id": "hb_08_06",
+  "designId": "08-06",
+  "chapterId": "ch_08",
+  "title": "自给自足",
+  "conditionText": "收获一次成熟农作物、收取一次动物产物或屠宰一只动物（三选一）",
+  "guideText": "完成以下任意一项即可：收获成熟农作物或屠宰一只动物（本章内提前完成亦计入；动物产物收取待 B42 原生回调核实后补充接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "CROP_HARVESTED",
+      "ANIMAL_BUTCHERED"
+    ],
+    "reservedEvents": [
+      "ANIMAL_PRODUCE_COLLECTED"
+    ],
+    "target": 1,
+    "chapterFlag": "ch8_production"
+  },
+  "rewards": [
+    {
+      "key": "mat_proliferative_tissue",
+      "item": "WinterHomeGrowth.ProliferativeTissue",
+      "label": "增生组织",
+      "amount": 2
+    }
+  ]
+}

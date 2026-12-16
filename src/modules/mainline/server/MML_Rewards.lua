@@ -1,154 +1,398 @@
-if isClient and isClient() then return end
-local G=require "MewrenActivity/MAC_RewardGrant"
-local D=require "MewrenActivity/Mainline/MML_Store"
-local R={providers={}}
-function R.register(name,provider)
-    assert(require("MewrenActivity/Mainline/MML_Core").id(name) and type(provider)=="table"
-        and type(provider.grant)=="function" and type(provider.lookup)=="function","idempotent grant + lookup required")
-    R.providers[name]=provider
+-- WinterHome Survivor Handbook V3.2 idempotent reward distributor (Rev 3.4).
+-- Enforces strict pre-save and post-save persistence safety (P0-7),
+-- preserves full error codes from MAC_RewardGrant (P1-1),
+-- supports QuestBridge (p, key, reward) grant/lookup semantics (P0-4),
+-- resolves AnimalHusbandry via global MewrenAH.Assets (P0-8),
+-- separates safe recheckOnly from grantAll, and enforces persistent recoveryLock guard
+-- without allowing single-slot resolution to unlock unaudited rewards.
+if isClient and isClient() then return {} end
+
+local Grant = require "MewrenActivity/MAC_RewardGrant"
+
+MML_Rewards = MML_Rewards or {}
+local R = MML_Rewards
+
+R.providers = R.providers or {}
+
+-- Explicit preflight / no-mutation failure reasons that are safe to retry (never enter review).
+local RETRYABLE_ERRORS = {
+    bank_unavailable = true,
+    balance_full = true,
+    inventory_error = true,
+    inventory_full = true,
+    not_enough_space = true,
+    item_error = true,
+    item_unavailable = true,
+    service_unavailable = true,
+    max_claimed = true,
+    fluid_fill_failed = true,
+    archive_write_failed = true,
+}
+
+function R.registerProvider(name, handler)
+    assert(type(name) == "string" and #name > 0 and type(handler) == "table" and type(handler.grant) == "function",
+        "invalid reward provider")
+    R.providers[name] = handler
 end
-local function key(row,task,reward) return row.account..":"..task.definition.id..":"..reward.id end
-local function providerFor(name)
-    local provider=R.providers[name]
-    if not provider and (name=="casino_bonus" or name=="casino_ticket") then
-        -- Complete the existing bridge before a claim instead of waiting for its tick.
-        local quest=MewrenCasino and MewrenCasino.Quest
-        if quest and type(quest.install)=="function" then pcall(quest.install) end
-        provider=R.providers[name]
+
+-- P1-5: Shared lookup for WHG_R1Service.rewardReceipts (reuses existing authoritative receipt set).
+local function lookupWhgReceipt(player, key)
+    local ok, svc = pcall(require, "WHG_R1Service")
+    if not ok or type(svc) ~= "table" or type(svc.account) ~= "function" then
+        return "review"
     end
-    return provider
+    local okA, state = pcall(svc.account, player)
+    if not okA or type(state) ~= "table" or type(state.rewardReceipts) ~= "table" then
+        return "review"
+    end
+    if state.rewardReceipts[key] then return "done", key end
+    return "unpaid"
 end
--- Reconcile only trusted idempotent provider receipts. Passive refresh never
--- grants an unpaid reward and never resets an ordinary item/currency payment.
-function R.reconcile(player,row,task)
-    local state=task.reward
-    if not task.completedAt or (state.status~="review" and state.status~="pending") then return false end
-    local changed=false
-    for _,reward in ipairs(task.definition.rewards or {}) do
-        local entry=state.entries and state.entries[reward.id]
-        if entry and (entry.status=="attempting" or entry.status=="review") and reward.provider then
-            local provider=providerFor(reward.provider)
-            if provider then
-                local ok,status,receipt=pcall(provider.lookup,player,key(row,task,reward))
-                if ok and status=="done" then
-                    entry.status="done";entry.receipt=type(receipt)=="table" and receipt or nil;changed=true
-                elseif ok and status=="unpaid" then
-                    entry.status="unclaimed";changed=true
-                end
-            end
+
+-- Built-in provider: WeaponsGrowth Recipe Pages (idempotent account currency + receipt lookup)
+R.registerProvider("whg_recipe_pages", {
+    lookup = lookupWhgReceipt,
+    grant = function(player, key, entry)
+        local ok, svc = pcall(require, "WHG_R1Service")
+        if not ok or type(svc) ~= "table" or type(svc.grantRecipePages) ~= "function" then
+            return false, "service_unavailable"
+        end
+        local granted, err = svc.grantRecipePages(player, entry.amount, key)
+        if not granted then return false, err or "grant_failed" end
+        return true, key
+    end,
+})
+
+-- Built-in provider: WeaponsGrowth Research Data (idempotent account currency + receipt lookup)
+R.registerProvider("whg_research_data", {
+    lookup = lookupWhgReceipt,
+    grant = function(player, key, entry)
+        local ok, svc = pcall(require, "WHG_R1Service")
+        if not ok or type(svc) ~= "table" or type(svc.grantResearch) ~= "function" then
+            return false, "service_unavailable"
+        end
+        local granted, err = svc.grantResearch(player, entry.amount, key)
+        if not granted then return false, err or "grant_failed" end
+        return true, key
+    end,
+})
+
+-- Built-in provider: Permanent Special Title (bonus = 0, no combat stats)
+R.registerProvider("wh_title", {
+    grant = function(player, key, entry)
+        local ok, prog = pcall(require, "WinterHome/WH_Progress")
+        if not ok or type(prog) ~= "table" or type(prog.grantSystemTitle) ~= "function" then
+            return false, "service_unavailable"
+        end
+        local p = entry.params or {}
+        local granted, code = prog.grantSystemTitle(player, p.board or "special", p.rank or 7, key)
+        if not granted then return false, code or "grant_failed" end
+        return true, code
+    end,
+})
+
+-- Built-in provider: Claimed Chicken via global MewrenAH.Assets (P0-8 fix: never assumes require() returns table)
+local function resolveAnimalAssets()
+    if MewrenAH and type(MewrenAH.Assets) == "table" then return MewrenAH.Assets end
+    pcall(require, "MewrenAH_AnimalAssetsServer")
+    if MewrenAH and type(MewrenAH.Assets) == "table" then return MewrenAH.Assets end
+    return nil
+end
+
+R.registerProvider("animal_chicken", {
+    lookup = function(player, key)
+        local ah = resolveAnimalAssets()
+        if not ah or type(ah.lookupGrantedAnimal) ~= "function" then return "review" end
+        return ah.lookupGrantedAnimal(player, key)
+    end,
+    grant = function(player, key, entry)
+        local ah = resolveAnimalAssets()
+        if not ah or type(ah.grantClaimedAnimal) ~= "function" then
+            return false, "service_unavailable"
+        end
+        local p = entry.params or {}
+        local granted, res = ah.grantClaimedAnimal(player, p.animalType or "hen", p.breed or "rhodeisland", key)
+        if not granted then return false, res or "grant_failed" end
+        return true, res
+    end,
+})
+
+local function isVehicleTicketEntry(entry)
+    return entry and (entry.key == "starter_vehicle" or entry.item == "YeseMarket.VehicleTicket")
+end
+
+local function isCasinoTicketEntry(entry)
+    return entry and (entry.provider == "casino_ticket" or entry.key == "casino_ticket" or entry.key == "ticket")
+end
+
+local function buildReceiptId(row, taskId, key, isLegacy)
+    if isLegacy then
+        return string.format("%s:%s:%s", tostring(row.account), tostring(taskId), tostring(key))
+    end
+    return string.format("hb:%s:%s:%s", tostring(row.account), tostring(taskId), tostring(key))
+end
+
+local function persistChecked(saveFn)
+    if not saveFn then return true, nil end
+    local ok, saved, err = pcall(saveFn)
+    if not ok then return false, tostring(saved) end
+    if saved ~= true then return false, tostring(err or "storage_error") end
+    return true, nil
+end
+
+-- Rev 3.3: Safe receipt-only recheck for legacy review rewards.
+-- Checks ONLY review/attempting slots via provider lookup; NEVER grants any pending slots.
+function R.recheckOnly(player, row, taskId, rewardDefs, rewardState, saveFn, isLegacy)
+    if type(rewardDefs) ~= "table" or #rewardDefs == 0 then
+        return true, "legacy_rechecked_settled"
+    end
+    rewardState.entries = rewardState.entries or {}
+
+    local prevStatus = rewardState.status
+    local prevEntries = {}
+    for k, v in pairs(rewardState.entries) do
+        if type(v) == "table" then
+            prevEntries[k] = { status = v.status, resolution = v.resolution }
         end
     end
-    if not changed then
-        -- The final slot receipt can have been saved just before a crash,
-        -- leaving only the aggregate state stuck in pending/review.
-        local allDone,allSafe,hasDone=true,true,false
-        for _,reward in ipairs(task.definition.rewards or {}) do
-            local entry=state.entries and state.entries[reward.id]
-            if not entry or entry.status~="done" then allDone=false end
-            if entry and entry.status=="done" then hasDone=true
-            elseif not entry or entry.status~="unclaimed" then allSafe=false end
+    local prevCasinoBlocked = row.legacy and row.legacy.casinoTicketBlocked or nil
+
+    local changed = false
+    local hasReview = false
+    local hasPending = false
+
+    for idx, entry in ipairs(rewardDefs) do
+        local key = entry.key or entry.id or ("r_" .. idx)
+        local st = rewardState.entries[key]
+        if type(st) ~= "table" then
+            st = { status = "pending" }
+            rewardState.entries[key] = st
         end
-        -- Repair only known paid/unattempted slots left pending by v0.8.21.
-        -- No uncertain slot is reset; passive repair never issues a payment.
-        if not allDone and not (state.status=="pending" and allSafe and hasDone) then return false end
-    end
-    local done,uncertain=true,false
-    for _,reward in ipairs(task.definition.rewards or {}) do
-        local entry=state.entries and state.entries[reward.id]
-        if not entry or entry.status~="done" then done=false end
-        if entry and (entry.status=="attempting" or entry.status=="review") then uncertain=true end
-        if entry and entry.status=="done" and reward.bind then
-            for field,binding in pairs(reward.bind) do
-                local value=entry.receipt and entry.receipt[field]
-                if (type(value)~="string" and type(value)~="number") or
-                    (row.bindings and row.bindings[binding]~=nil and row.bindings[binding]~=value) then
-                    done=false;uncertain=true
-                else row.bindings=row.bindings or {};row.bindings[binding]=value end
-            end
-        end
-    end
-    state.status=uncertain and "review" or (done and "done" or "unclaimed")
-    D.save(row)
-    return true
-end
-function R.claim(player,row,task)
-    if not task.completedAt then return false,"goal_incomplete" end
-    local state=task.reward
-    if state.status=="done" then return true,"already_claimed" end
-    if state.status=="pending" or state.status=="review" then
-        R.reconcile(player,row,task)
-        if state.status=="done" then return true,"already_claimed" end
-        if state.status~="unclaimed" then return false,"review_required" end
-    end
-    state.entries=state.entries or {}
-    -- Preflight every unpaid dependency before committing the first reward slot.
-    for _,reward in ipairs(task.definition.rewards or {}) do
-        local entry=state.entries[reward.id]
-        if not entry or entry.status~="done" then
-            if reward.provider then
-                local provider=providerFor(reward.provider)
-                if not provider then
-                    print("[MewrenMainlineReward] task="..task.definition.id.." provider="..reward.provider.." unavailable before payment")
-                    return false,"provider_unavailable"
-                end
-                local ok,status=pcall(provider.lookup,player,key(row,task,reward))
-                if not ok or (status~="unpaid" and status~="done") then
-                    print("[MewrenMainlineReward] task="..task.definition.id.." provider="..reward.provider.." preflight="..tostring(status))
-                    return false,"provider_unavailable"
+
+        if st.status == "done" or st.status == "blocked_already_issued" then
+            -- Already settled
+        elseif st.status == "review" or st.status == "attempting" then
+            local receiptId = buildReceiptId(row, taskId, key, isLegacy)
+            local prov = entry.provider and R.providers[entry.provider] or nil
+            if prov and type(prov.lookup) == "function" then
+                local okL, lStatus = pcall(prov.lookup, player, receiptId, entry)
+                if okL and (lStatus == "done" or lStatus == true) then
+                    st.status = "done"
+                    changed = true
+                    if isCasinoTicketEntry(entry) then
+                        row.legacy = row.legacy or {}
+                        row.legacy.casinoTicketBlocked = true
+                    end
+                else
+                    st.status = "review"
+                    hasReview = true
                 end
             else
-                local ok,ready,code=pcall(G.grant,player,{id=task.definition.id,grantKey=key(row,task,reward)},{reward},true)
-                if not ok or not ready then return false,code or "reward_unavailable" end
+                st.status = "review"
+                hasReview = true
             end
+        else
+            -- pending / unclaimed: NEVER grant during recheckOnly!
+            hasPending = true
         end
     end
-    for _,reward in ipairs(task.definition.rewards or {}) do
-        local entry=state.entries[reward.id] or {status="unclaimed"};state.entries[reward.id]=entry
-        local provider=reward.provider and providerFor(reward.provider)
-        if reward.provider and not provider and entry.status~="done" then return false,"provider_unavailable" end
-        if entry.status=="attempting" or entry.status=="review" then
-            if not provider then state.status="review";D.save(row);return false,"review_required" end
-            local ok,status,receipt=pcall(provider.lookup,player,key(row,task,reward))
-            if ok and status=="done" then entry.status="done";entry.receipt=receipt;D.save(row)
-            elseif ok and status=="unpaid" then entry.status="unclaimed";D.save(row)
-            else state.status="review";D.save(row);return false,"review_required" end
-        end
-        if entry.status~="done" then
-            entry.status="attempting";state.status="pending";D.save(row)
-            local ok,paid,receipt
-            if provider then ok,paid,receipt=pcall(provider.grant,player,key(row,task,reward),reward)
-            else ok,paid,receipt=pcall(G.grant,player,{id=task.definition.id,grantKey=key(row,task,reward)},{reward}) end
-            if not ok or not paid then
-                -- A provider may have committed before its reply/notification
-                -- failed. Read its durable receipt before deciding the outcome.
-                local checked,status,confirmed
-                if provider then checked,status,confirmed=pcall(provider.lookup,player,key(row,task,reward)) end
-                if checked and status=="done" then
-                    paid=true;receipt=confirmed
-                elseif checked and status=="unpaid" then
-                    entry.status="unclaimed";state.status="unclaimed";D.save(row)
-                    return false,"reward_unavailable"
+
+    local nextStatus
+    if hasReview then
+        nextStatus = "review"
+    elseif hasPending then
+        nextStatus = "pending"
+    else
+        nextStatus = "done"
+    end
+    if rewardState.status ~= nextStatus then
+        rewardState.status = nextStatus
+        changed = true
+    end
+
+    if changed then
+        local postOk, postErr = persistChecked(saveFn)
+        if not postOk then
+            rewardState.status = prevStatus
+            for k, v in pairs(rewardState.entries) do
+                local old = prevEntries[k]
+                if old then
+                    v.status = old.status
+                    v.resolution = old.resolution
                 else
-                    print("[MewrenMainlineReward] task="..task.definition.id.." slot="..reward.id.." requires receipt review")
-                    entry.status="review";state.status="review";D.save(row)
-                    return false,"review_required"
+                    rewardState.entries[k] = nil
                 end
             end
-            entry.status="done";entry.receipt=type(receipt)=="table" and receipt or nil;D.save(row)
-        end
-        if reward.bind then
-        for field,binding in pairs(reward.bind) do
-            local value=entry.receipt and entry.receipt[field]
-            if (type(value)~="string" and type(value)~="number") or
-                (row.bindings and row.bindings[binding]~=nil and row.bindings[binding]~=value) then
-                state.status="review";D.save(row);return false,"review_required"
-            end
-            row.bindings=row.bindings or {};row.bindings[binding]=value
-        end
-        D.save(row)
+            if row.legacy then row.legacy.casinoTicketBlocked = prevCasinoBlocked end
+            return false, "storage_error:" .. tostring(postErr)
         end
     end
-    state.status="done";D.save(row)
-    return true,"claimed"
+
+    if hasReview then
+        return false, "review_required"
+    elseif hasPending then
+        return true, "legacy_rechecked_ready"
+    end
+    return true, "legacy_rechecked_settled"
 end
+
+-- Grants all entries in `rewardDefs` into `rewardState` ({status, entries}) with strict durability.
+-- Rev 3.4: When recoveredGuard is true (persistent row.recoveryLock), unaudited pending entries
+-- are never blindly granted without authoritative lookup confirmation (single-slot admin resolution
+-- only unblocks that audited slot via st.resolution, never the rest of the account).
+function R.grantAll(player, row, taskId, rewardDefs, rewardState, saveFn, isLegacy, recoveredGuard)
+    if type(rewardDefs) ~= "table" or #rewardDefs == 0 then
+        return true, "done"
+    end
+    rewardState.entries = rewardState.entries or {}
+
+    local allDone = true
+    local hasReview = false
+    local lastErr = nil
+
+    for idx, entry in ipairs(rewardDefs) do
+        local key = entry.key or entry.id or ("r_" .. idx)
+        local st = rewardState.entries[key]
+        if type(st) ~= "table" then
+            st = { status = "pending" }
+            rewardState.entries[key] = st
+        end
+
+        if st.status == "done" or st.status == "blocked_already_issued" then
+            -- Already settled; skip cleanly (idempotent)
+        else
+            -- P0-2 defensive normalization: legacy "unclaimed" is always grantable as "pending"
+            if st.status == "unclaimed" then st.status = "pending" end
+
+            if isVehicleTicketEntry(entry) and row.legacy and row.legacy.starterVehicleBlocked then
+                st.status = "blocked_already_issued"
+            elseif (not isLegacy) and isCasinoTicketEntry(entry) and row.legacy and row.legacy.casinoTicketBlocked then
+                st.status = "blocked_already_issued"
+            else
+                local receiptId = buildReceiptId(row, taskId, key, isLegacy)
+
+                -- Rev 3.4 persistent rollback guard: unless this specific slot carries an admin resolution,
+                -- require authoritative lookup confirmation or hold in review.
+                if recoveredGuard and st.status == "pending" and not st.resolution then
+                    local prov = entry.provider and R.providers[entry.provider] or nil
+                    if prov and type(prov.lookup) == "function" then
+                        local okL, lStatus = pcall(prov.lookup, player, receiptId, entry)
+                        if okL and (lStatus == "done" or lStatus == true) then
+                            st.status = "done"
+                            if isCasinoTicketEntry(entry) then
+                                row.legacy = row.legacy or {}
+                                row.legacy.casinoTicketBlocked = true
+                            end
+                        elseif okL and lStatus == "unpaid" then
+                            -- Authoritative provider explicitly confirmed unpaid; safe to proceed
+                        else
+                            st.status = "review"
+                            hasReview = true
+                            allDone = false
+                            lastErr = "review_required"
+                        end
+                    else
+                        st.status = "review"
+                        hasReview = true
+                        allDone = false
+                        lastErr = "review_required"
+                    end
+                end
+
+                if st.status == "attempting" or st.status == "review" then
+                    local wasReview = (st.status == "review")
+                    local prov = entry.provider and R.providers[entry.provider] or nil
+                    if prov and type(prov.lookup) == "function" then
+                        local okL, lStatus = pcall(prov.lookup, player, receiptId, entry)
+                        if okL and (lStatus == "done" or lStatus == true) then
+                            st.status = "done"
+                            if isCasinoTicketEntry(entry) then
+                                row.legacy = row.legacy or {}
+                                row.legacy.casinoTicketBlocked = true
+                            end
+                        elseif (not wasReview) and okL and lStatus == "unpaid" then
+                            st.status = "pending"
+                        else
+                            st.status = "review"
+                            hasReview = true
+                            allDone = false
+                            lastErr = "review_required"
+                        end
+                    else
+                        st.status = "review"
+                        hasReview = true
+                        allDone = false
+                        lastErr = "review_required"
+                    end
+                end
+
+                if st.status == "pending" then
+                    -- P0-7: Durable pre-write BEFORE mutating any currency/item/provider!
+                    st.status = "attempting"
+                    local preOk, preErr = persistChecked(saveFn)
+                    if not preOk then
+                        st.status = "pending"
+                        return false, "storage_error:" .. tostring(preErr)
+                    end
+
+                    -- P1-1: Capture ALL return values (ok, res, errCode, uncertain)
+                    local ok, res, errCode, uncertain
+                    if entry.currency then
+                        ok, res, errCode, uncertain = pcall(Grant.grantCurrency, player, entry.currency, entry.amount, receiptId)
+                    elseif entry.item then
+                        ok, res, errCode, uncertain = pcall(Grant.grantItem, player, entry)
+                    elseif entry.provider then
+                        local prov = R.providers[entry.provider]
+                        if not prov then
+                            ok, res, errCode = true, false, "service_unavailable"
+                        else
+                            ok, res, errCode, uncertain = pcall(prov.grant, player, receiptId, entry)
+                        end
+                    else
+                        ok, res, errCode = true, false, "invalid_reward_entry"
+                    end
+
+                    if ok and res == true then
+                        st.status = "done"
+                        if isVehicleTicketEntry(entry) then
+                            row.legacy = row.legacy or {}
+                            row.legacy.starterVehicleBlocked = true
+                        elseif isCasinoTicketEntry(entry) then
+                            row.legacy = row.legacy or {}
+                            row.legacy.casinoTicketBlocked = true
+                        end
+                    else
+                        local reason = (not ok and tostring(res)) or tostring(errCode or "grant_failed")
+                        if ok and not uncertain and RETRYABLE_ERRORS[reason] then
+                            st.status = "pending"
+                        else
+                            st.status = "review"
+                            hasReview = true
+                        end
+                        allDone = false
+                        lastErr = reason
+                    end
+                end
+            end
+        end
+    end
+
+    if allDone then
+        rewardState.status = "done"
+    else
+        rewardState.status = hasReview and "review" or "pending"
+    end
+
+    -- P0-7: Post-write durability check - NEVER report success if save fails!
+    local postOk, postErr = persistChecked(saveFn)
+    if not postOk then
+        return false, "storage_error:" .. tostring(postErr)
+    end
+
+    if allDone then
+        return true, "done"
+    end
+    return false, lastErr or "reward_pending"
+end
+
 return R

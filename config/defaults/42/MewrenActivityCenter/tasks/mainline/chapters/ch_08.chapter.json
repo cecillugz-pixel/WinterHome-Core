@@ -1,0 +1,18 @@
+{
+  "id": "ch_08",
+  "order": 8,
+  "title": "第08章 · 自给自足",
+  "shortName": "自给自足",
+  "available": true,
+  "status": "open",
+  "parallelMode": "chapter_parallel",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_08_01",
+    "hb_08_02",
+    "hb_08_03",
+    "hb_08_04",
+    "hb_08_05",
+    "hb_08_06"
+  ]
+}

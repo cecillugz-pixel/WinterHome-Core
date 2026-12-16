@@ -92,13 +92,6 @@
       "target": 120,
       "points": 30,
       "label": "累计在线 120 分钟"
-    },
-    {
-      "id": "daily_tasks_2",
-      "type": "DAILY_TASKS_COMPLETED",
-      "target": 2,
-      "points": 30,
-      "label": "完成2项每日任务"
     }
   ]
 }

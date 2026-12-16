@@ -1,0 +1,35 @@
+{
+  "id": "hb_06_02",
+  "designId": "06-02",
+  "chapterId": "ch_06",
+  "title": "共同的目标",
+  "conditionText": "成功完成一次公会捐献",
+  "guideText": "在公会面板中成功完成一次公会捐献。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "GUILD_DONATED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "mat_adhesive",
+      "item": "WinterHomeGrowth.IndustrialAdhesive",
+      "label": "强化骨胶",
+      "amount": 1
+    },
+    {
+      "key": "mat_corrupted_tissue",
+      "item": "WinterHomeGrowth.CorruptedSoftTissue",
+      "label": "腐化软组织",
+      "amount": 1
+    },
+    {
+      "key": "mat_hardened_bone",
+      "item": "WinterHomeGrowth.HardenedBoneFragment",
+      "label": "硬化骨片",
+      "amount": 1
+    }
+  ]
+}

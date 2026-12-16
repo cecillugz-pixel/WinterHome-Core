@@ -1,0 +1,29 @@
+{
+  "id": "hb_08_01",
+  "designId": "08-01",
+  "chapterId": "ch_08",
+  "title": "播下希望",
+  "conditionText": "成功种植一次农作物",
+  "guideText": "开垦农田并成功播下任意一种农作物种子（本章任务支持并行推进）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "CROP_PLANTED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "crop_seeds",
+      "item": "Base.CabbageBagSeed2",
+      "label": "农作物种子包",
+      "amount": 5
+    },
+    {
+      "key": "fertilizer",
+      "item": "Base.Fertilizer",
+      "label": "肥料",
+      "amount": 3
+    }
+  ]
+}

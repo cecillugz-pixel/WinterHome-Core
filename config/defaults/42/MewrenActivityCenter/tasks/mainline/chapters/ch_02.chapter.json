@@ -1,0 +1,16 @@
+{
+  "id": "ch_02",
+  "order": 2,
+  "title": "第02章 · 以物易物",
+  "shortName": "以物易物",
+  "available": true,
+  "status": "open",
+  "parallelMode": "sequential",
+  "dependencyNote": "",
+  "tasks": [
+    "hb_02_01",
+    "hb_02_02",
+    "hb_02_03",
+    "hb_02_04"
+  ]
+}

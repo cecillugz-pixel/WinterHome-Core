@@ -1,3 +1,3 @@
 if isServer() then return end
 require "MewrenBandit/Client"
-require "MewrenBandit/CasinoStoryContext"
+-- CasinoStoryContext removed in Survivor Handbook V3.2

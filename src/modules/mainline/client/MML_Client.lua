@@ -1,344 +1,671 @@
-local T=require "MewrenActivity/MAC_Transport"
-local Core=require "MewrenActivity/Mainline/MML_Core"
-local Rewards=require "MewrenActivity/MAC_TaskRewardState"
-local Notifications=require "MewrenActivity/MAC_TaskNotifications"
-require "MewrenActivity/Events/MACE_Client"
-MML_Client=MML_Client or {}
-local C=MML_Client
+-- WinterHome Survivor Handbook V3.2 client view (Rev 3.3).
+-- Adapts directly to the real MAC_TaskJournal.Base and MML_JournalStyle interfaces.
+-- Zero polling loops; zero hardcoded player-facing Chinese strings (pure getText keys);
+-- supports all 15 chapters, current-chapter auto-focus, Chapter 8 parallel mode,
+-- unopened Ch 11-15 notice, separated legacy recheck vs claim actions,
+-- progress delta sync, and HUD red-dot updates via MAC_TaskNotifications.
+if isServer and isServer() then return {} end
+
+local T = require "MewrenActivity/MAC_Transport"
+local Core = require "MewrenActivity/Mainline/MML_Core"
+local Notifications = require "MewrenActivity/MAC_TaskNotifications"
+local Style = require "MewrenActivity/Mainline/MML_JournalStyle"
+local Journal = require "MewrenActivity/MAC_TaskJournal"
+local caption, lines, button, section, rule = Journal.caption, Journal.lines, Journal.button, Journal.section, Journal.rule
+local colors = Style.colors
+
+MML_Client = MML_Client or {}
+local C = MML_Client
 if C.loaded then return C end
-C.loaded=true
-local Theme=MewrenActivityClient.UITheme
-local UI=MACE_Client.UI
-local Style=require "MewrenActivity/Mainline/MML_JournalStyle"
-local Journal=require "MewrenActivity/MAC_TaskJournal"
-local art,ink,caption,rich,hit,rule,button,section,taskStory=Journal.art,Journal.ink,Journal.caption,Journal.rich,Journal.hit,Journal.rule,Journal.button,Journal.section,Journal.story
-local colors=Style.colors
-local data,view,requestedAt,actedAt=nil,nil,-10000,-10000
-local function send(kind,args)
-    local player=getSpecificPlayer and getSpecificPlayer(0)
+C.loaded = true
+
+local data, view, requestedAt, actedAt = nil, nil, -10000, -10000
+C.state = nil
+C.view = nil
+
+local function nowMs()
+    if getTimestampMs then return getTimestampMs() end
+    return os.time() * 1000
+end
+
+local function tr(key)
+    if getText then
+        return getText(key)
+    end
+    return key
+end
+
+local function resolveRewards(rewards)
+    if type(rewards) ~= "table" then return {} end
+    local out = {}
+    for i, r in ipairs(rewards) do
+        if type(r) == "table" and type(r.label) == "string" and r.label:match("^IGUI_") then
+            local cp = {}
+            for k, v in pairs(r) do cp[k] = v end
+            cp.label = tr(r.label)
+            out[i] = cp
+        else
+            out[i] = r
+        end
+    end
+    return out
+end
+
+local function formatServerMessage(code)
+    if type(code) ~= "string" or code == "" then return nil, nil end
+    -- Ordinary progress updates are NOT errors; never show a red banner for them.
+    if code == "progress_updated" then return nil, nil end
+    if code == "missing_items" then
+        return tr("IGUI_MewrenTasks_NoItems"), colors.Danger
+    elseif code == "review_required" then
+        return tr("IGUI_MewrenTasks_ReviewRequired"), colors.Danger
+    elseif code == "max_claimed" then
+        return tr("IGUI_MewrenMainline_MaxClaimed"), colors.Danger
+    elseif code == "inventory_full" or code == "wallet_full" or code == "balance_full" or code == "not_enough_space" then
+        return tr("IGUI_MewrenTasks_WalletFull"), colors.Danger
+    elseif code == "modstorage_unavailable" then
+        return tr("IGUI_MewrenMainline_StorageUnavailable"), colors.Danger
+    elseif code == "corrupt_save" then
+        return tr("IGUI_MewrenMainline_SaveCorrupt"), colors.Danger
+    elseif code == "storage_io_error" or code == "storage_error" or code:match("^storage_error:") or code == "archive_write_failed" then
+        return tr("IGUI_MewrenTasks_StorageError"), colors.Danger
+    elseif code == "identity_unavailable" then
+        return tr("IGUI_MewrenMainline_Text006"), colors.Danger
+    elseif code == "config_unavailable" then
+        return tr("IGUI_MewrenMainline_Text010"), colors.Danger
+    elseif code == "busy" then
+        return tr("IGUI_MewrenTasks_Busy"), colors.Action
+    elseif code == "not_completed" then
+        return tr("IGUI_MewrenTasks_GoalIncomplete"), colors.Danger
+    elseif code == "submitted" then
+        return tr("IGUI_MewrenTasks_Submitted"), colors.Success
+    elseif code == "claimed" or code == "legacy_claimed" then
+        return tr("IGUI_MewrenMainline_ClaimedOk"), colors.Success
+    elseif code == "legacy_rechecked_settled" then
+        return tr("IGUI_MewrenMainline_LegacyRecheckedSettled"), colors.Success
+    elseif code == "legacy_rechecked_ready" then
+        return tr("IGUI_MewrenMainline_LegacyRecheckedReady"), colors.Success
+    elseif code == "confirmed" then
+        return tr("IGUI_MewrenMainline_ConfirmedOk"), colors.Success
+    elseif code == "reward_resolved" or code == "submission_resolved" then
+        return tr("IGUI_MewrenMainline_ResolvedOk"), colors.Success
+    elseif code == "chapter_unopened" then
+        return tr("IGUI_MewrenMainline_Unopened"), colors.Danger
+    elseif code == "already_completed" then
+        return tr("IGUI_MewrenTasks_GoalReady"), colors.Success
+    elseif code == "already_claimed" then
+        return tr("IGUI_MewrenTasks_AlreadyClaimed"), colors.Action
+    else
+        -- Never expose raw internal error codes or file paths to players
+        return tr("IGUI_MewrenMainline_Text036"), colors.Danger
+    end
+end
+
+local function send(kind, args)
+    local player = getSpecificPlayer and getSpecificPlayer(0) or nil
     if not player then return end
-    args=args or {}
-    if kind~="status" and kind~="attention" then
-        if not data then return end
-        args.releaseId=data.releaseId;args.seq=data.seq
-    end
-    return T.send(player,Core.MODULE,kind,args)
+    return T.send(player, Core.MODULE, kind, args or {})
 end
-Notifications.register("main",function()send("attention")end)
-function C.hasClaimableRewards() return Notifications.hasRewards("main") end
-function C.request(force)
-    local now=getTimestampMs()
-    if not force and now>=requestedAt and now-requestedAt<500 then return end
-    requestedAt=now;send("status")
-end
-function C.hasUnread() return data and data.unread or false end
-local function preferredTask(snapshot)
-    for _,task in ipairs(snapshot.tasks or {}) do
-        if task.completedAt and task.rewardStatus~="done" then return task.id end
+
+local function computeClaimableCount(st)
+    if type(st) ~= "table" then return 0 end
+    local count = 0
+    if type(st.pendingLegacy) == "table" then
+        for _, leg in ipairs(st.pendingLegacy) do
+            if leg.status ~= "review" then count = count + 1 end
+        end
     end
-    -- Follow chapter/task order rather than a retired tracking preference.
-    local tasks={}
-    for _,task in ipairs(snapshot.tasks or {}) do tasks[task.id]=task end
-    for _,chapter in ipairs(snapshot.chapters or {})do
-        if chapter.entered and not chapter.completedAt then
-            for _,id in ipairs(chapter.tasks or {})do
-                if tasks[id] and not tasks[id].completedAt then return id end
+    if type(st.chapters) == "table" then
+        for _, ch in ipairs(st.chapters) do
+            if ch.available and type(ch.tasks) == "table" then
+                for _, t in ipairs(ch.tasks) do
+                    if t.claimable then count = count + 1 end
+                end
             end
         end
     end
-    for _,task in ipairs(snapshot.tasks or {}) do if not task.completedAt then return task.id end end
+    return count
 end
-local function preferredSelection(snapshot)
-    local id=preferredTask(snapshot);if id then return "task:"..id end
-    for _,chapter in ipairs(snapshot.chapters or {}) do
-        if chapter.entered and not chapter.completedAt and chapter.guide then return "guide:"..chapter.id end
+
+local function syncNotifications(st)
+    if type(st) ~= "table" then return end
+    local count = type(st.claimableCount) == "number" and st.claimableCount or computeClaimableCount(st)
+    Notifications.update("main", {
+        claimableCount = count,
+        configured = st.configured ~= false,
+        enabled = st.enabled ~= false,
+        error = st.error,
+    })
+end
+
+Notifications.register("main", function() send("attention") end)
+
+function C.hasClaimableRewards()
+    return Notifications.hasRewards("main")
+end
+
+function C.request(force)
+    local now = nowMs()
+    if not force and now >= requestedAt and (now - requestedAt) < 500 then return end
+    requestedAt = now
+    send("status")
+end
+
+local function findChapterById(st, chId)
+    for idx, ch in ipairs(st and st.chapters or {}) do
+        if ch.id == chId then return ch, idx end
     end
+    return nil, nil
 end
-local function activeChapter(snapshot)
-    if not snapshot then return nil end
-    for _,chapter in ipairs(snapshot.chapters or {}) do
-        if chapter.entered and not chapter.completedAt then return chapter.id end
-    end
-end
-local function progress(task)
-    local current,total=0,0
-    for _,g in ipairs(task and task.goals or {}) do
-        if (tonumber(g.target) or 0)>0 then
-            total=total+1
-            if (tonumber(g.current) or 0)>=(tonumber(g.target) or 0) then current=current+1 end
+
+local function findTaskById(st, taskId)
+    for idx, ch in ipairs(st and st.chapters or {}) do
+        for _, t in ipairs(ch.tasks or {}) do
+            if t.id == taskId then return t, ch, idx end
         end
     end
-    return current,total
+    return nil, nil, nil
 end
-MML_View=Journal.Base:derive("MML_View")
-local V=MML_View
+
+local function findLegacyById(st, legacyId)
+    for _, leg in ipairs(st and st.pendingLegacy or {}) do
+        if leg.legacyId == legacyId then return leg end
+    end
+    return nil
+end
+
+local function bestTaskInChapter(ch)
+    if not ch or type(ch.tasks) ~= "table" or #ch.tasks == 0 then return nil end
+    for _, t in ipairs(ch.tasks) do
+        if t.claimable then return t.id end
+    end
+    for _, t in ipairs(ch.tasks) do
+        if t.status == "active" then return t.id end
+    end
+    return ch.tasks[1].id
+end
+
+local function preferredSelection(st)
+    if type(st) ~= "table" or type(st.chapters) ~= "table" or #st.chapters == 0 then return nil end
+    local curIdx = tonumber(st.currentChapterIdx) or 1
+    local curCh = st.chapters[curIdx]
+    if curCh then
+        if curCh.available then
+            local tid = bestTaskInChapter(curCh)
+            if tid then return "task:" .. tid end
+        else
+            return "chapter:" .. curCh.id
+        end
+    end
+    for _, ch in ipairs(st.chapters) do
+        if ch.available then
+            for _, t in ipairs(ch.tasks or {}) do
+                if t.claimable then return "task:" .. t.id end
+            end
+        end
+    end
+    for _, leg in ipairs(st.pendingLegacy or {}) do
+        if leg.status ~= "review" then return "legacy:" .. leg.legacyId end
+    end
+    local first = st.chapters[1]
+    if first and first.tasks and first.tasks[1] then
+        return "task:" .. first.tasks[1].id
+    end
+    return first and ("chapter:" .. first.id) or nil
+end
+
+MML_View = Journal.Base:derive("MML_View")
+local V = MML_View
+
 function V:new(owner)
-    local o=Journal.Base.new(self,owner)
-    o.expanded={};o.fullyArchived={};o.autoFocus=true
+    local o = Journal.Base.new(self, owner)
+    o.expanded = {}
+    o.autoFocus = true
     return o
 end
-function V:action(url)
-    if type(url)~="string" then return end
-    local select=url:match("^mainline://select/(.+)$")
-    if select then
-        self.selected=select;self.document.offset=0;self.reward.offset=0
-        self.autoFocus=false;self:rebuild();return
-    end
-    local expand=url:match("^mainline://expand/(.+)$")
-    if expand then
-        self.expanded[expand]=not self:isExpanded(expand)
-        self.autoFocus=false;self:rebuild();return
-    end
-    local action,id,goal=url:match("^mainline://([%w_]+)/([%w_%-]+)/([%w_%-]+)$")
-    if not action then action,id=url:match("^mainline://([%w_]+)/([%w_%-]+)$") end
-    if not data or not data.enabled or (action~="start" and action~="claim" and action~="submit") then return end
-    local now=getTimestampMs();if now>=actedAt and now-actedAt<600 then return end
-    actedAt=now
-    send(action,{id=id,goal=goal})
+
+function V:isChapterExpanded(ch, idx)
+    if not ch then return false end
+    if self.expanded[ch.id] ~= nil then return self.expanded[ch.id] end
+    local curIdx = data and tonumber(data.currentChapterIdx) or 1
+    return idx == curIdx
 end
-function V:isExpanded(key)
-    if self.expanded[key]~=nil then return self.expanded[key] end
-    if key:match("^completed:") then return false end
-    local id=key:match("^ongoing:(.+)$") or key
-    for _,chapter in ipairs(data and data.chapters or {})do
-        if chapter.id==id then return chapter.entered==true end
+
+function V:action(url)
+    if type(url) ~= "string" then return end
+    local selectKey = url:match("^mainline://select/(.+)$")
+    if selectKey then
+        self.selected = selectKey
+        self.feedbackText = nil
+        self.feedbackColor = nil
+        if self.document then self.document.offset = 0 end
+        if self.reward then self.reward.offset = 0 end
+        self.autoFocus = false
+        self:rebuild()
+        return
+    end
+    local expandId = url:match("^mainline://expand/(.+)$")
+    if expandId then
+        local ch, idx = findChapterById(data, expandId)
+        if not ch then return end
+        local nextState = not self:isChapterExpanded(ch, idx)
+        self.expanded[ch.id] = nextState
+        if nextState then
+            if ch.available then
+                local tid = bestTaskInChapter(ch)
+                if tid then self.selected = "task:" .. tid end
+            else
+                self.selected = "chapter:" .. ch.id
+            end
+            if self.document then self.document.offset = 0 end
+            if self.reward then self.reward.offset = 0 end
+        end
+        self.autoFocus = false
+        self:rebuild()
+        return
+    end
+    local action, targetId = url:match("^mainline://([%w_]+)/(.+)$")
+    if not data or (action ~= "claim" and action ~= "claim_legacy" and action ~= "recheck_legacy" and action ~= "submit" and action ~= "confirm") then
+        return
+    end
+    local now = nowMs()
+    if now >= actedAt and (now - actedAt) < 600 then return end
+    actedAt = now
+    if action == "claim_legacy" or action == "recheck_legacy" then
+        send(action, { legacyId = targetId })
+    else
+        send(action, { taskId = targetId })
+    end
+end
+
+local function taskStatusLabel(status, available)
+    if not available or status == "unopened" then return tr("IGUI_MewrenMainline_Unopened") end
+    if status == "claimed" then return tr("IGUI_MewrenJournal_Completed") end
+    if status == "completed" then return tr("IGUI_MewrenMainline_Text061") end
+    if status == "active" then return tr("IGUI_MewrenTasks_StatusInProgress") end
+    if status == "migrated_skipped" then return tr("IGUI_MewrenMainline_MigratedSkipped") end
+    return tr("IGUI_MewrenJournal_Locked")
+end
+
+local function taskNavIcon(t, available)
+    if not available or t.status == "unopened" then return "Journal_Lock" end
+    if t.status == "claimed" or t.status == "migrated_skipped" then return "Journal_Done" end
+    if t.status == "completed" or t.status == "active" then return "Journal_Current" end
+    return "Journal_Idle"
+end
+
+function V:drawChapterNav(pane, ch, idx, y)
+    local expanded = self:isChapterExpanded(ch, idx)
+    local total = #(ch.tasks or {})
+    local doneCount = 0
+    local hasNotice = false
+    for _, t in ipairs(ch.tasks or {}) do
+        if t.status == "claimed" or t.status == "migrated_skipped" then doneCount = doneCount + 1 end
+        if ch.available and t.claimable then hasNotice = true end
+    end
+    local countText = ch.available and (tostring(doneCount) .. "/" .. tostring(total))
+        or tr("IGUI_MewrenMainline_UnopenedShort")
+    local isLocked = (not ch.available) or ch.status == "locked"
+    local isActive = ch.available and ch.status == "active"
+    local isDone = ch.available and ch.status == "completed"
+
+    y = self:navRow(pane, {
+        y = y,
+        chapter = true,
+        active = isActive,
+        locked = isLocked,
+        done = isDone,
+        title = ch.title or ch.id,
+        count = countText,
+        expanded = expanded,
+        notice = hasNotice,
+        url = "mainline://expand/" .. ch.id,
+    })
+
+    if expanded then
+        if not ch.available then
+            y = self:navRow(pane, {
+                y = y,
+                title = tr("IGUI_MewrenMainline_Unopened"),
+                icon = "Journal_Lock",
+                locked = true,
+                selected = (self.selected == "chapter:" .. ch.id),
+                url = "mainline://select/chapter:" .. ch.id,
+            })
+        end
+        for _, t in ipairs(ch.tasks or {}) do
+            local tDone = (t.status == "claimed" or t.status == "migrated_skipped")
+            local tLocked = (not ch.available) or t.status == "locked"
+            y = self:navRow(pane, {
+                y = y,
+                title = string.format("[%s] %s", tostring(t.designId or t.id), tostring(t.title or t.id)),
+                done = tDone,
+                locked = tLocked,
+                icon = taskNavIcon(t, ch.available),
+                selected = (self.selected == "task:" .. t.id),
+                notice = ch.available and t.claimable == true,
+                url = "mainline://select/task:" .. t.id,
+            })
+        end
+    end
+    return y + self:px(6)
+end
+
+function V:drawTaskDetail(pane, task, ch, dy)
+    if not ch.available then
+        dy = lines(pane, ch.dependencyNote or tr("IGUI_MewrenMainline_Unopened"),
+            self:px(4), dy, 16, colors.Danger, math.floor(pane.contentWidth * 0.90))
+        dy = dy + self:px(8)
+    end
+    if task.guideText and task.guideText ~= "" then
+        dy = lines(pane, task.guideText, self:px(4), dy, 16, colors.Text, math.floor(pane.contentWidth * 0.85))
+    end
+    local progressLabel = taskStatusLabel(task.status, ch.available)
+    dy = section(pane, dy + self:px(8), tr("IGUI_MewrenMainline_Text018"), progressLabel)
+    local submitUrl = (ch.available and task.canSubmit) and ("mainline://submit/" .. task.id) or nil
+    dy = self:drawGoal(pane, {
+        label = task.conditionText or task.title or "",
+        current = tonumber(task.progress) or 0,
+        target = tonumber(task.target) or 1,
+    }, dy, submitUrl)
+    if ch.available and task.canConfirm then
+        button(pane, "mainline://confirm/" .. task.id, self:px(9), dy + self:px(4),
+            self:px(140), self:px(32), tr("IGUI_MewrenMainline_Confirm"), false, false)
+        dy = dy + self:px(44)
+    end
+
+    self:drawRewards(resolveRewards(task.rewards))
+    local label, url, disabled
+    if not ch.available then
+        label = tr("IGUI_MewrenMainline_Unopened")
+        disabled = true
+    elseif task.claimable then
+        label = tr("IGUI_MewrenMainline_Text061")
+        url = "mainline://claim/" .. task.id
+        disabled = false
+    elseif task.status == "claimed" then
+        label = tr("IGUI_MewrenMainline_Text021")
+        disabled = true
+    elseif task.status == "migrated_skipped" then
+        label = tr("IGUI_MewrenMainline_MigratedSkipped")
+        disabled = true
+    elseif task.status == "locked" then
+        label = tr("IGUI_MewrenJournal_Locked")
+        disabled = true
+    else
+        label = tr("IGUI_MewrenJournal_NotClaimable")
+        disabled = true
+    end
+    self:drawPrimary(label, url, disabled)
+    return dy
+end
+
+function V:drawLegacyDetail(pane, leg, dy)
+    local isReview = (leg.status == "review")
+    local hint = isReview
+        and tr("IGUI_MewrenMainline_LegacyReviewHint")
+        or tr("IGUI_MewrenMainline_LegacyHint")
+    dy = lines(pane, hint, self:px(4), dy, 16, isReview and colors.Danger or colors.Text, math.floor(pane.contentWidth * 0.85))
+    self:drawRewards(resolveRewards(leg.rewards))
+    local label = isReview and tr("IGUI_MewrenMainline_Recheck") or tr("IGUI_MewrenMainline_Text061")
+    local url = (isReview and "mainline://recheck_legacy/" or "mainline://claim_legacy/") .. leg.legacyId
+    self:drawPrimary(label, url, false)
+    return dy
+end
+
+function V:drawChapterOverview(pane, ch, dy)
+    local note = ch.dependencyNote or tr("IGUI_MewrenMainline_Unopened")
+    dy = lines(pane, note, self:px(4), dy, 16, colors.Danger, math.floor(pane.contentWidth * 0.88))
+    dy = section(pane, dy + self:px(10), tr("IGUI_MewrenMainline_ChapterPreview"), tr("IGUI_MewrenMainline_Unopened"))
+    for _, t in ipairs(ch.tasks or {}) do
+        dy = lines(pane, string.format("[%s] %s", tostring(t.designId or t.id), tostring(t.title or t.id)),
+            self:px(12), dy, 15, colors.TextMuted, math.floor(pane.contentWidth * 0.88))
+        dy = dy + self:px(4)
+    end
+    return dy
+end
+
+function V:rebuild()
+    if not self.list then return end
+    local l, p = self.list, self.document
+    self.footerVisible = false
+    for _, pane in ipairs({ l, self.heading, p, self.reward, self.controls }) do
+        if pane then
+            if pane.clearRichText then pane:clearRichText() end
+            pane.draws = {}
+            pane.hits = {}
+        end
+    end
+
+    local ly, dy = 0, 0
+    if not data or type(data.chapters) ~= "table" or #data.chapters == 0 then
+        caption(l, tr("IGUI_MewrenMainline_Text047"), self:px(12), self:px(14), 16, colors.TextMuted, l.contentWidth - self:px(20))
+        ly = self:px(48)
+        self:drawHeader(tr("IGUI_MewrenHUD_Tasks"), "", false)
+        local bodyText, bodyColor = tr("IGUI_MewrenMainline_Text047"), colors.TextMuted
+        if data and data.error then
+            local msg, col = formatServerMessage(tostring(data.error))
+            bodyText = msg or tr("IGUI_MewrenMainline_Text036")
+            bodyColor = col or colors.Danger
+        end
+        dy = lines(p, bodyText, self:px(4), dy + self:px(8), 16, bodyColor, p.contentWidth - self:px(16))
+    else
+        if not self.selected then
+            self.selected = preferredSelection(data)
+        end
+
+        -- Legacy unclaimed rewards group (only rendered when present)
+        if type(data.pendingLegacy) == "table" and #data.pendingLegacy > 0 then
+            caption(l, tr("IGUI_MewrenMainline_LegacyPending"), self:px(8), ly + self:px(5), 16, colors.Action, l.contentWidth - self:px(16))
+            ly = ly + self:px(30)
+            for _, leg in ipairs(data.pendingLegacy) do
+                local isReview = (leg.status == "review")
+                ly = self:navRow(l, {
+                    y = ly,
+                    title = leg.title or leg.legacyId,
+                    icon = isReview and "Journal_Lock" or "Journal_Current",
+                    selected = (self.selected == "legacy:" .. leg.legacyId),
+                    notice = not isReview,
+                    url = "mainline://select/legacy:" .. leg.legacyId,
+                })
+            end
+            ly = ly + self:px(10)
+            rule(l, ly, l.contentWidth)
+            ly = ly + self:px(10)
+        end
+
+        -- All 15 chapters navigation
+        for idx, ch in ipairs(data.chapters) do
+            ly = self:drawChapterNav(l, ch, idx, ly)
+        end
+
+        -- Right document pane
+        if self.feedbackText and self.feedbackText ~= "" then
+            dy = lines(p, self.feedbackText, self:px(4), dy, 16, self.feedbackColor or colors.Action, math.floor(p.contentWidth * 0.90))
+            dy = dy + self:px(6)
+            rule(p, dy, p.contentWidth - self:px(12))
+            dy = dy + self:px(10)
+        end
+        local legacyId = self.selected and self.selected:match("^legacy:(.+)$")
+        local taskId = self.selected and self.selected:match("^task:(.+)$")
+        local chapterId = self.selected and self.selected:match("^chapter:(.+)$")
+
+        local leg = legacyId and findLegacyById(data, legacyId) or nil
+        if leg then
+            self:drawHeader(leg.title or leg.legacyId, tr("IGUI_MewrenMainline_LegacyPending"), true)
+            dy = self:drawLegacyDetail(p, leg, dy)
+        else
+            local task, ch = taskId and findTaskById(data, taskId) or nil, nil
+            if task then
+                task, ch = findTaskById(data, taskId)
+                local chLabel = ch.title or ch.id
+                if not ch.available then
+                    chLabel = chLabel .. tr("IGUI_MewrenJournal_Separator") .. tr("IGUI_MewrenMainline_Unopened")
+                elseif ch.parallelMode == "chapter_parallel" then
+                    chLabel = chLabel .. tr("IGUI_MewrenJournal_Separator") .. tr("IGUI_MewrenMainline_ChapterParallel")
+                end
+                self:drawHeader(string.format("[%s] %s", tostring(task.designId or task.id), tostring(task.title or task.id)), chLabel, true)
+                dy = self:drawTaskDetail(p, task, ch, dy)
+            else
+                local overviewCh = chapterId and findChapterById(data, chapterId) or data.chapters[tonumber(data.currentChapterIdx) or 1] or data.chapters[1]
+                if overviewCh then
+                    self:drawHeader(overviewCh.title or overviewCh.id,
+                        overviewCh.available and tr("IGUI_MewrenHUD_Tasks") or tr("IGUI_MewrenMainline_Unopened"),
+                        false)
+                    dy = self:drawChapterOverview(p, overviewCh, dy)
+                end
+            end
+        end
+    end
+
+    l.contentHeight = ly + self:px(12)
+    p.contentHeight = dy + self:px(16)
+    self.reward:setVisible(self.footerVisible)
+    self.controls:setVisible(self.footerVisible)
+    for _, pane in ipairs({ l, p, self.reward, self.controls }) do
+        pane.offset = math.min(pane.offset, pane:limit())
+        pane:positionRichText()
+    end
+    if self.autoFocus then
+        l.offset = 0
+        l:positionRichText()
+        self.autoFocus = false
+    end
+end
+
+function C.attach(owner)
+    local v = V:new(owner)
+    v:initialise()
+    v:instantiate()
+    v:createChildren()
+    v:setWantMouseEvents(true)
+    if data and type(data.chapters) == "table" and #data.chapters > 0 then
+        v.selected = preferredSelection(data)
+        v:rebuild()
+    end
+    owner:addChild(v)
+    owner.mainlineView = v
+    view = v
+    C.view = v
+    v:setVisible(true)
+    return v
+end
+
+function C.detach(owner)
+    local v = (owner and owner.mainlineView) or view
+    if v then
+        if v.stopDrag then v:stopDrag() end
+        for _, pane in ipairs({ v.list, v.heading, v.document, v.reward, v.controls }) do
+            if pane and pane.clearRichText then pane:clearRichText() end
+        end
+        if view == v then
+            view = nil
+            C.view = nil
+        end
+    end
+    if owner then owner.mainlineView = nil end
+end
+
+local function applyProgressDelta(args)
+    if type(data) ~= "table" or type(data.chapters) ~= "table" or type(args.taskId) ~= "string" then
+        return false
+    end
+    for _, ch in ipairs(data.chapters) do
+        for _, t in ipairs(ch.tasks or {}) do
+            if t.id == args.taskId then
+                if type(args.progress) == "number" then t.progress = args.progress end
+                if type(args.target) == "number" then t.target = args.target end
+                if args.completed == true then
+                    t.status = "completed"
+                    t.claimable = true
+                    t.canSubmit = false
+                    t.canConfirm = false
+                end
+                data.claimableCount = computeClaimableCount(data)
+                return true
+            end
+        end
     end
     return false
 end
-local function paidTask(task)
-    return task and task.completedAt~=nil and task.rewardStatus=="done"
-end
--- Build two views over the same authoritative task objects. Branch metadata
--- supplies membership/order only, never an extra directory or a title prefix.
-local function chapterTasks(chapter,tasks,branches)
-    local ongoing,completed,seen={},{},{}
-    local function append(ids)
-        for _,id in ipairs(ids or {})do
-            local task=tasks[id]
-            if task and not seen[id] then
-                seen[id]=true
-                local group=paidTask(task) and completed or ongoing
-                group[#group+1]=task
-            end
+
+local function receive(module, command, args)
+    if module ~= Core.MODULE or type(args) ~= "table" then return end
+    if command == "attention" then
+        syncNotifications(args)
+        return
+    end
+    if command == "progress" then
+        if applyProgressDelta(args) then
+            syncNotifications(data)
+            if view then view:rebuild() end
         end
+        return
     end
-    append(chapter.tasks)
-    for _,branch in ipairs(branches or {})do
-        if branch.chapterId==chapter.id then append(branch.tasks) end
-    end
-    return ongoing,completed
-end
-function V:drawChapter(pane,entry,y,group)
-    local chapter,rows=entry.chapter,entry.tasks
-    local key=group..":"..chapter.id
-    local expanded=self:isExpanded(key)
-    local notice=false
-    for _,task in ipairs(rows)do if Rewards.main(task,data) then notice=true end end
-    y=self:navRow(pane,{y=y,chapter=true,active=group=="ongoing",icon="Journal_Current",
-        title=chapter.title,count=getText("IGUI_MewrenJournal_TaskCount",tostring(#rows)),
-        expanded=expanded,notice=notice,url="mainline://expand/"..key})
-    if expanded then
-        if group=="ongoing" and chapter.guide then
-            y=self:navRow(pane,{y=y,title=chapter.guide.title,icon="Journal_Current",selected=self.selected=="guide:"..chapter.id,
-                url="mainline://select/guide:"..chapter.id})
-        end
-        for _,task in ipairs(rows)do
-            y=self:navRow(pane,{y=y,title=task.title,done=paidTask(task),icon=Rewards.mainIcon(task),
-                selected=self.selected=="task:"..task.id,notice=Rewards.main(task,data),
-                url="mainline://select/task:"..task.id})
-        end
-        if #rows==0 and not chapter.guide then
-            caption(pane,getText("IGUI_MewrenJournal_NoActiveTasks"),self:px(40),y+self:px(6),14,colors.TextWeak,pane.contentWidth-self:px(50))
-            y=y+self:px(35)
-        end
-    end
-    return y+self:px(8)
-end
-function V:drawFooter(task)
-    local rewards=task.rewards or {}
-    self:drawRewards(rewards)
-    local disabled=not Rewards.main(task,data)
-    local label=getText("IGUI_MewrenJournal_NotClaimable")
-    if task.completedAt then
-        label=task.rewardStatus=="review" and getText("IGUI_MewrenMainline_Text042")
-            or task.rewardStatus=="done" and (#rewards==0 and getText("IGUI_MewrenJournal_Completed") or getText("IGUI_MewrenMainline_Text021"))
-            or getText("IGUI_MewrenMainline_Text061")
-    end
-    local url=not disabled and ("mainline://claim/"..task.id) or nil
-    self:drawPrimary(label,url,disabled)
-end
-function V:drawTask(pane,task,y)
-    -- Keep prose on the quiet side of the scene; native CN Markdown stays live.
-    y=rich(pane,taskStory(task),y,math.floor(pane.contentWidth*.80))
-    local current,total=progress(task)
-    y=section(pane,y+self:px(8),getText("IGUI_MewrenMainline_Text018"),getText("IGUI_MewrenJournal_Progress")..current.." / "..total)
-    for _,g in ipairs(task.goals or {}) do
-        local submit=g.canSubmit and not task.completedAt and data.enabled and not data.pending
-        local label=g.label..(g.missing and getText("IGUI_MewrenMainline_Text062") or "")
-        y=self:drawGoal(pane,{label=label,current=g.current,target=g.target},y,
-            submit and ("mainline://submit/"..task.id.."/"..g.key) or nil)
-    end
-    self:drawFooter(task)
-    if task.storyBody then
-        local key="story:"..task.id
-        y=y+self:px(12);rule(pane,y,pane.contentWidth-self:px(14))
-        local label=getText("IGUI_MewrenMainline_Text028")..(self.expanded[key] and "  [-]" or "  [+]")
-        caption(pane,label,4,y+self:px(12),16,colors.Action)
-        hit(pane,"mainline://expand/"..key,2,y,pane.contentWidth-self:px(18),self:px(38));y=y+self:px(44)
-        if self.expanded[key] then y=rich(pane,task.storyBody,y) end
-    end
-    self.readKey=task.unread and ("task:"..task.id) or nil
-    return y
-end
-function V:rebuild()
-    if not self.list then return end
-    local l,p=self.list,self.document
-    self.footerVisible=false
-    self.readKey=nil
-    for _,pane in ipairs({l,self.heading,p,self.reward,self.controls}) do pane:clearRichText();pane.draws={};pane.hits={} end
-    local ly,dy=0,0
-    local tasks={}
-    for _,task in ipairs(data and data.tasks or {}) do tasks[task.id]=task end
-    if data and data.started then
-        local ongoing,completed={},{}
-        for _,chapter in ipairs(data.chapters or {})do
-            if chapter.entered then
-                local activeRows,paidRows=chapterTasks(chapter,tasks,data.branches)
-                if #activeRows>0 or not chapter.completedAt then
-                    ongoing[#ongoing+1]={chapter=chapter,tasks=activeRows}
-                end
-                if #paidRows>0 then
-                    completed[#completed+1]={chapter=chapter,tasks=paidRows}
-                end
-                local fullyArchived=chapter.completedAt~=nil and #activeRows==0
-                if fullyArchived and not self.fullyArchived[chapter.id] then
-                    self.expanded["completed:"..chapter.id]=false
-                end
-                self.fullyArchived[chapter.id]=fullyArchived
-            end
-        end
-        local function group(label,chapters,empty,id)
-            caption(l,label,self:px(8),ly+self:px(5),16,colors.Action,l.contentWidth-self:px(16))
-            ly=ly+self:px(31)
-            if #chapters==0 then
-                caption(l,empty,self:px(20),ly+self:px(4),14,colors.TextWeak,l.contentWidth-self:px(32))
-                ly=ly+self:px(35)
-            end
-            for _,entry in ipairs(chapters)do ly=self:drawChapter(l,entry,ly,id) end
-        end
-        group(getText("IGUI_MewrenJournal_Ongoing"),ongoing,getText("IGUI_MewrenJournal_NoOngoing"),"ongoing")
-        ly=ly+self:px(12)
-        group(getText("IGUI_MewrenJournal_Completed"),completed,getText("IGUI_MewrenJournal_NoCompleted"),"completed")
-    else
-        ink(l,getText("IGUI_MewrenMainline_Text009"),18,14,UIFont.Medium,colors.Action)
-        ly=70
-    end
-    local taskId=self.selected and self.selected:match("^task:(.+)$")
-    local task=taskId and tasks[taskId] or nil
-    if task then
-        local chapterName=""
-        for _,chapter in ipairs(data.chapters or {})do
-            for _,id in ipairs(chapter.tasks or {})do if id==task.id then chapterName=chapter.title end end
-            for _,branch in ipairs(data.branches or {})do if branch.chapterId==chapter.id then
-                for _,id in ipairs(branch.tasks or {})do if id==task.id then chapterName=chapter.title end end
-            end end
-        end
-        self:drawHeader(task.title,chapterName,task)
-        dy=self:drawTask(p,task,dy)
-    else
-        local guideId=self.selected and self.selected:match("^guide:(.+)$")
-        local guideChapter
-        for _,chapter in ipairs(data and data.chapters or {}) do if chapter.id==guideId and chapter.entered then guideChapter=chapter end end
-        if guideChapter and guideChapter.guide then
-            local guide=guideChapter.guide
-            self:drawHeader(guide.title,guideChapter.title,nil)
-            dy=rich(p,guide.body,dy)
-            dy=section(p,dy+self:px(8),getText("IGUI_MewrenCasinoStory_Exploring"),nil)
-            dy=rich(p,guide.goal,dy)
-        else
-        local branchId=self.selected and self.selected:match("^branch:(.+)$")
-        local branch=nil
-        for _,item in ipairs(data and data.branches or {}) do if item.id==branchId then branch=item end end
-        if branch then
-            self:drawHeader(branch.title,"",nil)
-            dy=rich(p,branch.body or "",dy)
-            if branch.storyBody then dy=rich(p,branch.storyBody,dy+16) end
-            self.readKey=branch.unread and branch.clueKey or nil
-        else
-            local title=(data and data.title) or getText("IGUI_MewrenMainline_Text009")
-            self:drawHeader(title,"",nil)
-            if not data then dy=UI.appendText(p,getText("IGUI_MewrenMainline_Text047"),UIFont.Small,colors.TextMuted,8,dy+12,p.contentWidth)
-            elseif data.configured==false then dy=UI.appendText(p,getText("IGUI_MewrenMainline_Text010"),UIFont.Small,colors.TextMuted,8,dy+12,p.contentWidth)
-            elseif not data.started and data.enabled and not data.autoStart then
-                button(p,"mainline://start/begin",3,dy+self:px(12),self:px(200),self:px(42),getText("IGUI_MewrenMainline_Text034"),false,false)
-                dy=dy+self:px(62)
-            elseif not data.enabled then dy=UI.appendText(p,getText("IGUI_MewrenMainline_Disabled"),UIFont.Small,colors.TextMuted,8,dy+12,p.contentWidth) end
-            self.readKey=data and not data.inviteRead and "invite" or nil
-        end
-        end
-    end
-    l.contentHeight=ly+self:px(12);p.contentHeight=dy+self:px(16)
-    self.reward:setVisible(self.footerVisible);self.controls:setVisible(self.footerVisible)
-    for _,pane in ipairs({l,p,self.reward,self.controls}) do pane.offset=math.min(pane.offset,pane:limit());pane:positionRichText() end
-    if self.autoFocus then
-        l.offset=0
-        l:positionRichText();self.autoFocus=false
-    end
-end
-function C.attach(owner)
-    local v=V:new(owner);v:initialise();v:instantiate();v:createChildren();v:setWantMouseEvents(true)
-    if data and data.started then
-        v.selected=preferredSelection(data)
-        v:rebuild()
-    end
-    owner:addChild(v);owner.mainlineView=v;view=v;v:setVisible(false)
-end
-local function receive(module,kind,args)
-    if module~=Core.MODULE or type(args)~="table" then return end
-    if kind=="attention" then Notifications.update("main",args);return end
-    if kind~="status" then return end
-    if data and args.configured~=false and (args.seq or 0)<(data.seq or 0) then return end
-    local old=data;data=args
-    Notifications.update("main",args)
+    if command ~= "status" then return end
+
+    local old = data
+    data = args
+    C.state = args
+    syncNotifications(args)
+
     if view then
-        if args.configured==false then view.selected=nil;view.readKey=nil;view.autoFocus=true;view.expanded={};view.fullyArchived={} end
-        local nextChapter=activeChapter(args)
-        local previousChapter=activeChapter(old)
-        if nextChapter and nextChapter~=previousChapter then
-            view.autoFocus=true
-            view.selected=preferredSelection(args)
-            view.expanded["ongoing:"..nextChapter]=true
-            if previousChapter then view.expanded["ongoing:"..previousChapter]=false end
+        if type(args.message) == "string" and args.message ~= "" then
+            view.feedbackText, view.feedbackColor = formatServerMessage(args.message)
         end
-        if args.started and not view.selected then
-            view.selected=preferredSelection(args);view.autoFocus=true
+        local prevIdx = old and tonumber(old.currentChapterIdx) or nil
+        local nextIdx = tonumber(args.currentChapterIdx) or 1
+        if prevIdx and nextIdx ~= prevIdx then
+            local prevCh = old.chapters and old.chapters[prevIdx]
+            local nextCh = args.chapters and args.chapters[nextIdx]
+            if prevCh then view.expanded[prevCh.id] = false end
+            if nextCh then view.expanded[nextCh.id] = true end
+            view.selected = preferredSelection(args)
+            view.autoFocus = true
         end
-        local selection=view.selected and view.selected:match("^task:(.+)$")
-        local advance=not view.selected and args.started and (not old or not old.started)
-        if selection and old then
-            local before,after
-            for _,task in ipairs(old.tasks or {}) do if task.id==selection then before=task end end
-            for _,task in ipairs(args.tasks or {}) do if task.id==selection then after=task end end
-            advance=before and after and after.completedAt and after.rewardStatus=="done"
-                and (not before.completedAt or before.rewardStatus~="done")
-        end
-        if advance then
-            view.selected=preferredSelection(args);view.autoFocus=true
+
+        if not view.selected then
+            view.selected = preferredSelection(args)
+            view.autoFocus = true
+        else
+            local selTaskId = view.selected:match("^task:(.+)$")
+            local selLegacyId = view.selected:match("^legacy:(.+)$")
+            if selLegacyId and not findLegacyById(args, selLegacyId) then
+                view.selected = preferredSelection(args)
+                view.autoFocus = true
+            elseif selTaskId and old then
+                local before = findTaskById(old, selTaskId)
+                local after = findTaskById(args, selTaskId)
+                if before and after and after.status == "claimed" and before.status ~= "claimed" then
+                    view.selected = preferredSelection(args)
+                    view.autoFocus = true
+                end
+            end
         end
         view:rebuild()
     end
 end
-T.registerClient(Core.MODULE,receive);Events.OnServerCommand.Add(receive)
-Events.OnTick.Add(function()
-    if not view or not view.owner:getIsVisible() or view.owner.section~="main" then return end
-    local now=getTimestampMs()
-    if view.readKey and data and data.enabled then
-        local key=view.readKey;view.readKey=nil;send("read",{key=key});return
-    end
-    if now<requestedAt or now-requestedAt>=2000 then C.request() end
-end)
-local function reset()data=nil;view=nil;requestedAt=-10000;actedAt=-10000 end
-if Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
-if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(reset) end
-if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(function(index)if index==0 then reset()end end) end
+
+T.registerClient(Core.MODULE, receive)
+if Events and Events.OnServerCommand then
+    Events.OnServerCommand.Add(receive)
+end
+
+local function reset()
+    data = nil
+    C.state = nil
+    view = nil
+    C.view = nil
+    requestedAt = -10000
+    actedAt = -10000
+end
+
+if Events and Events.OnDisconnect then Events.OnDisconnect.Add(reset) end
+if Events and Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(reset) end
+if Events and Events.OnCreatePlayer then
+    Events.OnCreatePlayer.Add(function(index)
+        if index == 0 then reset() end
+    end)
+end
+
 return C

@@ -1,0 +1,29 @@
+{
+  "id": "hb_04_02",
+  "designId": "04-02",
+  "chapterId": "ch_04",
+  "title": "焕然一新",
+  "conditionText": "成功完成一次理发或外观服务",
+  "guideText": "在前哨外观与理发服务处完成一次理发或外观调整并确认提交。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "APPEARANCE_CHANGED"
+    ],
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "winter_coins",
+      "currency": "YeseMarket",
+      "label": "冬日币",
+      "amount": 200
+    },
+    {
+      "key": "casino_bonus",
+      "provider": "casino_bonus",
+      "label": "奖励筹码",
+      "amount": 20
+    }
+  ]
+}

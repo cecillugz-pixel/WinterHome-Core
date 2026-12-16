@@ -1,0 +1,44 @@
+{
+  "id": "hb_11_02",
+  "designId": "11-02",
+  "chapterId": "ch_11",
+  "title": "突破防线",
+  "conditionText": "完成A区通关目标",
+  "guideText": "后续内容尚未开放（待 V6.1 阿尔法隔离区通关结算接入）。",
+  "objective": {
+    "type": "EVENT",
+    "events": [
+      "DUNGEON_CLEARED"
+    ],
+    "filter": {
+      "dungeonId": "alpha_quarantine"
+    },
+    "target": 1
+  },
+  "rewards": [
+    {
+      "key": "whg_research_data",
+      "provider": "whg_research_data",
+      "label": "研究点数",
+      "amount": 4
+    },
+    {
+      "key": "whg_recipe_pages",
+      "provider": "whg_recipe_pages",
+      "label": "配方残页",
+      "amount": 3
+    },
+    {
+      "key": "mat_alloy_steel",
+      "item": "WinterHomeGrowth.AlloySteelSheet",
+      "label": "高性能合金钢板",
+      "amount": 1
+    },
+    {
+      "key": "mat_dense_bone",
+      "item": "WinterHomeGrowth.DenseBoneFragment",
+      "label": "致密骨片",
+      "amount": 1
+    }
+  ]
+}
