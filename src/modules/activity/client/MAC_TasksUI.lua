@@ -14,11 +14,14 @@ end
 
 function MAC_TasksWindow:new()
     local core=getCore();local sw,sh=core:getScreenWidth(),core:getScreenHeight()
-    local scale=require("MewrenUI/ResolutionScale").fit(1240,710,sw,sh)
-    local width=math.floor(1240*scale);local height=math.floor(710*scale)
+    -- Use the same fraction of a 16:9 screen at each supported resolution.
+    local fit=require("MewrenUI/ResolutionScale").fit(1672,941,sw,sh)
+    local scale=fit
+    if sw>1920 and sh>1080 then scale=math.min(sw/1920,sh/1080) end
+    local width=math.floor(1672*scale);local height=math.floor(941*scale)
     local o=ISPanel.new(self,math.floor((sw-width)/2),math.floor((sh-height)/2),width,height)
-    o.scale=scale;o.dx=0;o.dy=0;o.bodyOffset=(86-181)*scale
-    o.shellMetrics=Style.shellMetrics(scale)
+    o.scale=scale;o.dx=0;o.dy=0;o.bodyOffset=(141-181)*scale
+    o.shellMetrics={CloseMargin=Style.px(19,scale),CloseSize=Style.px(50,scale)}
     o.moveWithMouse=true;o.background=false;o.border=false;o.fontHeights={}
     return o
 end
@@ -45,26 +48,38 @@ function MAC_TasksWindow:prerender()
     local u=self.scale or 1
     local function px(v) return Style.px(v,u) end
     local colors=Style.colors
-    self:drawRect(0,0,self.width,self.height,1,.071,.075,.076)
-    Style.cover(self,Theme.Texture("Journal_Header"),0,0,self.width,px(76),.72)
-    self:drawRect(0,0,self.width,px(76),.35,.04,.045,.045)
-    Style.text(self,getText("IGUI_MewrenHUD_Tasks"),px(22),px(10),UIFont.Large,colors.Action,30*u,true)
-    Style.text(self,getText("IGUI_MewrenJournal_Byline"),px(23),px(45),UIFont.Small,colors.TextMuted,15*u,true)
+    local function image(name,x,y,w,h,a)
+        Theme.DrawTexture(self,"UI2/"..name,math.floor(x*u+.5),math.floor(y*u+.5),px(w),px(h),a or 1)
+    end
+    local function label(key,x,y,maxWidth,size,font,c)
+        local text=getText("IGUI_WH_Book"..key)
+        local height=size*u
+        height=height*math.min(1,px(maxWidth)/math.max(1,Style.width(text,font,height)))
+        Style.text(self,text,px(x),px(y)+(size*u-height)/2,font,c,height,true)
+    end
+    self:drawRect(0,0,self.width,self.height,1,.061,.065,.072)
+    Theme.DrawTexture(self,"Journal_Header",0,0,self.width,px(124),.93,{r=.89,g=.94,b=1})
+    image("Mist",0,0,1672,124)
+    image("Body",19,123,1634,793)
+    image("Book",47,32,64,64)
+    label("Title",133,23,240,47,UIFont.Large,colors.Action)
+    label("Kicker",135,74,226,19,UIFont.Small,colors.Text)
+    self:drawRect(px(382),px(42),px(1),px(45),.58,.67,.65,.60)
+    image("Peak",407,41,45,45,.83)
+    label("World",461,36,360,28,UIFont.Medium,colors.Text)
+    label("Brand",462,68,360,20,UIFont.Small,colors.Text)
     local v=self.mainlineView
     if v and v.totalTasks and v.totalTasks>0 then
-        local x=self.width-px(375)
-        Style.text(self,getText("IGUI_MewrenJournal_Progress"),x,px(13),UIFont.Small,colors.Text,15*u,true)
-        Style.text(self,v.totalLabel,self.width-px(62)-v.totalLabelWidth,px(13),UIFont.Medium,colors.Action,18*u,true)
-        self:drawRect(x,px(40),px(310),px(5),1,.25,.26,.26)
-        if v.totalDone>0 then self:drawRect(x,px(40),px(310)*v.totalDone/v.totalTasks,px(5),1,.83,.69,.45) end
+        label("Total",1133,41,350,23,UIFont.Medium,colors.Text)
+        Style.text(self,v.totalLabel,px(1506),px(61),UIFont.Medium,colors.Action,23*u,true)
+        image("Track",1133,73,353,11)
+        if v.totalDone>0 then image("Fill",1133,73,353*v.totalDone/v.totalTasks,11) end
     end
-    self:drawRect(0,px(76),self.width,1,.8,.31,.32,.31)
     local close=self.closeButton
     local hover=close.mouseOver==true and close:isMouseOver()
-    self:drawRect(close.x,close.y,close.width,close.height,.85,.16,.17,.17)
-    self:drawRectBorder(close.x,close.y,close.width,close.height,.7,.42,.43,.42)
-    Theme.DrawTexture(self,"UI_Close",close.x+px(7),close.y+px(7),close.width-px(14),close.height-px(14),hover and 1 or .75)
-    self:drawRectBorder(0,0,self.width,self.height,.8,.34,.35,.34)
+    Theme.DrawTexture(self,"UI2/Close",close.x,close.y,close.width,close.height,hover and 1 or .85)
+    image("X",1615,31,26,26,hover and 1 or .76)
+    self:drawRectBorder(0,0,self.width,self.height,.7,.20,.21,.22)
 end
 
 function C.openTasks()

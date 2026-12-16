@@ -4407,5 +4407,13 @@
   "IGUI_MewrenMainline_LegacyLabel_VehicleTicket": "基础车辆兑换券",
   "IGUI_MewrenMainline_LegacyLabel_CornedBeef": "咸牛肉罐头",
   "IGUI_MewrenMainline_LegacyLabel_BonusChips": "奖励筹码",
-  "IGUI_MewrenMainline_LegacyLabel_LuckyTicket": "幸运刮刮乐"
+  "IGUI_MewrenMainline_LegacyLabel_LuckyTicket": "幸运刮刮乐",
+  "IGUI_WH_BookTitle": "幸存者手册",
+  "IGUI_WH_BookKicker": "S U R V I V O R   H A N D B O O K",
+  "IGUI_WH_BookWorld": "冬日之家",
+  "IGUI_WH_BookBrand": "WinterHome",
+  "IGUI_WH_BookTotal": "手册总进度",
+  "IGUI_WH_BookRoute": "章节路线",
+  "IGUI_WH_BookPrefix": "第",
+  "IGUI_WH_BookSuffix": "章"
 }

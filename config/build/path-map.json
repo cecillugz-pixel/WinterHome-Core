@@ -6796,6 +6796,158 @@
     {
       "source": "src/modules/mainline/server/MML_Migration.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Migration.lua"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Action.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Action.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Body.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Body.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Book.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Book.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Card1.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card1.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Card2.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card2.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Card3.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card3.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Card4.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card4.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Card5.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card5.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Card6.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card6.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Check.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Check.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Circle.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Circle.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Close.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Close.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Detail.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Detail.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Diamond.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Diamond.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Disabled.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Disabled.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Done.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Done.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Fill.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Fill.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Gift.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Gift.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Glow.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Glow.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Idle.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Idle.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Link.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Link.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Live.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Live.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Lock.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Lock.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Mist.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Mist.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Peak.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Peak.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Pointer.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Pointer.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/QuietGift.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/QuietGift.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Route.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Route.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Row.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Row.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Rule.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Rule.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Selected.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Selected.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Slot.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Slot.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Spine.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Spine.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Tab.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Tab.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Track.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Track.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Veil.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Veil.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/Watch.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Watch.png"
+    },
+    {
+      "source": "assets/activity/42/textures/MewrenActivity/UI2/X.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/X.png"
     }
   ],
   "shared_source_files": 9

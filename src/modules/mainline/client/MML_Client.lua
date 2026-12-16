@@ -234,7 +234,30 @@ end
 local function taskLabel(t)
     return string.format("[%s] %s",tostring(t.designId or t.id),tostring(t.title or t.id))
 end
-local function quantity(r) return r.amount==nil and "" or tostring(r.amount) end
+local qualityLoaded,Quality=pcall(require,"WinterHomeItemQuality/ItemQuality")
+local function card(r)
+    -- The reward has a type, not a live inventory instance. The registry
+    -- checks fixed types first and protects instance-dependent resolvers.
+    if r.item and qualityLoaded and Quality then
+        local tier=Quality.getTier({getFullType=function() return r.item end})
+        if tier then return "UI2/Card"..string.format("%d",tier) end
+    end
+    return "UI2/Card1"
+end
+local function quantity(r)
+    if r.amount==nil then return "" end
+    return tr("IGUI_MewrenMainline_Text005"):gsub("%s","")..tostring(r.amount)
+end
+local function fitted(p,text,x,cy,w,size,c,font,center)
+    font=font or UIFont.Medium
+    local measured=Style.width(text,font,size*p.unit)
+    size=size*math.min(1,w/math.max(1,measured))
+    if center then x=x+math.max(0,w-measured)/2 end
+    caption(p,text,x,cy-size*p.unit/2,size,c,nil,font)
+end
+local function icon(p,r,x,y,size)
+    p.draws[#p.draws+1]={kind="rewardIcon",x=x,y=y,w=size,h=size,item=r.item,currency=r.currency,provider=r.provider}
+end
 
 local PilotScroll=Journal.Scroll:derive("MML_RouteScroll")
 function PilotScroll:prerender()
@@ -255,7 +278,7 @@ function PilotScroll:prerender()
 end
 
 function V:new(owner)
-    local o=ISPanel.new(self,owner:px(16),owner:contentY(181),owner:sz(1208),owner:sz(608))
+    local o=ISPanel.new(self,owner:px(38),owner:contentY(181),owner:sz(1614),owner:sz(757))
     o.owner=owner;o.background=false;o.border=false;o.autoFocus=true
     return o
 end
@@ -263,12 +286,10 @@ function V:createChildren()
     if self.childrenReady then return end
     self.childrenReady=true;ISPanel.createChildren(self)
     self.unit=Style.unit(self.owner)
-    self.rail=self:px(240)
-    self.sceneX=self.rail+self:px(12)
-    self.sceneWidth=self:px(248)
-    self.rightX=self.sceneX+self.sceneWidth+self:px(14)
-    self.rightWidth=self.width-self.rightX
-    local inset=self:px(10)
+    self.sceneX=self:px(361)
+    self.sceneWidth=self:px(347)
+    self.rightX=self:px(729)
+    self.rightWidth=self:px(870)
     local function pane(x,y,w,h,scroll)
         local p=PilotScroll:new(x,y,w,h)
         p.unit=self.unit;p.contentWidth=w-(scroll and self:px(12) or 0)
@@ -280,54 +301,50 @@ function V:createChildren()
         end
         return p
     end
-    local x=self.rightX+inset
-    local width=self.rightWidth-inset*2
-    self.list=pane(inset,inset,self.rail-inset*2,self.height-inset*2,true)
-    self.heading=pane(x,inset,width,self:px(258),true)
-    self.document=pane(x,self:px(280),width,self:px(164),true)
-    self.reward=pane(x,self.height-self:px(143),width,self:px(94),true)
-    self.controls=pane(x,self.height-self:px(43),width,self:px(39),false)
+    self.list=pane(0,0,self:px(350),self.height,true)
+    self.scene=pane(self.sceneX+self:px(18),self:px(558),self:px(323),self:px(177),true)
+    self.heading=pane(self.rightX,self:px(45),self:px(882),self:px(252),true)
+    self.document=pane(self:px(757),self:px(324),self:px(834),self:px(155),true)
+    self.reward=pane(self:px(757),self:px(486),self:px(834),self:px(185),true)
+    self.controls=pane(self:px(757),self:px(679),self:px(828),self:px(63),false)
     self:rebuild()
 end
-function V:cacheChapter(ch)
-    self.chapterTitleLines={};self.chapterCountText="";self.chapterNote=nil;self.chapterFraction=0
+function V:cacheChapter(ch,task)
+    local p=self.scene
+    self.sceneTitle=nil
     if not ch then return end
-    local n,total=counts(ch)
-    self.chapterTitleLines=Style.wrap(ch.shortName or ch.title or ch.id,UIFont.Large,26*self.unit,self.sceneWidth-self:px(30))
-    self.chapterCountText=tostring(n).." / "..tostring(total)
-    self.chapterFraction=total>0 and n/total or 0
-    local note=not ch.available and tr("IGUI_MewrenMainline_Unopened")
-        or (ch.parallelMode=="chapter_parallel" and tr("IGUI_MewrenMainline_ChapterParallel") or nil)
-    if note then self.chapterNote=Style.fit(note,UIFont.Small,15*self.unit,self.sceneWidth-self:px(30)) end
+    local name=ch.shortName or ch.title or ch.id
+    self.sceneTitle=name
+    self.sceneSize=math.min(57*self.unit, self:px(295)/math.max(1,Style.width(name,UIFont.Large,1)))
+    self.number=tr("IGUI_WH_BookPrefix")..string.format("%02d",ch.order or 0)..tr("IGUI_WH_BookSuffix")
+    local text=task and task.guideText
+    if not text or text=="" then text=ch.dependencyNote end
+    if not text or text=="" then text=task and task.conditionText or tr("IGUI_MewrenMainline_ChapterPreview") end
+    p.contentHeight=lines(p,text,0,0,20,colors.Text,p.contentWidth,UIFont.Medium)+self:px(4)
 end
 function V:prerender()
     ISPanel.prerender(self)
     local u=self.unit or 1
-    self:drawRect(0,0,self.rail,self.height,1,.105,.108,.108)
-    self:drawRect(self.sceneX,0,self.sceneWidth,self.height,1,.085,.090,.091)
-    self:drawRect(self.rightX,0,self.rightWidth,self.height,1,.100,.103,.103)
-    local imageHeight=self.height-self:px(170)
-    Style.cover(self,Theme.Texture("Mainline_Scene"),self.sceneX,0,self.sceneWidth,imageHeight,.96)
-    self:drawRect(self.sceneX,imageHeight-self:px(38),self.sceneWidth,self:px(38),.45,.065,.068,.068)
-    local x,y=self.sceneX+self:px(15),imageHeight+self:px(15)
-    if self.displayChapter then
-        self:drawRect(x-self:px(7),y,self:px(2),self:px(32),1,.83,.69,.45)
-        for _,line in ipairs(self.chapterTitleLines or {}) do
-            Style.text(self,line,x,y,UIFont.Large,colors.Action,26*u,true)
-            y=y+self:px(32)
-        end
-        y=y+self:px(8)
-        Style.text(self,self.chapterCountText,x,y,UIFont.Medium,colors.Text,18*u,false)
-        y=y+self:px(28)
-        local barW=self.sceneWidth-self:px(30)
-        self:drawRect(x,y,barW,self:px(4),1,.24,.25,.25)
-        if self.chapterFraction>0 then self:drawRect(x,y,barW*self.chapterFraction,self:px(4),1,.78,.65,.43) end
-        if self.chapterNote then Style.text(self,self.chapterNote,x,y+self:px(13),UIFont.Small,colors.TextMuted,15*u,false) end
+    local function image(name,x,y,w,h)
+        Theme.DrawTexture(self,"UI2/"..name,x,y,w,h,1)
     end
-    self:drawRectBorder(0,0,self.rail,self.height,.55,.30,.31,.30)
-    self:drawRectBorder(self.sceneX,0,self.sceneWidth,self.height,.55,.30,.31,.30)
-    self:drawRectBorder(self.rightX,0,self.rightWidth,self.height,.55,.30,.31,.30)
+    image("Watch",self.sceneX,0,self.sceneWidth,self.height)
+    image("Veil",self.sceneX,0,self.sceneWidth,self.height)
+    self:drawRectBorder(self.sceneX,0,self.sceneWidth,self.height,.6,.22,.22,.23)
+    if self.sceneTitle then
+        image("Spine",self:px(379),self:px(439),self:px(4),self:px(90))
+        image("Rule",self:px(379),self:px(544),self:px(310),self:px(2))
+        Style.text(self,self.number,self:px(401),self:px(438),UIFont.Medium,colors.Action,26*u,true)
+        Style.text(self,self.sceneTitle,self:px(401),self:px(500)-self.sceneSize/2,UIFont.Large,colors.Action,self.sceneSize,true)
+    end
+    image("Detail",self.rightX,self:px(314),self.rightWidth,self:px(443))
+    if self.routeTitle then
+        image("Route",self:px(745),self:px(7),self:px(33),self:px(33))
+        Style.text(self,self.routeTitle,self:px(790),self:px(7),UIFont.Medium,colors.Action,27*u,true)
+        Style.text(self,self.routeChapter,self.routeCaptionX,self:px(9),UIFont.Medium,colors.TextMuted,24*u,true)
+    end
 end
+
 function V:action(url)
     if type(url) ~= "string" then return end
     local selectKey = url:match("^mainline://select/(.+)$")
@@ -347,6 +364,7 @@ function V:action(url)
         local ch=findChapterById(data,chapterId)
         if not ch then return end
         local tid=bestTaskInChapter(ch)
+        self.focusRoute=nil
         self.selected=tid and ("task:"..tid) or ("chapter:"..ch.id)
         self.feedbackText=nil;self.feedbackColor=nil
         for _,p in ipairs({self.heading,self.document,self.reward,self.controls}) do p.offset=0 end
@@ -377,125 +395,168 @@ local function taskStatusLabel(status, available)
     return tr("IGUI_MewrenJournal_Locked")
 end
 
-local function taskNavIcon(t, available)
-    if not available or t.status == "unopened" or t.status == "locked" then return "Journal_Lock" end
-    if t.status == "claimed" or t.status == "migrated_skipped" then return "Journal_Done" end
-    if t.status == "completed" or t.status == "active" then return "Journal_Current" end
-    return "Journal_Idle"
-end
-
-function V:drawChapterNav(pane,ch,idx,y)
-    local h,w=self:px(35),pane.contentWidth
-    local n,total=counts(ch)
-    local selected=self.displayChapter==ch and not self.displayLegacy
+function V:drawChapterNav(p,ch,idx,y)
+    local active=self.displayChapter==ch and not self.displayLegacy
+    local h,w=self:px(active and 49 or 45),p.contentWidth
     local locked=not ch.available or ch.status=="locked"
-    if selected then
-        box(pane,0,y,w,h-1,.24,.21,.16,.95)
-        box(pane,0,y,self:px(3),h-1,.83,.69,.45,1)
+    local n,total=counts(ch)
+    local c=active and colors.Action or (locked and colors.TextMuted or colors.Text)
+    if active then
+        art(p,"UI2/Tab",0,y,w,h)
+        self.selectedNavY=y
+    else
+        box(p,self:px(8),y+h-1,w-self:px(20),1,.25,.25,.25,.65)
     end
-    local icon=(locked and "Journal_Lock") or (ch.status=="completed" and "Journal_Done")
-        or ((ch.status=="active" or selected) and "Journal_Current" or "Journal_Idle")
-    art(pane,icon,self:px(8),y+self:px(8),self:px(18),self:px(18),locked and .68 or 1)
-    local c=selected and colors.Action or (locked and colors.TextWeak or colors.Text)
-    local count=tostring(n).."/"..tostring(total)
-    local reserve=Style.width(count,UIFont.Small,13*self.unit)+self:px(12)
-    caption(pane,ch.title or ch.id,self:px(33),y+self:px(9),15,c,w-self:px(37)-reserve)
-    caption(pane,count,w-reserve,y+self:px(10),13,c)
+    local glyph=active and "Diamond" or (locked and "Lock" or (ch.status=="completed" and "Done" or "Circle"))
+    art(p,"UI2/"..glyph,self:px(18),y+(h-self:px(26))/2,self:px(26),self:px(26))
+    fitted(p,ch.title or ch.id,self:px(61),y+h/2,w-self:px(118),23,c)
+    fitted(p,tostring(n).."/"..tostring(total),w-self:px(52),y+h/2,self:px(46),20,c,UIFont.Small,true)
     for _,t in ipairs(ch.tasks or {}) do
         if ch.available and t.claimable then
-            pane.draws[#pane.draws+1]={kind="reward_notification",x=w-self:px(10),y=y+self:px(2),w=self:px(8),h=self:px(8)}
+            p.draws[#p.draws+1]={kind="reward_notification",x=w-self:px(12),y=y+self:px(2),w=self:px(10),h=self:px(10)}
             break
         end
     end
-    box(pane,0,y+h-1,w,1,.26,.27,.27,.75)
-    hit(pane,"mainline://chapter/"..ch.id,0,y,w,h)
-    if selected then self.selectedNavY=y end
+    hit(p,"mainline://chapter/"..ch.id,0,y,w,h)
     return y+h
 end
-local function flatButton(pane,url,x,y,w,h,label,disabled)
-    box(pane,x,y,w,h,disabled and .20 or .29,disabled and .21 or .24,disabled and .21 or .15,1)
-    box(pane,x,y,w,h,disabled and .36 or .70,disabled and .37 or .57,disabled and .36 or .34,.85,true)
-    local size=16*(pane.unit or 1)
-    label=Style.fit(label,UIFont.Medium,size,w-8*(pane.unit or 1))
-    caption(pane,label,x+(w-Style.width(label,UIFont.Medium,size))/2,y+(h-size)/2,16,
-        disabled and colors.TextWeak or colors.Action,nil,UIFont.Medium)
-    if url and not disabled then hit(pane,url,x,y,w,h) end
+
+local function button(p,url,x,y,w,h,label,disabled,gift)
+    local u=p.unit
+    art(p,disabled and "UI2/Disabled" or "UI2/Action",x,y,w,h)
+    local c=disabled and colors.TextMuted or colors.Action
+    local pad=12*u
+    local size=gift and 26 or 21
+    if gift then
+        local left=math.max(pad,(w-Style.width(label,UIFont.Medium,size*u)-46*u)/2)
+        art(p,disabled and "UI2/QuietGift" or "UI2/Gift",x+left,y+(h-32*u)/2,32*u,32*u)
+        local dx=left+44*u
+        fitted(p,label,x+dx,y+h/2,w-dx-pad,size,c)
+    else
+        fitted(p,label,x+pad,y+h/2,w-2*pad,size,c,UIFont.Medium,true)
+    end
+    if url and not disabled then hit(p,url,x,y,w,h) end
 end
+
 function V:drawRoute(ch)
     local p,w=self.heading,self.heading.contentWidth
+    local parallel=ch.parallelMode=="chapter_parallel"
     local title=ch.title or ch.id
-    if ch.parallelMode=="chapter_parallel" then title=title..tr("IGUI_MewrenJournal_Separator")..tr("IGUI_MewrenMainline_ChapterParallel") end
-    caption(p,title,0,self:px(2),19,colors.Action,w,UIFont.Medium)
-    local y=self:px(32)
-    for _,t in ipairs(ch.tasks or {}) do
-        local h=self:px(39)
+    if parallel then title=title..tr("IGUI_MewrenJournal_Separator")..tr("IGUI_MewrenMainline_ChapterParallel") end
+    self.routeTitle=tr("IGUI_WH_BookRoute")
+    self.routeCaptionX=self:px(805)+Style.width(self.routeTitle,UIFont.Medium,27*self.unit)
+    self.routeChapter=Style.fit("("..title..")",UIFont.Medium,24*self.unit,self.rightX+w-self.routeCaptionX)
+    local h,left=self:px(72),self:px(67)
+    local step=self:px(81)
+    local y=self:px(9)
+    for i,t in ipairs(ch.tasks or {}) do
         local selected=self.selected=="task:"..t.id
         local locked=not ch.available or t.status=="locked" or t.status=="unopened"
-        box(p,self:px(22),y,w-self:px(22),h-2,selected and .23 or .15,selected and .20 or .155,selected and .15 or .16,1)
-        if selected then
-            box(p,self:px(22),y,self:px(3),h-2,.83,.69,.45,1)
-            box(p,self:px(22),y,w-self:px(22),h-2,.68,.56,.35,.8,true)
+        local cy=y+h/2
+        local node=self:px(39)
+        local live=t.status=="active" or t.status=="completed"
+        if not parallel and i<#ch.tasks then
+            box(p,node-self:px(1),cy,self:px(2),step,.51,.48,.41,.72)
         end
-        if ch.parallelMode~="chapter_parallel" then box(p,self:px(10),y,self:px(1),h+self:px(3),.39,.36,.29,.65) end
-        art(p,taskNavIcon(t,ch.available),0,y+self:px(9),self:px(22),self:px(22),locked and .63 or 1)
-        local rewards=resolveRewards(t.rewards)
-        local cell=math.min(self:px(43),math.floor((w-self:px(255))/math.max(1,#rewards)))
-        local rewardX=w-#rewards*cell-self:px(4)
-        local c=selected and colors.Action or (locked and colors.TextWeak or (done(t) and colors.Success or colors.Text))
-        caption(p,taskLabel(t),self:px(33),y+self:px(10),16,c,math.max(self:px(60),rewardX-self:px(40)))
-        for i,r in ipairs(rewards) do
-            local x=rewardX+(i-1)*cell
-            box(p,x,y+self:px(3),cell-self:px(3),h-self:px(8),.085,.092,.094,.95)
-            p.draws[#p.draws+1]={kind="rewardIcon",x=x+self:px(3),y=y+self:px(4),w=math.min(cell-self:px(7),self:px(27)),h=self:px(25),item=r.item,currency=r.currency,provider=r.provider}
-            local q=quantity(r)
-            if q~="" then
-                local qw=Style.width(q,UIFont.Small,11*self.unit)
-                caption(p,q,x+cell-self:px(4)-qw,y+h-self:px(15),11,locked and colors.TextMuted or colors.Text)
+        if live and not parallel and i>1 then art(p,"UI2/Link",node-self:px(1),cy-step,self:px(2),step) end
+        if live then art(p,"UI2/Glow",node-h/2,y,h,h) end
+        local glyph=done(t) and "Done" or (live and "Live" or "Idle")
+        art(p,"UI2/"..glyph,node-self:px(18),cy-self:px(18),self:px(36),self:px(36))
+        if locked then art(p,"UI2/Lock",node-self:px(10),cy-self:px(10),self:px(20),self:px(20)) end
+        art(p,selected and "UI2/Selected" or "UI2/Row",left,y,w-left,h)
+        if selected then
+            art(p,"UI2/Pointer",left-self:px(10),cy-self:px(6),self:px(10),self:px(12))
+            if self.focusRoute~=self.selected then
+                p.offset=math.max(0,math.min(p.offset,y-self:px(9)))
+                p.offset=math.max(p.offset,y+h+self:px(9)-p.height)
+                self.focusRoute=self.selected
             end
-            if locked then box(p,x,y+self:px(3),cell-self:px(3),h-self:px(8),.055,.055,.055,.42) end
+        end
+        local rewards=resolveRewards(t.rewards)
+        local cell=math.min(self:px(83),math.floor(self:px(383)/math.max(1,#rewards)))
+        local start=w-self:px(147)-cell*#rewards
+        local c=selected and colors.Action or (locked and colors.TextMuted or colors.Text)
+        fitted(p,taskLabel(t),left+self:px(21),cy,start-left-self:px(32),27,c)
+        for j,r in ipairs(rewards) do
+            local x=start+(j-1)*cell
+            local q=quantity(r)
+            art(p,"UI2/Slot",x,cy-self:px(27),cell,self:px(54))
+            if #rewards>5 then
+                local side=self:px(32)
+                icon(p,r,x+(cell-side)/2,cy-self:px(25),side)
+                fitted(p,q,x+self:px(2),cy+self:px(15),cell-self:px(4),17,c,UIFont.Small,true)
+            else
+                local qw=math.min(cell*.56,Style.width(q,UIFont.Small,21*self.unit)+self:px(3))
+                local side=math.min(self:px(43),cell-qw-self:px(12))
+                icon(p,r,x+(cell-qw-side)/2,cy-side/2,side)
+                if q~="" then fitted(p,q,x+cell-qw-self:px(7),cy+self:px(11),qw,21,c,UIFont.Small) end
+            end
+            if locked then box(p,x,cy-self:px(27),cell,self:px(54),.055,.055,.06,.36) end
+        end
+        if locked then
+            art(p,"UI2/Lock",w-self:px(80),cy-self:px(13),self:px(26),self:px(26))
+        else
+            local dx=w-self:px(133)
+            if done(t) then
+                art(p,"UI2/Check",dx,cy-self:px(12),self:px(24),self:px(24))
+                dx=dx+self:px(26)
+            end
+            fitted(p,taskStatusLabel(t.status,ch.available),dx,cy,w-dx-self:px(12),21,
+                done(t) and colors.Success or c,UIFont.Medium,true)
         end
         if t.claimable and ch.available then
-            p.draws[#p.draws+1]={kind="reward_notification",x=self:px(24),y=y+self:px(2),w=self:px(8),h=self:px(8)}
+            p.draws[#p.draws+1]={kind="reward_notification",x=left+self:px(4),y=y+self:px(4),w=self:px(11),h=self:px(11)}
         end
-        hit(p,"mainline://select/task:"..t.id,self:px(22),y,w-self:px(22),h-2)
-        y=y+h+self:px(3)
+        hit(p,"mainline://select/task:"..t.id,left,y,w-left,h)
+        y=y+step
     end
     p.contentHeight=y
-    local h=math.min(self:px(287),math.max(self:px(72),y))
-    p:setHeight(h)
-    self.document:setY(p.y+h+self:px(10))
-    self.document:setHeight(math.max(self:px(55),self.reward.y-self.document.y-self:px(5)))
 end
+
 function V:drawRewards(rewards)
     self.footerVisible=true
     local p=self.reward
-    caption(p,tr("IGUI_MewrenMainline_Text017"),0,0,16,colors.Action,p.contentWidth,UIFont.Medium)
+    box(p,0,0,p.contentWidth,1,.32,.32,.33,.54)
+    art(p,"UI2/Gift",0,self:px(11),self:px(30),self:px(30))
+    caption(p,tr("IGUI_MewrenMainline_Text017"),self:px(44),self:px(9),27,colors.Action,p.contentWidth-self:px(46),UIFont.Medium)
     rewards=rewards or {}
-    local gap=self:px(5)
-    local columns=math.min(4,math.max(1,#rewards))
-    local w=math.floor((p.contentWidth-gap*(columns-1))/columns)
-    local h=self:px(#rewards<=4 and 62 or 34)
-    local iconSize=self:px(#rewards<=4 and 43 or 28)
+    local dense=#rewards>4
+    local gap=self:px(dense and 6 or 15)
+    local w=math.min(self:px(dense and 200 or 182),math.floor((p.contentWidth-3*gap)/4))
+    local h=self:px(dense and 59 or 126)
+    local side=self:px(dense and 47 or 73)
     for i,r in ipairs(rewards) do
-        local x=((i-1)%columns)*(w+gap)
-        local y=self:px(22)+math.floor((i-1)/columns)*(h+gap)
-        box(p,x,y,w,h,.145,.153,.155,1)
-        box(p,x,y,w,h,.29,.30,.30,.65,true)
-        p.draws[#p.draws+1]={kind="rewardIcon",x=x+self:px(5),y=y+(h-iconSize)/2,w=iconSize,h=iconSize,item=r.item,currency=r.currency,provider=r.provider}
-        local q=quantity(r)
-        local qty=q~="" and (" "..tr("IGUI_MewrenMainline_Text005")..q) or ""
-        local tx=x+iconSize+self:px(10)
-        local tw=w-iconSize-self:px(15)
-        local label=Style.fit(r.label or r.item or "",UIFont.Small,13*self.unit,math.max(self:px(12),tw-Style.width(qty,UIFont.Small,13*self.unit)))
-        caption(p,label..qty,tx,y+(h-self:px(13))/2,13,colors.Text,tw)
+        local x=((i-1)%4)*(w+gap)
+        local y=self:px(58)+math.floor((i-1)/4)*(h+gap)
+        art(p,card(r),x,y,w,h)
+        local label=(r.label or r.item or "").." "..quantity(r)
+        local tx=x+self:px(7)
+        local maxW=w-self:px(14)
+        if dense then
+            icon(p,r,tx,y+(h-side)/2,side)
+            tx=tx+side+self:px(5)
+            maxW=maxW-side-self:px(5)
+        else
+            icon(p,r,x+(w-side)/2,y+self:px(9),side)
+        end
+        local size=dense and 18 or 23
+        local center=y+(dense and h/2 or self:px(101))
+        if Style.width(label,UIFont.Medium,18*self.unit)>maxW then
+            local rows=Style.wrap(label,UIFont.Medium,18*self.unit,maxW)
+            local first=rows[1] or ""
+            fitted(p,first,tx,center-self:px(11),maxW,18,colors.Text,UIFont.Medium,true)
+            fitted(p,label:sub(#first+1),tx,center+self:px(11),maxW,18,colors.Text,UIFont.Medium,true)
+        else
+            fitted(p,label,tx,center,maxW,size,colors.Text,UIFont.Medium,true)
+        end
     end
-    if #rewards==0 then caption(p,tr("IGUI_MewrenJournal_NoReward"),0,self:px(28),14,colors.TextMuted) end
-    p.contentHeight=math.max(p.height,self:px(22)+math.ceil(#rewards/columns)*(h+gap)-gap)
+    if #rewards==0 then caption(p,tr("IGUI_MewrenJournal_NoReward"),0,self:px(62),20,colors.TextMuted) end
+    p.contentHeight=self:px(58)+math.ceil(#rewards/4)*(h+gap)-gap
 end
 function V:drawPrimary(label,url,disabled)
     local p=self.controls
-    local w=math.min(self:px(225),p.contentWidth)
-    flatButton(p,url,p.contentWidth-w,1,w,p.height-2,label,disabled)
+    local w=self:px(260)
+    button(p,url,p.contentWidth-w,0,w,p.height,label,disabled,true)
     p.contentHeight=p.height
 end
 function V:drawTaskDetail(pane, task, ch, dy)
@@ -504,32 +565,28 @@ function V:drawTaskDetail(pane, task, ch, dy)
             self:px(4), dy, 16, colors.Danger, math.floor(pane.contentWidth * 0.90))
         dy = dy + self:px(8)
     end
-    caption(pane,taskLabel(task),0,dy,22,colors.Action,pane.contentWidth,UIFont.Large)
-    dy=dy+self:px(32)
-    dy=lines(pane,task.conditionText or task.title or "",0,dy,16,colors.Text,pane.contentWidth-self:px(5))
+    fitted(pane,taskLabel(task),0,dy+self:px(25),pane.contentWidth,39,colors.Action,UIFont.Large)
+    box(pane,0,dy+self:px(56),pane.contentWidth,1,.33,.33,.34,.55)
+    dy=lines(pane,task.conditionText or task.title or "",0,dy+self:px(66),27,colors.Text,pane.contentWidth,UIFont.Medium)
     local current,target=tonumber(task.progress) or 0,math.max(1,tonumber(task.target) or 1)
     if done(task) then current=target end
     local value=tostring(current).." / "..tostring(target)
-    local reserve=Style.width(value,UIFont.Small,14*self.unit)+self:px(12)
-    local width=pane.contentWidth-reserve
-    box(pane,0,dy+self:px(7),width,self:px(5),.26,.27,.27,1)
-    if current>0 then box(pane,0,dy+self:px(7),width*math.min(1,current/target),self:px(5),.82,.68,.44,1) end
-    caption(pane,value,width+self:px(8),dy,14,colors.Action)
-    dy=dy+self:px(24)
-    caption(pane,taskStatusLabel(task.status,ch.available),0,dy,14,colors.TextMuted,pane.contentWidth)
-    dy=dy+self:px(22)
-    if ch.available and task.canSubmit then
-        flatButton(pane,"mainline://submit/"..task.id,0,dy,self:px(150),self:px(31),tr("IGUI_MewrenMainline_Text014"),false)
-        dy=dy+self:px(37)
+    local right=pane.contentWidth
+    if ch.available then
+        if task.canSubmit then
+            right=right-self:px(214)
+            button(pane,"mainline://submit/"..task.id,right+self:px(14),dy+self:px(4),self:px(200),self:px(42),tr("IGUI_MewrenMainline_Text014"),false)
+        end
+        if task.canConfirm then
+            right=right-self:px(214)
+            button(pane,"mainline://confirm/"..task.id,right+self:px(14),dy+self:px(4),self:px(200),self:px(42),tr("IGUI_MewrenMainline_Confirm"),false)
+        end
     end
-    if ch.available and task.canConfirm then
-        flatButton(pane,"mainline://confirm/"..task.id,0,dy,self:px(150),self:px(31),tr("IGUI_MewrenMainline_Confirm"),false)
-        dy=dy+self:px(37)
-    end
-    if task.guideText and task.guideText~="" and task.guideText~=task.conditionText then
-        dy=lines(pane,task.guideText,0,dy,13,colors.TextMuted,pane.contentWidth-self:px(5))
-    end
-
+    local width=right-math.max(self:px(144),Style.width(value,UIFont.Medium,25*self.unit)+self:px(22))
+    art(pane,"UI2/Track",0,dy+self:px(18),width,self:px(16))
+    if current>0 then art(pane,"UI2/Fill",0,dy+self:px(18),width*math.min(1,current/target),self:px(16)) end
+    caption(pane,value,right-Style.width(value,UIFont.Medium,25*self.unit),dy+self:px(13),25,colors.Action,nil,UIFont.Medium)
+    dy=dy+self:px(48)
     self:drawRewards(resolveRewards(task.rewards))
     local label, url, disabled
     if not ch.available then
@@ -573,13 +630,14 @@ function V:rebuild()
     if not self.list then return end
     local l,p=self.list,self.document
     self.footerVisible=false;self.selectedNavY=nil
-    for _,pane in ipairs({l,self.heading,p,self.reward,self.controls}) do
+    for _,pane in ipairs({l,self.heading,p,self.reward,self.controls,self.scene}) do
         if pane.clearRichText then pane:clearRichText() end
         pane.draws={};pane.hits={};pane.contentHeight=0
     end
     self.displayChapter=nil;self.displayLegacy=nil
     self.totalDone=0;self.totalTasks=0
-    local ly,dy=0,0
+    local ly,dy=self:px(7),0
+    self.routeTitle=nil
     local ch,task,leg
     if data and type(data.chapters)=="table" and #data.chapters>0 then
         self.selected=self.selected or preferredSelection(data)
@@ -599,8 +657,7 @@ function V:rebuild()
                 local selected=entry==leg
                 local h=self:px(36)
                 if selected then
-                    box(l,0,ly,l.contentWidth,h-2,.24,.21,.16,1)
-                    box(l,0,ly,self:px(3),h-2,.83,.69,.45,1)
+                    art(l,"UI2/Tab",0,ly,l.contentWidth,h-2)
                     self.selectedNavY=ly
                 end
                 art(l,entry.status=="review" and "Journal_Lock" or "Journal_Current",self:px(8),ly+self:px(8),self:px(18),self:px(18),1)
@@ -615,20 +672,19 @@ function V:rebuild()
             self.totalDone=self.totalDone+n;self.totalTasks=self.totalTasks+total
         end
     end
-    self:cacheChapter(ch)
+    if self.lastSelection~=self.selected then
+        self.scene.offset=0;self.lastSelection=self.selected
+    end
+    self:cacheChapter(ch,task)
+    if not task then self.focusRoute=nil end
     self.totalLabel=tostring(self.totalDone).." / "..tostring(self.totalTasks)
-    self.totalLabelWidth=Style.width(self.totalLabel,UIFont.Medium,18*self.unit)
+    self.document:setHeight(self:px(155))
     if leg then
+        self.heading.contentHeight=self.heading.height
         caption(self.heading,tr("IGUI_MewrenMainline_LegacyPending"),0,0,18,colors.Action,self.heading.contentWidth)
-        self.heading:setHeight(self:px(34));self.heading.contentHeight=self.heading.height
-        self.document:setY(self.heading.y+self.heading.height+self:px(10))
-        self.document:setHeight(self.reward.y-self.document.y-self:px(5))
     elseif ch then
         self:drawRoute(ch)
     else
-        self.heading:setHeight(self:px(34));self.heading.contentHeight=self.heading.height
-        self.document:setY(self.heading.y+self.heading.height+self:px(10))
-        self.document:setHeight(self.height-self.document.y-self:px(10))
         caption(l,tr("IGUI_MewrenMainline_Text047"),0,self:px(8),15,colors.TextMuted,l.contentWidth)
         ly=self:px(36)
     end
@@ -649,14 +705,15 @@ function V:rebuild()
         dy=lines(p,msg or tr("IGUI_MewrenMainline_Text047"),0,dy,16,col or colors.TextMuted,p.contentWidth)
     end
     l.contentHeight=ly+self:px(6);p.contentHeight=dy+self:px(6)
+    if not self.footerVisible then self.document:setHeight(self.height-self.document.y-self:px(12)) end
     self.reward:setVisible(self.footerVisible);self.controls:setVisible(self.footerVisible)
-    for _,pane in ipairs({l,self.heading,p,self.reward,self.controls}) do
+    for _,pane in ipairs({l,self.heading,p,self.reward,self.controls,self.scene}) do
         pane.offset=math.max(0,math.min(pane.offset,pane:limit()))
         pane:positionRichText()
     end
     if self.autoFocus then
         if self.selectedNavY then l.offset=math.max(0,math.min(l:limit(),self.selectedNavY-self:px(70))) end
-        self.heading.offset=0;p.offset=0;self.reward.offset=0
+        p.offset=0;self.reward.offset=0
         self.autoFocus=false
     end
 end
@@ -684,7 +741,8 @@ function C.detach(owner)
     local v = (owner and owner.mainlineView) or view
     if v then
         if v.stopDrag then v:stopDrag() end
-        for _, pane in ipairs({ v.list, v.heading, v.document, v.reward, v.controls }) do
+        if v.scene then v.scene:onMouseUpOutside() end
+        for _, pane in ipairs({ v.list, v.scene, v.heading, v.document, v.reward, v.controls }) do
             if pane and pane.clearRichText then pane:clearRichText() end
         end
         if view == v then
