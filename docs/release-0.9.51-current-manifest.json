@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Integrate Survivor Handbook V3.2 Rev3.4.1 (source verified; native B42 acceptance pending)",
+  "source_delivery": "Survivor Handbook UI generation 2 pilot; route-board client-only layout, reused original artwork, local Lua syntax and three-scale contract regression; full native acceptance pending",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1839,8 +1839,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_TasksUI.lua",
-      "bytes": 2510,
-      "sha256": "3ada1470897d770d6073f86f6d2e41a4bc440de82b20fdc14c20031908f632f6"
+      "bytes": 3966,
+      "sha256": "743f3d88fd70fc34d27b5cac78265e9c785825ba2572005ede6088cd50d8ae99"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_UITheme.lua",
@@ -1854,8 +1854,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_Client.lua",
-      "bytes": 26030,
-      "sha256": "d8be94c029016698ac9b9fb2e58f2f955e5135841e5c7ad70ba6ecd1cfb57271"
+      "bytes": 34545,
+      "sha256": "ac0d7c4ca58b4ef0e9373840a3a25acea73b87e347b0f8a3584c3a0fff11da5c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_JournalStyle.lua",
