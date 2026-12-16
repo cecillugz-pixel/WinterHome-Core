@@ -121,6 +121,21 @@ local function isVehicleTicketEntry(entry)
     return entry and (entry.key == "starter_vehicle" or entry.item == "YeseMarket.VehicleTicket")
 end
 
+local function isUncertainLegacyVehicle(row)
+    local p = type(row) == "table" and type(row.legacy) == "table"
+        and type(row.legacy.pendingRewards) == "table"
+        and row.legacy.pendingRewards["main_02_01"] or nil
+    if type(p) ~= "table" then return false end
+    if p.status == "review" or p.status == "attempting" then return true end
+    if type(p.entries) == "table" then
+        for _, ev in pairs(p.entries) do
+            local est = type(ev) == "table" and ev.status or nil
+            if est == "review" or est == "attempting" then return true end
+        end
+    end
+    return false
+end
+
 local function isCasinoTicketEntry(entry)
     return entry and (entry.provider == "casino_ticket" or entry.key == "casino_ticket" or entry.key == "ticket")
 end
@@ -160,13 +175,18 @@ function R.recheckOnly(player, row, taskId, rewardDefs, rewardState, saveFn, isL
     local changed = false
     local hasReview = false
     local hasPending = false
+    local containerUncertain = (rewardState.status == "attempting" or rewardState.status == "review")
 
     for idx, entry in ipairs(rewardDefs) do
         local key = entry.key or entry.id or ("r_" .. idx)
         local st = rewardState.entries[key]
         if type(st) ~= "table" then
-            st = { status = "pending" }
+            st = { status = containerUncertain and rewardState.status or "pending" }
             rewardState.entries[key] = st
+            if containerUncertain then changed = true end
+        elseif containerUncertain and (st.status == nil or st.status == "pending" or st.status == "unclaimed") and not st.resolution then
+            st.status = rewardState.status
+            changed = true
         end
 
         if st.status == "done" or st.status == "blocked_already_issued" then
@@ -248,26 +268,41 @@ function R.grantAll(player, row, taskId, rewardDefs, rewardState, saveFn, isLega
 
     local allDone = true
     local hasReview = false
+    local grantedAny = false
+    local blockedAny = false
     local lastErr = nil
+    local containerUncertain = (rewardState.status == "attempting" or rewardState.status == "review")
 
     for idx, entry in ipairs(rewardDefs) do
         local key = entry.key or entry.id or ("r_" .. idx)
         local st = rewardState.entries[key]
         if type(st) ~= "table" then
-            st = { status = "pending" }
+            st = { status = containerUncertain and rewardState.status or "pending" }
             rewardState.entries[key] = st
+        elseif containerUncertain and (st.status == nil or st.status == "pending" or st.status == "unclaimed") and not st.resolution then
+            st.status = rewardState.status
         end
 
-        if st.status == "done" or st.status == "blocked_already_issued" then
-            -- Already settled; skip cleanly (idempotent)
+        if st.status == "done" then
+            -- Already granted; skip cleanly (idempotent)
+        elseif st.status == "blocked_already_issued" then
+            -- Preserve already_issued return semantics across repeat calls
+            blockedAny = true
         else
             -- P0-2 defensive normalization: legacy "unclaimed" is always grantable as "pending"
             if st.status == "unclaimed" then st.status = "pending" end
 
-            if isVehicleTicketEntry(entry) and row.legacy and row.legacy.starterVehicleBlocked then
+            if (not isLegacy) and isVehicleTicketEntry(entry) and isUncertainLegacyVehicle(row) then
+                hasReview = true
+                allDone = false
+                lastErr = "review_required"
+            elseif isVehicleTicketEntry(entry) and row.legacy and row.legacy.starterVehicleBlocked then
                 st.status = "blocked_already_issued"
+                blockedAny = true
+                print("[Handbook] starter vehicle ticket blocked_already_issued account=" .. tostring(row.account) .. " task=" .. tostring(taskId))
             elseif (not isLegacy) and isCasinoTicketEntry(entry) and row.legacy and row.legacy.casinoTicketBlocked then
                 st.status = "blocked_already_issued"
+                blockedAny = true
             else
                 local receiptId = buildReceiptId(row, taskId, key, isLegacy)
 
@@ -354,6 +389,7 @@ function R.grantAll(player, row, taskId, rewardDefs, rewardState, saveFn, isLega
 
                     if ok and res == true then
                         st.status = "done"
+                        grantedAny = true
                         if isVehicleTicketEntry(entry) then
                             row.legacy = row.legacy or {}
                             row.legacy.starterVehicleBlocked = true
@@ -390,6 +426,9 @@ function R.grantAll(player, row, taskId, rewardDefs, rewardState, saveFn, isLega
     end
 
     if allDone then
+        if blockedAny and not grantedAny then
+            return true, "already_issued"
+        end
         return true, "done"
     end
     return false, lastErr or "reward_pending"

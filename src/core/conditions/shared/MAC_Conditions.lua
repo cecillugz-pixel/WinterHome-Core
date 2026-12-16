@@ -68,7 +68,24 @@ function C.native(c,player)
             if house:isOwner(name) or (t=="SAFEHOUSE_MEMBER" and house:playerAllowed(name)) then current=1;break end
         end end
     elseif t=="FACTION_MEMBER" then
-        current=Faction and Faction.getPlayerFaction and Faction.getPlayerFaction(player:getUsername()) and 1 or 0
+        local found=nil
+        if MewrenGuild and type(MewrenGuild.playerFaction)=="function" then
+            local okG,f=pcall(MewrenGuild.playerFaction,player)
+            if okG and f then found=f end
+        end
+        if not found and Faction and Faction.getPlayerFaction then
+            local okP,fP=pcall(Faction.getPlayerFaction,player)
+            if okP and fP then
+                found=fP
+            else
+                local uname=method(player,"getUsername")
+                if uname then
+                    local okU,fU=pcall(Faction.getPlayerFaction,uname)
+                    if okU and fU then found=fU end
+                end
+            end
+        end
+        current=found and 1 or 0
     elseif t=="SURVIVAL_DAYS" then current=math.floor(math.max(0,player:getHoursSurvived())/24)
     elseif t=="ZOMBIE_KILLS" then current=math.max(0,player:getZombieKills())
     elseif t=="SKILL_LEVEL" then local perk=Perks and Perks[c.id];current=perk and player:getPerkLevel(perk) or 0

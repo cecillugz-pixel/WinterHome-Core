@@ -292,8 +292,6 @@ function S.Command(module,command,player,args)
         if not body or not N.Near(player,pose(body),N.Config.interactRadius) then send(player,"result",{reason="too_far"});return end
         local P=require "MewrenBandit/Presentation";local actions={}
         for _,a in ipairs(d.actions)do actions[#actions+1]={id=a.id,label=a.label,ready=N.Services[a.service]~=nil}end
-        local started,why=Story.StartInteraction(player,d)
-        if not started then send(player,"result",{reason=why or "storage_error"});return end
         if Story.Open(player,d,args.request) then return end
         send(player,"dialogue",{id=d.id,name=d.name,lease=d.lease,dialogue=d.dialogue or P.DefaultText(),portrait=d.portrait or P.default,actions=actions,request=args.request})
         return

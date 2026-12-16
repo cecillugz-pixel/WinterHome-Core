@@ -386,7 +386,6 @@ local function flush(p,book)
         local ok,accepted=pcall(Actions.publishEvent,"casino",p,e);proof=nil
         if ok and accepted then e.sent=true;save(book) else break end
     end
-    if #keys>0 then Main.syncNPC(p) end
 end
 function Q.record(p,kind,data,amount,businessId)
     local ok,err=pcall(function()

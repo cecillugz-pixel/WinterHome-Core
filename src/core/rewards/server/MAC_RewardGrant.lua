@@ -93,13 +93,20 @@ function G.grant(player, event, rewards, dryRun)
                     -- viewer's board language. Without one, keep the item type's
                     -- localized display name; the YeseMarket ledger still has name.
                     if r.ticketName and item.setName then item:setName(r.ticketName) end
-                    if item.transmitModData then item:transmitModData() end
                 end
             end
         end
-        for i = 1, #added do
-            sendAddItemToContainer(inventory, added[i])
-            syncedCount = i
+        if isServer and isServer() then
+            for i = 1, #added do
+                local obj = added[i]
+                if YeseMarketServer and type(YeseMarketServer.SyncInventoryAdd) == "function" then
+                    YeseMarketServer.SyncInventoryAdd(player, obj)
+                elseif type(sendAddItemToContainer) == "function" then
+                    sendAddItemToContainer(inventory, obj)
+                end
+                syncedCount = i
+                if obj.transmitModData then pcall(function() obj:transmitModData() end) end
+            end
         end
     end)
     if not ok then

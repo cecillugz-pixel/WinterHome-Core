@@ -62,6 +62,104 @@ function B.install()
         F.write(MAINLINE_MARKER, J.encode({ schemaVersion = 2, releaseId = 'winterhome-handbook-v3.2', upgraded = true }))
     end
 
+    -- Fix hb_02_04: allow recycling ANY item (including RecycleAllToday batch recycle) instead of restricting to Base.SilverBar.
+    local hb0204Path = MAINLINE_PREFIX .. 'definitions/hb_02_04.main.json'
+    local hb0204Raw = F.read(hb0204Path, false, true)
+    if hb0204Raw then
+        local ok0204, def0204 = pcall(J.decode, hb0204Raw)
+        if ok0204 and type(def0204) == 'table' and def0204.id == 'hb_02_04'
+            and type(def0204.objective) == 'table' and type(def0204.objective.filter) == 'table'
+            and def0204.objective.filter.item == 'Base.SilverBar' then
+            def0204.objective.filter.item = nil
+            local bundledRaw = F.read('media/WinterHomeDefaults/' .. hb0204Path, true)
+            local okB, bundledDef = pcall(J.decode, bundledRaw or '')
+            if okB and type(bundledDef) == 'table' then
+                if type(def0204.conditionText) == 'string' and def0204.conditionText:find('银锭', 1, true) then
+                    def0204.conditionText = bundledDef.conditionText
+                end
+                if type(def0204.guideText) == 'string' and def0204.guideText:find('成功回收 1 个银锭', 1, true) then
+                    def0204.guideText = bundledDef.guideText
+                end
+            end
+            F.write(hb0204Path, J.encode(def0204))
+        end
+    end
+
+    -- P0-03: Surgically upgrade existing external hb_08_06.main.json (schemaVersion == 2 prod servers)
+    -- to include ANIMAL_PRODUCE_COLLECTED without touching other tasks, custom admin edits, or player saves.
+    local hb0806Path = MAINLINE_PREFIX .. 'definitions/hb_08_06.main.json'
+    local hb0806Raw = F.read(hb0806Path, false, true)
+    if hb0806Raw then
+        local okExt, extDef = pcall(J.decode, hb0806Raw)
+        if okExt and type(extDef) == 'table' and extDef.id == 'hb_08_06'
+            and type(extDef.objective) == 'table' and type(extDef.objective.events) == 'table' then
+            local hasProduce = false
+            for _, ev in ipairs(extDef.objective.events) do
+                if ev == 'ANIMAL_PRODUCE_COLLECTED' then hasProduce = true; break end
+            end
+            local hasReserved = extDef.objective.reservedEvents ~= nil
+            if not hasProduce or hasReserved then
+                local bundledRaw = F.read('media/WinterHomeDefaults/' .. hb0806Path, true)
+                local okB, bundledDef = pcall(J.decode, bundledRaw or '')
+                if not hasProduce then
+                    table.insert(extDef.objective.events, 'ANIMAL_PRODUCE_COLLECTED')
+                end
+                extDef.objective.reservedEvents = nil
+                if okB and type(bundledDef) == 'table' then
+                    if type(extDef.guideText) == 'string' and extDef.guideText:find('暂留待接入', 1, true) then
+                        extDef.guideText = bundledDef.guideText
+                    end
+                    if type(extDef.conditionText) == 'string' and extDef.conditionText == '收获一次成熟农作物、收取一次动物产物或屠宰一只动物' then
+                        extDef.conditionText = bundledDef.conditionText
+                    end
+                end
+                F.write(hb0806Path, J.encode(extDef))
+            end
+        end
+    end
+
+    -- P1-01: Clean player-visible dev placeholder notes on existing production external chapter/task JSONs.
+    for chIdx = 11, 15 do
+        local chPath = string.format('%schapters/ch_%02d.chapter.json', MAINLINE_PREFIX, chIdx)
+        local chRaw = F.read(chPath, false, true)
+        if chRaw then
+            local okCh, chDef = pcall(J.decode, chRaw)
+            if okCh and type(chDef) == 'table' and chDef.dependencyNote ~= nil then
+                chDef.dependencyNote = nil
+                F.write(chPath, J.encode(chDef))
+            end
+        end
+    end
+    local hb1001Path = MAINLINE_PREFIX .. 'definitions/hb_10_01.main.json'
+    local hb1001Raw = F.read(hb1001Path, false, true)
+    if hb1001Raw then
+        local ok10, def10 = pcall(J.decode, hb1001Raw)
+        if ok10 and type(def10) == 'table' and type(def10.guideText) == 'string' and def10.guideText:find('WHG_GunsmithBench', 1, true) then
+            def10.guideText = def10.guideText:gsub('（WHG_GunsmithBench）', '')
+            F.write(hb1001Path, J.encode(def10))
+        end
+    end
+    local unopenedIds = {
+        'hb_11_01', 'hb_11_02', 'hb_11_03',
+        'hb_12_01', 'hb_12_02',
+        'hb_13_01', 'hb_13_02', 'hb_13_03', 'hb_13_04',
+        'hb_14_01', 'hb_14_02', 'hb_14_03', 'hb_14_04',
+        'hb_15_01', 'hb_15_02', 'hb_15_03',
+    }
+    for _, tid in ipairs(unopenedIds) do
+        local tPath = MAINLINE_PREFIX .. 'definitions/' .. tid .. '.main.json'
+        local tRaw = F.read(tPath, false, true)
+        if tRaw then
+            local okT, tDef = pcall(J.decode, tRaw)
+            if okT and type(tDef) == 'table' and type(tDef.guideText) == 'string'
+                and (tDef.guideText:find('V6.1', 1, true) or tDef.guideText:find('SurvivorPDA', 1, true) or tDef.guideText:find('待接入', 1, true)
+                    or tDef.guideText:find('敬请期待', 1, true) or tDef.guideText:find('尚未开放', 1, true) or tDef.guideText:find('暂未开放', 1, true)) then
+                tDef.guideText = ''
+                F.write(tPath, J.encode(tDef))
+            end
+        end
+    end
+
     -- Preserve existing weekly rewards r7 migration (unrelated business config stays intact).
     local migration = 'WinterHome/weekly-rewards-r7.json'
     if not F.read(migration, false, true) then

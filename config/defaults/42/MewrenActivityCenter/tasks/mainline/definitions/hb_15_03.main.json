@@ -4,7 +4,7 @@
   "chapterId": "ch_15",
   "title": "空中侦察",
   "conditionText": "成功使用一次军用侦察无人机功能",
-  "guideText": "后续内容尚未开放（待 V6.1 军用侦察无人机功能接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

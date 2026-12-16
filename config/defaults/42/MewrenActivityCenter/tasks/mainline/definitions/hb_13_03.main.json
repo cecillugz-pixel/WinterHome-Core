@@ -4,7 +4,7 @@
   "chapterId": "ch_13",
   "title": "来自远方的声音",
   "conditionText": "通过军用电台成功接收一次幸存者通讯",
-  "guideText": "后续内容尚未开放（待 SurvivorPDA 军用电台通讯接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

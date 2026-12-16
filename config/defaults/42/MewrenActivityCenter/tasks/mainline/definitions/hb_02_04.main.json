@@ -3,8 +3,8 @@
   "designId": "02-04",
   "chapterId": "ch_02",
   "title": "物尽其用",
-  "conditionText": "通过回收中心成功回收1个银锭",
-  "guideText": "携带上一项任务获得的银锭，在交易站回收中心成功回收 1 个银锭。",
+  "conditionText": "通过回收中心成功回收任意1件物品",
+  "guideText": "在交易站回收中心成功回收任意 1 件物品（也可直接使用上一项任务获得的银锭进行回收）。",
   "objective": {
     "type": "EVENT",
     "events": [
@@ -12,8 +12,7 @@
     ],
     "filter": {
       "kind": "recycle",
-      "direction": "in",
-      "item": "Base.SilverBar"
+      "direction": "in"
     },
     "target": 1
   },

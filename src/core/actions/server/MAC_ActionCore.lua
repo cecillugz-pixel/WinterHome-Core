@@ -97,14 +97,20 @@ function A.publishEvent(source,player,event)
     local accepted,verified=pcall(adapter.verify,player,event)
     if not accepted or verified~=true then return false,"unverified_receipt" end
     local copy={source=source,type=event.type,receiptId=event.receiptId,occurredAt=event.occurredAt,amount=amount,data=data}
+    local failedReason=nil
     for _,name in ipairs(order) do
         local handler=consumers[name].onEvent
         if handler then
             local ok,result=pcall(handler,player,copy)
-            if not ok then logFailure(name,"onEvent",result);return false,"consumer_failed" end
-            if result==false then return false,"consumer_busy" end
+            if not ok then
+                logFailure(name,"onEvent",result)
+                failedReason="consumer_failed"
+            elseif result==false and failedReason~="consumer_failed" then
+                failedReason="consumer_busy"
+            end
         end
     end
+    if failedReason then return false,failedReason end
     return true
 end
 

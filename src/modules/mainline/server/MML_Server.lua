@@ -196,6 +196,87 @@ local function checkActiveState(player, row, cfg)
     return changed
 end
 
+-- P0-02: Idempotent single-account reconciliation for already-migrated schemaVersion 2 rows.
+local function isPendingUncertain(pending)
+    if type(pending) ~= "table" then return false end
+    if pending.status == "review" or pending.status == "attempting" then return true end
+    if type(pending.entries) == "table" then
+        for _, ev in pairs(pending.entries) do
+            local est = type(ev) == "table" and ev.status or nil
+            if est == "review" or est == "attempting" then return true end
+        end
+    end
+    return false
+end
+
+local function hasUncertainVehicleEntitlement(row)
+    local pending = type(row) == "table" and type(row.legacy) == "table"
+        and type(row.legacy.pendingRewards) == "table"
+        and row.legacy.pendingRewards["main_02_01"] or nil
+    return isPendingUncertain(pending)
+end
+
+local function isClearlyUnclaimedPending(pending)
+    if type(pending) ~= "table" then return false end
+    local st = pending.status
+    if st ~= nil and st ~= "pending" and st ~= "unclaimed" then return false end
+    if type(pending.entries) == "table" then
+        for _, ev in pairs(pending.entries) do
+            local est = type(ev) == "table" and ev.status or nil
+            if est == "done" or est == "attempting" or est == "review" or est == "blocked_already_issued" then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+local function reconcileMigratedVehicleEntitlement(row, cfg)
+    if type(row) ~= "table" or type(row.legacy) ~= "table" or row.legacy.migratedFrom == nil then return false end
+    if row.recoveryLock == true then return false end
+    row.skippedTasks = row.skippedTasks or {}
+    local pendingMap = type(row.legacy.pendingRewards) == "table" and row.legacy.pendingRewards or nil
+    local pending = pendingMap and pendingMap["main_02_01"] or nil
+    local chIdx = tonumber(row.chapterIdx) or 1
+    local tIdx = tonumber(row.taskIdx) or 1
+    local changed = false
+
+    if row.legacy.starterVehicleBlocked == true then
+        if (chIdx < 3 or (chIdx == 3 and tIdx == 1)) and not row.skippedTasks["hb_03_01"] then
+            row.skippedTasks["hb_03_01"] = true
+            changed = true
+        end
+        if pending and isClearlyUnclaimedPending(pending) then
+            pendingMap["main_02_01"] = nil
+            changed = true
+        end
+        return changed
+    end
+
+    if not pending or not isClearlyUnclaimedPending(pending) then
+        return false
+    end
+
+    if chIdx < 3 then
+        -- Player has not yet reached 03-01: keep pendingRewards["main_02_01"] intact until actually reaching 03-01,
+        -- only ensure hb_03_01 is not pre-skipped so advancing into Ch 3 stops at 03-01 and converts it cleanly.
+        if row.skippedTasks["hb_03_01"] then row.skippedTasks["hb_03_01"] = nil; changed = true end
+    elseif chIdx == 3 and tIdx == 1 then
+        -- Player is currently at 03-01: restore completed & claimable state (no safehouse re-join needed).
+        if row.skippedTasks["hb_03_01"] then row.skippedTasks["hb_03_01"] = nil; changed = true end
+        if (tonumber(row.activeProgress) or 0) < 1 then row.activeProgress = 1; changed = true end
+        pendingMap["main_02_01"] = nil
+        changed = true
+    else
+        -- Player already moved past 03-01: do NOT roll back cursor; keep pendingRewards["main_02_01"] as single entry.
+        if not row.skippedTasks["hb_03_01"] then
+            row.skippedTasks["hb_03_01"] = true
+            changed = true
+        end
+    end
+    return changed
+end
+
 function S.account(player)
     if not S.initialize() then return nil, "config_unavailable" end
     local id, err = Identity.identity(player)
@@ -216,6 +297,7 @@ function S.account(player)
         if not migrated then return nil, mErr or "migration_failed" end
         if recovered then migrated.recoveryLock = true end
         advanceCursor(migrated, S.cfg)
+        reconcileMigratedVehicleEntitlement(migrated, S.cfg)
         local sOk, sErr = Store.save(migrated, true)
         if not sOk then return nil, sErr or "storage_error" end
         row = migrated
@@ -227,9 +309,13 @@ function S.account(player)
             row.recoveryLock = true
             lockAdded = true
         end
+        local reconciled = reconcileMigratedVehicleEntitlement(row, S.cfg)
         local cursorChanged = advanceCursor(row, S.cfg)
-        -- Persist row.recoveryLock immediately so protection survives future saves & server restarts.
-        if needsMigration or cursorChanged or lockAdded then
+        if cursorChanged and reconcileMigratedVehicleEntitlement(row, S.cfg) then
+            reconciled = true
+        end
+        -- Persist row.recoveryLock / reconciliation immediately so state survives future saves & restarts.
+        if needsMigration or reconciled or cursorChanged or lockAdded then
             local sOk, sErr = Store.save(row, needsMigration)
             if not sOk then return nil, sErr or "storage_error" end
         end
@@ -269,8 +355,9 @@ function S.buildView(row, cfg, messageCode)
             if not ch.available then
                 tStatus = "unopened"
             elseif row.skippedTasks[tid] then
-                tStatus = "migrated_skipped"
+                tStatus = "completed"
                 progress = target
+                claimable = false
             elseif idx < row.chapterIdx then
                 tStatus = "claimed"
                 progress = target
@@ -297,7 +384,7 @@ function S.buildView(row, cfg, messageCode)
                         if Obj.isStart(def) or progress >= target then
                             tStatus = "completed"
                             progress = target
-                            claimable = true
+                            claimable = not (tid == "hb_03_01" and hasUncertainVehicleEntitlement(row))
                         else
                             tStatus = "active"
                         end
@@ -329,7 +416,6 @@ function S.buildView(row, cfg, messageCode)
             available = ch.available,
             status = chStatus,
             parallelMode = ch.parallelMode,
-            dependencyNote = ch.dependencyNote,
             tasks = tasksView,
         }
     end
@@ -355,7 +441,7 @@ function S.buildView(row, cfg, messageCode)
         end
     end
     for _, lv in ipairs(pendingLegacyView) do
-        if lv.status ~= "review" then claimableCount = claimableCount + 1 end
+        if lv.status ~= "review" and lv.status ~= "attempting" then claimableCount = claimableCount + 1 end
     end
 
     return {
@@ -393,11 +479,12 @@ end
 -- return false ONLY when genuinely blocked by lock or storage failure so other consumers are not aborted!
 function S.onEvent(player, event)
     if not player or type(event) ~= "table" or event.committed == false then return true end
-    if not S.cfg or not S.cfg.enabled then return true end
+    if not S.cfg and not S.initialize() then return false end
+    if not S.cfg.enabled then return true end
     if not Core.EVENTS[event.type] then return true end
 
     local row = S.account(player)
-    if not row then return true end
+    if not row then return false end
     if locks[row.account] then return false end
     if event.receiptId and isReceiptSeen(row, event.receiptId) then return true end
 
@@ -472,7 +559,9 @@ end
 
 -- Confirmed server kill handler (P1-1: uses recorded lethal weapon from OnWeaponHitCharacter, NEVER current hand).
 function S.onKill(player, zombie)
-    if not player or not S.cfg or not S.cfg.enabled then return false end
+    if not player then return false end
+    if not S.cfg and not S.initialize() then return false end
+    if not S.cfg.enabled then return false end
     if zombie then
         if countedKills[zombie] then return false end
         countedKills[zombie] = true
@@ -524,6 +613,7 @@ function S.claimTask(player, taskId)
         local def = S.cfg.tasks[taskId]
         if not def or def.chapterId ~= ch.id then return "task_not_active" end
         if row.skippedTasks[taskId] then return "already_skipped" end
+        if taskId == "hb_03_01" and hasUncertainVehicleEntitlement(row) then return "review_required" end
 
         local target = Obj.target(def)
         if ch.parallelMode == "chapter_parallel" then
@@ -539,13 +629,23 @@ function S.claimTask(player, taskId)
             local gOk, gCode = Rewards.grantAll(player, row, taskId, def.rewards, row.ch8.rewards[taskId], function() return Store.save(row) end, false, recoveredGuard)
             if not gOk then return gCode end
 
+            local prevChIdx, prevTaskIdx, prevProg, prevReward = row.chapterIdx, row.taskIdx, row.activeProgress, row.reward
+            local prevCh8Reward = row.ch8.rewards[taskId]
             row.ch8.claimed[taskId] = true
             row.ch8.rewards[taskId] = nil
             advanceCursor(row, S.cfg)
             local saved, sErr = Store.save(row)
-            if not saved then return "storage_error:" .. tostring(sErr) end
+            if not saved then
+                row.ch8.claimed[taskId] = nil
+                row.ch8.rewards[taskId] = prevCh8Reward
+                row.chapterIdx = prevChIdx
+                row.taskIdx = prevTaskIdx
+                row.activeProgress = prevProg
+                row.reward = prevReward
+                return "storage_error:" .. tostring(sErr)
+            end
             dirty[row.account] = nil
-            return "claimed"
+            return gCode == "already_issued" and "already_claimed" or "claimed"
         else
             local activeTid = ch.tasks[row.taskIdx]
             if activeTid ~= taskId then return "task_not_active" end
@@ -561,15 +661,28 @@ function S.claimTask(player, taskId)
             local gOk, gCode = Rewards.grantAll(player, row, taskId, def.rewards, row.reward, function() return Store.save(row) end, false, recoveredGuard)
             if not gOk then return gCode end
 
+            local prevChIdx, prevTaskIdx, prevProg, prevReward = row.chapterIdx, row.taskIdx, row.activeProgress, row.reward
+            local prevSkipped0301 = row.skippedTasks and row.skippedTasks["hb_03_01"] or nil
+            local prevLegacyVehicle = (row.legacy and row.legacy.pendingRewards) and row.legacy.pendingRewards["main_02_01"] or nil
+            if taskId == "hb_03_01" and prevLegacyVehicle then row.legacy.pendingRewards["main_02_01"] = nil end
             row.taskIdx = row.taskIdx + 1
             row.activeProgress = 0
             row.reward = { status = "unclaimed", entries = {} }
             advanceCursor(row, S.cfg)
+            reconcileMigratedVehicleEntitlement(row, S.cfg)
             checkActiveState(player, row, S.cfg)
             local saved, sErr = Store.save(row)
-            if not saved then return "storage_error:" .. tostring(sErr) end
+            if not saved then
+                row.chapterIdx = prevChIdx
+                row.taskIdx = prevTaskIdx
+                row.activeProgress = prevProg
+                row.reward = prevReward
+                if row.skippedTasks then row.skippedTasks["hb_03_01"] = prevSkipped0301 end
+                if prevLegacyVehicle then row.legacy.pendingRewards["main_02_01"] = prevLegacyVehicle end
+                return "storage_error:" .. tostring(sErr)
+            end
             dirty[row.account] = nil
-            return "claimed"
+            return gCode == "already_issued" and "already_claimed" or "claimed"
         end
     end)
 
@@ -594,18 +707,57 @@ function S.claimLegacy(player, legacyId)
         local pending = row.legacy and row.legacy.pendingRewards and row.legacy.pendingRewards[legacyId]
         if not pending then return "legacy_not_found" end
 
+        if isPendingUncertain(pending) then
+            local containerUncertain = (pending.status == "attempting" or pending.status == "review")
+            local mutated = false
+            pending.entries = pending.entries or {}
+            for idx, entry in ipairs(pending.rewards or {}) do
+                local key = entry.key or entry.id or ("r_" .. idx)
+                local st = pending.entries[key]
+                if type(st) ~= "table" then
+                    pending.entries[key] = { status = "review" }
+                    mutated = true
+                elseif st.status == "attempting" or (containerUncertain and (st.status == nil or st.status == "pending" or st.status == "unclaimed") and not st.resolution) then
+                    st.status = "review"
+                    mutated = true
+                end
+            end
+            if pending.status ~= "review" then
+                pending.status = "review"
+                mutated = true
+            end
+            if mutated then
+                local saved, sErr = Store.save(row)
+                if not saved then return "storage_error:" .. tostring(sErr) end
+            end
+            return "review_required"
+        end
+
         -- P0-3: Pass original legacyId (no "legacy_" prefix) so historical receipts (account:taskId:rewardId) match!
         local gOk, gCode = Rewards.grantAll(player, row, legacyId, pending.rewards, pending, function() return Store.save(row) end, true, recoveredGuard)
         if not gOk then return gCode end
 
+        local prevSkipped0301 = row.skippedTasks and row.skippedTasks["hb_03_01"] or nil
+        local prevChIdx, prevTaskIdx, prevProg = row.chapterIdx, row.taskIdx, row.activeProgress
         row.legacy.pendingRewards[legacyId] = nil
+        if legacyId == "main_02_01" then
+            row.skippedTasks = row.skippedTasks or {}
+            row.skippedTasks["hb_03_01"] = true
+            advanceCursor(row, S.cfg)
+        end
         local saved, sErr = Store.save(row)
         if not saved then
             row.legacy.pendingRewards[legacyId] = pending
+            if legacyId == "main_02_01" then
+                row.skippedTasks["hb_03_01"] = prevSkipped0301
+                row.chapterIdx = prevChIdx
+                row.taskIdx = prevTaskIdx
+                row.activeProgress = prevProg
+            end
             return "storage_error:" .. tostring(sErr)
         end
         dirty[row.account] = nil
-        return "legacy_claimed"
+        return gCode == "already_issued" and "already_claimed" or "legacy_claimed"
     end)
 
     locks[row.account] = nil
@@ -774,23 +926,126 @@ function S.resolveReward(player, taskId, slotId, paid, reference)
             container = row.reward
         end
     end
-    assert(container and type(container.entries) == "table" and container.entries[slotId], "no matching reward slot")
+    assert(container, "no matching reward slot")
+    container.entries = container.entries or {}
+    local isVehicleLegacySlot = (isLegacy and taskId == "main_02_01" and slotId == "starter_vehicle")
+    local wasContainerUncertain = (container.status == "review" or container.status == "attempting")
+    local createdEntry = false
+    if isVehicleLegacySlot and container.entries[slotId] == nil and wasContainerUncertain then
+        for idx, rDef in ipairs(container.rewards or {}) do
+            local rk = rDef.key or rDef.id or ("r_" .. idx)
+            if rk == slotId then
+                container.entries[slotId] = { status = container.status }
+                createdEntry = true
+                break
+            end
+        end
+    end
     local entry = container.entries[slotId]
-    assert(entry.status == "review" or entry.status == "attempting", "no uncertain reward")
+    assert(entry, "no matching reward slot")
+    assert(entry.status ~= "done" and entry.status ~= "blocked_already_issued", "reward slot already settled")
+    local entryUncertain = (entry.status == "review" or entry.status == "attempting")
+        or (isVehicleLegacySlot and wasContainerUncertain and (entry.status == nil or entry.status == "pending" or entry.status == "unclaimed") and not entry.resolution)
+    assert(entryUncertain, "no uncertain reward")
 
     local prevEntryStatus = entry.status
     local prevResolution = entry.resolution
     local prevContainerStatus = container.status
+    local prevPendingEntry = isLegacy and row.legacy and row.legacy.pendingRewards and row.legacy.pendingRewards[taskId] or nil
+    local prevVehicleBlocked = row.legacy and row.legacy.starterVehicleBlocked or nil
+    local prevSkipped0301 = row.skippedTasks and row.skippedTasks["hb_03_01"] or nil
+    local prevChIdx, prevTaskIdx, prevProg, prevReward = row.chapterIdx, row.taskIdx, row.activeProgress, row.reward
+    local lockedOtherCreated = {}
+    local lockedOtherPrevStatus = {}
 
     entry.status = paid and "done" or "pending"
     entry.resolution = reference
-    container.status = "pending"
+
+    -- When the container itself was uncertain, keep any other missing or unresolved reward slots locked in review
+    -- so resolving one slot never silently unlocks unverified sibling slots.
+    if wasContainerUncertain then
+        local rwDefs = isLegacy and container.rewards or (S.cfg and S.cfg.tasks and S.cfg.tasks[taskId] and S.cfg.tasks[taskId].rewards) or nil
+        if type(rwDefs) == "table" then
+            for idx, rDef in ipairs(rwDefs) do
+                local rk = rDef.key or rDef.id or ("r_" .. idx)
+                if rk ~= slotId then
+                    local st = container.entries[rk]
+                    if type(st) ~= "table" then
+                        container.entries[rk] = { status = "review" }
+                        lockedOtherCreated[#lockedOtherCreated + 1] = rk
+                    elseif (st.status == nil or st.status == "pending" or st.status == "unclaimed") and not st.resolution then
+                        lockedOtherPrevStatus[rk] = st.status
+                        st.status = "review"
+                    end
+                end
+            end
+        end
+    end
+
+    local anyUncertain = false
+    for _, ev in pairs(container.entries) do
+        if type(ev) == "table" and (ev.status == "review" or ev.status == "attempting") then
+            anyUncertain = true
+            break
+        end
+    end
+    container.status = anyUncertain and "review" or "pending"
+
+    if isVehicleLegacySlot then
+        if paid then
+            row.legacy = row.legacy or {}
+            row.legacy.starterVehicleBlocked = true
+            row.skippedTasks = row.skippedTasks or {}
+            local chIdx = tonumber(row.chapterIdx) or 1
+            local tIdx = tonumber(row.taskIdx) or 1
+            if chIdx < 3 or (chIdx == 3 and tIdx == 1) then
+                row.skippedTasks["hb_03_01"] = true
+            end
+            local allSettled = true
+            for idx, rDef in ipairs(container.rewards or {}) do
+                local rk = rDef.key or rDef.id or ("r_" .. idx)
+                local st = container.entries[rk]
+                if not st or (st.status ~= "done" and st.status ~= "blocked_already_issued") then
+                    allSettled = false
+                    break
+                end
+            end
+            if allSettled then
+                row.legacy.pendingRewards[taskId] = nil
+                advanceCursor(row, S.cfg)
+            end
+        elseif not anyUncertain then
+            reconcileMigratedVehicleEntitlement(row, S.cfg)
+            advanceCursor(row, S.cfg)
+        end
+    end
 
     local saved, sErr = Store.save(row)
     if not saved then
-        entry.status = prevEntryStatus
-        entry.resolution = prevResolution
+        if createdEntry then
+            container.entries[slotId] = nil
+        else
+            entry.status = prevEntryStatus
+            entry.resolution = prevResolution
+        end
+        for _, rk in ipairs(lockedOtherCreated) do
+            container.entries[rk] = nil
+        end
+        for rk, stVal in pairs(lockedOtherPrevStatus) do
+            if type(container.entries[rk]) == "table" then
+                container.entries[rk].status = stVal
+            end
+        end
         container.status = prevContainerStatus
+        if isLegacy and row.legacy and row.legacy.pendingRewards then
+            row.legacy.pendingRewards[taskId] = prevPendingEntry
+            row.legacy.starterVehicleBlocked = prevVehicleBlocked
+        end
+        if row.skippedTasks then row.skippedTasks["hb_03_01"] = prevSkipped0301 end
+        row.chapterIdx = prevChIdx
+        row.taskIdx = prevTaskIdx
+        row.activeProgress = prevProg
+        row.reward = prevReward
         error("storage_error:" .. tostring(sErr))
     end
     -- Rev 3.4: Do NOT clear account-wide row.recoveryLock here; single-slot resolution only covers this slot.
@@ -820,6 +1075,7 @@ function S.clearRecoveryLock(player, reference)
     return true
 end
 
+
 -- P0-4: QuestBridge compatibility surface (minimal, zero polling)
 function S.registerRewardProvider(name, handler)
     return Rewards.registerProvider(name, handler)
@@ -847,8 +1103,6 @@ function S.canConsumeEvents(player)
     return true
 end
 
-function S.syncNPC() end
-function S.queryNPC() return nil end
 
 -- P1-8: Flush dirty progress and evict offline player state cleanly on disconnect.
 function S.onPlayerDisconnect(player)
@@ -950,7 +1204,9 @@ if KillRouter and type(KillRouter.subscribe) == "function" then
             if zombie then lastWeaponByZombie[zombie] = nil; countedKills[zombie] = nil end
         end,
         onWeaponHit = function(attacker, target, weapon)
-            if not attacker or not target or not weapon or not S.cfg or not S.cfg.enabled then return end
+            if not attacker or not target or not weapon then return end
+            if not S.cfg and not S.initialize() then return end
+            if not S.cfg.enabled then return end
             -- P1-7: Ignore non-zombie targets and only record when attacker has an active KILL_ZOMBIE_FIREARM task!
             if type(instanceof) == "function" then
                 if not instanceof(target, "IsoZombie") then return end

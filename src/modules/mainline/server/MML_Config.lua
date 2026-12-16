@@ -119,7 +119,11 @@ function C.validate(root, chapters, tasks)
             check(t.id == taskId and t.chapterId == chId, taskId, "task id or chapterId mismatch")
             check(Core.hasText(t.title, 128), taskId, "missing title")
             check(Core.hasText(t.conditionText, 256), taskId, "missing conditionText")
-            check(Core.hasText(t.guideText, 512), taskId, "missing guideText")
+            if chCopy.available then
+                check(Core.hasText(t.guideText, 512), taskId, "missing guideText")
+            else
+                check(t.guideText == nil or (type(t.guideText) == "string" and #t.guideText <= 512), taskId, "invalid guideText")
+            end
             validateObjective(t.objective, taskId)
             check(type(t.rewards) == "table" and #t.rewards >= 1, taskId, "rewards required")
             for rIdx, r in ipairs(t.rewards) do

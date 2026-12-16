@@ -24,6 +24,19 @@ local SOURCES = {
 
 local seq = 0
 local activeProof = nil
+local emitWarnCount = {}
+local MAX_WARN_PER_KEY = 5
+
+local function warnEmitFailure(sourceName, evType, reason)
+    local key = tostring(sourceName) .. ":" .. tostring(evType) .. ":" .. tostring(reason)
+    local n = (emitWarnCount[key] or 0) + 1
+    emitWarnCount[key] = n
+    if n <= MAX_WARN_PER_KEY then
+        print("[HandbookBridge] emit failed source=" .. tostring(sourceName)
+            .. " type=" .. tostring(evType) .. " reason=" .. tostring(reason)
+            .. " count=" .. tostring(n))
+    end
+end
 
 local function registerAll()
     if B._registered then return end
@@ -65,7 +78,14 @@ function B.emit(sourceName, player, evType, data, receiptId, amount)
     local ok, published, err = pcall(Actions.publishEvent, sourceName, player, event)
     activeProof = nil
 
-    if not ok then return false, tostring(published) end
+    if not ok then
+        local reason = tostring(published)
+        warnEmitFailure(sourceName, evType, reason)
+        return false, reason
+    end
+    if published == false then
+        warnEmitFailure(sourceName, evType, err or "rejected")
+    end
     return published, err
 end
 

@@ -4,7 +4,7 @@
   "chapterId": "ch_12",
   "title": "港口攻坚",
   "conditionText": "完成C港副本通关目标",
-  "guideText": "后续内容尚未开放（待 V6.1 查理军事港通关结算接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

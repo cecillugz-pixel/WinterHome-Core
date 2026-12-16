@@ -4,7 +4,7 @@
   "chapterId": "ch_13",
   "title": "恢复通讯",
   "conditionText": "成功制造军用电台",
-  "guideText": "后续内容尚未开放（待 V6.1 军用电台制造接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

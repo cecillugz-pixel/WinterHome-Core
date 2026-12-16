@@ -91,7 +91,7 @@ local function formatServerMessage(code)
     elseif code == "reward_resolved" or code == "submission_resolved" then
         return tr("IGUI_MewrenMainline_ResolvedOk"), colors.Success
     elseif code == "chapter_unopened" then
-        return tr("IGUI_MewrenMainline_Unopened"), colors.Danger
+        return tr("IGUI_MewrenJournal_Locked"), colors.Danger
     elseif code == "already_completed" then
         return tr("IGUI_MewrenTasks_GoalReady"), colors.Success
     elseif code == "already_claimed" then
@@ -113,7 +113,7 @@ local function computeClaimableCount(st)
     local count = 0
     if type(st.pendingLegacy) == "table" then
         for _, leg in ipairs(st.pendingLegacy) do
-            if leg.status ~= "review" then count = count + 1 end
+            if leg.status ~= "review" and leg.status ~= "attempting" then count = count + 1 end
         end
     end
     if type(st.chapters) == "table" then
@@ -186,17 +186,26 @@ local function bestTaskInChapter(ch)
     return ch.tasks[1].id
 end
 
+local function lastAvailableChapter(st)
+    local last = nil
+    for _, ch in ipairs(st and st.chapters or {}) do
+        if ch.available and (ch.status == "active" or ch.status == "completed") then last = ch end
+    end
+    if not last then
+        for _, ch in ipairs(st and st.chapters or {}) do
+            if ch.available then last = ch end
+        end
+    end
+    return last
+end
+
 local function preferredSelection(st)
     if type(st) ~= "table" or type(st.chapters) ~= "table" or #st.chapters == 0 then return nil end
     local curIdx = tonumber(st.currentChapterIdx) or 1
     local curCh = st.chapters[curIdx]
-    if curCh then
-        if curCh.available then
-            local tid = bestTaskInChapter(curCh)
-            if tid then return "task:" .. tid end
-        else
-            return "chapter:" .. curCh.id
-        end
+    if curCh and curCh.available then
+        local tid = bestTaskInChapter(curCh)
+        if tid then return "task:" .. tid end
     end
     for _, ch in ipairs(st.chapters) do
         if ch.available then
@@ -206,13 +215,15 @@ local function preferredSelection(st)
         end
     end
     for _, leg in ipairs(st.pendingLegacy or {}) do
-        if leg.status ~= "review" then return "legacy:" .. leg.legacyId end
+        if leg.status ~= "review" and leg.status ~= "attempting" then return "legacy:" .. leg.legacyId end
     end
-    local first = st.chapters[1]
-    if first and first.tasks and first.tasks[1] then
-        return "task:" .. first.tasks[1].id
+    local fallbackCh = lastAvailableChapter(st)
+    if fallbackCh then
+        local tid = bestTaskInChapter(fallbackCh)
+        if tid then return "task:" .. tid end
+        return "chapter:" .. fallbackCh.id
     end
-    return first and ("chapter:" .. first.id) or nil
+    return nil
 end
 
 MML_View = Journal.Base:derive("MML_View")
@@ -224,7 +235,7 @@ local function box(p,x,y,w,h,r,g,b,a,border)
     p.draws[#p.draws+1]={kind=border and "border" or "rect",x=x,y=y,w=w,h=h,color={r,g,b,a or 1}}
 end
 local function done(t)
-    return t.status=="claimed" or t.status=="migrated_skipped"
+    return t.status=="claimed" or (t.status=="completed" and not t.claimable)
 end
 local function counts(ch)
     local n=0
@@ -318,8 +329,7 @@ function V:cacheChapter(ch,task)
     self.sceneSize=math.min(57*self.unit, self:px(295)/math.max(1,Style.width(name,UIFont.Large,1)))
     self.number=tr("IGUI_WH_BookPrefix")..string.format("%02d",ch.order or 0)..tr("IGUI_WH_BookSuffix")
     local text=task and task.guideText
-    if not text or text=="" then text=ch.dependencyNote end
-    if not text or text=="" then text=task and task.conditionText or tr("IGUI_MewrenMainline_ChapterPreview") end
+    if not text or text=="" then text=task and task.conditionText or "" end
     p.contentHeight=lines(p,text,0,0,20,colors.Text,p.contentWidth,UIFont.Medium)+self:px(4)
 end
 function V:prerender()
@@ -353,6 +363,11 @@ function V:action(url)
     if type(url) ~= "string" then return end
     local selectKey = url:match("^mainline://select/(.+)$")
     if selectKey then
+        local selTid = selectKey:match("^task:(.+)$")
+        if selTid then
+            local _, selCh = findTaskById(data, selTid)
+            if not chapterSelectable(selCh) then return end
+        end
         self.selected = selectKey
         self.feedbackText = nil
         self.feedbackColor = nil
@@ -390,12 +405,14 @@ function V:action(url)
     end
 end
 
-local function taskStatusLabel(status, available)
-    if not available or status == "unopened" then return tr("IGUI_MewrenMainline_Unopened") end
+local function taskStatusLabel(task, available)
+    local status = task and task.status or nil
+    if not available or status == "unopened" then return tr("IGUI_MewrenJournal_Locked") end
     if status == "claimed" then return tr("IGUI_MewrenJournal_Completed") end
-    if status == "completed" then return tr("IGUI_MewrenMainline_Text061") end
+    if status == "completed" then
+        return (task and task.claimable) and tr("IGUI_MewrenMainline_Text061") or tr("IGUI_MewrenJournal_Completed")
+    end
     if status == "active" then return tr("IGUI_MewrenTasks_StatusInProgress") end
-    if status == "migrated_skipped" then return tr("IGUI_MewrenMainline_MigratedSkipped") end
     return tr("IGUI_MewrenJournal_Locked")
 end
 
@@ -505,7 +522,7 @@ function V:drawRoute(ch)
                 art(p,"UI2/Check",dx,cy-self:px(12),self:px(24),self:px(24))
                 dx=dx+self:px(26)
             end
-            fitted(p,taskStatusLabel(t.status,ch.available),dx,cy,w-dx-self:px(12),21,
+            fitted(p,taskStatusLabel(t,ch.available),dx,cy,w-dx-self:px(12),21,
                 done(t) and colors.Success or c,UIFont.Medium,true)
         end
         if t.claimable and ch.available then
@@ -564,11 +581,6 @@ function V:drawPrimary(label,url,disabled)
     p.contentHeight=p.height
 end
 function V:drawTaskDetail(pane, task, ch, dy)
-    if not ch.available then
-        dy = lines(pane, ch.dependencyNote or tr("IGUI_MewrenMainline_Unopened"),
-            self:px(4), dy, 16, colors.Danger, math.floor(pane.contentWidth * 0.90))
-        dy = dy + self:px(8)
-    end
     fitted(pane,taskLabel(task),0,dy+self:px(25),pane.contentWidth,39,colors.Action,UIFont.Large)
     box(pane,0,dy+self:px(56),pane.contentWidth,1,.33,.33,.34,.55)
     dy=lines(pane,task.conditionText or task.title or "",0,dy+self:px(66),27,colors.Text,pane.contentWidth,UIFont.Medium)
@@ -594,7 +606,7 @@ function V:drawTaskDetail(pane, task, ch, dy)
     self:drawRewards(resolveRewards(task.rewards))
     local label, url, disabled
     if not ch.available then
-        label = tr("IGUI_MewrenMainline_Unopened")
+        label = tr("IGUI_MewrenJournal_Locked")
         disabled = true
     elseif task.claimable then
         label = tr("IGUI_MewrenMainline_Text061")
@@ -603,8 +615,8 @@ function V:drawTaskDetail(pane, task, ch, dy)
     elseif task.status == "claimed" then
         label = tr("IGUI_MewrenMainline_Text021")
         disabled = true
-    elseif task.status == "migrated_skipped" then
-        label = tr("IGUI_MewrenMainline_MigratedSkipped")
+    elseif task.status == "completed" then
+        label = tr("IGUI_MewrenJournal_Completed")
         disabled = true
     elseif task.status == "locked" then
         label = tr("IGUI_MewrenJournal_Locked")
@@ -618,7 +630,7 @@ function V:drawTaskDetail(pane, task, ch, dy)
 end
 
 function V:drawLegacyDetail(pane, leg, dy)
-    local isReview = (leg.status == "review")
+    local isReview = (leg.status == "review" or leg.status == "attempting")
     local hint = isReview
         and tr("IGUI_MewrenMainline_LegacyReviewHint")
         or tr("IGUI_MewrenMainline_LegacyHint")
@@ -651,7 +663,15 @@ function V:rebuild()
         if legacyId then leg=findLegacyById(data,legacyId) end
         if taskId then task,ch=findTaskById(data,taskId) end
         if not ch and chapterId then ch=findChapterById(data,chapterId) end
-        if not ch then ch=data.chapters[tonumber(data.currentChapterIdx) or 1] or data.chapters[1] end
+        if ch and not ch.available then ch=nil; task=nil end
+        if not ch then
+            local cur=data.chapters[tonumber(data.currentChapterIdx) or 1]
+            ch=(cur and cur.available) and cur or lastAvailableChapter(data) or data.chapters[1]
+            if ch and not task then
+                local tid=bestTaskInChapter(ch)
+                if tid then task=findTaskById(data,tid) end
+            end
+        end
         self.displayChapter=ch;self.displayLegacy=leg
         -- Retain the visible legacy reward entry even when all 15 chapters are present.
         if type(data.pendingLegacy)=="table" and #data.pendingLegacy>0 then
@@ -664,7 +684,7 @@ function V:rebuild()
                     art(l,"UI2/Tab",0,ly,l.contentWidth,h-2)
                     self.selectedNavY=ly
                 end
-                art(l,entry.status=="review" and "Journal_Lock" or "Journal_Current",self:px(8),ly+self:px(8),self:px(18),self:px(18),1)
+                art(l,(entry.status=="review" or entry.status=="attempting") and "Journal_Lock" or "Journal_Current",self:px(8),ly+self:px(8),self:px(18),self:px(18),1)
                 caption(l,entry.title or entry.legacyId,self:px(33),ly+self:px(9),15,selected and colors.Action or colors.Text,l.contentWidth-self:px(39))
                 hit(l,"mainline://select/legacy:"..entry.legacyId,0,ly,l.contentWidth,h)
                 ly=ly+h
@@ -702,7 +722,7 @@ function V:rebuild()
     elseif task and ch then
         dy=self:drawTaskDetail(p,task,ch,dy)
     elseif ch then
-        dy=lines(p,ch.dependencyNote or tr("IGUI_MewrenMainline_ChapterPreview"),0,dy,16,colors.Text,p.contentWidth)
+        dy=dy
     else
         local msg,col
         if data and data.error then msg,col=formatServerMessage(tostring(data.error)) end

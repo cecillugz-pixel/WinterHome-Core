@@ -4,7 +4,7 @@
   "chapterId": "ch_11",
   "title": "战略物资",
   "conditionText": "成功开启或兑换A区战略箱",
-  "guideText": "后续内容尚未开放（待 V6.1 A区战略箱开启/兑换接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

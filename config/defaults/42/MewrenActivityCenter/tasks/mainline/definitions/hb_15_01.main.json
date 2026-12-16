@@ -4,7 +4,7 @@
   "chapterId": "ch_15",
   "title": "侦察技术",
   "conditionText": "成功解锁军用侦察无人机配方",
-  "guideText": "后续内容尚未开放（待 V6.1 军用侦察无人机科技解锁接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

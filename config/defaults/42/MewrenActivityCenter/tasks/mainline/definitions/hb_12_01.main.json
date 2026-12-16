@@ -4,7 +4,7 @@
   "chapterId": "ch_12",
   "title": "港口行动",
   "conditionText": "成功进入查理军事港（C港）副本",
-  "guideText": "后续内容尚未开放（待 V6.1 查理军事港入口接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

@@ -276,13 +276,5 @@ function YeseMarketServer.FuelPumpSettle(player, args)
             allowFractionalAmount = true,
         })
     end
-    if usedUnits and usedUnits > 0 then
-        pcall(function()
-            local bridge = require "MewrenActivity/MAC_HandbookBridge"
-            if bridge and type(bridge.emit) == "function" then
-                bridge.emit("fuel", player, "VEHICLE_REFUELED", { method = "fuel_pump", units = usedUnits })
-            end
-        end)
-    end
     YeseMarketServer.Reply(player, "FuelPaid", { charge }, { player = true })
 end

@@ -4,7 +4,7 @@
   "chapterId": "ch_10",
   "title": "武器工坊",
   "conditionText": "成功建造自己的武器工作台",
-  "guideText": "收集材料并由本人亲手建造一座武器工作台（WHG_GunsmithBench）。",
+  "guideText": "收集材料并由本人亲手建造一座武器工作台。",
   "objective": {
     "type": "EVENT",
     "events": [

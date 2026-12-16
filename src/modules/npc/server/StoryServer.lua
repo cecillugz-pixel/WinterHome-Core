@@ -2,19 +2,12 @@ if isClient() then return end
 local N=require "MewrenBandit/API"
 local D=require "MewrenBandit/Story"
 local JSON=require "MewrenActivity/MAC_JSON"
-local Identity=require "MewrenActivity/Tasks/MAT_Core"
-local Actions=require "MewrenActivity/MAC_ActionCore"
-local Main=require "MewrenActivity/Mainline/MML_Server"
 local Access=require "MewrenBandit/CasinoStoryAccess"
 local H={sessions=setmetatable({},{__mode="k"}),rates=setmetatable({},{__mode="k"})}
-local proof
-local interactionProof
 local function send(player,cmd,data) N.Server.Send(player,cmd,data) end
 local function context(player,d)
- local tasks={}
- return {task=function(id)
-  if not tasks[id] then local value,err=Main.queryNPC(player,id);tasks[id]={value,err} end
-  return tasks[id][1],tasks[id][2]
+ return {task=function()
+  return nil,"task_system_decoupled"
  end,flag=function(key)
   local flags,err=Access.flags(player,d)
   return flags and flags[key]==true or false,err
@@ -28,31 +21,6 @@ local function valid(player,s)
  if not body or not N.Near(player,{x=body:getX(),y=body:getY(),z=body:getZ()},N.Config.interactRadius) then return nil,"too_far" end
  return d
 end
-Actions.registerEventSource("npc",{"NPC_DIALOGUE_CONFIRMED","NPC_INTERACTION_STARTED"},function(player,event)
-  if event.type=="NPC_INTERACTION_STARTED" then
-   local p=interactionProof
-   if not p or p.player~=player or p.event~=event or N.Server.db.entries[p.npc.id]~=p.npc then return false end
-   local body=N.Server.Body(p.npc.id)
-   return body~=nil and not player:isDead() and N.Near(player,{x=body:getX(),y=body:getY(),z=body:getZ()},N.Config.interactRadius)
-  end
- if not proof or proof.player~=player or proof.event~=event then return false end
- local d=valid(player,proof.session)
- if not d or d~=proof.npc or not D.Match(proof.node.when,context(player,d)) then return false end
- return D.Match(proof.option.when,context(player,d)) and D.Match(proof.option.enabledWhen,context(player,d))
-end)
-function H.StartInteraction(player,d)
-  if not Main.wantsInteraction(d) then return true end
-  -- Future lottery availability must not silently suppress an opening NPC event.
-  -- The normal reward provider still validates every actual claim later.
-  local ready,why=Main.eventReadyNPC(player);if not ready then return false,why end
-  local event={type="NPC_INTERACTION_STARTED",receiptId=getRandomUUID(),occurredAt=getTimestamp(),committed=true,amount=1,
-   data={npcId=d.id,npcKey=d.npcKey or d.id,storyKey=d.storyKey or ""}}
-  interactionProof={player=player,npc=d,event=event}
-  local ok,accepted,reason=pcall(Actions.publishEvent,"npc",player,event);interactionProof=nil
-  if not ok then return false,"consumer_failed" end
-  if accepted then Main.syncNPC(player) end
-  return accepted,reason
-end
 local function closed(player,s,reason)
  H.sessions[player]=nil
  send(player,"storyClosed",{id=s.id,session=s.token,lease=s.lease,message=reason})
@@ -60,12 +28,10 @@ end
 function H.Invalidate(id)
  for player,s in pairs(H.sessions) do if s.id==id then closed(player,s,"stale_dialogue") end end
 end
--- Coalesce committed mainline changes in the existing session lifecycle tick.
 function H.MarkDirty(player)
  if player then local s=H.sessions[player];if s then s.dirty=true end
  else for _,s in pairs(H.sessions) do s.dirty=true end end
 end
-Main.onNPCStateChanged=H.MarkDirty
 local function entry(d,ctx)
  local story=N.Server.EffectiveStory(d)
  local nodes=D.Index(story)
@@ -137,21 +103,8 @@ local function move(s,key)
 end
 local function confirm(player,s,d,node,o)
  local key=node.id..":"..o.id
- if o.event then
-  local id,err=Identity.identity(player);if not id then return false,err end
-  local ready,why=Main.eventReadyNPC(player);if not ready then return false,why end
-  local receipt=s.receipts[key]
-  if not receipt then receipt={id=getRandomUUID(),at=getTimestamp()};s.receipts[key]=receipt end
-  local event={type="NPC_DIALOGUE_CONFIRMED",receiptId=receipt.id,occurredAt=receipt.at,committed=true,amount=1,
-   data={npcId=d.id,npcKey=d.npcKey or d.id,storyKey=d.storyKey or "",dialogueId=o.event.dialogueId,nodeId=node.id,optionId=o.id}}
-  proof={player=player,session=s,npc=d,node=node,option=o,event=event}
-  local ok,accepted,why=pcall(Actions.publishEvent,"npc",player,event)
-  proof=nil
-  if not ok then return false,"consumer_failed" end
-  if not accepted then return false,why end
-  s.used[key]=true;Main.syncNPC(player)
- elseif o.submit then
-  return Main.submitNPC(player,o.submit.task,o.submit.goal)
+ if o.event or o.submit then
+  return false,N.Text("IGUI_MewrenBandit_StoryOperationUnavailable")
  elseif o.setFlag then
   local flags,err=Access.flags(player,d,true);if not flags then return false,err end
   local count=0;for _ in pairs(flags) do count=count+1 end

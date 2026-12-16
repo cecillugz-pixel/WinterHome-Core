@@ -4,7 +4,7 @@
   "chapterId": "ch_13",
   "title": "幸存者事件",
   "conditionText": "成功完成一次幸存者事件",
-  "guideText": "后续内容尚未开放（待 SurvivorPDA 幸存者事件结算接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

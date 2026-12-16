@@ -4,7 +4,7 @@
   "chapterId": "ch_11",
   "title": "封锁区入口",
   "conditionText": "成功使用军事行动终端进入阿尔法隔离区（A区）",
-  "guideText": "后续内容尚未开放（待 V6.1 军事行动终端与阿尔法隔离区接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

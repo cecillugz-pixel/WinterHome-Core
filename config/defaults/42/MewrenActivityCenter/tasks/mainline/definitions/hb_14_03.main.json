@@ -4,7 +4,7 @@
   "chapterId": "ch_14",
   "title": "深入地下",
   "conditionText": "完成B堡Ⅱ区通关目标",
-  "guideText": "后续内容尚未开放（待 V6.1 布拉沃地堡Ⅱ区结算接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

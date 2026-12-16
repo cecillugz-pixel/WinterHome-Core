@@ -4,7 +4,7 @@
   "chapterId": "ch_13",
   "title": "通讯技术",
   "conditionText": "成功解锁军用电台配方",
-  "guideText": "后续内容尚未开放（待 V6.1 军用电台科技解锁接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

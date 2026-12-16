@@ -4,7 +4,7 @@
   "chapterId": "ch_11",
   "title": "突破防线",
   "conditionText": "完成A区通关目标",
-  "guideText": "后续内容尚未开放（待 V6.1 阿尔法隔离区通关结算接入）。",
+  "guideText": "",
   "objective": {
     "type": "EVENT",
     "events": [

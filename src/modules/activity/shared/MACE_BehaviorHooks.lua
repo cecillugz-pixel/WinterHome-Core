@@ -300,9 +300,20 @@ function H.installVRO()
 end
 -- Survivor Handbook V3.2 minimal server-side action hooks (zero polling; verified commit results only).
 -- Routed through MAC_HandbookBridge -> real MAC_ActionCore.publishEvent.
+local seedActionActive = setmetatable({}, { __mode = "k" })
+local harvestActionActive = setmetatable({}, { __mode = "k" })
+
+local function resolveGlobalClass(name, modulePath)
+    local cls = rawget(_G, name)
+    if not cls and modulePath then
+        pcall(require, modulePath)
+        cls = rawget(_G, name)
+    end
+    return cls
+end
+
 local function installHandbookServerHooks()
-    if not authority() or H.handbookHooksInstalled then return end
-    H.handbookHooksInstalled = true
+    if not authority() then return end
 
     local function push(source, player, evType, extra)
         if not player then return end
@@ -318,15 +329,52 @@ local function installHandbookServerHooks()
         return (objs and objs.size and objs:size()) or 0
     end
 
-    -- 1. B42 Building (Ch 7 wooden wall / crate, Ch 10 gunsmith bench): verify square object actually added
-    if ISBuildIsoEntity and type(ISBuildIsoEntity.create) == "function" and not ISBuildIsoEntity._whHbWrapped then
-        local origCreate = ISBuildIsoEntity.create
-        ISBuildIsoEntity._whHbWrapped = true
-        function ISBuildIsoEntity:create(x, y, z, north, sprite)
+    local function readAnimalDataNum(animal, getter)
+        if not animal then return nil end
+        local data = animal.getData and animal:getData() or nil
+        if data and data[getter] then
+            return tonumber(data[getter](data))
+        end
+        if animal[getter] then
+            return tonumber(animal[getter](animal))
+        end
+        return nil
+    end
+
+    local function readFluidAmount(containerItem)
+        if not containerItem then return nil end
+        local fc = containerItem.getFluidContainer and containerItem:getFluidContainer() or nil
+        if fc and fc.getAmount then return tonumber(fc:getAmount()) end
+        if containerItem.getUsedDelta then return tonumber(containerItem:getUsedDelta()) end
+        return nil
+    end
+
+    local function readInvItemCount(player)
+        local inv = player and player.getInventory and player:getInventory() or nil
+        local items = inv and inv.getItems and inv:getItems() or nil
+        return (items and items.size and tonumber(items:size())) or nil
+    end
+
+    local function readWeaponPartCount(weapon)
+        if not weapon then return nil end
+        if weapon.getAllWeaponParts then
+            local parts = weapon:getAllWeaponParts()
+            if parts and parts.size then return tonumber(parts:size()) end
+        end
+        return nil
+    end
+
+    -- 1. B42 Building (Ch 7-01, 7-02, 10-01): verify square object actually added; preserve all args/returns/errors
+    local buildCls = resolveGlobalClass("ISBuildIsoEntity", "Entity/TimedActions/ISBuildIsoEntity")
+    if buildCls and type(buildCls.create) == "function" and not buildCls._whHbWrapped then
+        local origCreate = buildCls.create
+        buildCls._whHbWrapped = true
+        function buildCls:create(x, y, z, north, sprite, ...)
             local cell = getCell and getCell() or nil
             local sq = cell and cell.getGridSquare and cell:getGridSquare(x, y, z) or nil
             local beforeCount = squareObjectCount(sq)
-            local res = origCreate(self, x, y, z, north, sprite)
+            local result = pack(pcall(origCreate, self, x, y, z, north, sprite, ...))
+            if not result[1] then error(result[2]) end
             local afterSq = (cell and cell.getGridSquare and cell:getGridSquare(x, y, z)) or self.sq or sq
             local afterCount = squareObjectCount(afterSq)
             local ch = self.character
@@ -335,127 +383,255 @@ local function installHandbookServerHooks()
                 local recipeName = (self.craftRecipe and self.craftRecipe.getName and self.craftRecipe:getName()) or ""
                 push("building", ch, "BUILD_ENTITY", { entity = entityName, recipe = recipeName })
             end
-            return res
+            return unpackArgs(result, 2, result.n)
         end
     end
 
-    -- 2. Vanilla Vehicle Refueling (Ch 3-04): require explicit complete() == true and fuel increase when readable
-    for _, clsName in ipairs({ "ISAddGasolineToVehicle", "ISRefuelFromGasPump" }) do
-        local cls = _G[clsName]
+    -- 2. Vanilla Vehicle Refueling (Ch 3-04): require complete() == true AND verified positive fuel delta (never nil-as-increase)
+    local refuelSpecs = {
+        { name = "ISAddGasolineToVehicle", path = "TimedActions/Vehicles/ISAddGasolineToVehicle" },
+        { name = "ISRefuelFromGasPump",    path = "TimedActions/Vehicles/ISRefuelFromGasPump" },
+    }
+    for _, spec in ipairs(refuelSpecs) do
+        local cls = resolveGlobalClass(spec.name, spec.path)
         if cls and type(cls.complete) == "function" and not cls._whHbWrapped then
             local origComplete = cls.complete
+            local clsName = spec.name
             cls._whHbWrapped = true
-            function cls:complete()
+            function cls:complete(...)
                 local part = self.part
-                local beforeAmt = part and part.getContainerContentAmount and tonumber(part:getContainerContentAmount()) or nil
-                local ok = origComplete(self)
-                local afterAmt = part and part.getContainerContentAmount and tonumber(part:getContainerContentAmount()) or nil
-                local fuelIncreased = (beforeAmt == nil or afterAmt == nil) or (afterAmt > beforeAmt)
-                if ok == true and fuelIncreased and self.character then
-                    push("fuel", self.character, "VEHICLE_REFUELED", { method = clsName })
+                if not part and self.vehicle and self.vehicle.getPartById then
+                    part = self.vehicle:getPartById("GasTank")
                 end
-                return ok
+                local beforeAmt = part and part.getContainerContentAmount and tonumber(part:getContainerContentAmount()) or nil
+                local result = pack(pcall(origComplete, self, ...))
+                if not result[1] then error(result[2]) end
+                local afterAmt = part and part.getContainerContentAmount and tonumber(part:getContainerContentAmount()) or nil
+                local fuelIncreased = (beforeAmt ~= nil and afterAmt ~= nil and afterAmt > beforeAmt)
+                if result[2] == true and fuelIncreased and self.character then
+                    push("fuel", self.character, "VEHICLE_REFUELED", { method = clsName, delta = afterAmt - beforeAmt })
+                end
+                return unpackArgs(result, 2, result.n)
             end
         end
     end
 
-    -- 3. Vanilla B42 Farming seed & harvest (Ch 8-01, 8-06)
-    -- Prefer B42 ISSeedActionNew / ISHarvestPlantAction when present; guard SFarmingSystem fallback with state change.
-    local hookedSeedAction = false
-    if ISSeedActionNew and type(ISSeedActionNew.complete) == "function" and not ISSeedActionNew._whHbWrapped then
-        local origSeedComplete = ISSeedActionNew.complete
-        ISSeedActionNew._whHbWrapped = true
-        hookedSeedAction = true
-        function ISSeedActionNew:complete()
-            local ok = origSeedComplete(self)
-            if ok == true and self.character then
-                push("farming", self.character, "CROP_PLANTED", { seed = tostring(self.typeOfSeed or "") })
+    -- 3. Vanilla B42 Farming seed & harvest (Ch 8-01, 8-06): hook both timed actions and SFarmingSystem with reentrancy guards
+    local seedCls = resolveGlobalClass("ISSeedActionNew", "Farming/TimedActions/ISSeedActionNew")
+    if seedCls and type(seedCls.complete) == "function" and not seedCls._whHbWrapped then
+        local origSeedComplete = seedCls.complete
+        seedCls._whHbWrapped = true
+        function seedCls:complete(...)
+            local ch = self.character
+            if ch then seedActionActive[ch] = true end
+            local result = pack(pcall(origSeedComplete, self, ...))
+            if ch then seedActionActive[ch] = nil end
+            if not result[1] then error(result[2]) end
+            if result[2] == true and ch then
+                push("farming", ch, "CROP_PLANTED", { seed = tostring(self.typeOfSeed or "") })
             end
-            return ok
+            return unpackArgs(result, 2, result.n)
         end
     end
-    local hookedHarvestAction = false
-    if ISHarvestPlantAction and type(ISHarvestPlantAction.complete) == "function" and not ISHarvestPlantAction._whHbWrapped then
-        local origHarvestComplete = ISHarvestPlantAction.complete
-        ISHarvestPlantAction._whHbWrapped = true
-        hookedHarvestAction = true
-        function ISHarvestPlantAction:complete()
-            local ok = origHarvestComplete(self)
-            if ok == true and self.character then
-                push("farming", self.character, "CROP_HARVESTED", {})
+
+    local harvestCls = resolveGlobalClass("ISHarvestPlantAction", "Farming/TimedActions/ISHarvestPlantAction")
+    if harvestCls and type(harvestCls.complete) == "function" and not harvestCls._whHbWrapped then
+        local origHarvestComplete = harvestCls.complete
+        harvestCls._whHbWrapped = true
+        function harvestCls:complete(...)
+            local ch = self.character
+            if ch then harvestActionActive[ch] = true end
+            local result = pack(pcall(origHarvestComplete, self, ...))
+            if ch then harvestActionActive[ch] = nil end
+            if not result[1] then error(result[2]) end
+            if result[2] == true and ch then
+                push("farming", ch, "CROP_HARVESTED", {})
             end
-            return ok
+            return unpackArgs(result, 2, result.n)
         end
     end
-    if not hookedSeedAction and SFarmingSystem and type(SFarmingSystem.seed) == "function" and not SFarmingSystem._whHbSeedWrapped then
-        local origSeed = SFarmingSystem.seed
-        SFarmingSystem._whHbSeedWrapped = true
-        function SFarmingSystem:seed(luaObject, typeOfSeed, skill, player)
+
+    local farmSys = rawget(_G, "SFarmingSystem")
+    if farmSys and type(farmSys.seed) == "function" and not farmSys._whHbSeedWrapped then
+        local origSeed = farmSys.seed
+        farmSys._whHbSeedWrapped = true
+        function farmSys:seed(luaObject, typeOfSeed, skill, player, ...)
             local beforeState = luaObject and luaObject.state or nil
-            local res = origSeed(self, luaObject, typeOfSeed, skill, player)
+            local result = pack(pcall(origSeed, self, luaObject, typeOfSeed, skill, player, ...))
+            if not result[1] then error(result[2]) end
             local afterState = luaObject and luaObject.state or nil
-            if player and afterState == "seeded" and beforeState ~= "seeded" then
+            if player and not seedActionActive[player] and afterState == "seeded" and beforeState ~= "seeded" then
                 push("farming", player, "CROP_PLANTED", { seed = tostring(typeOfSeed or "") })
             end
-            return res
+            return unpackArgs(result, 2, result.n)
         end
     end
-    if not hookedHarvestAction and SFarmingSystem and type(SFarmingSystem.harvest) == "function" and not SFarmingSystem._whHbHarvestWrapped then
-        local origHarvest = SFarmingSystem.harvest
-        SFarmingSystem._whHbHarvestWrapped = true
-        function SFarmingSystem:harvest(luaObject, player)
+
+    if farmSys and type(farmSys.harvest) == "function" and not farmSys._whHbHarvestWrapped then
+        local origHarvest = farmSys.harvest
+        farmSys._whHbHarvestWrapped = true
+        function farmSys:harvest(luaObject, player, ...)
             local hadVeg = luaObject and (luaObject.hasVegetable == true or (tonumber(luaObject.nbOfVeg) or 0) > 0) or false
-            local res = origHarvest(self, luaObject, player)
+            local result = pack(pcall(origHarvest, self, luaObject, player, ...))
+            if not result[1] then error(result[2]) end
             local nowEmpty = luaObject and (luaObject.hasVegetable ~= true or (tonumber(luaObject.nbOfVeg) or 0) == 0) or false
-            if player and hadVeg and nowEmpty then
+            if player and not harvestActionActive[player] and hadVeg and nowEmpty then
                 push("farming", player, "CROP_HARVESTED", {})
             end
-            return res
+            return unpackArgs(result, 2, result.n)
         end
     end
 
-    -- 4. Animal butcher (Ch 8-06): ISButcherAnimal:complete explicitly returns true on success
-    if ISButcherAnimal and type(ISButcherAnimal.complete) == "function" and not ISButcherAnimal._whHbWrapped then
-        local origButcher = ISButcherAnimal.complete
-        ISButcherAnimal._whHbWrapped = true
-        function ISButcherAnimal:complete()
-            local ok = origButcher(self)
-            if ok == true and self.character then
+    -- 4. Animal butcher & animal produce collection (Ch 8-06)
+    local butcherCls = resolveGlobalClass("ISButcherAnimal", "TimedActions/Animals/ISButcherAnimal")
+    if butcherCls and type(butcherCls.complete) == "function" and not butcherCls._whHbWrapped then
+        local origButcher = butcherCls.complete
+        butcherCls._whHbWrapped = true
+        function butcherCls:complete(...)
+            local result = pack(pcall(origButcher, self, ...))
+            if not result[1] then error(result[2]) end
+            if result[2] == true and self.character then
                 push("animal", self.character, "ANIMAL_BUTCHERED", {})
             end
-            return ok
+            return unpackArgs(result, 2, result.n)
         end
     end
 
-    -- 5. Firearm Reload & Attachment Install (Ch 9-02, 9-04): verify actual ammo count increase / complete == true
-    if ISReloadWeaponAction and type(ISReloadWeaponAction.loadAmmo) == "function" and not ISReloadWeaponAction._whHbWrapped then
-        local origLoad = ISReloadWeaponAction.loadAmmo
-        ISReloadWeaponAction._whHbWrapped = true
-        function ISReloadWeaponAction:loadAmmo()
-            local gun = self.gun
-            local beforeAmmo = gun and gun.getCurrentAmmoCount and tonumber(gun:getCurrentAmmoCount()) or nil
-            local res = origLoad(self)
-            local afterAmmo = gun and gun.getCurrentAmmoCount and tonumber(gun:getCurrentAmmoCount()) or nil
-            if self.character and beforeAmmo ~= nil and afterAmmo ~= nil and afterAmmo > beforeAmmo then
-                push("firearm", self.character, "FIREARM_RELOADED", { delta = afterAmmo - beforeAmmo })
+    -- 4b. Milking (confirmed B42 path: TimedActions/Animals/ISMilkAnimal)
+    local milkCls = resolveGlobalClass("ISMilkAnimal", "TimedActions/Animals/ISMilkAnimal")
+    if milkCls and type(milkCls.complete) == "function" and not milkCls._whHbWrapped then
+        local origMilk = milkCls.complete
+        milkCls._whHbWrapped = true
+        function milkCls:complete(...)
+            local beforeMilk = readAnimalDataNum(self.animal, "getMilkQuantity")
+            local bucket = self.bucket
+            local beforeFluid = readFluidAmount(bucket)
+            local result = pack(pcall(origMilk, self, ...))
+            if not result[1] then error(result[2]) end
+            local afterMilk = readAnimalDataNum(self.animal, "getMilkQuantity")
+            local afterFluid = readFluidAmount(bucket)
+            local milkCollected = (beforeMilk ~= nil and afterMilk ~= nil and afterMilk < beforeMilk)
+                or (beforeFluid ~= nil and afterFluid ~= nil and afterFluid > beforeFluid)
+            if result[2] == true and milkCollected and self.character then
+                push("animal", self.character, "ANIMAL_PRODUCE_COLLECTED", { produce = "milk" })
             end
-            return res
+            return unpackArgs(result, 2, result.n)
         end
     end
-    if ISUpgradeWeapon and type(ISUpgradeWeapon.complete) == "function" and not ISUpgradeWeapon._whHbWrapped then
-        local origUp = ISUpgradeWeapon.complete
-        ISUpgradeWeapon._whHbWrapped = true
-        function ISUpgradeWeapon:complete()
-            local ok = origUp(self)
-            if ok == true and self.character then
-                push("firearm", self.character, "FIREARM_ATTACHMENT_INSTALLED", {})
+
+    -- 4c. Shearing (confirmed B42 path: TimedActions/Animals/ISShearAnimal)
+    local shearCls = resolveGlobalClass("ISShearAnimal", "TimedActions/Animals/ISShearAnimal")
+    if shearCls and type(shearCls.complete) == "function" and not shearCls._whHbWrapped then
+        local origShear = shearCls.complete
+        shearCls._whHbWrapped = true
+        function shearCls:complete(...)
+            local beforeWool = readAnimalDataNum(self.animal, "getWoolQuantity")
+            local beforeInv = readInvItemCount(self.character)
+            local result = pack(pcall(origShear, self, ...))
+            if not result[1] then error(result[2]) end
+            local afterWool = readAnimalDataNum(self.animal, "getWoolQuantity")
+            local afterInv = readInvItemCount(self.character)
+            local woolCollected = (beforeWool ~= nil and afterWool ~= nil and afterWool < beforeWool)
+                or (beforeInv ~= nil and afterInv ~= nil and afterInv > beforeInv)
+            if result[2] == true and woolCollected and self.character then
+                push("animal", self.character, "ANIMAL_PRODUCE_COLLECTED", { produce = "wool" })
             end
-            return ok
+            return unpackArgs(result, 2, result.n)
+        end
+    end
+
+    -- 4d. Gathering eggs from hutch (B42 ISGatherEggFromHutch; verify egg/inventory delta)
+    local eggCls = resolveGlobalClass("ISGatherEggFromHutch", "TimedActions/Animals/ISGatherEggFromHutch")
+    if eggCls and type(eggCls.complete) == "function" and not eggCls._whHbWrapped then
+        local origEgg = eggCls.complete
+        eggCls._whHbWrapped = true
+        function eggCls:complete(...)
+            local hutch = self.hutch
+            local beforeEggs = hutch and hutch.getEggCount and tonumber(hutch:getEggCount()) or nil
+            local beforeInv = readInvItemCount(self.character)
+            local result = pack(pcall(origEgg, self, ...))
+            if not result[1] then error(result[2]) end
+            local afterEggs = hutch and hutch.getEggCount and tonumber(hutch:getEggCount()) or nil
+            local afterInv = readInvItemCount(self.character)
+            local eggCollected = (beforeEggs ~= nil and afterEggs ~= nil and afterEggs < beforeEggs)
+                or (beforeInv ~= nil and afterInv ~= nil and afterInv > beforeInv)
+            if result[2] == true and eggCollected and self.character then
+                push("animal", self.character, "ANIMAL_PRODUCE_COLLECTED", { produce = "egg" })
+            end
+            return unpackArgs(result, 2, result.n)
+        end
+    end
+
+    -- 5. Firearm Reload (internal + detachable magazine) & Attachment Install (Ch 9-02, 9-04)
+    local reloadCls = resolveGlobalClass("ISReloadWeaponAction", "TimedActions/ISReloadWeaponAction")
+    if reloadCls and type(reloadCls.loadAmmo) == "function" and not reloadCls._whHbWrapped then
+        local origLoad = reloadCls.loadAmmo
+        reloadCls._whHbWrapped = true
+        function reloadCls:loadAmmo(...)
+            local gun = self.gun
+            local beforeAmmo = gun and gun.getCurrentAmmoCount and tonumber(gun:getCurrentAmmoCount()) or nil
+            local result = pack(pcall(origLoad, self, ...))
+            if not result[1] then error(result[2]) end
+            local afterAmmo = gun and gun.getCurrentAmmoCount and tonumber(gun:getCurrentAmmoCount()) or nil
+            if self.character and beforeAmmo ~= nil and afterAmmo ~= nil and afterAmmo > beforeAmmo then
+                push("firearm", self.character, "FIREARM_RELOADED", { delta = afterAmmo - beforeAmmo, mode = "internal" })
+            end
+            return unpackArgs(result, 2, result.n)
+        end
+    end
+
+    local insertMagCls = resolveGlobalClass("ISInsertMagazine", "TimedActions/ISInsertMagazine")
+    if insertMagCls and type(insertMagCls.complete) == "function" and not insertMagCls._whHbWrapped then
+        local origInsert = insertMagCls.complete
+        insertMagCls._whHbWrapped = true
+        function insertMagCls:complete(...)
+            local gun = self.gun
+            local mag = self.magazine
+            local hadClip = gun and gun.isContainsClip and gun:isContainsClip() == true or false
+            local magAmmo = mag and mag.getCurrentAmmoCount and tonumber(mag:getCurrentAmmoCount()) or nil
+            local result = pack(pcall(origInsert, self, ...))
+            if not result[1] then error(result[2]) end
+            local hasClip = gun and gun.isContainsClip and gun:isContainsClip() == true or false
+            local afterAmmo = gun and gun.getCurrentAmmoCount and tonumber(gun:getCurrentAmmoCount()) or nil
+            local loadedInserted = (not hadClip and hasClip)
+                and ((magAmmo ~= nil and magAmmo > 0) or (afterAmmo ~= nil and afterAmmo > 0))
+            if result[2] == true and loadedInserted and self.character then
+                push("firearm", self.character, "FIREARM_RELOADED", {
+                    delta = afterAmmo or magAmmo or 1,
+                    mode = "magazine",
+                })
+            end
+            return unpackArgs(result, 2, result.n)
+        end
+    end
+
+    local upgradeCls = resolveGlobalClass("ISUpgradeWeapon", "TimedActions/ISUpgradeWeapon")
+    if upgradeCls and type(upgradeCls.complete) == "function" and not upgradeCls._whHbWrapped then
+        local origUp = upgradeCls.complete
+        upgradeCls._whHbWrapped = true
+        function upgradeCls:complete(...)
+            local weapon = self.weapon
+            local part = self.part
+            local partType = part and part.getPartType and part:getPartType() or nil
+            local beforeSlot = (weapon and partType and weapon.getWeaponPart) and weapon:getWeaponPart(partType) or nil
+            local beforeCount = readWeaponPartCount(weapon)
+            local result = pack(pcall(origUp, self, ...))
+            if not result[1] then error(result[2]) end
+            local afterSlot = (weapon and partType and weapon.getWeaponPart) and weapon:getWeaponPart(partType) or nil
+            local afterCount = readWeaponPartCount(weapon)
+            local installed = (part ~= nil and afterSlot == part and beforeSlot ~= part)
+                or (beforeCount ~= nil and afterCount ~= nil and afterCount > beforeCount)
+            if result[2] == true and installed and self.character then
+                push("firearm", self.character, "FIREARM_ATTACHMENT_INSTALLED", {
+                    partType = tostring(partType or ""),
+                })
+            end
+            return unpackArgs(result, 2, result.n)
         end
     end
 end
+if Events and Events.OnGameBoot then Events.OnGameBoot.Add(installHandbookServerHooks) end
 if Events and Events.OnServerStarted then Events.OnServerStarted.Add(installHandbookServerHooks) end
 if Events and Events.OnGameStart then Events.OnGameStart.Add(installHandbookServerHooks) end
 H.installHandbookServerHooks = installHandbookServerHooks
 return H
-

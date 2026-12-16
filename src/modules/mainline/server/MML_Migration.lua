@@ -139,6 +139,13 @@ function M.migrate(row, cfg, nowTs)
     local vehicleDone = (svEntry and svEntry.status == "done")
         or (m0201 and m0201.reward and m0201.reward.status == "done")
         or (bindings.mainline_starter_vehicle ~= nil and tostring(bindings.mainline_starter_vehicle) ~= "")
+    local m0201RwStatus = m0201 and m0201.reward and m0201.reward.status or nil
+    local svStatus = svEntry and svEntry.status or nil
+    local vehicleUncertain = (not vehicleDone) and (
+        m0201RwStatus == "review" or m0201RwStatus == "attempting"
+        or svStatus == "review" or svStatus == "attempting"
+    )
+    local vehicleUnclaimed = isTaskCompleted(m0201) and (not vehicleDone) and (not vehicleUncertain)
 
     local c06 = tasks.wh4_casino_06
     local ctEntry = c06 and c06.reward and c06.reward.entries and c06.reward.entries.ticket
@@ -168,6 +175,14 @@ function M.migrate(row, cfg, nowTs)
                 -- Keep review/attempting status intact so uncertain historical transactions are never auto-duplicated
                 local rwStatus = (task.reward and task.reward.status) or "pending"
                 if rwStatus == "unclaimed" then rwStatus = "pending" end
+                if rwStatus == "attempting" or rwStatus == "review" then
+                    for rIdx, rDef in ipairs(rwDefs) do
+                        local rk = rDef.key or rDef.id or ("r_" .. rIdx)
+                        if type(existingEntries[rk]) ~= "table" then
+                            existingEntries[rk] = { status = rwStatus }
+                        end
+                    end
+                end
                 pendingLegacy[legacyId] = {
                     legacyId = legacyId,
                     title = (task.definition and task.definition.title) or legacyId,
@@ -192,8 +207,15 @@ function M.migrate(row, cfg, nowTs)
     if bindings.wh4_casino_ticket then
         v2.legacy.casinoTicketBinding = tostring(bindings.wh4_casino_ticket)
     end
+    -- If v1 save proves the one-per-account starter vehicle ticket was already issued,
+    -- mark hb_03_01 settled on migration so the player never sees a misleading claim button
+    -- that would silently skip issuance. (Unclaimed v1 main_02_01 has vehicleDone == false
+    -- and retains its full reward entitlement in v2.legacy.pendingRewards.)
+    if vehicleDone == true or vehicleUncertain == true then
+        v2.skippedTasks["hb_03_01"] = true
+    end
 
-    -- Helper to mark an entire V3.2 chapter as migrated_skipped
+    -- Helper to mark an entire V3.2 chapter as historically settled
     local function skipChapter(chNum)
         local chId = cfg.chapterOrder[chNum]
         if not chId then return end
@@ -267,7 +289,15 @@ function M.migrate(row, cfg, nowTs)
         -- Legacy Ch 1 & Ch 2 (Trade) done; currently in legacy Ch 3 (Safehouse & Vehicles)
         skipChapter(1)
         skipChapter(2)
-        if isTaskCompleted(tasks.main_02_01) then v2.skippedTasks["hb_03_01"] = true end
+        if vehicleDone or vehicleUncertain then
+            v2.skippedTasks["hb_03_01"] = true
+        elseif vehicleUnclaimed then
+            -- Case 1: main_02_01 completed with unclaimed vehicle ticket -> single claim entry via normal hb_03_01.
+            v2.skippedTasks["hb_03_01"] = nil
+            if v2.legacy and v2.legacy.pendingRewards then
+                v2.legacy.pendingRewards["main_02_01"] = nil
+            end
+        end
         if isTaskCompleted(tasks.main_02_02) then
             v2.skippedTasks["hb_03_02"] = true
             local p = tasks.main_02_02.progress
@@ -289,7 +319,7 @@ function M.migrate(row, cfg, nowTs)
                 break
             end
         end
-        v2.activeProgress = 0
+        v2.activeProgress = (v2.taskIdx == 1 and vehicleUnclaimed) and 1 or 0
         return v2, true, nil
     end
 

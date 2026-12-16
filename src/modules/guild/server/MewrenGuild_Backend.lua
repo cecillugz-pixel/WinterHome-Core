@@ -710,7 +710,16 @@ function S.captureGuild(player)
  local f=G.playerFaction(player);if not f then return nil end
  local m=meta(f);return {id=m.progressId,info=guildInfo(f,m)}
 end
-function S.finishDonation(id,donations)
+local donationEventWarnCount={}
+local function logDonationEventFailure(user,reason)
+ local key=tostring(user)..':'..tostring(reason)
+ local n=(donationEventWarnCount[key] or 0)+1
+ donationEventWarnCount[key]=n
+ if n<=3 then
+  print('[MewrenGuild] handbook donation event failed character='..tostring(user)..' reason='..tostring(reason)..' count='..tostring(n))
+ end
+end
+function S.finishDonation(id,donations,actorPlayer)
  local pending=donations.pending
  if type(pending)~='table' or pending.paid~=true then return false,'review_required' end
  if type(pending.day)~='number' or pending.day~=math.floor(pending.day) or pending.day<0 then return false,'invalid_donation_day' end
@@ -729,15 +738,29 @@ function S.finishDonation(id,donations)
  if not ok then return false,code end
  donations.day=pending.day;donations.lastUsername=user;donations.lastGuild=pending.guild;donations.pending=nil;Store.save(Contributions.donationKey(user),donations)
  target.donations=target.donations or {};target.donations[user]=donations.day;db().dailyAccounts[user]=donations.day;touch()
- pcall(function()
-  local pl = getPlayerFromUsername and getPlayerFromUsername(user) or nil
-  if pl then
+ local pl=nil
+ if actorPlayer and type(actorPlayer.getUsername)=='function' then
+  local okU,actorUser=pcall(actorPlayer.getUsername,actorPlayer)
+  if okU and actorUser==user then pl=actorPlayer end
+ end
+ if not pl and getPlayerFromUsername then
+  local okF,found=pcall(getPlayerFromUsername,user)
+  if okF and found then pl=found end
+ end
+ if not pl then
+  logDonationEventFailure(user,'player_not_found')
+ else
+  local okCall,emitted,emitErr=pcall(function()
    local bridge = require "MewrenActivity/MAC_HandbookBridge"
-   if bridge and type(bridge.emit) == "function" then
-    bridge.emit("guild", pl, "GUILD_DONATED", { guild = pending.guild, day = pending.day })
-   end
+   if not bridge or type(bridge.emit) ~= "function" then return false,'bridge_unavailable' end
+   return bridge.emit("guild", pl, "GUILD_DONATED", { guild = pending.guild, day = pending.day })
+  end)
+  if not okCall then
+   logDonationEventFailure(user,tostring(emitted))
+  elseif emitted==false then
+   logDonationEventFailure(user,tostring(emitErr or 'emit_failed'))
   end
- end)
+ end
  return true
 end
 -- Retry only proved-paid receipts during player synchronization; never charge again.
@@ -752,7 +775,7 @@ local function resumePaidDonation(player)
  local last=donationResumeAttempts[user]
  if last and last.token==token and now>=last.at and now-last.at<600 then return end
  donationResumeAttempts[user]={token=token,at=now}
- local safe,ok,why=pcall(S.finishDonation,user,donations)
+ local safe,ok,why=pcall(S.finishDonation,user,donations,player)
  if not safe or not ok then
   print('[MewrenGuild] paid donation requires review character='..tostring(user)..' day='..tostring(pending.day)..' reason='..tostring(safe and why or ok))
   return
@@ -967,7 +990,7 @@ local function process(player,command,args)
   local id=user
   local donations,donationKey=donationAccount(m,user)
   if donations.pending then
-   local safe,ok,code=pcall(S.finishDonation,id,donations)
+   local safe,ok,code=pcall(S.finishDonation,id,donations,player)
    if not safe then
     print('[MewrenGuild] paid donation manual retry error character='..tostring(user)..' reason='..tostring(ok))
     reply(player,false,G.tr('IGUI_MewrenGuild_DonationReviewRequired'));return
@@ -987,7 +1010,7 @@ local function process(player,command,args)
   local ok,err=marketPay(player,cost)
   if not ok then reply(player,false,err);return end
   donations.pending.paid=true;Store.save(donationKey,donations)
-  local committed,why=S.finishDonation(id,donations)
+  local committed,why=S.finishDonation(id,donations,player)
   if not committed then reply(player,false,why or 'review_required');return end
   m.reputation=Store.load(m.progressId,{}).reputation
   m.donations[user]=G.dayKey();db().dailyAccounts[user]=G.dayKey()
