@@ -222,7 +222,8 @@ function Panel:Select(entry)
     self.nodeCombo:clear();self.preview:clear();self.storyInfo=(entry.storyMissing and U.Text("StoryMissing") or (entry.storyTitle or U.Text("StoryUnconfigured"))).." / "..tostring(entry.storyCount or 0)..U.Text("StoryNodesSuffix")
     self.nameField:setText(N.Localize(entry.name))
     self.dialogueEntry:setText(N.Localize(entry.dialogue or P.DefaultText()));self.portrait.selected=1
-    for i,row in ipairs(P.portraits)do if row.id==entry.portrait then self.portrait.selected=i end end
+    local preset=P.Get(entry.portrait)
+    for i,row in ipairs(P.portraits)do if row==preset then self.portrait.selected=i;break end end
     self.outfit.selected=1;self:SetDirection(entry.direction)
     self:FillPoses(self.poseCatalog,entry.pose or Poses.default)
     self.selectedActions={}

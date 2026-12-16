@@ -6182,172 +6182,72 @@
       "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenCharacterPanel/UI_Close.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait01.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait01.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/aunt_wang.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/aunt_wang.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait02.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait02.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/big_joe.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/big_joe.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait03.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait03.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/gustav_p1.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/gustav_p1.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait04.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait04.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/gustav_p2.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/gustav_p2.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait05.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait05.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/helen.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/helen.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait06.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait06.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/jack.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/jack.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait07.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait07.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/jila.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/jila.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait08.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait08.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/mia_p1.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/mia_p1.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait09.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait09.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/mia_p2.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/mia_p2.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait10.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait10.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/mio_p1.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/mio_p1.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait11.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait11.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/mio_p2.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/mio_p2.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait12.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait12.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/monica.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/monica.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait13.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait13.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/nun.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/nun.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait14.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait14.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/raymond_p1.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/raymond_p1.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait15.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait15.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/raymond_p2.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/raymond_p2.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait16.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait16.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/sophia.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/sophia.png"
     },
     {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait17.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait17.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait18.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait18.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait19.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait19.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait20.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait20.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait21.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait21.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait22.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait22.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait23.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait23.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait24.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait24.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait25.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait25.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait26.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait26.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait27.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait27.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait28.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait28.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait29.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait29.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait30.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait30.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait31.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait31.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait32.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait32.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait33.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait33.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait34.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait34.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait35.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait35.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait36.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait36.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait37.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait37.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait38.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait38.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait39.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait39.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait40.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait40.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait41.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait41.png"
-    },
-    {
-      "source": "assets/npc/common/textures/MewrenNPC/Portraits/portrait42.png",
-      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait42.png"
+      "source": "assets/npc/common/textures/MewrenNPC/Portraits/tony.png",
+      "output": "Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/tony.png"
     },
     {
       "source": "assets/vehicles/common/textures/MinidoracatPackThrow/smoke_S1_1.png",

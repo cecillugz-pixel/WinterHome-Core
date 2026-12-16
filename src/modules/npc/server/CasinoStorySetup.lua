@@ -2,8 +2,8 @@
 if isClient() then return end
 local N=require "MewrenBandit/API"
 local Setup={}
-local roles={gustav={story="wh4_gustav",name=getText("IGUI_WinterHomeIdentity_3f85d8279c73"),key="npc_gustav"},
-    mia={story="wh4_mia",name=getText("IGUI_WinterHomeIdentity_8fc0cea9fcf0"),key="npc_mia"}}
+local roles={gustav={story="wh4_gustav",name=getText("IGUI_WinterHomeIdentity_3f85d8279c73"),key="npc_gustav",portrait="gustav_p1"},
+    mia={story="wh4_mia",name=getText("IGUI_WinterHomeIdentity_8fc0cea9fcf0"),key="npc_mia",portrait="mia_p1"}}
 local function candidates(role)
     local out={};local S=N.Server
     for _,d in pairs(S.db.entries) do
@@ -26,7 +26,7 @@ local function bind(d,role)
         d.storyKey=key;d.dialogueMode="story";d.lease=d.lease+1
         if S.Story then S.Story.Invalidate(d.id) end
     end
-    d.portrait=role=="mia" and "portrait21" or "portrait24"
+    d.portrait=roles[role].portrait
     if role=="mia" then
         d.actions=d.actions or {};local found={}
         for _,a in ipairs(d.actions) do found[a.id]=true end
@@ -67,7 +67,7 @@ function Setup.Place(player,args)
     end
     local ok,err=pcall(function()
         require("MewrenBandit/AdminServer").Command(player,{operation="create",name=role.name,npcKey=role.key,
-            position=pos,outfit="uniform",dialogueMode="story",storyKey=role.story,portrait=args.role=="mia" and "portrait21" or "portrait24",
+            position=pos,outfit="uniform",dialogueMode="story",storyKey=role.story,portrait=role.portrait,
             actionIDs=args.role=="mia" and {"membership","chips","tickets","gifts"} or {}})
     end)
     S.Spawn=oldSpawn

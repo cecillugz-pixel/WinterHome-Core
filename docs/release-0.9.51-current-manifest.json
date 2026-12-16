@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "WinterHome_Handbook_V3.2_Round4_Final_Minimal_Overlay",
+  "source_delivery": "Replace 42 NPC portraits with 17 final 512x288 PNGs and update portrait references.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1869,8 +1869,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/AdminUI.lua",
-      "bytes": 26501,
-      "sha256": "ebc7fca4f5dc6f198f646af91517a0d044196bb3b0eff9c297a28ec65dcbdfe8"
+      "bytes": 26535,
+      "sha256": "84c283001ff8555b11a87b737926d01baf6f8eba6a7608dbeee6d05f53c98a59"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/AppearanceEditor.lua",
@@ -3049,8 +3049,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/CasinoStorySetup.lua",
-      "bytes": 3994,
-      "sha256": "f3e357b8aae18a931b65ac4a74bae060d89bea8aeb6dc1c21bbf20b6ca08fb0a"
+      "bytes": 3973,
+      "sha256": "c031e081049f719b7c44ae630aaac7e3c0b0b3d85158876a8f1908fcec02e8d4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/Server.lua",
@@ -3729,8 +3729,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/Presentation.lua",
-      "bytes": 602,
-      "sha256": "64f049d394686fc87c49b2e900ba6873667177a35943d20795bce8f207a66d31"
+      "bytes": 1100,
+      "sha256": "c018e0cfac90a8f5bee121934e4fb3cfde8d4a330930a22b00595215baa2ec49"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/SavedCarrier.lua",
@@ -3949,8 +3949,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 302805,
-      "sha256": "d1e530adf0f616598fc3d7b4ba618947261d256bdbcf8310b66ba82b443eaf8c"
+      "bytes": 300900,
+      "sha256": "7852e5e800f0a6b2dfac30621efe9fa30f5620935196c67d35561242a1fba9a2"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -3984,8 +3984,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 314812,
-      "sha256": "4ca4804234f7486dfe9f83612c8e187e5cb9dcd951db4c8d8e155b681b37afa7"
+      "bytes": 312907,
+      "sha256": "b08b1fc7788fb2fec22ee3bcc3c971d7cd8c06975d36dc7fe92c2687027618f5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -4019,8 +4019,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 296382,
-      "sha256": "06ca5fa1e6d78a4e2dec83530caa7cfab73133bb0c988c6006450615d94fc9c3"
+      "bytes": 294442,
+      "sha256": "7ffb8a21149a682486973dcc8554b723127b8d76eaad00c83c0ef4561086ac84"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
@@ -6688,6 +6688,196 @@
       "sha256": "5e4dc365905e4dcc5ddef75041ede460e884da8f86b3b74300f63dad2f381f5d"
     },
     {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Action.png",
+      "bytes": 90507,
+      "sha256": "51b6c4c9771c00ee29266ea6a8d5b7ed14d54bf9bd4cb3c01f8096ad837ffa9b"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Body.png",
+      "bytes": 207420,
+      "sha256": "49d483ffc7c25ebf563c60a5bd54551eeb29d3c4df8e322f57030346c0c96690"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Book.png",
+      "bytes": 3967,
+      "sha256": "823a209b6333bda713366fe42044718fb58c1c1bee02ce2d8d291c7c1592ac6b"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card1.png",
+      "bytes": 74902,
+      "sha256": "4f3ea14588286622deab1659eb0dc0d7c73ac3aa29186c2bc721e2bfc8ff546a"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card2.png",
+      "bytes": 82339,
+      "sha256": "def02e8ab7d3327cdd54b6fdcd54312ead9f1194e6b96e2095e1525d2d7cd6e2"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card3.png",
+      "bytes": 80991,
+      "sha256": "947a7c5d6663b174cd500871ad4e13f1d6298f67aaa5f4d6715bff6956bc1556"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card4.png",
+      "bytes": 74517,
+      "sha256": "5f28be929ba1eb59e08f8c0a8cfa86641d7c330a011ca721a0dd7b2583a341d4"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card5.png",
+      "bytes": 82730,
+      "sha256": "c84cb799ab0f68c56788625797e4f7817777e4ddd6f657dc23d3c8c594707491"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card6.png",
+      "bytes": 79661,
+      "sha256": "fe6a5bafe2fda62c56c38ff245ebff655367da07e858ef461fd9a8f8d3bbc0e6"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Check.png",
+      "bytes": 1351,
+      "sha256": "8852c2c603bbca5b04db58ce4775cb8bbd0488c7e73e0a84f5d42fab78a8a8c6"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Circle.png",
+      "bytes": 8350,
+      "sha256": "3244502673d0282806ceb564aa4db5bbf2b2d83c99a2c0bac7ef5ee718312b8e"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Close.png",
+      "bytes": 13021,
+      "sha256": "42b12b234e3223d3519cae15f5f51f7aa4a32d939c52abd3a3d02f285c916c86"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Detail.png",
+      "bytes": 161252,
+      "sha256": "4238e5c98cbb5a057d8aa8c42dff4fee7eafc449f31e2a25b58e628daf261258"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Diamond.png",
+      "bytes": 3316,
+      "sha256": "2b26c2a1daab389807af71dea7d3e742121a607e11977f36e04b68f02f3a0de1"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Disabled.png",
+      "bytes": 75570,
+      "sha256": "fb72fb9b11ef8770d5aaa558d82857a763000c6998d4f9f8e9263e83ee05de89"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Done.png",
+      "bytes": 8766,
+      "sha256": "b6040a0fe489d323e85f38230b720f110a0eafd83febacbd634b5f5515ce2505"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Fill.png",
+      "bytes": 22719,
+      "sha256": "1f22cdfa4dba5bd739c5c2415afc7410c67e9a79a18b6be90629dbec6bcdcc34"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Gift.png",
+      "bytes": 3872,
+      "sha256": "885925bfa0fa9a068f284e74b24ecf605e3209660b9d0556192c5120b0dd31c2"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Glow.png",
+      "bytes": 4579,
+      "sha256": "f7b95056f5fbaa3c551b12e536d14334c95879dbb24774717bb39970fb2dedf7"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Idle.png",
+      "bytes": 7201,
+      "sha256": "c6f7e70d0723da86954549761337214c5fbc4c50f5cceffc8263f73d082295bc"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Link.png",
+      "bytes": 156,
+      "sha256": "1b65bbfb78efa2c786a49021c2a5e6c7f92758a1084745ce997a02ec9193f1d0"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Live.png",
+      "bytes": 9924,
+      "sha256": "3a05faae8ddbd68105681ef7b99b556876e550e1c8ff3f847adf16a66660d3e9"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Lock.png",
+      "bytes": 3714,
+      "sha256": "c9239b2d266c4d34c83f73d769a00db29bb29c65c243dedbad7e3f43744131ce"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Mist.png",
+      "bytes": 185,
+      "sha256": "f8469a3c100457bfd4328c6b30acf0dd9f218478e5b3c535c5e3926172fe8ae5"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Peak.png",
+      "bytes": 7641,
+      "sha256": "6e05b57b9b844ae1750611ad2a393946bc844c3a75372f535a870c138fd2e648"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Pointer.png",
+      "bytes": 1090,
+      "sha256": "528d32969a1fa4aac3947f4aae989e7fc38caf6c2397bfe66c59acbd497b4ced"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/QuietGift.png",
+      "bytes": 3807,
+      "sha256": "41684bba1afd09c1ba480af68ea9cf3afd6214d2664892db1cbe4465f923503d"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Route.png",
+      "bytes": 7114,
+      "sha256": "aa446b6dff473c39c9208ead0fc9ff224ddf8b0f7df1562bf4f079860c2966af"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Row.png",
+      "bytes": 99226,
+      "sha256": "13ac05c3bd21dd92104774325b4391e2ed824cb2f0596167b96238458f7f33e5"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Rule.png",
+      "bytes": 170,
+      "sha256": "cc44c28253377563b68d7f2ace1ce01a216930996ec893d4a2695b5b2405eebf"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Selected.png",
+      "bytes": 304498,
+      "sha256": "cc79dd4ea99955233c6ecb4cb3b2718b2317c2c4d196db6474cbf74ce53c9231"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Slot.png",
+      "bytes": 10481,
+      "sha256": "0f69ad4e31e0e57fda4c077fa8ed6908dd315e1a1a792c1ed99c57e2e4a94eed"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Spine.png",
+      "bytes": 154,
+      "sha256": "921e0cc2bfdd85b70e636bfb8e1f5a8899ab32fda33dd05a070e7c10d75419a5"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Tab.png",
+      "bytes": 81689,
+      "sha256": "8d48f7b2ebba0e045203064b1f221e749062f85ef23ab08ce02db9ca536c580e"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Track.png",
+      "bytes": 25554,
+      "sha256": "c0842d8c34cf25ee34b7d70669184e4bdc707e2e408d778a3ecd29302c8f40fd"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Veil.png",
+      "bytes": 594,
+      "sha256": "fe7f94ed3704effa1de3dcb9049fdf4fd1f8db66ee01dcf7069ff1af4239609b"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Watch.png",
+      "bytes": 2443655,
+      "sha256": "dff12bdce453d7fdac4858d96ae4110f313f059c0ffe28da5d81b0deaf10f359"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/X.png",
+      "bytes": 1893,
+      "sha256": "053c5c3aca4c178d7901c88658dccafcf260ceeb63bacee3138c130e9b3b62ce"
+    },
+    {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI_Calendar.png",
       "bytes": 1468,
       "sha256": "95f90b4e4f8d5ad15a880c513da5ed1e384eb2cbe6fb73de9d6620cc42d90a47"
@@ -8173,214 +8363,89 @@
       "sha256": "2c3e3a9a144fc86ac3dd9ef5c76d7001765ce1f0ec9f548bfb9c455799e9ddb8"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait01.png",
-      "bytes": 138476,
-      "sha256": "1ad653348b54491ee8a691b2efdae933fcbc825b2b6c4f692be1152fb468032e"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/aunt_wang.png",
+      "bytes": 196620,
+      "sha256": "2650ba2823017b8fb6504b3e896d20a35746d22c32d49ca6a5e7bee92fbb04f6"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait02.png",
-      "bytes": 96896,
-      "sha256": "6dd5c939ca858d441f02a3bdce022fcd91e87e3a23809ad6c175257ae8b30224"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/big_joe.png",
+      "bytes": 191188,
+      "sha256": "762a5e5056e37c634228cbf7463765edb482b2bd11d168e94676f42bd262a528"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait03.png",
-      "bytes": 139553,
-      "sha256": "4712e39759d8e3d6234bbf9b2f1f8e82332383e95d0c537ec93aa90ba1d66d7d"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/gustav_p1.png",
+      "bytes": 221889,
+      "sha256": "ba0161087102981362e81e3111e8c109bbbad1506893c1146f7b405782d4b653"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait04.png",
-      "bytes": 178777,
-      "sha256": "79ca8caf6410c50b5cee6fc99dc7481916ba99f0fa82f586da2a1fb052e635bd"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/gustav_p2.png",
+      "bytes": 199702,
+      "sha256": "140ecb789d1f7f1f1d2bf3454f7fc9d2a6f864a7312f2ca36c2871dfa5f33490"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait05.png",
-      "bytes": 159613,
-      "sha256": "e438f6b585e67b5a80286800371a58eba2b8a872aee601f37770e28056ce6a55"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/helen.png",
+      "bytes": 198289,
+      "sha256": "36885de9fe3808ccf7f1350e99c20f21964e22e5afe5cd23cfbcc78adae85bc3"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait06.png",
-      "bytes": 167561,
-      "sha256": "a9c80403ef46dcb03cbf907f1976f50d4ff9b72acb75948f4839139be16d68b7"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/jack.png",
+      "bytes": 223936,
+      "sha256": "0a93a3a289eed526b533d6aae6bba0344e0fb55dd88f999dd1a7fab692349abf"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait07.png",
-      "bytes": 112184,
-      "sha256": "e42d5737181f5aec4e8e644e8404078b10f8e97fb6341355ca14808bc0206323"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/jila.png",
+      "bytes": 216380,
+      "sha256": "21418f0fcf4807e43faed1fd6564eb91927adf8d4eac4bdfa979aa6db9626bb2"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait08.png",
-      "bytes": 147502,
-      "sha256": "bbf082253a4aa910d9dccd0a686d44d2ea765b8dc3e62d32e530bdfe4a11d812"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/mia_p1.png",
+      "bytes": 198243,
+      "sha256": "0989dea47fed9c8804d7a2c074358d9a023bfda9c6ab04f630fef47203423337"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait09.png",
-      "bytes": 124497,
-      "sha256": "be0a452956612598a96222ee92c5c37dd50aec249a2dc5c38f0d9a05031c9781"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/mia_p2.png",
+      "bytes": 196692,
+      "sha256": "378c21fb90978885c6731c9775bdb01b86e6318b95b0d13045af7f9fb682d091"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait10.png",
-      "bytes": 189821,
-      "sha256": "ee31557ad6b1d014adf3b51c65b2e1f04ecb9052b866b9dbed833bc838765110"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/mio_p1.png",
+      "bytes": 191287,
+      "sha256": "e5a0e967a527a15b486d81d55e5e52b37411c54beaf35591ad8bafcbea223045"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait11.png",
-      "bytes": 132741,
-      "sha256": "01dc04d1a4e77788281e45a4f7c60b339d3fe8b7496ae630c5f28b45482a46c0"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/mio_p2.png",
+      "bytes": 160566,
+      "sha256": "5a091b17172a8b3c768efb836f3ecf2c1bbcd607015cbb662320207a96651e90"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait12.png",
-      "bytes": 99696,
-      "sha256": "ef76b0057458e5bc4ae28621e0f3b9b04aa626b9f30f79bbaa905ffa99129a89"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/monica.png",
+      "bytes": 249467,
+      "sha256": "5f4a74a60741245278dab565fd2d94d4764463dbe3dd01704a6043af1a8e6d62"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait13.png",
-      "bytes": 135729,
-      "sha256": "0cb8fd11b8cc2068136ee810eb5ce0ce8cd18be7e7d166d8a83135c5bc758fc4"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/nun.png",
+      "bytes": 217392,
+      "sha256": "46788d226ab323d9fa8098ccc2c9830c089c4361d73cd660842e79d850d73d60"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait14.png",
-      "bytes": 153065,
-      "sha256": "1db8928c3632f42dbc1da66967a7cacfca3bc3cf92836ca159a23967fae7aaa3"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/raymond_p1.png",
+      "bytes": 230038,
+      "sha256": "305314e77124d279631e9efc6049b3da79b4aa7922eedb411c074cd06c638813"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait15.png",
-      "bytes": 237209,
-      "sha256": "9dcbdb0eb5f94b0145167aab537aea3793133c5dbd23c3a96c1c640cd36d1924"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/raymond_p2.png",
+      "bytes": 243281,
+      "sha256": "43cca89b5d865d8d704e6275071a0346fab8e1c62c1e28e6a312f814a0a76860"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait16.png",
-      "bytes": 106773,
-      "sha256": "2538001b384738397400deeadcb9acf7d2477add47037ef76c9d5ed2c4757707"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/sophia.png",
+      "bytes": 224259,
+      "sha256": "10154a47ec70c3a7ed51324c560e1b87942bd1d314f57c508b64b8c098f90b31"
     },
     {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait17.png",
-      "bytes": 134009,
-      "sha256": "fadad30ff7372d91589b87fd2d291f4d3126434342780fe573e34dc80cd140f4"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait18.png",
-      "bytes": 163789,
-      "sha256": "52f36397efca53820b5caac7acf0040de1c6d3a75243f0eb13665178b352824b"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait19.png",
-      "bytes": 172453,
-      "sha256": "bb66297570688e38cc3b426b214d7c65b013170042ce6944c3f8528b517a9b20"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait20.png",
-      "bytes": 138714,
-      "sha256": "d445d3d0cf3038ec098dfdb1b6dc552279792391090b38c1cc8b64bb1a118320"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait21.png",
-      "bytes": 166629,
-      "sha256": "59bb07d0143af75d1ea4c033fbbc58c0d40cf64bb5ee2c8372a9c04a70e77f18"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait22.png",
-      "bytes": 164784,
-      "sha256": "15ec14dcb1d7f2de74748798a1240dae6631de722dc73a5faa9a700272f6f4c6"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait23.png",
-      "bytes": 215281,
-      "sha256": "45a31b583ef54a3a4ec54f03df82b440c12ed5eb747f44db480e31f5c23c1f4b"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait24.png",
-      "bytes": 153156,
-      "sha256": "896b40e874976d2ef6e1f941cbc0eb1620e34f575835db277b60ccb57febfdf1"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait25.png",
-      "bytes": 125703,
-      "sha256": "0490c7d8a0e39958512a66857d026b4222b060eb6bed2c789213b789409ec984"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait26.png",
-      "bytes": 174784,
-      "sha256": "cc0d34211cfd7ad9153104bffbaf83899726e00582fb367ef395f6470048cb9b"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait27.png",
-      "bytes": 144635,
-      "sha256": "426c0cf7f6d75a645b15a2eeaa2ced344a5cd06b411b1dd325130e0cfb363382"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait28.png",
-      "bytes": 156832,
-      "sha256": "7dcec2281d4a2900b2e789c14fddddc77a102a4b258085a59ac9644ad8721ddd"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait29.png",
-      "bytes": 120532,
-      "sha256": "9a1d6c88d6da53fac45265da186b10e3002c46c502b71db6d3548b3a01a41280"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait30.png",
-      "bytes": 150918,
-      "sha256": "04ce315db25133667ebb9d91d462e728f7df8351803d856af9ac05135c80987a"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait31.png",
-      "bytes": 171970,
-      "sha256": "6be4f9522d9b4941001ceedeb55fc68c81dbe1e82294448e06d356df2db974ad"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait32.png",
-      "bytes": 110499,
-      "sha256": "bc4f2398b4c306eb5a42b3a9f1b1f77447e9cf72af131f9fc74a099cd2467389"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait33.png",
-      "bytes": 110384,
-      "sha256": "b74646e1e75296dbde4dc8c12a2b83a74327c1ddfce0fd0b1c6746c3f43a8182"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait34.png",
-      "bytes": 181697,
-      "sha256": "7b24ac25cd41db8ad4b03bcf235a138d6c490cfbd2d9b38d09d5e4772e3b48a2"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait35.png",
-      "bytes": 233817,
-      "sha256": "91b7525f2cee237745ffc55c19d164443c4bb2c13ea9270737d809432bb8df85"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait36.png",
-      "bytes": 225410,
-      "sha256": "6d24cced4e1a023369fc48c0ac2528e1b20ed2979bffa1b9630c2ec6be940cc6"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait37.png",
-      "bytes": 238945,
-      "sha256": "96f2beddf002990e41cab251a1a8e8a086612ab64c1f1baa2e31845ce60eadec"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait38.png",
-      "bytes": 224111,
-      "sha256": "b4b000b8992934e847857a54650c4b78037baebf79080d518abd8393a0038ce4"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait39.png",
-      "bytes": 272493,
-      "sha256": "50adb19c6aba5093178c6e8f9ce097fa2e44c8e5bdf164168a785fc8d61bfbab"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait40.png",
-      "bytes": 273935,
-      "sha256": "bb75e09e5d896371f804fddc3d109f51378ca80a30a1c39d77a697dfd06cfb09"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait41.png",
-      "bytes": 278350,
-      "sha256": "44bce4758ccaa1f585488abf680affa419cf43fa008401fdfbfce41ee14dab41"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/portrait42.png",
-      "bytes": 278981,
-      "sha256": "859552e638ecf0b68448ba9745cdce4a40aa3010fe5fe8573f3355ba2e99d633"
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MewrenNPC/Portraits/tony.png",
+      "bytes": 204497,
+      "sha256": "13216adebf454a7919058f6ec7142729e78fcc1a095569e835b2a2d0e0379b9b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/textures/MinidoracatPackThrow/smoke_S1_1.png",
@@ -8491,196 +8556,6 @@
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/workshop.txt",
       "bytes": 161,
       "sha256": "58d5960bbd2c3828c60d12c25dc3e35e58d0b4bce111e122f2cecb275e7bc4bf"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Action.png",
-      "bytes": 90507,
-      "sha256": "51b6c4c9771c00ee29266ea6a8d5b7ed14d54bf9bd4cb3c01f8096ad837ffa9b"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Body.png",
-      "bytes": 207420,
-      "sha256": "49d483ffc7c25ebf563c60a5bd54551eeb29d3c4df8e322f57030346c0c96690"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Book.png",
-      "bytes": 3967,
-      "sha256": "823a209b6333bda713366fe42044718fb58c1c1bee02ce2d8d291c7c1592ac6b"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card1.png",
-      "bytes": 74902,
-      "sha256": "4f3ea14588286622deab1659eb0dc0d7c73ac3aa29186c2bc721e2bfc8ff546a"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card2.png",
-      "bytes": 82339,
-      "sha256": "def02e8ab7d3327cdd54b6fdcd54312ead9f1194e6b96e2095e1525d2d7cd6e2"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card3.png",
-      "bytes": 80991,
-      "sha256": "947a7c5d6663b174cd500871ad4e13f1d6298f67aaa5f4d6715bff6956bc1556"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card4.png",
-      "bytes": 74517,
-      "sha256": "5f28be929ba1eb59e08f8c0a8cfa86641d7c330a011ca721a0dd7b2583a341d4"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card5.png",
-      "bytes": 82730,
-      "sha256": "c84cb799ab0f68c56788625797e4f7817777e4ddd6f657dc23d3c8c594707491"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Card6.png",
-      "bytes": 79661,
-      "sha256": "fe6a5bafe2fda62c56c38ff245ebff655367da07e858ef461fd9a8f8d3bbc0e6"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Check.png",
-      "bytes": 1351,
-      "sha256": "8852c2c603bbca5b04db58ce4775cb8bbd0488c7e73e0a84f5d42fab78a8a8c6"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Circle.png",
-      "bytes": 8350,
-      "sha256": "3244502673d0282806ceb564aa4db5bbf2b2d83c99a2c0bac7ef5ee718312b8e"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Close.png",
-      "bytes": 13021,
-      "sha256": "42b12b234e3223d3519cae15f5f51f7aa4a32d939c52abd3a3d02f285c916c86"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Detail.png",
-      "bytes": 161252,
-      "sha256": "4238e5c98cbb5a057d8aa8c42dff4fee7eafc449f31e2a25b58e628daf261258"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Diamond.png",
-      "bytes": 3316,
-      "sha256": "2b26c2a1daab389807af71dea7d3e742121a607e11977f36e04b68f02f3a0de1"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Disabled.png",
-      "bytes": 75570,
-      "sha256": "fb72fb9b11ef8770d5aaa558d82857a763000c6998d4f9f8e9263e83ee05de89"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Done.png",
-      "bytes": 8766,
-      "sha256": "b6040a0fe489d323e85f38230b720f110a0eafd83febacbd634b5f5515ce2505"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Fill.png",
-      "bytes": 22719,
-      "sha256": "1f22cdfa4dba5bd739c5c2415afc7410c67e9a79a18b6be90629dbec6bcdcc34"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Gift.png",
-      "bytes": 3872,
-      "sha256": "885925bfa0fa9a068f284e74b24ecf605e3209660b9d0556192c5120b0dd31c2"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Glow.png",
-      "bytes": 4579,
-      "sha256": "f7b95056f5fbaa3c551b12e536d14334c95879dbb24774717bb39970fb2dedf7"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Idle.png",
-      "bytes": 7201,
-      "sha256": "c6f7e70d0723da86954549761337214c5fbc4c50f5cceffc8263f73d082295bc"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Link.png",
-      "bytes": 156,
-      "sha256": "1b65bbfb78efa2c786a49021c2a5e6c7f92758a1084745ce997a02ec9193f1d0"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Live.png",
-      "bytes": 9924,
-      "sha256": "3a05faae8ddbd68105681ef7b99b556876e550e1c8ff3f847adf16a66660d3e9"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Lock.png",
-      "bytes": 3714,
-      "sha256": "c9239b2d266c4d34c83f73d769a00db29bb29c65c243dedbad7e3f43744131ce"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Mist.png",
-      "bytes": 185,
-      "sha256": "f8469a3c100457bfd4328c6b30acf0dd9f218478e5b3c535c5e3926172fe8ae5"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Peak.png",
-      "bytes": 7641,
-      "sha256": "6e05b57b9b844ae1750611ad2a393946bc844c3a75372f535a870c138fd2e648"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Pointer.png",
-      "bytes": 1090,
-      "sha256": "528d32969a1fa4aac3947f4aae989e7fc38caf6c2397bfe66c59acbd497b4ced"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/QuietGift.png",
-      "bytes": 3807,
-      "sha256": "41684bba1afd09c1ba480af68ea9cf3afd6214d2664892db1cbe4465f923503d"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Route.png",
-      "bytes": 7114,
-      "sha256": "aa446b6dff473c39c9208ead0fc9ff224ddf8b0f7df1562bf4f079860c2966af"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Row.png",
-      "bytes": 99226,
-      "sha256": "13ac05c3bd21dd92104774325b4391e2ed824cb2f0596167b96238458f7f33e5"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Rule.png",
-      "bytes": 170,
-      "sha256": "cc44c28253377563b68d7f2ace1ce01a216930996ec893d4a2695b5b2405eebf"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Selected.png",
-      "bytes": 304498,
-      "sha256": "cc79dd4ea99955233c6ecb4cb3b2718b2317c2c4d196db6474cbf74ce53c9231"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Slot.png",
-      "bytes": 10481,
-      "sha256": "0f69ad4e31e0e57fda4c077fa8ed6908dd315e1a1a792c1ed99c57e2e4a94eed"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Spine.png",
-      "bytes": 154,
-      "sha256": "921e0cc2bfdd85b70e636bfb8e1f5a8899ab32fda33dd05a070e7c10d75419a5"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Tab.png",
-      "bytes": 81689,
-      "sha256": "8d48f7b2ebba0e045203064b1f221e749062f85ef23ab08ce02db9ca536c580e"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Track.png",
-      "bytes": 25554,
-      "sha256": "c0842d8c34cf25ee34b7d70669184e4bdc707e2e408d778a3ecd29302c8f40fd"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Veil.png",
-      "bytes": 594,
-      "sha256": "fe7f94ed3704effa1de3dcb9049fdf4fd1f8db66ee01dcf7069ff1af4239609b"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/Watch.png",
-      "bytes": 2443655,
-      "sha256": "dff12bdce453d7fdac4858d96ae4110f313f059c0ffe28da5d81b0deaf10f359"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/textures/MewrenActivity/UI2/X.png",
-      "bytes": 1893,
-      "sha256": "053c5c3aca4c178d7901c88658dccafcf260ceeb63bacee3138c130e9b3b62ce"
     }
   ]
 }
