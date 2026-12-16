@@ -14,11 +14,12 @@ end
 
 function MAC_TasksWindow:new()
     local core=getCore();local sw,sh=core:getScreenWidth(),core:getScreenHeight()
-    -- Use the same fraction of a 16:9 screen at each supported resolution.
+    -- One scale for the entire handbook. Above 1440p only the shared
+    -- high-resolution curve continues growing (1.30x at 2160p).
     local fit=require("MewrenUI/ResolutionScale").fit(1672,941,sw,sh)
-    local scale=fit
-    if sw>1920 and sh>1080 then scale=math.min(sw/1920,sh/1080) end
-    local width=math.floor(1672*scale);local height=math.floor(941*scale)
+    local relative=math.min(sw/1920,sh/1080)
+    local scale=.85*fit*math.max(1,math.min(4/3,relative))
+    local width=math.floor(1672*scale+.5);local height=math.floor(941*scale+.5)
     local o=ISPanel.new(self,math.floor((sw-width)/2),math.floor((sh-height)/2),width,height)
     o.scale=scale;o.dx=0;o.dy=0;o.bodyOffset=(141-181)*scale
     o.shellMetrics={CloseMargin=Style.px(19,scale),CloseSize=Style.px(50,scale)}

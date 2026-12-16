@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Survivor Handbook UI 2.0 on 275b37c. Client artwork, layout and translations. Offline Lua rendering and contract checks only. Native visual acceptance pending.",
+  "source_delivery": "Survivor Handbook UI 2.0: fixed chapter rows, unlocked navigation, author credit and unified high-resolution scaling. Native visual acceptance pending.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -1839,8 +1839,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_TasksUI.lua",
-      "bytes": 4446,
-      "sha256": "0f9bd8c8318c626fc3238df0e8ca7e420fdfb56952133ce77770f1f2252677ab"
+      "bytes": 4527,
+      "sha256": "2f7ac335fd8bfd1704bd1491f36ae0289cabf406f1e040a38e038c4b277c1ff8"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/MAC_UITheme.lua",
@@ -1854,8 +1854,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_Client.lua",
-      "bytes": 35941,
-      "sha256": "83ef3329e7b511216efff51172615b83607376ae6a4a7fa3a782d22c774cfc37"
+      "bytes": 36086,
+      "sha256": "7ab29411bfbad1ded93449fbf18f3939df63e4130811e393e41e1b24548f1b74"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_JournalStyle.lua",
@@ -3949,8 +3949,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json",
-      "bytes": 302796,
-      "sha256": "97e336c27cfba0e393cb5dea437a0c74dc8ef47347f85afe809909c5a201c401"
+      "bytes": 302805,
+      "sha256": "d1e530adf0f616598fc3d7b4ba618947261d256bdbcf8310b66ba82b443eaf8c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/ItemName.json",
@@ -3984,8 +3984,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 315259,
-      "sha256": "82d4dc2387a620d44f7063e90bb66cc17d7f2f71c1d5853004787811f65162ee"
+      "bytes": 315268,
+      "sha256": "23b4f7e1178aa1e8100c9d15c2ceec9abbafe5f4216841a04efa59b6bf53b576"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -4019,8 +4019,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 296850,
-      "sha256": "9a781945f6534ce183923a0ebaff20f46ba23b4b6d0c7ee01b652127b5960bd9"
+      "bytes": 296855,
+      "sha256": "ae755001e4daa732fc72f7515d9f102e6344dc428d4567a3c83879e81cb12454"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",

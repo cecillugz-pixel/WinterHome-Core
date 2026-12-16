@@ -108,14 +108,31 @@ for _,sc in ipairs({.70,1,1.30}) do
     sendState(FIXTURE)
     assert(v.totalTasks==60 and v.totalDone==1)
     assert(v.selected=='task:hb_01_02')
-    assert(#v.list.hits==16) -- 15 chapters and one legacy record
+    assert(#v.list.hits==2) -- current chapter and one legacy record
+    for i=2,#FIXTURE.chapters do
+        local url='mainline://chapter/'..FIXTURE.chapters[i].id
+        assert(not hasHit(v.list,url))
+        v:action(url)
+        assert(v.selected=='task:hb_01_02')
+    end
     assert(not hasHit(v.controls,'mainline://claim/hb_01_02'))
     assert(countIcons(v.reward)==3)
+    assert(v.heading:limit()==0,"three rows must fit without scrolling")
     local pre=#messages
     for _,ch in ipairs(FIXTURE.chapters) do
+        local available,status=ch.available,ch.status
+        -- Exercise all layouts by simulating a completed chapter in the fixture.
+        ch.available=true;ch.status='completed';v:rebuild()
+        local positions={}
+        for i,h in ipairs(v.list.hits) do positions[i]=h.y1 end
         assert(hasHit(v.list,'mainline://chapter/'..ch.id))
         v:action('mainline://chapter/'..ch.id)
         assert(v.displayChapter==ch)
+        for i,h in ipairs(v.list.hits) do
+            assert(h.y1==positions[i])
+            if h.url:match('^mainline://chapter/') then assert(h.y2-h.y1==v:px(45)) end
+        end
+        ch.available=available;ch.status=status;v:rebuild()
         local n=0
         for _,task in ipairs(ch.tasks) do n=n+#task.rewards end
         assert(countIcons(v.heading)==n)

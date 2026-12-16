@@ -345,6 +345,10 @@ function V:prerender()
     end
 end
 
+local function chapterSelectable(ch)
+    return ch and ch.available and (ch.status=="active" or ch.status=="completed")
+end
+
 function V:action(url)
     if type(url) ~= "string" then return end
     local selectKey = url:match("^mainline://select/(.+)$")
@@ -362,7 +366,7 @@ function V:action(url)
     local chapterId=url:match("^mainline://chapter/(.+)$")
     if chapterId then
         local ch=findChapterById(data,chapterId)
-        if not ch then return end
+        if not chapterSelectable(ch) then return end
         local tid=bestTaskInChapter(ch)
         self.focusRoute=nil
         self.selected=tid and ("task:"..tid) or ("chapter:"..ch.id)
@@ -397,8 +401,8 @@ end
 
 function V:drawChapterNav(p,ch,idx,y)
     local active=self.displayChapter==ch and not self.displayLegacy
-    local h,w=self:px(active and 49 or 45),p.contentWidth
-    local locked=not ch.available or ch.status=="locked"
+    local h,w=self:px(45),p.contentWidth
+    local locked=not chapterSelectable(ch)
     local n,total=counts(ch)
     local c=active and colors.Action or (locked and colors.TextMuted or colors.Text)
     if active then
@@ -417,7 +421,7 @@ function V:drawChapterNav(p,ch,idx,y)
             break
         end
     end
-    hit(p,"mainline://chapter/"..ch.id,0,y,w,h)
+    if not locked then hit(p,"mainline://chapter/"..ch.id,0,y,w,h) end
     return y+h
 end
 
@@ -508,7 +512,7 @@ function V:drawRoute(ch)
             p.draws[#p.draws+1]={kind="reward_notification",x=left+self:px(4),y=y+self:px(4),w=self:px(11),h=self:px(11)}
         end
         hit(p,"mainline://select/task:"..t.id,left,y,w-left,h)
-        y=y+step
+        y=self:px(9+i*81)
     end
     p.contentHeight=y
 end
