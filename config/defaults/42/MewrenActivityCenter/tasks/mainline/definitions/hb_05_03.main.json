@@ -3,8 +3,8 @@
   "designId": "05-03",
   "chapterId": "ch_05",
   "title": "试一局",
-  "conditionText": "完成一次老虎机游戏结算",
-  "guideText": "在娱乐中心老虎机上完成一次有效下注与结算（不要求中奖）。",
+  "conditionText": "完成5次老虎机游戏结算",
+  "guideText": "在赌场使用老虎机累计完成 5 次游戏结算。",
   "objective": {
     "type": "EVENT",
     "events": [
@@ -13,7 +13,7 @@
     "filter": {
       "game": "slots"
     },
-    "target": 1
+    "target": 5
   },
   "rewards": [
     {

@@ -3,8 +3,8 @@
   "designId": "05-05",
   "chapterId": "ch_05",
   "title": "命运的转盘",
-  "conditionText": "完成一次转盘游戏结算",
-  "guideText": "在娱乐中心命运转盘完成一次有效转动与结算。",
+  "conditionText": "完成5次转盘游戏结算",
+  "guideText": "在赌场使用幸运转盘累计完成 5 次游戏结算。",
   "objective": {
     "type": "EVENT",
     "events": [
@@ -13,7 +13,7 @@
     "filter": {
       "game": "wheel"
     },
-    "target": 1
+    "target": 5
   },
   "rewards": [
     {

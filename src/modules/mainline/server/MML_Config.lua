@@ -9,7 +9,6 @@ local J = require "MewrenActivity/Tasks/MAT_JSON"
 MML_Config = MML_Config or {}
 local C = MML_Config
 
-C.base = "MewrenActivityCenter/tasks/mainline/"
 C.bundledBase = "media/WinterHomeDefaults/MewrenActivityCenter/tasks/mainline/"
 
 local function check(cond, id, msg)
@@ -19,10 +18,7 @@ local function check(cond, id, msg)
 end
 
 local function readJson(relPath)
-    local raw = F.read(C.base .. relPath, false, true)
-    if not raw then
-        raw = F.read(C.bundledBase .. relPath, true, true)
-    end
+    local raw = F.read(C.bundledBase .. relPath, true, true)
     if not raw then return nil, "missing file: " .. relPath end
     local ok, decoded = pcall(J.decode, raw)
     if not ok or type(decoded) ~= "table" then

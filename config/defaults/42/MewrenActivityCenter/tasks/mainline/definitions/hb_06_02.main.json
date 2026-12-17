@@ -3,14 +3,14 @@
   "designId": "06-02",
   "chapterId": "ch_06",
   "title": "共同的目标",
-  "conditionText": "成功完成一次公会捐献",
-  "guideText": "在公会面板中成功完成一次公会捐献。",
+  "conditionText": "成功完成3次公会捐献",
+  "guideText": "在公会界面向所属公会累计完成 3 次物资或资金捐献。",
   "objective": {
     "type": "EVENT",
     "events": [
       "GUILD_DONATED"
     ],
-    "target": 1
+    "target": 3
   },
   "rewards": [
     {

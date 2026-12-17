@@ -29,6 +29,14 @@ local cache = {}
 local dirty = {}
 local locks = {}
 local rates = {} -- keyed by string accountId (never retains offline IsoPlayer objects)
+local saveErrLogAt = {}
+local saveRetryAt = {} -- nil = normal delayed dirty; >=0 = disconnect-save-failed recovery (next allowed retry sec)
+
+local function clearDirty(id)
+    dirty[id] = nil
+    saveRetryAt[id] = nil
+    saveErrLogAt[id] = nil
+end
 
 -- P1-1: Track actual lethal weapon per zombie using weak keys (auto-GC, O(1), zero polling).
 -- Prevents melee-kill -> switch-to-gun spoofing on 09-03.
@@ -277,11 +285,62 @@ local function reconcileMigratedVehicleEntitlement(row, cfg)
     return changed
 end
 
+-- P2-02: Preserve pre-update completed-but-unclaimed serial tasks when targets increased.
+local PREV_SERIAL_TARGETS = {
+    hb_01_02 = 10,
+    hb_01_03 = 1,
+    hb_02_01 = 1,
+    hb_05_03 = 1,
+    hb_05_05 = 1,
+    hb_06_02 = 1,
+    hb_07_01 = 1,
+    hb_07_02 = 1,
+    hb_09_03 = 10,
+}
+
+local function reconcileTargetRevision(row, cfg)
+    if not row or (tonumber(row.targetRevision) or 0) >= 2 then return false end
+    local ch = currentChapter(row, cfg)
+    if ch and ch.available and ch.parallelMode ~= "chapter_parallel" then
+        local tid = ch.tasks[row.taskIdx]
+        local oldTarget = tid and PREV_SERIAL_TARGETS[tid] or nil
+        if oldTarget then
+            local def = cfg.tasks[tid]
+            local newTarget = def and Obj.target(def) or oldTarget
+            local prog = tonumber(row.activeProgress) or 0
+            if prog >= oldTarget and prog < newTarget then
+                row.activeProgress = newTarget
+            end
+        end
+    end
+    row.targetRevision = 2
+    return true
+end
+
 function S.account(player)
     if not S.initialize() then return nil, "config_unavailable" end
     local id, err = Identity.identity(player)
     if not id then return nil, err or "identity_unavailable" end
-    if cache[id] then return cache[id], nil end
+    if cache[id] then
+        local retryAt = saveRetryAt[id]
+        if dirty[id] and retryAt ~= nil then
+            local now = nowSec()
+            if now >= retryAt then
+                local okS, savedS, errS = pcall(Store.save, cache[id])
+                if okS and savedS then
+                    clearDirty(id)
+                else
+                    saveRetryAt[id] = now + 60
+                    if not saveErrLogAt[id] or (now - saveErrLogAt[id]) >= 60 then
+                        saveErrLogAt[id] = now
+                        print("[Handbook] reconnect flush failed, next retry in 60s account=" .. tostring(id)
+                            .. " err=" .. tostring(okS and errS or savedS))
+                    end
+                end
+            end
+        end
+        return cache[id], nil
+    end
 
     local loaded, _, loadErr, meta = Store.load(id)
     if loadErr then return nil, loadErr end
@@ -314,8 +373,9 @@ function S.account(player)
         if cursorChanged and reconcileMigratedVehicleEntitlement(row, S.cfg) then
             reconciled = true
         end
+        local targetReconciled = reconcileTargetRevision(row, S.cfg)
         -- Persist row.recoveryLock / reconciliation immediately so state survives future saves & restarts.
-        if needsMigration or reconciled or cursorChanged or lockAdded then
+        if needsMigration or reconciled or cursorChanged or lockAdded or targetReconciled then
             local sOk, sErr = Store.save(row, needsMigration)
             if not sOk then return nil, sErr or "storage_error" end
         end
@@ -373,7 +433,7 @@ function S.buildView(row, cfg, messageCode)
                         claimable = true
                     else
                         tStatus = "active"
-                        progress = 0
+                        progress = math.min(target, tonumber(row.ch8.progress and row.ch8.progress[tid]) or 0)
                     end
                 else
                     if tIdx < row.taskIdx then
@@ -494,17 +554,28 @@ function S.onEvent(player, event)
     -- P1-3: Late events carrying an explicit target taskId (e.g. QuestBridge) may only match that task.
     local targetTaskId = (type(event.data) == "table" and type(event.data.taskId) == "string" and #event.data.taskId > 0) and event.data.taskId or nil
 
-    -- P1-4: Snapshot pre-mutation state so Store.save failure rolls back cleanly without poisoning receipts.
+    -- P1-4 & P2-03: Lazily snapshot pre-mutation state ONLY when an event actually matches,
+    -- avoiding unconditional deep copies on non-matching parallel chapter events.
     local prevProgress = row.activeProgress or 0
-    local prevCh8 = ch.parallelMode == "chapter_parallel" and Core.copy(row.ch8 or { done = {}, claimed = {}, flags = {} }) or nil
-    local prevReceipts = event.receiptId and Core.copy(row.receipts or {}) or nil
+    local prevCh8 = nil
+    local prevReceipts = nil
 
     local changed, completedTaskId, deltaTaskId, deltaProg, deltaTarget = false, nil, nil, 0, 1
     if ch.parallelMode == "chapter_parallel" then
         row.ch8 = row.ch8 or { done = {}, claimed = {}, flags = {} }
-        if event.type == "ANIMAL_STOWED" then row.ch8.flags.animal_stowed = true end
-        if event.type == "CROP_HARVESTED" or event.type == "ANIMAL_PRODUCE_COLLECTED" or event.type == "ANIMAL_BUTCHERED" then
+        local function snapshotCh8()
+            if not prevCh8 then prevCh8 = Core.copy(row.ch8) end
+        end
+        if event.type == "ANIMAL_STOWED" and not row.ch8.flags.animal_stowed then
+            snapshotCh8()
+            row.ch8.flags.animal_stowed = true
+            changed = true
+        end
+        if (event.type == "CROP_HARVESTED" or event.type == "ANIMAL_PRODUCE_COLLECTED" or event.type == "ANIMAL_BUTCHERED")
+            and not row.ch8.flags.ch8_production then
+            snapshotCh8()
             row.ch8.flags.ch8_production = true
+            changed = true
         end
 
         for _, tid in ipairs(ch.tasks) do
@@ -512,10 +583,18 @@ function S.onEvent(player, event)
                 local def = S.cfg.tasks[tid]
                 local delta = Obj.matchEvent(def, event)
                 if delta > 0 then
-                    row.ch8.done[tid] = true
+                    snapshotCh8()
+                    row.ch8.progress = row.ch8.progress or {}
+                    local target = Obj.target(def)
+                    local cur = tonumber(row.ch8.progress[tid]) or 0
+                    local nextProg = math.min(target, cur + delta)
+                    row.ch8.progress[tid] = nextProg
                     changed = true
-                    completedTaskId = tid
-                    deltaTaskId, deltaProg, deltaTarget = tid, 1, 1
+                    deltaTaskId, deltaProg, deltaTarget = tid, nextProg, target
+                    if nextProg >= target then
+                        row.ch8.done[tid] = true
+                        completedTaskId = tid
+                    end
                 end
             end
         end
@@ -537,7 +616,10 @@ function S.onEvent(player, event)
     end
 
     if changed then
-        if event.receiptId then recordReceipt(row, event.receiptId) end
+        if event.receiptId then
+            prevReceipts = Core.copy(row.receipts or {})
+            recordReceipt(row, event.receiptId)
+        end
         -- Persist synchronously on event progress so receipt deduplication is durable
         local saved = Store.save(row)
         if not saved then
@@ -547,8 +629,8 @@ function S.onEvent(player, event)
             if prevReceipts then row.receipts = prevReceipts end
             return false
         end
-        dirty[row.account] = nil
-        if completedTaskId then
+        clearDirty(row.account)
+        if completedTaskId or not deltaTaskId then
             pushStatus(player, row, "progress_updated")
         else
             pushProgressDelta(player, deltaTaskId, deltaProg, deltaTarget, false)
@@ -588,7 +670,7 @@ function S.onKill(player, zombie)
     local reached = row.activeProgress >= target
     if reached then
         local saved = Store.save(row)
-        if saved then dirty[row.account] = nil else dirty[row.account] = true end
+        if saved then clearDirty(row.account) else dirty[row.account] = true end
         pushStatus(player, row, "progress_updated")
     else
         -- P1-7: Intermediate kill count: mark dirty (flushed on completion/disconnect) + send tiny delta
@@ -1104,18 +1186,29 @@ function S.canConsumeEvents(player)
 end
 
 
--- P1-8: Flush dirty progress and evict offline player state cleanly on disconnect.
+-- P1-8 & P1-01: Flush dirty progress on disconnect; preserve dirty cache on save failure so progress is never lost.
 function S.onPlayerDisconnect(player)
     if not player then return end
     local id = Identity.identity(player)
     if not id then return end
-    if dirty[id] and cache[id] then
-        pcall(Store.save, cache[id])
-    end
-    dirty[id] = nil
-    cache[id] = nil
     locks[id] = nil
     rates[id] = nil
+    if dirty[id] and cache[id] then
+        local ok, saved, err = pcall(Store.save, cache[id])
+        if not (ok and saved) then
+            -- Mark disconnect-save-failed so first valid reconnect access retries immediately.
+            saveRetryAt[id] = 0
+            local now = nowSec()
+            if not saveErrLogAt[id] or (now - saveErrLogAt[id]) >= 60 then
+                saveErrLogAt[id] = now
+                print("[Handbook] disconnect save failed, preserving dirty cache account=" .. tostring(id)
+                    .. " err=" .. tostring(ok and err or saved))
+            end
+            return
+        end
+    end
+    clearDirty(id)
+    cache[id] = nil
 end
 
 local function onClientCommand(module, command, player, args)
@@ -1138,7 +1231,7 @@ local function onClientCommand(module, command, player, args)
     if command == "attention" then
         if checkActiveState(player, row, S.cfg) then
             local saved = Store.save(row)
-            if saved then dirty[row.account] = nil else dirty[row.account] = true end
+            if saved then clearDirty(row.account) else dirty[row.account] = true end
         end
         local view = S.buildView(row, S.cfg)
         return sendToPlayer(player, "attention", {
@@ -1149,7 +1242,7 @@ local function onClientCommand(module, command, player, args)
     elseif command == "status" or command == "confirm" then
         if checkActiveState(player, row, S.cfg) then
             local saved = Store.save(row)
-            if saved then dirty[row.account] = nil else dirty[row.account] = true end
+            if saved then clearDirty(row.account) else dirty[row.account] = true end
         end
         return pushStatus(player, row, command == "confirm" and "confirmed" or nil)
     elseif command == "claim" or command == "start" then
@@ -1204,13 +1297,16 @@ if KillRouter and type(KillRouter.subscribe) == "function" then
             if zombie then lastWeaponByZombie[zombie] = nil; countedKills[zombie] = nil end
         end,
         onWeaponHit = function(attacker, target, weapon)
-            if not attacker or not target or not weapon then return end
-            if not S.cfg and not S.initialize() then return end
-            if not S.cfg.enabled then return end
-            -- P1-7: Ignore non-zombie targets and only record when attacker has an active KILL_ZOMBIE_FIREARM task!
+            if not target then return end
             if type(instanceof) == "function" then
                 if not instanceof(target, "IsoZombie") then return end
             end
+            -- P1-02: Always clear prior weapon attribution for this zombie BEFORE checking
+            -- attacker, weapon, or task state (nil weapon / melee / non-09-03 never leave stale records).
+            lastWeaponByZombie[target] = nil
+            if not attacker or not weapon then return end
+            if not S.cfg and not S.initialize() then return end
+            if not S.cfg.enabled then return end
             local row = S.account(attacker)
             if not row then return end
             local ch = currentChapter(row, S.cfg)
@@ -1227,6 +1323,7 @@ if KillRouter and type(KillRouter.subscribe) == "function" then
             if lethal and lethal.player then
                 S.onKill(lethal.player, zombie)
             end
+            lastWeaponByZombie[zombie] = nil
         end,
     })
 end
@@ -1243,6 +1340,8 @@ function S._resetForTests()
     dirty = {}
     locks = {}
     rates = {}
+    saveErrLogAt = {}
+    saveRetryAt = {}
     lastWeaponByZombie = setmetatable({}, { __mode = "k" })
     countedKills = setmetatable({}, { __mode = "k" })
     S.cfg = nil

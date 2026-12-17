@@ -93,6 +93,7 @@ end
 function M.newFresh(account, cfg)
     return {
         schemaVersion = Core.SCHEMA_VERSION,
+        targetRevision = 2,
         releaseId = cfg and cfg.releaseId or Core.RELEASE_ID,
         account = tostring(account),
         seq = 0,
@@ -372,7 +373,8 @@ function M.migrate(row, cfg, nowTs)
         for _, v in pairs(tasks.main_01_02.progress) do
             if tonumber(v) and tonumber(v) > kills then kills = math.floor(tonumber(v)) end
         end
-        v2.activeProgress = math.min(10, math.max(0, kills))
+        local t0102 = cfg.tasks and cfg.tasks.hb_01_02 and cfg.tasks.hb_01_02.objective and tonumber(cfg.tasks.hb_01_02.objective.target) or 30
+        v2.activeProgress = math.min(t0102, math.max(0, kills))
     end
 
     return v2, true, nil

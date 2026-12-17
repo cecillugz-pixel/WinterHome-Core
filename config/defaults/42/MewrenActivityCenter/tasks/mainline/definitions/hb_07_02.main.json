@@ -3,21 +3,17 @@
   "designId": "07-02",
   "chapterId": "ch_07",
   "title": "生活空间",
-  "conditionText": "成功建造一个指定类型的储物箱",
-  "guideText": "通过建造菜单成功建造一个木箱（基础/进阶/精工木箱均可）。",
+  "conditionText": "成功建造3个任意储物容器",
+  "guideText": "通过建造菜单累计建造 3 个任意储物容器（木箱、金属箱、货架、储物柜等均可）。",
   "objective": {
     "type": "EVENT",
     "events": [
       "BUILD_ENTITY"
     ],
     "filter": {
-      "recipeIn": [
-        "WoodCrate(Shoddy)",
-        "WoodCrate(Poor)",
-        "WoodCrate"
-      ]
+      "isContainer": true
     },
-    "target": 1
+    "target": 3
   },
   "rewards": [
     {

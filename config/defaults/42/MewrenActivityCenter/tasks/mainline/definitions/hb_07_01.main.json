@@ -3,21 +3,17 @@
   "designId": "07-01",
   "chapterId": "ch_07",
   "title": "亲手建造",
-  "conditionText": "成功建造一面指定类型的木墙",
-  "guideText": "通过建造菜单成功建造一面木墙（一级/二级/三级木墙均可）。",
+  "conditionText": "成功建造10面任意墙体",
+  "guideText": "通过建造菜单累计建造 10 面任意类型墙体（木墙框、木墙、原木墙、金属墙、砖墙等均可）。",
   "objective": {
     "type": "EVENT",
     "events": [
       "BUILD_ENTITY"
     ],
     "filter": {
-      "entityIn": [
-        "WoodenWallLvl1",
-        "WoodenWallLvl2",
-        "WoodenWallLvl3"
-      ]
+      "isWall": true
     },
-    "target": 1
+    "target": 10
   },
   "rewards": [
     {

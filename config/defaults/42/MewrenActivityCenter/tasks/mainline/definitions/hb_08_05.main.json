@@ -3,14 +3,14 @@
   "designId": "08-05",
   "chapterId": "ch_08",
   "title": "水边的收获",
-  "conditionText": "成功钓获一条鱼",
-  "guideText": "装备钓鱼竿与鱼饵前往水域，成功钓获一条鱼。",
+  "conditionText": "成功钓获3条鱼",
+  "guideText": "前往水域使用钓具累计成功钓获 3 条鱼。",
   "objective": {
     "type": "EVENT",
     "events": [
       "FISH_CAUGHT"
     ],
-    "target": 1
+    "target": 3
   },
   "rewards": [
     {

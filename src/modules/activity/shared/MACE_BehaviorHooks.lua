@@ -323,12 +323,6 @@ local function installHandbookServerHooks()
         end
     end
 
-    local function squareObjectCount(sq)
-        if not sq or not sq.getObjects then return 0 end
-        local objs = sq:getObjects()
-        return (objs and objs.size and objs:size()) or 0
-    end
-
     local function readAnimalDataNum(animal, getter)
         if not animal then return nil end
         local data = animal.getData and animal:getData() or nil
@@ -364,7 +358,97 @@ local function installHandbookServerHooks()
         return nil
     end
 
-    -- 1. B42 Building (Ch 7-01, 7-02, 10-01): verify square object actually added; preserve all args/returns/errors
+    -- 1. B42 Building (Ch 7-01 broad walls, Ch 7-02 broad containers, Ch 10-01 gunsmith bench):
+    -- Detects both newly placed objects AND in-place wall-frame upgrades; classifies broad wall/container tags.
+    local function snapshotSquareObjects(sq)
+        local snap = {}
+        local objs = sq and sq.getObjects and sq:getObjects() or nil
+        if not objs or not objs.size then return snap, 0 end
+        local n = tonumber(objs:size()) or 0
+        for i = 0, n - 1 do
+            local o = objs:get(i)
+            if o then
+                local sp = o.getSprite and o:getSprite() or nil
+                local spName = (sp and sp.getName and sp:getName()) or ""
+                snap[o] = spName
+            end
+        end
+        return snap, n
+    end
+
+    local function classifyBuiltObject(obj, entityName, recipeName)
+        local isWall, isContainer = false, false
+        local lowerEnt = string.lower(tostring(entityName or ""))
+        local lowerRec = string.lower(tostring(recipeName or ""))
+
+        if obj then
+            local okW, resW = pcall(function()
+                if obj.isWall and obj:isWall() then return true end
+                local sp = obj.getSprite and obj:getSprite() or nil
+                local props = sp and sp.getProperties and sp:getProperties() or nil
+                if props and props.Is then
+                    if IsoFlagType then
+                        if (IsoFlagType.WallN and props:Is(IsoFlagType.WallN))
+                            or (IsoFlagType.WallW and props:Is(IsoFlagType.WallW))
+                            or (IsoFlagType.WallNW and props:Is(IsoFlagType.WallNW))
+                            or (IsoFlagType.WallSE and props:Is(IsoFlagType.WallSE))
+                            or (IsoFlagType.WallNTrans and props:Is(IsoFlagType.WallNTrans))
+                            or (IsoFlagType.WallWTrans and props:Is(IsoFlagType.WallWTrans)) then
+                            return true
+                        end
+                    end
+                    if props:Is("WallN") or props:Is("WallW") or props:Is("WallNW") or props:Is("WallSE") then
+                        return true
+                    end
+                end
+                return false
+            end)
+            if okW and resW == true then isWall = true end
+
+            local okC, resC = pcall(function()
+                if obj.getContainer and obj:getContainer() ~= nil then return true end
+                if obj.getContainerCount and (tonumber(obj:getContainerCount()) or 0) > 0 then return true end
+                return false
+            end)
+            if okC and resC == true then isContainer = true end
+        end
+
+        if not isContainer and not isWall then
+            for _, kw in ipairs({ "crate", "shelf", "shelves", "cabinet", "locker", "counter", "bookcase", "wardrobe", "chest", "storage", "container" }) do
+                if lowerEnt:find(kw, 1, true) or lowerRec:find(kw, 1, true) then
+                    isContainer = true
+                    break
+                end
+            end
+        end
+        if not isWall and not isContainer then
+            local function isWallName(s)
+                if not s or #s == 0 or not s:find("wall", 1, true) then return false end
+                for _, excl in ipairs({
+                    "shelf", "shelves", "lamp", "light", "sconce", "sign", "clock",
+                    "mirror", "painting", "poster", "rack", "mount", "hook", "decor",
+                    "trophy", "flag", "cabinet", "locker", "counter", "panel", "switch",
+                }) do
+                    if s:find(excl, 1, true) then return false end
+                end
+                return s:match("wall$") ~= nil
+                    or s:match("wall[%s_%-]?frame") ~= nil
+                    or s:match("wall[%s_%-]?lvl") ~= nil
+                    or s:match("wall[%s_%-]?level") ~= nil
+                    or s:match("wall[%s_%-]?corner") ~= nil
+                    or s:match("wall[%s_%-]?door") ~= nil
+                    or s:match("wall[%s_%-]?window") ~= nil
+                    or s:match("wall[%s_%-]?pillar") ~= nil
+                    or s:match("wall[%s_%-]?plaster") ~= nil
+            end
+            if isWallName(lowerEnt) or isWallName(lowerRec) then
+                isWall = true
+            end
+        end
+        return isWall, isContainer
+    end
+    H._classifyBuiltObject = classifyBuiltObject
+
     local buildCls = resolveGlobalClass("ISBuildIsoEntity", "Entity/TimedActions/ISBuildIsoEntity")
     if buildCls and type(buildCls.create) == "function" and not buildCls._whHbWrapped then
         local origCreate = buildCls.create
@@ -372,16 +456,37 @@ local function installHandbookServerHooks()
         function buildCls:create(x, y, z, north, sprite, ...)
             local cell = getCell and getCell() or nil
             local sq = cell and cell.getGridSquare and cell:getGridSquare(x, y, z) or nil
-            local beforeCount = squareObjectCount(sq)
+            local beforeSnap, beforeCount = snapshotSquareObjects(sq)
             local result = pack(pcall(origCreate, self, x, y, z, north, sprite, ...))
             if not result[1] then error(result[2]) end
             local afterSq = (cell and cell.getGridSquare and cell:getGridSquare(x, y, z)) or self.sq or sq
-            local afterCount = squareObjectCount(afterSq)
+            local afterObjs = afterSq and afterSq.getObjects and afterSq:getObjects() or nil
+            local afterCount = (afterObjs and afterObjs.size and tonumber(afterObjs:size())) or 0
+            local builtObj = nil
+            if afterObjs and afterCount > 0 then
+                for i = afterCount - 1, 0, -1 do
+                    local o = afterObjs:get(i)
+                    if o then
+                        local sp = o.getSprite and o:getSprite() or nil
+                        local spName = (sp and sp.getName and sp:getName()) or ""
+                        if beforeSnap[o] == nil or beforeSnap[o] ~= spName then
+                            builtObj = o
+                            break
+                        end
+                    end
+                end
+            end
             local ch = self.character
-            if ch and afterSq and afterCount > beforeCount then
+            if ch and afterSq and (builtObj ~= nil or afterCount > beforeCount) then
                 local entityName = (self.objectInfo and self.objectInfo.getName and self.objectInfo:getName()) or ""
                 local recipeName = (self.craftRecipe and self.craftRecipe.getName and self.craftRecipe:getName()) or ""
-                push("building", ch, "BUILD_ENTITY", { entity = entityName, recipe = recipeName })
+                local isWall, isContainer = classifyBuiltObject(builtObj, entityName, recipeName)
+                push("building", ch, "BUILD_ENTITY", {
+                    entity = entityName,
+                    recipe = recipeName,
+                    isWall = isWall,
+                    isContainer = isContainer,
+                })
             end
             return unpackArgs(result, 2, result.n)
         end

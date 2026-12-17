@@ -3,8 +3,8 @@
   "designId": "02-01",
   "chapterId": "ch_02",
   "title": "各取所需",
-  "conditionText": "在交易站成功购买一次商品",
-  "guideText": "打开交易站，购买任意一件官方商店商品、玩家挂单或成交一次求购。",
+  "conditionText": "在交易站成功购买3次商品",
+  "guideText": "打开交易站，在商城或玩家市场累计成功购买 3 次商品。",
   "objective": {
     "type": "EVENT",
     "events": [
@@ -12,7 +12,7 @@
       "PLAYER_LISTING_PURCHASE_SETTLED",
       "BUY_ORDER_FILLED"
     ],
-    "target": 1
+    "target": 3
   },
   "rewards": [
     {

@@ -3,11 +3,11 @@
   "designId": "01-02",
   "chapterId": "ch_01",
   "title": "危险的街道",
-  "conditionText": "击杀10只僵尸",
-  "guideText": "使用任意武器击杀 10 只僵尸，服务端确认击杀后自动累计进度。",
+  "conditionText": "击杀30只僵尸",
+  "guideText": "清理周边威胁，累计击杀 30 只僵尸以证明基础战斗能力。",
   "objective": {
     "type": "KILL_ZOMBIE",
-    "target": 10
+    "target": 30
   },
   "rewards": [
     {

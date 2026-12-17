@@ -3,11 +3,11 @@
   "designId": "01-03",
   "chapterId": "ch_01",
   "title": "第一份补给",
-  "conditionText": "提交1个罐头食品",
-  "guideText": "在背包中准备任意 1 个未开封的罐头食品，点击下方提交按钮交付。",
+  "conditionText": "提交3个罐头食品",
+  "guideText": "携带 3 个未开封的罐头食品，在幸存者手册界面提交完成补给任务。",
   "objective": {
     "type": "TURN_IN_ITEM",
-    "target": 1,
+    "target": 3,
     "itemCategory": "CANNED_FOOD",
     "consume": true
   },

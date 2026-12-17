@@ -3,14 +3,14 @@
   "designId": "08-01",
   "chapterId": "ch_08",
   "title": "播下希望",
-  "conditionText": "成功种植一次农作物",
-  "guideText": "开垦农田并成功播下任意一种农作物种子（本章任务支持并行推进）。",
+  "conditionText": "成功种植9格农作物",
+  "guideText": "开垦农田并累计播下 9 格农作物种子，迈出农耕自给的第一步。",
   "objective": {
     "type": "EVENT",
     "events": [
       "CROP_PLANTED"
     ],
-    "target": 1
+    "target": 9
   },
   "rewards": [
     {
