@@ -35,7 +35,9 @@ end
 
 local function budgetItem(item, budget, depth)
     budget.left = budget.left - 1024
-    if budget.left < 0 or depth > 5 or item:getByteData() then return false end
+    if budget.left < 0 or depth > 5 then return false end
+    -- B42.23 may not expose getByteData to Lua.
+    if item.getByteData and item:getByteData() then return false end
     if item:hasModData() and not budgetValue(item:getModData(), budget, 0) then return false end
     if item:IsInventoryContainer() then
         local list = item:getItemContainer():getItems()
