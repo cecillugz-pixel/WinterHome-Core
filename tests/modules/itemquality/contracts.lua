@@ -2,7 +2,19 @@
 package.preload["ISUI/ISInventoryPane"] = function() return {} end
 local Q = dofile("src/core/items/shared/WH_ItemMeta.lua")
 package.loaded["Core/WH_ItemMeta"] = Q
+package.preload["WinterHomeItemQuality/ItemQuality"] = function()
+    return dofile("src/integrations/legacy/42/shared/WinterHomeItemQuality/ItemQuality.lua")
+end
+local LegacyQ = require "WinterHomeItemQuality/ItemQuality"
+assert(rawequal(Q, LegacyQ))
+LegacyQ.registerItem("Test.Legacy", 4)
+assert(Q.getTier({getFullType=function() return "Test.Legacy" end}) == 4)
 local T = dofile("src/core/items/client/WH_ItemTint.lua")
+package.loaded["Core/WH_ItemTint"] = T
+package.preload["WinterHomeItemQuality/InventoryNameTint"] = function()
+    return dofile("src/integrations/legacy/42/client/WinterHomeItemQuality/InventoryNameTint.lua")
+end
+assert(rawequal(T, require "WinterHomeItemQuality/InventoryNameTint"))
 getSpecificPlayer = function() return {} end
 local function item(ft, tier, customName)
     return {

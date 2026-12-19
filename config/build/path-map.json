@@ -6640,6 +6640,14 @@
     {
       "source": "assets/core/42/textures/WinterHomeCore/Currency/research.png",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/textures/WinterHomeCore/Currency/research.png"
+    },
+    {
+      "source": "src/integrations/legacy/42/shared/WinterHomeItemQuality/ItemQuality.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeItemQuality/ItemQuality.lua"
+    },
+    {
+      "source": "src/integrations/legacy/42/client/WinterHomeItemQuality/InventoryNameTint.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua"
     }
   ],
   "shared_source_files": 8

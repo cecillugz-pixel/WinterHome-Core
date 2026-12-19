@@ -239,6 +239,7 @@ end
 -- One-time compatibility cleanup for old saves; NO buy/cancel/refund.
 -- Previously queued automation is retired; existing listings remain tradable.
 local function clearRetiredListingAutomationState()
+    local C = YeseMarketServer.Const
     local trades = YeseMarketServer.DataBucket(C.TRADE_KEY)
     if type(trades) ~= "table" then return end
     local changed = trades.lowPriceRecycleQueue ~= nil

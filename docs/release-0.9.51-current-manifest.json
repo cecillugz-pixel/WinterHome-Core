@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending.",
+  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -3164,8 +3164,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/command_router.lua",
-      "bytes": 18530,
-      "sha256": "23786f527d4be181d9a118beb5994d74052d9d618881230a5539a3f13dfac85e"
+      "bytes": 18567,
+      "sha256": "96f5e81b340cc63f8513df840583b9723ade1a38960e7673652f9ce8e5c3c06d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/economy_service.lua",
@@ -8296,6 +8296,16 @@
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/workshop.txt",
       "bytes": 161,
       "sha256": "58d5960bbd2c3828c60d12c25dc3e35e58d0b4bce111e122f2cecb275e7bc4bf"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeItemQuality/ItemQuality.lua",
+      "bytes": 97,
+      "sha256": "0c979505f363a2bde6f255d5ca4d9b373a0d84cad26775bdffcdb1e22281489a"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua",
+      "bytes": 97,
+      "sha256": "65f1e310a6182a3048063ac79acde14377bca4e3507ee828160312347259971f"
     }
   ]
 }

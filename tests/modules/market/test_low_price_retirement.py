@@ -83,7 +83,7 @@ class RetirementTests(unittest.TestCase):
 
     def test_old_save_queue_retired_without_touching_listings(self):
         snippet = """
-        C = {TRADE_KEY="trade"}
+        C = nil
         local transmissions = 0
         local listing = {id=7,sellerKey="seller",item="Base.Hammer",amount=2,price=80,
                          itemSnapshots={{stamp=123}},lowPriceRecycleVersion=3,
@@ -91,6 +91,7 @@ class RetirementTests(unittest.TestCase):
         local other = {id=8,sellerKey="buyer",item="Base.Nails",amount=5,price=10}
         local trades={list={listing,other},lowPriceRecycleQueue={{id=7,dueAt=123456}}}
         YeseMarketServer = {
+            Const={TRADE_KEY="trade"},
             DataBucket=function(key) assert(key=="trade");return trades end,
             Transmit=function(key) assert(key=="trade");transmissions=transmissions+1 end
         }
@@ -109,10 +110,10 @@ class RetirementTests(unittest.TestCase):
 
     def test_clean_legacy_data_does_not_transmit(self):
         run_lua("""
-        C={TRADE_KEY="trade"}
+        C=nil
         local transmissions=0
         local trades={list={{id=3,price=7}}}
-        YeseMarketServer={DataBucket=function()return trades end,
+        YeseMarketServer={Const={TRADE_KEY="trade"}, DataBucket=function()return trades end,
                           Transmit=function()transmissions=transmissions+1 end}
         """ + migration_function() + """
         clearRetiredListingAutomationState()
@@ -121,14 +122,51 @@ class RetirementTests(unittest.TestCase):
 
     def test_old_queue_cleanup_handles_missing_list(self):
         run_lua("""
-        C={TRADE_KEY="trade"}
+        C=nil
         local count=0
         local trades={lowPriceRecycleQueue={}}
-        YeseMarketServer={DataBucket=function()return trades end,
+        YeseMarketServer={Const={TRADE_KEY="trade"}, DataBucket=function()return trades end,
                           Transmit=function()count=count+1 end}
         """ + migration_function() + """
         clearRetiredListingAutomationState()
         assert(count==1 and trades.list==nil and trades.lowPriceRecycleQueue==nil)
+        """)
+
+    def test_actual_server_start_without_global_c(self):
+        # Exercise the registered startup callback, not an isolated source fragment.
+        run_lua("""
+        C=nil
+        local called={}
+        local trades={list={{id=7,price=80,lowPriceRecycleVersion=3}},lowPriceRecycleQueue={}}
+        local function mark(name)
+            return function() called[name]=(called[name] or 0)+1; return true end
+        end
+        YeseMarket={ReleaseVersion="test",Protocol={Module="YeseMarket",C2S=setmetatable({},{
+            __index=function(_,key) return key end
+        })}}
+        YeseMarketServer={
+            Const={TRADE_KEY="trade"},
+            DataBucket=function(key) assert(key=="trade");return trades end,
+            Transmit=function(key) assert(key=="trade");called.transmit=(called.transmit or 0)+1 end,
+            NormalizeServerData=mark("normalize"), NormalizeAnimalCatalog=mark("animals"),
+            RecoverManagedCatalogTransfer=mark("catalog"), RecoverAnimalCatalogTransfer=mark("animalRecovery"),
+            SyncVehiclePool=mark("vehicles"), RollEconomy=mark("economy"),
+            MaybeProcessTradeExpiryIndex=mark("expire"), SettleAuctions=mark("auctions"),
+            BroadcastSharedState=mark("broadcast"), PersistAllBuckets=mark("persist")
+        }
+        require=function(name) return {} end
+        local startup
+        Events={OnServerStarted={Add=function(cb) startup=cb end},OnClientCommand={Add=function() end}}
+        """ + ROUTER.read_text(encoding="utf-8") + """
+        assert(type(startup)=="function")
+        startup()
+        assert(C==nil and called.normalize==1 and called.transmit==1)
+        assert(called.animals==1 and called.catalog==1 and called.animalRecovery==1)
+        assert(called.vehicles==1 and called.economy==1 and called.expire==1 and called.auctions==1 and called.persist==1)
+        assert(#trades.list==1 and trades.list[1].id==7 and trades.list[1].price==80)
+        assert(trades.lowPriceRecycleQueue==nil and trades.list[1].lowPriceRecycleVersion==nil)
+        startup()
+        assert(called.transmit==1 and called.persist==2)
         """)
 
     def test_sandbox_options_and_translations_gone(self):

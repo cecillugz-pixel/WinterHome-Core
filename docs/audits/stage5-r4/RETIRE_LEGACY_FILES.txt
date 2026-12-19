@@ -1,5 +1,5 @@
 # Legacy files verified safe to delete (git rm) AFTER copying Mewren_ActivityCenter/ and WinterHomeGrowth/ overlay files.
-# Mewren_ActivityCenter (67 files):
+# Mewren_ActivityCenter (65 files; the two WinterHomeItemQuality compatibility paths must be retained):
 Mewren_ActivityCenter/42/media/lua/client/00_MewrenBanditClient.lua
 Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_HUDEntry.lua
 Mewren_ActivityCenter/42/media/lua/client/MewrenGuild_NativeUI.lua
@@ -62,8 +62,6 @@ Mewren_ActivityCenter/42/media/lua/shared/world_map_buildings.lua
 Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_CasinoTestContext.lua
 Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_QuickClaimTest.lua
 Mewren_ActivityCenter/common/media/lua/shared/MewrenCasino_PackageFingerprint.lua
-Mewren_ActivityCenter/42/media/lua/shared/WinterHomeItemQuality/ItemQuality.lua
-Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua
 Mewren_ActivityCenter/42/media/lua/shared/MewrenUI/BannerCore.lua
 Mewren_ActivityCenter/42/media/lua/server/MewrenUI/BannerServer.lua
 Mewren_ActivityCenter/42/media/lua/client/MewrenUI/BannerClient.lua
