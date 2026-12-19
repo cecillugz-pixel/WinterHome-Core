@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Stage 5 M1–M4 Final Overlay R4: integrated audited runtime sources, retired legacy paths, and synchronized shared currency assets. Preserve current main item-link fix. Source-level verification only; complete build and B42.23 native acceptance pending.",
+  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2924,13 +2924,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Rewards.lua",
-      "bytes": 18825,
-      "sha256": "98a862db58b235ea7eda11028eb16101a9b006d38ffe1cc549a8fd75d8700a29"
+      "bytes": 15020,
+      "sha256": "77240ca98d92b5a0dd0770d436d41644856806e6c199138fb6d6b21b87d54de5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Server.lua",
-      "bytes": 56431,
-      "sha256": "b51a2e2b5f7c265ed3fd76603f7413a04e74851313ff83547ae3d816ee54f76d"
+      "bytes": 55251,
+      "sha256": "5cd1c2274bbe9130ebc5d2d34dcfab2a969a942a4fe7b17935e75d8b3fe91458"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Store.lua",

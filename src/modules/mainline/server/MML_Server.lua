@@ -2,7 +2,7 @@
 -- ZERO polling loops; real MAC_ActionCore/MAC_Conditions/MAC_ActionInventory/QuestBridge integration;
 -- strict lethal-weapon firearm kill attribution (P1-1); lean delta progress sync (P1-7);
 -- offline player cleanup (P1-8); checked ModStorage A/B saves everywhere;
--- persistent row.recoveryLock across saves & restarts (Rev 3.4);
+-- clears obsolete account-wide reward review locks while retaining item turn-in protection;
 -- safe recheck_legacy separation & admin recovery memory rollback.
 if isClient and isClient() then return {} end
 
@@ -36,6 +36,17 @@ local function clearDirty(id)
     dirty[id] = nil
     saveRetryAt[id] = nil
     saveErrLogAt[id] = nil
+end
+
+-- Keep failed reward saves dirty so the existing disconnect recovery can retry.
+local function saveRewardClaim(row)
+    local ok, saved, err = pcall(Store.save, row)
+    if ok and saved then
+        clearDirty(row.account)
+        return true
+    end
+    dirty[row.account] = true
+    return false, ok and err or saved
 end
 
 -- P1-1: Track actual lethal weapon per zombie using weak keys (auto-GC, O(1), zero polling).
@@ -354,7 +365,6 @@ function S.account(player)
     elseif loaded.schemaVersion == 1 then
         local migrated, _, mErr = Migration.migrate(loaded, S.cfg, nowSec())
         if not migrated then return nil, mErr or "migration_failed" end
-        if recovered then migrated.recoveryLock = true end
         advanceCursor(migrated, S.cfg)
         reconcileMigratedVehicleEntitlement(migrated, S.cfg)
         local sOk, sErr = Store.save(migrated, true)
@@ -363,10 +373,10 @@ function S.account(player)
     elseif loaded.schemaVersion == Core.SCHEMA_VERSION then
         row = loaded
         local needsMigration = meta and meta.needsMigration == true
-        local lockAdded = false
-        if recovered and not row.recoveryLock then
-            row.recoveryLock = true
-            lockAdded = true
+        local lockCleared = false
+        if row.recoveryLock then
+            row.recoveryLock = nil
+            lockCleared = true
         end
         local reconciled = reconcileMigratedVehicleEntitlement(row, S.cfg)
         local cursorChanged = advanceCursor(row, S.cfg)
@@ -375,7 +385,7 @@ function S.account(player)
         end
         local targetReconciled = reconcileTargetRevision(row, S.cfg)
         -- Persist row.recoveryLock / reconciliation immediately so state survives future saves & restarts.
-        if needsMigration or reconciled or cursorChanged or lockAdded or targetReconciled then
+        if needsMigration or reconciled or cursorChanged or lockCleared or targetReconciled then
             local sOk, sErr = Store.save(row, needsMigration)
             if not sOk then return nil, sErr or "storage_error" end
         end
@@ -444,7 +454,7 @@ function S.buildView(row, cfg, messageCode)
                         if Obj.isStart(def) or progress >= target then
                             tStatus = "completed"
                             progress = target
-                            claimable = not (tid == "hb_03_01" and hasUncertainVehicleEntitlement(row))
+                            claimable = true
                         else
                             tStatus = "active"
                         end
@@ -486,7 +496,7 @@ function S.buildView(row, cfg, messageCode)
             pendingLegacyView[#pendingLegacyView + 1] = {
                 legacyId = legacyId,
                 title = entry.title or legacyId,
-                status = entry.status or "unclaimed",
+                status = (entry.status == "review" or entry.status == "attempting") and "pending" or (entry.status or "unclaimed"),
                 rewards = entry.rewards,
             }
         end
@@ -680,14 +690,13 @@ function S.onKill(player, zombie)
     return true
 end
 
--- Claim reward for an active completed task (Rev 3.4: persistent row.recoveryLock guard).
+-- Claim reward for an active completed task without an administrator review gate.
 function S.claimTask(player, taskId)
     local row, err = S.account(player)
     if not row then return false, err end
     if locks[row.account] then return false, "busy" end
     locks[row.account] = true
 
-    local recoveredGuard = (row.recoveryLock == true)
     local ok, code = pcall(function()
         local ch = currentChapter(row, S.cfg)
         if not ch or not ch.available then return "chapter_unopened" end
@@ -695,7 +704,6 @@ function S.claimTask(player, taskId)
         local def = S.cfg.tasks[taskId]
         if not def or def.chapterId ~= ch.id then return "task_not_active" end
         if row.skippedTasks[taskId] then return "already_skipped" end
-        if taskId == "hb_03_01" and hasUncertainVehicleEntitlement(row) then return "review_required" end
 
         local target = Obj.target(def)
         if ch.parallelMode == "chapter_parallel" then
@@ -708,7 +716,7 @@ function S.claimTask(player, taskId)
 
             row.ch8.rewards = row.ch8.rewards or {}
             row.ch8.rewards[taskId] = row.ch8.rewards[taskId] or { status = "unclaimed", entries = {} }
-            local gOk, gCode = Rewards.grantAll(player, row, taskId, def.rewards, row.ch8.rewards[taskId], function() return Store.save(row) end, false, recoveredGuard)
+            local gOk, gCode = Rewards.grantAll(player, row, taskId, def.rewards, row.ch8.rewards[taskId], function() return saveRewardClaim(row) end, false, false)
             if not gOk then return gCode end
 
             local prevChIdx, prevTaskIdx, prevProg, prevReward = row.chapterIdx, row.taskIdx, row.activeProgress, row.reward
@@ -716,7 +724,7 @@ function S.claimTask(player, taskId)
             row.ch8.claimed[taskId] = true
             row.ch8.rewards[taskId] = nil
             advanceCursor(row, S.cfg)
-            local saved, sErr = Store.save(row)
+            local saved, sErr = saveRewardClaim(row)
             if not saved then
                 row.ch8.claimed[taskId] = nil
                 row.ch8.rewards[taskId] = prevCh8Reward
@@ -740,7 +748,7 @@ function S.claimTask(player, taskId)
             if (row.activeProgress or 0) < target then return "not_completed" end
 
             row.reward = row.reward or { status = "unclaimed", entries = {} }
-            local gOk, gCode = Rewards.grantAll(player, row, taskId, def.rewards, row.reward, function() return Store.save(row) end, false, recoveredGuard)
+            local gOk, gCode = Rewards.grantAll(player, row, taskId, def.rewards, row.reward, function() return saveRewardClaim(row) end, false, false)
             if not gOk then return gCode end
 
             local prevChIdx, prevTaskIdx, prevProg, prevReward = row.chapterIdx, row.taskIdx, row.activeProgress, row.reward
@@ -753,7 +761,7 @@ function S.claimTask(player, taskId)
             advanceCursor(row, S.cfg)
             reconcileMigratedVehicleEntitlement(row, S.cfg)
             checkActiveState(player, row, S.cfg)
-            local saved, sErr = Store.save(row)
+            local saved, sErr = saveRewardClaim(row)
             if not saved then
                 row.chapterIdx = prevChIdx
                 row.taskIdx = prevTaskIdx
@@ -777,46 +785,19 @@ function S.claimTask(player, taskId)
     return code == "claimed", code
 end
 
--- Claim a preserved legacy unclaimed reward entitlement (Rev 3.4: persistent row.recoveryLock guard).
+-- Claim a preserved legacy reward entitlement without an administrator review gate.
 function S.claimLegacy(player, legacyId)
     local row, err = S.account(player)
     if not row then return false, err end
     if locks[row.account] then return false, "busy" end
     locks[row.account] = true
 
-    local recoveredGuard = (row.recoveryLock == true)
     local ok, code = pcall(function()
         local pending = row.legacy and row.legacy.pendingRewards and row.legacy.pendingRewards[legacyId]
         if not pending then return "legacy_not_found" end
 
-        if isPendingUncertain(pending) then
-            local containerUncertain = (pending.status == "attempting" or pending.status == "review")
-            local mutated = false
-            pending.entries = pending.entries or {}
-            for idx, entry in ipairs(pending.rewards or {}) do
-                local key = entry.key or entry.id or ("r_" .. idx)
-                local st = pending.entries[key]
-                if type(st) ~= "table" then
-                    pending.entries[key] = { status = "review" }
-                    mutated = true
-                elseif st.status == "attempting" or (containerUncertain and (st.status == nil or st.status == "pending" or st.status == "unclaimed") and not st.resolution) then
-                    st.status = "review"
-                    mutated = true
-                end
-            end
-            if pending.status ~= "review" then
-                pending.status = "review"
-                mutated = true
-            end
-            if mutated then
-                local saved, sErr = Store.save(row)
-                if not saved then return "storage_error:" .. tostring(sErr) end
-            end
-            return "review_required"
-        end
-
         -- P0-3: Pass original legacyId (no "legacy_" prefix) so historical receipts (account:taskId:rewardId) match!
-        local gOk, gCode = Rewards.grantAll(player, row, legacyId, pending.rewards, pending, function() return Store.save(row) end, true, recoveredGuard)
+        local gOk, gCode = Rewards.grantAll(player, row, legacyId, pending.rewards, pending, function() return saveRewardClaim(row) end, true, false)
         if not gOk then return gCode end
 
         local prevSkipped0301 = row.skippedTasks and row.skippedTasks["hb_03_01"] or nil
@@ -827,7 +808,7 @@ function S.claimLegacy(player, legacyId)
             row.skippedTasks["hb_03_01"] = true
             advanceCursor(row, S.cfg)
         end
-        local saved, sErr = Store.save(row)
+        local saved, sErr = saveRewardClaim(row)
         if not saved then
             row.legacy.pendingRewards[legacyId] = pending
             if legacyId == "main_02_01" then
@@ -894,8 +875,8 @@ function S.submitTurnIn(player, taskId)
     locks[row.account] = true
 
     local ok, code = pcall(function()
-        -- P0-4 & Rev 3.4: Never consume player items while pendingSubmit or persistent recoveryLock is active!
-        if row.pendingSubmit ~= nil or row.recoveryLock == true then return "review_required" end
+        -- Keep item turn-in protection so interrupted consumption never double-consumes player items.
+        if row.pendingSubmit ~= nil then return "review_required" end
 
         local ch = currentChapter(row, S.cfg)
         if not ch or not ch.available then return "chapter_unopened" end
