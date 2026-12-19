@@ -271,16 +271,19 @@ end
 
 YeseMarketServer.AuctionMinBid = minBidFor
 
-local function refundAuctionBid(bidderKey, bidderName, fullType, amount, typeCount)
+local function refundAuctionBid(bidderKey, bidderName, fullType, amount, typeCount, receiptId)
     bidderKey = YeseMarketServer.SafeTrimmedString(bidderKey, 128)
     amount = YeseMarketServer.SafeInt(amount, 0, 0, MAX_COMMAND_NUMBER)
     typeCount = YeseMarketServer.SafeInt(typeCount, 1, 1, auctionMaxLotTypes())
     if bidderKey == "" or amount <= 0 then
-        return
+        return true, nil, "ok"
     end
-    local data = YeseMarketServer.PlayerDataByKey(bidderKey)
-    data.coins = YeseMarketServer.ClampCoins((data.coins or 0) + amount)
-    YeseMarketServer.Transmit(bidderKey)
+    local opts = (type(receiptId) == "string" and receiptId ~= "") and { receiptId = receiptId } or nil
+    local _, okRef, refErr, refStatus = YeseMarketServer.AddCoinsByKey(bidderKey, amount, "auction_refund", opts)
+    if not okRef then
+        print("[MewrenMarket][Auction] CRITICAL: refundAuctionBid failed for " .. tostring(bidderKey) .. " amount=" .. tostring(amount) .. " err=" .. tostring(refErr))
+        return false, refErr, refStatus or "failed"
+    end
     if YeseMarketServer.RecordPlayerFlowByKey then
         YeseMarketServer.RecordPlayerFlowByKey(bidderKey, "in", "auction_refund", fullType, 1, amount, { labelKey = "AuctionRefund" })
     end
@@ -293,12 +296,66 @@ local function refundAuctionBid(bidderKey, bidderName, fullType, amount, typeCou
             YeseMarketServer.SendNotice(onlinePlayer, "AuctionOutbid", { fullType, amount }, YeseMarketServer.NOTICE_COLOR_RADIO)
         end
     end
+    return true, nil, "ok"
 end
 
 local function removeAuctionAt(data, index)
     if index and index >= 1 and index <= #data.list then
         table.remove(data.list, index)
     end
+end
+
+-- M2-R7 Unified Authoritative Auction State Guard (Single Definition)
+local function ensureAuctionAuthoritative(auction, data)
+    if type(auction) ~= "table" then return false, "missing" end
+    if auction.auditLocked == true then return false, "audit_locked" end
+    local WH_Storage = require "Core/WH_Storage"
+    local WH_Currency = require "Core/WH_Currency"
+    local auctionStateId = tostring(auction.id or "a")
+    local st, rec = WH_Storage.lookupBusinessSettlement("auction_state", auctionStateId)
+    if st == "review" then
+        return false, "review"
+    elseif st == "absent" then
+        return true, nil
+    end
+    if type(rec) ~= "table" or tostring(rec.auctionId or "") ~= auctionStateId then
+        return false, "review"
+    end
+    if rec.auditLocked == true then
+        auction.auditLocked = true
+        return false, "audit_locked", rec
+    end
+    if rec.state == "settled" then
+        -- Winner winnings were queued before crash while auction still appears in ModData:
+        -- preserve auction & lock winner account for audit instead of re-queueing or deleting.
+        auction.auditLocked = true
+        if type(rec.winner) == "string" and rec.winner ~= "" then
+            pcall(WH_Currency.lockForRecovery, rec.winner, "auction_settled_moddata_lag:" .. auctionStateId)
+        end
+        YeseMarketServer.Transmit(C.AUCTION_KEY)
+        return false, "audit_locked", rec
+    end
+    if rec.state == "cancelled" or rec.state == "expired" then
+        if data and type(data.list) == "table" then
+            for idx, row in ipairs(data.list) do
+                if row == auction then table.remove(data.list, idx); break end
+            end
+        end
+        YeseMarketServer.Transmit(C.AUCTION_KEY)
+        return false, rec.state, rec
+    end
+    local curCount = YeseMarketServer.SafeInt(auction.bidCount, 0, 0, MAX_COMMAND_NUMBER)
+    local recCount = YeseMarketServer.SafeInt(rec.bidCount, 0, 0, MAX_COMMAND_NUMBER)
+    if recCount > curCount then
+        if rec.bidAmount then auction.currentBid = rec.bidAmount end
+        if rec.bidder then auction.currentBidder = rec.bidder end
+        if rec.bidderKey then auction.currentBidderKey = rec.bidderKey end
+        auction.bidCount = recCount
+        if rec.expiresAt then auction.expiresAt = rec.expiresAt end
+        YeseMarketServer.Transmit(C.AUCTION_KEY)
+        return true, "reconciled", rec
+    end
+    return true, nil, rec
 end
 
 function YeseMarketServer.SettleAuctions()
@@ -314,24 +371,61 @@ function YeseMarketServer.SettleAuctions()
         local row = data.list[index]
         local expiresAt = activeAuction(row) and YeseMarketServer.SafeInt(row.expiresAt, 0, 0, MAX_COMMAND_NUMBER) or 0
         if activeAuction(row) and expiresAt > 0 and now >= expiresAt then
+            local okAuth, authState = ensureAuctionAuthoritative(row, data)
+            if not okAuth then
+                if authState == "cancelled" or authState == "expired" then
+                    settled = true
+                else
+                    index = index + 1
+                end
+            else
+            local newExpiresAt = YeseMarketServer.SafeInt(row.expiresAt, 0, 0, MAX_COMMAND_NUMBER)
+            if newExpiresAt > now then
+                index = index + 1
+            else
+            local WH_Storage = require "Core/WH_Storage"
+            local auctionId = tostring(row.id or "a")
             local fullType, typeCount = auctionPrimaryItem(row)
             local amount = auctionLotTotal(row)
             local bidCount = YeseMarketServer.SafeInt(row.bidCount, 0, 0, MAX_COMMAND_NUMBER)
             local currentBid = YeseMarketServer.SafeInt(row.currentBid, 0, 0, MAX_COMMAND_NUMBER)
             local bidderKey = YeseMarketServer.SafeTrimmedString(row.currentBidderKey, 128)
             if bidCount <= 0 or currentBid <= 0 or bidderKey == "" then
-                -- 流拍：物品快照直接销毁，不恢复、不入任何待领队列
-                removeAuctionAt(data, index)
-                settled = true
-                if typeCount > 1 then
-                    YeseMarketServer.BroadcastNotice("AuctionFailedBroadcastMore", nil, { fullType, typeCount }, YeseMarketServer.NOTICE_COLOR_GOLD)
+                -- 流拍：持久化 expired 终态后再移除单据，避免重启后复活
+                local okSettle = WH_Storage.recordBusinessSettlement("auction_state", auctionId, {
+                    state = "expired", auctionId = row.id, bidCount = 0,
+                })
+                if okSettle then
+                    removeAuctionAt(data, index)
+                    settled = true
+                    if typeCount > 1 then
+                        YeseMarketServer.BroadcastNotice("AuctionFailedBroadcastMore", nil, { fullType, typeCount }, YeseMarketServer.NOTICE_COLOR_GOLD)
+                    else
+                        YeseMarketServer.BroadcastNotice("AuctionFailedBroadcast", nil, { fullType }, YeseMarketServer.NOTICE_COLOR_GOLD)
+                    end
                 else
-                    YeseMarketServer.BroadcastNotice("AuctionFailedBroadcast", nil, { fullType }, YeseMarketServer.NOTICE_COLOR_GOLD)
+                    index = index + 1
                 end
             else
                 local snapshots = type(row.itemSnapshots) == "table" and row.itemSnapshots or {}
-                local queued = queueAuctionWinnings(bidderKey, snapshots, fullType)
-                if queued then
+                local winnerAccKey = YeseMarketServer.AccountNameFromKey(bidderKey)
+                local queued = false
+                local txOk = WH_Storage.runBusinessTx(winnerAccKey, "auction_settle_" .. auctionId, function()
+                    if not queueAuctionWinnings(bidderKey, snapshots, fullType) then
+                        return "failed"
+                    end
+                    local okSettle = WH_Storage.recordBusinessSettlement("auction_state", auctionId, {
+                        state = "settled", auctionId = row.id, winner = winnerAccKey,
+                        winnerKey = bidderKey, bidAmount = currentBid, bidCount = bidCount,
+                    })
+                    if not okSettle then
+                        row.auditLocked = true
+                        return "review"
+                    end
+                    queued = true
+                    return "ok"
+                end)
+                if txOk and queued then
                     local winnerName = YeseMarketServer.SafeString(row.currentBidder, 64)
                     removeAuctionAt(data, index)
                     settled = true
@@ -356,6 +450,8 @@ function YeseMarketServer.SettleAuctions()
                     -- 待领队列写入失败：保留单据，下次结算重试，避免物品丢失
                     index = index + 1
                 end
+            end
+            end
             end
         else
             index = index + 1
@@ -650,32 +746,72 @@ function YeseMarketServer.BidAuction(player, args)
         auctionReply(player, action, "AuctionBidTooLow", { tostring(minBid) })
         return
     end
-    if not YeseMarketServer.Pay(player, delta) then
-        auctionReply(player, action, "NoMoney")
+    local WH_Currency = require "Core/WH_Currency"
+    local WH_Storage = require "Core/WH_Storage"
+    local bidderAccKey = YeseMarketServer.PlayerName(player)
+    local hasOldBidder = (oldBidderKey ~= "" and not isSelfRaise)
+    local oldAccKey = hasOldBidder and YeseMarketServer.AccountNameFromKey(oldBidderKey) or nil
+    if WH_Currency.isRecoveryLocked(bidderAccKey) then
+        auctionReply(player, action, "NoMoney"); return
+    end
+    if hasOldBidder and (WH_Currency.isRecoveryLocked(oldAccKey) or YeseMarketServer.CoinRoomByKey(oldBidderKey) < oldBid) then
+        auctionReply(player, action, "AuctionNotFound"); return
+    end
+    local auctionStateId = tostring(auction.id or "a")
+    local okAuth, authState = ensureAuctionAuthoritative(auction, data)
+    if not okAuth then
+        auctionReply(player, action, "AuctionNotFound"); return
+    elseif authState == "reconciled" then
+        auctionReply(player, action, "AuctionBidTooLow", { tostring(minBidFor(auction)) }, { player = true, auction = true })
+        return
+    end
+    -- P1-01 (R5): NEVER pass reusable receiptId on rollbackable Pay/refundAuctionBid!
+    local txKeys = hasOldBidder and { bidderAccKey, oldAccKey } or bidderAccKey
+    local txTag = "auction_bid_" .. auctionStateId
+    local failKey = "NoMoney"
+    local txOk = WH_Storage.runBusinessTx(txKeys, txTag, function()
+        local okPay, _, payStatus = YeseMarketServer.Pay(player, delta, "auction_bid")
+        if not okPay then
+            failKey = "NoMoney"
+            return payStatus == "review" and "review" or "failed"
+        end
+        if hasOldBidder then
+            local okRef, _, refStatus = refundAuctionBid(oldBidderKey, auction.currentBidder, lotItem, oldBid, typeCount)
+            if not okRef then
+                failKey = "AuctionNotFound"
+                if refStatus == "review" then return "review" end
+                local _, okBack, _, backStatus = YeseMarketServer.AddCoins(player, delta, "auction_bid_rollback")
+                if not okBack or backStatus == "review" then return "review" end
+                return "failed"
+            end
+        end
+
+        auction.currentBid = bidAmount
+        auction.currentBidder = YeseMarketServer.PlayerName(player)
+        auction.currentBidderKey = playerKey
+        auction.bidCount = YeseMarketServer.SafeInt(auction.bidCount, 0, 0, MAX_COMMAND_NUMBER) + 1
+        local now = YeseMarketServer.RealTimeSeconds()
+        if C.AUCTION_ANTISNIPE_ENABLED == true and now > 0 then
+            local windowSeconds = math.max(0, math.floor(tonumber(C.AUCTION_ANTISNIPE_WINDOW_MIN) or 0)) * 60
+            local extendSeconds = math.max(1, math.floor(tonumber(C.AUCTION_ANTISNIPE_EXTEND_MIN) or 5)) * 60
+            local expiresAt = YeseMarketServer.SafeInt(auction.expiresAt, 0, 0, MAX_COMMAND_NUMBER)
+            if windowSeconds > 0 and expiresAt > 0 and expiresAt - now <= windowSeconds then
+                auction.expiresAt = math.max(expiresAt, now + extendSeconds)
+            end
+        end
+
+        local okSettle = WH_Storage.recordBusinessSettlement("auction_state", auctionStateId, {
+            state = "active", auctionId = auction.id, bidder = bidderAccKey, bidderKey = playerKey, oldBidder = oldAccKey, bidAmount = bidAmount, bidCount = auction.bidCount, expiresAt = auction.expiresAt,
+        })
+        if not okSettle then return "review" end
+        return "ok"
+    end)
+    if not txOk then
+        auctionReply(player, action, failKey)
         return
     end
     if YeseMarketServer.RecordPlayerFlow then
         YeseMarketServer.RecordPlayerFlow(player, "out", "auction_bid", lotItem, 1, delta, { labelKey = "AuctionBid" })
-    end
-
-    if oldBidderKey ~= "" and not isSelfRaise then
-        refundAuctionBid(oldBidderKey, auction.currentBidder, lotItem, oldBid, typeCount)
-    end
-
-    auction.currentBid = bidAmount
-    auction.currentBidder = YeseMarketServer.PlayerName(player)
-    auction.currentBidderKey = playerKey
-    auction.bidCount = YeseMarketServer.SafeInt(auction.bidCount, 0, 0, MAX_COMMAND_NUMBER) + 1
-
-    local now = YeseMarketServer.RealTimeSeconds()
-    if C.AUCTION_ANTISNIPE_ENABLED == true and now > 0 then
-        local windowSeconds = math.max(0, math.floor(tonumber(C.AUCTION_ANTISNIPE_WINDOW_MIN) or 0)) * 60
-        local extendSeconds = math.max(1, math.floor(tonumber(C.AUCTION_ANTISNIPE_EXTEND_MIN) or 5)) * 60
-        local expiresAt = YeseMarketServer.SafeInt(auction.expiresAt, 0, 0, MAX_COMMAND_NUMBER)
-        if windowSeconds > 0 and expiresAt > 0 and expiresAt - now <= windowSeconds then
-            -- 只允许延后到期：延长时间小于剩余时间时直接覆盖会反向截断拍卖
-            auction.expiresAt = math.max(expiresAt, now + extendSeconds)
-        end
     end
 
     YeseMarketServer.Transmit(C.AUCTION_KEY)
@@ -705,18 +841,59 @@ function YeseMarketServer.CancelAuction(player, args)
         return
     end
 
+    local okAuth, authState = ensureAuctionAuthoritative(auction, data)
+    if not okAuth then
+        if authState == "cancelled" then
+            auctionReply(player, action, "AuctionCancelled", nil, { auction = true })
+            return
+        end
+        auctionReply(player, action, "AuctionNotFound")
+        return
+    end
     local fullType, typeCount = auctionPrimaryItem(auction)
     -- 取消即销毁：物品快照直接丢弃，不恢复、不入任何待领队列
     local oldBid = YeseMarketServer.SafeInt(auction.currentBid, 0, 0, MAX_COMMAND_NUMBER)
     local oldBidderKey = YeseMarketServer.SafeTrimmedString(auction.currentBidderKey, 128)
     if oldBidderKey ~= "" and oldBid > 0 then
-        refundAuctionBid(oldBidderKey, auction.currentBidder, fullType, oldBid, typeCount)
-    end
-
-    for index, row in ipairs(data.list) do
-        if row == auction then
-            table.remove(data.list, index)
-            break
+        local WH_Storage = require "Core/WH_Storage"
+        local oldAccKey = YeseMarketServer.AccountNameFromKey(oldBidderKey)
+        local cancelSettleId = tostring(auction.id or "a")
+        local txOk = WH_Storage.runBusinessTx(oldAccKey, "auction_cancel_" .. cancelSettleId, function()
+            local okRef, _, refStatus = refundAuctionBid(oldBidderKey, auction.currentBidder, fullType, oldBid, typeCount, "auction_cancel_ref:" .. cancelSettleId)
+            if not okRef then
+                return refStatus == "review" and "review" or "failed"
+            end
+            for index, row in ipairs(data.list) do
+                if row == auction then
+                    table.remove(data.list, index)
+                    break
+                end
+            end
+            local okSettle = WH_Storage.recordBusinessSettlement("auction_state", cancelSettleId, {
+                state = "cancelled", auctionId = auction.id, refundedTo = oldAccKey, amount = oldBid,
+            })
+            if not okSettle then return "review" end
+            return "ok"
+        end)
+        if not txOk then
+            auctionReply(player, action, "AuctionNotFound")
+            return
+        end
+    else
+        local WH_Storage = require "Core/WH_Storage"
+        local cancelSettleId = tostring(auction.id or "a")
+        local okSettle = WH_Storage.recordBusinessSettlement("auction_state", cancelSettleId, {
+            state = "cancelled", auctionId = auction.id, amount = 0,
+        })
+        if not okSettle then
+            auctionReply(player, action, "AuctionNotFound")
+            return
+        end
+        for index, row in ipairs(data.list) do
+            if row == auction then
+                table.remove(data.list, index)
+                break
+            end
         end
     end
     YeseMarketServer.Transmit(C.AUCTION_KEY)

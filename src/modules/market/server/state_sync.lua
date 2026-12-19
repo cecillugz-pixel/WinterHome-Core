@@ -52,15 +52,6 @@ local function pendingRealTimeSeconds()
             return math.floor(value)
         end
     end
-    if os and os.time then
-        local ok, value = pcall(function()
-            return os.time()
-        end)
-        value = tonumber(ok and value or nil)
-        if value and value > 0 then
-            return math.floor(value)
-        end
-    end
     return 0
 end
 
@@ -200,15 +191,60 @@ local function vehicleDisplayRows(rows)
     return result
 end
 
+local sharedStateCache = nil
+local sharedStateCacheKey = nil
+local sharedStateCacheAtMs = 0
+local sharedStateInvalidationRev = 0
+local SHARED_STATE_TTL_MS = 2000
+
+local function sharedStateNowMs()
+    if getTimestampMs then
+        local ok, ms = pcall(getTimestampMs)
+        if ok and type(ms) == "number" then return math.floor(ms) end
+    end
+    return 0
+end
+
+function YeseMarketServer.InvalidateSharedStateCache()
+    sharedStateInvalidationRev = sharedStateInvalidationRev + 1
+    sharedStateCache = nil
+    sharedStateCacheKey = nil
+end
+
+local function computeSharedStateKey(economy)
+    local curDay = math.floor(YeseMarketServer.CurrentDay())
+    local catalogData = YeseMarketServer.ManagedCatalogData and YeseMarketServer.ManagedCatalogData() or nil
+    local catalogVer = catalogData and catalogData.catalogVersion or 0
+    local stockData = YeseMarketServer.ManagedStockData and YeseMarketServer.ManagedStockData() or nil
+    local stockDay = stockData and stockData.day or 0
+    local stockRev = stockData and stockData.revision or 0
+    return tostring(sharedStateInvalidationRev)
+        .. ":" .. tostring(curDay)
+        .. ":" .. tostring(economy and economy.day or 0)
+        .. ":" .. tostring(economy and economy.fuelPricePeriod or 0)
+        .. ":" .. tostring(economy and economy.fuelPrice or 0)
+        .. ":" .. tostring(catalogVer)
+        .. ":" .. tostring(stockDay)
+        .. ":" .. tostring(stockRev)
+        .. ":" .. tostring(C.MEW_MARKET_ENABLED ~= false)
+end
+
 local function buildSharedState()
-    refreshSandboxOptions()
+    local nowMs = sharedStateNowMs()
     if not YeseMarketServer.CommandEconomyRolled then
         YeseMarketServer.RollEconomy(false)
     end
     local economy = YeseMarketServer.Economy()
+    local cacheKey = computeSharedStateKey(economy)
+    if sharedStateCache ~= nil and sharedStateCacheKey == cacheKey
+            and (nowMs == 0 or (nowMs - sharedStateCacheAtMs) < SHARED_STATE_TTL_MS) then
+        return sharedStateCache
+    end
+
+    refreshSandboxOptions()
     local vehiclePool = YeseMarketServer.GetVehiclePool()
 
-    return {
+    local built = {
         economy = {
             day = economy.day,
             nextRefreshWorldHours = (math.floor(YeseMarketServer.CurrentDay()) + 1) * 24,
@@ -232,6 +268,10 @@ local function buildSharedState()
 
         sandboxConfig = YeseMarket.SandboxConfigSnapshot and YeseMarket.SandboxConfigSnapshot() or {},
     }
+    sharedStateCache = built
+    sharedStateCacheKey = cacheKey
+    sharedStateCacheAtMs = nowMs
+    return built
 end
 
 function YeseMarketServer.BuildSharedState()
@@ -1089,8 +1129,8 @@ local function buildPlayerSlice(player)
     local serverNow = pendingRealTimeSeconds()
 
     return {
-        coins = pdata.coins or 0,
-        mewCoins = pdata.mewCoins or 0,
+        coins = YeseMarketServer.GetCoins(player),
+        mewCoins = YeseMarketServer.GetMewCoins and YeseMarketServer.GetMewCoins(player) or 0,
         mewCheckoutNonce = playerCheckoutNonce(player),
         flowDay = pdata.flowDay or day,
         flowIncome = pdata.flowIncome or 0,
@@ -1119,6 +1159,17 @@ function YeseMarketServer.SendScopedState(player, shared)
     YeseMarketServer.SendAuctionsState(player)
     YeseMarketServer.SendStatsState(player)
     YeseMarketServer.SendPlayerState(player)
+end
+
+function YeseMarketServer.SendPlayerCoinsUpdate(player)
+    if not YeseMarketServer.IsPlayerObject(player) then
+        return
+    end
+    YeseMarketServer.StateSentInCommand = true
+    YeseMarketServer.SendToPlayer(player, S2C.PlayerState or "PlayerState", {
+        partial = true,
+        coins = YeseMarketServer.GetCoins(player),
+    })
 end
 
 function YeseMarketServer.SendSharedState(player, shared)
@@ -1358,8 +1409,22 @@ local function claimReturnedItems(player, requestedIndex, requestedAmount, reque
     return claimed
 end
 
+local function isClaimAccountLocked(player)
+    local okSt, WH_Storage = pcall(require, "Core/WH_Storage")
+    if not okSt or type(WH_Storage) ~= "table" or type(WH_Storage.isAccountRecoveryLocked) ~= "function" then
+        return true
+    end
+    local playerKey = YeseMarketServer.PlayerKey and YeseMarketServer.PlayerKey(player) or ""
+    local accKey = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(playerKey) or ""
+    return WH_Storage.isAccountRecoveryLocked(accKey) == true
+end
+
 function YeseMarketServer.ClaimPendingItems(player, args)
     args = YeseMarketServer.CommandArgs(args)
+    if isClaimAccountLocked(player) then
+        YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
+        return
+    end
     local claimed = claimReturnedItems(player, args.id, args.amount, nil)
     if claimed <= 0 then
         YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
@@ -1370,6 +1435,10 @@ end
 
 function YeseMarketServer.ClaimAllPendingItems(player, args)
     args = YeseMarketServer.CommandArgs(args)
+    if isClaimAccountLocked(player) then
+        YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
+        return
+    end
     local claimed = claimReturnedItems(player, 0, 2147483647, args.group)
     if claimed <= 0 then
         YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })

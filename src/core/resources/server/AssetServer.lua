@@ -219,6 +219,7 @@ local function stateFor(p)
     s.player=p;s.used=A.now();return s
 end
 function S.request(p,cmd,args)
+    if S._wakeFast then S._wakeFast() end
     if cmd=="reload" then
         if not isAdminPlayer(p) then return end
         local s=stateFor(p);local now=A.now()
@@ -340,5 +341,58 @@ function S.tick()
     end
 end
 Events.OnClientCommand.Add(function(module,cmd,p,args)if module==A.MODULE then S.request(p,cmd,args) end end)
-Events.OnTick.Add(S.tick)
+local _assetFastActive = false
+local _assetIdleScheduled = false
+local _assetLastFastFrame = nil
+local function _assetHasActiveWork()
+    if S.job ~= nil then return true end
+    for _, s in pairs(S.clients) do if #s.requests > 0 or #s.transfers > 0 then return true end end
+    return false
+end
+local function _assetFastTick(frameNow)
+    _assetLastFastFrame = frameNow
+    S.tick()
+    if not _assetHasActiveWork() then
+        _assetFastActive = false
+        return false
+    end
+end
+local function _assetEnsureIdle()
+    if _assetIdleScheduled then return true end
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.registerTask) == "function" then
+        if rt.registerTask("mewren_assets_idle", 1000, function(frameNow)
+            if _assetFastActive or (frameNow ~= nil and _assetLastFastFrame == frameNow) then return end
+            S.tick()
+            if _assetHasActiveWork() then S._wakeFast() end
+        end) == true then
+            _assetIdleScheduled = true
+            return true
+        end
+        return false
+    end
+    if Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
+        Events.OnTick.Add(S.tick)
+        _assetIdleScheduled = true
+        return true
+    end
+    return false
+end
+function S._wakeFast()
+    _assetEnsureIdle()
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.wakeTask) == "function" then
+        if rt.wakeTask("mewren_assets_fast", 0, _assetFastTick) == true then
+            _assetFastActive = true
+            return true
+        end
+    end
+    return false
+end
+local okRtInit, rtInit = pcall(require, "Core/WH_Runtime")
+if okRtInit and type(rtInit) == "table" and type(rtInit.onStartupRetry) == "function" then
+    rtInit.onStartupRetry(_assetEnsureIdle)
+else
+    _assetEnsureIdle()
+end
 return S

@@ -4385,5 +4385,16 @@
   "IGUI_WH_BookTotal": "手册总进度",
   "IGUI_WH_BookRoute": "章节路线",
   "IGUI_WH_BookPrefix": "第",
-  "IGUI_WH_BookSuffix": "章"
+  "IGUI_WH_BookSuffix": "章",
+  "IGUI_WH_Currency_coins": "冬日币",
+  "IGUI_WH_Currency_mew_coins": "喵喵币",
+  "IGUI_WH_Currency_guild_contrib": "公会贡献",
+  "IGUI_WH_Currency_casino_chips": "赌场筹码",
+  "IGUI_WH_Currency_recipe_pages": "配方残页",
+  "IGUI_WH_Currency_research_data": "研究点数",
+  "IGUI_WH_Notify_new": "新任务：",
+  "IGUI_WH_Notify_complete": "任务已完成：",
+  "IGUI_WH_Notify_reward": "领取奖励：",
+  "IGUI_WH_Notify_info": "",
+  "IGUI_WH_Notify_separator": "、"
 }

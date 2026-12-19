@@ -24,14 +24,39 @@ local EXTRA_LIFE_RECORD_FIELDS = {
 }
 local managedCatalogPageQueryByKey = {}
 local requestManagedCatalogPage
+local normalizedFullTypeCache = {}
+local normalizedFullTypeCacheCount = 0
+local NORMALIZED_CACHE_LIMIT = 4096
+local scriptMetadataCache = {}
+local extraLifeEnsuredVersion = -1
+local extraLifeEnsuredOverridesRef = nil
 
 local function normalizedFullType(value)
     if type(value) ~= "string" then
         return ""
     end
-    local fullType = value:match("^%s*(.-)%s*$") or ""
-    if fullType == "" or string.len(fullType) > MAX_FULL_TYPE_LENGTH then
+    local cached = normalizedFullTypeCache[value]
+    if cached ~= nil then
+        return cached
+    end
+    local len = #value
+    if len == 0 then
         return ""
+    end
+    local firstByte = string.byte(value, 1)
+    local lastByte = string.byte(value, len)
+    local fullType
+    if firstByte > 32 and lastByte > 32 then
+        fullType = value
+    else
+        fullType = value:match("^%s*(.-)%s*$") or ""
+    end
+    if fullType == "" or #fullType > MAX_FULL_TYPE_LENGTH then
+        fullType = ""
+    end
+    if normalizedFullTypeCacheCount < NORMALIZED_CACHE_LIMIT then
+        normalizedFullTypeCache[value] = fullType
+        normalizedFullTypeCacheCount = normalizedFullTypeCacheCount + 1
     end
     return fullType
 end
@@ -104,6 +129,10 @@ local function lowerText(value)
 end
 
 local function scriptMetadata(scriptItem, fullType)
+    local cached = scriptMetadataCache[fullType]
+    if cached ~= nil then
+        return cached
+    end
     local category = tostring(safeScriptValue(scriptItem, "getDisplayCategory", "") or "")
     local priceCategory = nil
     local detailCategory = tostring(safeScriptValue(scriptItem, "getTypeString", "") or "")
@@ -119,7 +148,7 @@ local function scriptMetadata(scriptItem, fullType)
     if detailCategory == "" then
         detailCategory = category
     end
-    return {
+    local meta = {
         id = fullType,
         item = fullType,
         fullType = fullType,
@@ -128,6 +157,8 @@ local function scriptMetadata(scriptItem, fullType)
         priceCategory = priceCategory,
         detailCategory = detailCategory,
     }
+    scriptMetadataCache[fullType] = meta
+    return meta
 end
 
 local function resolveManagedItem(value)
@@ -151,7 +182,14 @@ function YeseMarketServer.ManagedCatalogData()
     data.version = 1
     data.catalogVersion = math.max(0, math.floor(tonumber(data.catalogVersion) or 0))
     data.items = type(data.items) == "table" and data.items or {}
-    ensureExtraLifeService(data)
+    local overrides = YeseMarketServer.AdminPriceOverrides and YeseMarketServer.AdminPriceOverrides() or nil
+    if extraLifeEnsuredVersion ~= data.catalogVersion
+            or extraLifeEnsuredOverridesRef ~= overrides
+            or data.items[M.EXTRA_LIFE_SERVICE_ID] == nil then
+        ensureExtraLifeService(data)
+        extraLifeEnsuredVersion = data.catalogVersion
+        extraLifeEnsuredOverridesRef = overrides
+    end
     return data
 end
 
@@ -318,6 +356,8 @@ function YeseMarketServer.RecordManagedSale(fullType, amount)
     end
 
     stock.soldByType[fullType] = sold + amount
+    stock.revision = math.max(0, math.floor(tonumber(stock.revision) or 0)) + 1
+    if YeseMarketServer.InvalidateSharedStateCache then YeseMarketServer.InvalidateSharedStateCache() end
     YeseMarketServer.Transmit(C.MANAGED_STOCK_KEY)
     return true
 end

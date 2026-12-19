@@ -1164,12 +1164,29 @@ function YeseMarketServer.RestoreSkillPool(player, args)
     end
 
     local restoreCost = math.max(1, math.floor(tonumber(C.SKILL_RESTORE_COST) or 1000))
-    if (tonumber(data.coins) or 0) < restoreCost then
+    local WH_Currency = require "Core/WH_Currency"
+    local WH_Storage = require "Core/WH_Storage"
+    if WH_Currency.isRecoveryLocked(player) or YeseMarketServer.GetCoins(player) < restoreCost then
         YeseMarketServer.Reply(player, "SkillRestoreNoMoney", { tostring(restoreCost) }, { player = true })
         return
     end
 
+    -- P1-01 + P1-03 + P1-04 (R5): Key durable settlement by account; never reuse rollbackable debit receipt.
+    local accKey = YeseMarketServer.PlayerName(player)
+    local stateCheck, prevRec = WH_Storage.lookupBusinessSettlement("skill_restore", accKey)
+    if stateCheck == "review" then
+        YeseMarketServer.Reply(player, "SkillRestoreNoMoney", { tostring(restoreCost) }, { player = true })
+        return
+    end
+    local settleId = accKey
     local restored = 0
+    local restoredRecipes = 0
+    local replyNothing = false
+    local txOk = WH_Storage.runBusinessTx(accKey, "skill_restore", function()
+        local okPay, _, payStatus = YeseMarketServer.Pay(player, restoreCost, "skill_restore")
+        if not okPay then
+            return payStatus == "review" and "review" or "failed"
+        end
     for _, id in ipairs(pool.skillOrder or {}) do
         local row = pool.skills[id]
         local perkType = perkFromId(id)
@@ -1196,7 +1213,7 @@ function YeseMarketServer.RestoreSkillPool(player, args)
         end
     end
 
-    local restoredRecipes = applyAutoRecipes(player) or 0
+    restoredRecipes = applyAutoRecipes(player) or 0
     for _, recipe in ipairs(combinedStoredRecipes(pool)) do
         if not recipeKnown(player, recipe) and learnRecipe(player, recipe) then
             restoredRecipes = restoredRecipes + 1
@@ -1207,20 +1224,38 @@ function YeseMarketServer.RestoreSkillPool(player, args)
         syncKnownRecipes(player)
     end
 
-    if restored <= 0.001 and restoredRecipes <= 0 then
+        if restored <= 0.001 and restoredRecipes <= 0 then
+            replyNothing = true
+            local _, okRef, _, refStatus = YeseMarketServer.AddCoins(player, restoreCost, "skill_restore_refund")
+            if not okRef or refStatus == "review" then
+                return "review"
+            end
+            return "failed"
+        end
+
+        if YeseMarketServer.RecordPlayerFlow then
+            YeseMarketServer.RecordPlayerFlow(player, "out", "skill_restore", "YeseMarket.SkillRestore", 1, restoreCost, {
+                xp = math.floor(restored + 0.5),
+                recipes = restoredRecipes,
+            })
+        end
+        YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
+        local okSettle = WH_Storage.recordBusinessSettlement("skill_restore", settleId, {
+            account = accKey, cost = restoreCost, restoredXp = restored, restoredRecipes = restoredRecipes,
+        })
+        if not okSettle then return "review" end
+        return "ok"
+    end)
+
+    if replyNothing then
         YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
         YeseMarketServer.Reply(player, "SkillRestoreSkillsNothing", nil, { player = true })
         return
     end
-
-    data.coins = YeseMarketServer.ClampCoins((data.coins or 0) - restoreCost)
-    if YeseMarketServer.RecordPlayerFlow then
-        YeseMarketServer.RecordPlayerFlow(player, "out", "skill_restore", "YeseMarket.SkillRestore", 1, restoreCost, {
-            xp = math.floor(restored + 0.5),
-            recipes = restoredRecipes,
-        })
+    if not txOk then
+        YeseMarketServer.Reply(player, "SkillRestoreNoMoney", { tostring(restoreCost) }, { player = true })
+        return
     end
-    YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
     YeseMarketServer.Reply(player, "SkillRestoreSkillsDone", { tostring(math.floor(restored + 0.5)), tostring(restoredRecipes), tostring(restoreCost) }, { player = true })
 end
 

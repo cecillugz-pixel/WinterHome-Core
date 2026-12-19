@@ -11,9 +11,29 @@ function S.minutes(key,notice)
     if n~=n then n=1 end
     return math.max(1,math.min(60,math.floor(n)))*60000
 end
+local _whScheduled = false
+local function _ensureScheduled()
+    if _whScheduled then return true end
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.registerPausedTask) == "function" then
+        if rt.registerPausedTask("mac_config_scheduler", 1000, S.tick) == true then
+            _whScheduled = true
+            return true
+        end
+        return false
+    end
+    local configTickEvent = Events and (Events.OnTickEvenPaused or Events.OnTick)
+    if configTickEvent and type(configTickEvent.Add) == "function" then
+        configTickEvent.Add(S.tick)
+        _whScheduled = true
+        return true
+    end
+    return false
+end
 function S.register(id,interval,phase,run,busy)
     if not jobs[id] then order[#order+1]=id end
     jobs[id]={interval=interval,phase=phase,run=run,busy=busy}
+    _ensureScheduled()
 end
 function S.tick()
     local now=getTimestampMs()
@@ -38,6 +58,10 @@ function S.tick()
         if not ok then print("[MewrenActivity] "..getText("IGUI_MewrenTasks_ConfigCheckErrorLog")..tostring(err)) end
     end
 end
-local configTickEvent=Events.OnTickEvenPaused or Events.OnTick
-configTickEvent.Add(S.tick)
+local okRtInit, rtInit = pcall(require, "Core/WH_Runtime")
+if okRtInit and type(rtInit) == "table" and type(rtInit.onStartupRetry) == "function" then
+    rtInit.onStartupRetry(_ensureScheduled)
+else
+    _ensureScheduled()
+end
 return S

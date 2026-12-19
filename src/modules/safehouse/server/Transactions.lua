@@ -1353,9 +1353,8 @@ function H.RedrawSafehouse(player,args)
     local _,payerKey=H.Actor(player)
     local balanceBefore=nil
     if cost>0 then
-        if not payerKey or not Market.PlayerData then H.Reply(player,'SafehouseUnavailable');return end
-        local account=Market.PlayerData(player)
-        balanceBefore=account and tonumber(account.coins)
+        if not payerKey or not Market.GetCoins then H.Reply(player,'SafehouseUnavailable');return end
+        balanceBefore=Market.GetCoins(player)
         if not balanceBefore or balanceBefore<cost then H.Reply(player,'NoMoney');return end
     end
     local snapshot=safehouseSnapshot(old)

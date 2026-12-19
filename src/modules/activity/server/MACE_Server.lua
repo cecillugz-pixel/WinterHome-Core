@@ -1007,7 +1007,7 @@ local function snapshot(player,knownRevision)
 end
 
 grantRewards = require("MewrenActivity/MAC_RewardGrant").grant
-local Banner=require "MewrenUI/BannerServer"
+local Banner=require "Core/WH_NotifyServer"
 
 local function turnIns(condition, out)
     if condition.type == "TURN_IN_ITEM" then out[#out+1] = condition end
@@ -1186,7 +1186,7 @@ local function claim(player, id, exchangeId)
         if exchangeId then data.settlements[key].stage="granting" end
         if not bundle and rewards[1].currency then
             local bank=YeseMarketServer
-            local okBefore,before=pcall(function() return bank.PlayerData(player).coins end)
+            local okBefore,before=pcall(function() return type(bank.GetCoins)=="function" and bank.GetCoins(player) or bank.PlayerData(player).coins end)
             local journal=data.settlements[key] or {}
             journal.before=okBefore and before or nil
             journal.amount=rewards[1].amount; journal.periodId=state.period; journal.at=now
@@ -1393,7 +1393,16 @@ Transport.registerServer(C.MODULE,onCommand,ensureLoaded)
 Events.OnGameStart.Add(ensureLoaded)
 Events.OnServerStarted.Add(ensureLoaded)
 Events.OnClientCommand.Add(onCommand)
-Events.OnTickEvenPaused.Add(onTick)
+local okRt, rt = pcall(require, "Core/WH_Runtime")
+if okRt and type(rt) == "table" and type(rt.registerPausedTask) == "function" then
+    if type(rt.onStartupRetry) == "function" then
+        rt.onStartupRetry(function() return rt.registerPausedTask("mace_server", 1000, onTick) end)
+    else
+        rt.registerPausedTask("mace_server", 1000, onTick)
+    end
+else
+    Events.OnTickEvenPaused.Add(onTick)
+end
 -- Boss identity observation only. Campaign kills are committed exclusively
 -- through Actions.onKill from the market's confirmed-kill observer.
 KillRouter.subscribe("campaigns_special_identity",{

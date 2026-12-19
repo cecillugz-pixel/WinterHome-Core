@@ -129,7 +129,20 @@ function ACTIONS.leave(player, session)
     S.reply(player, "slClosed", {})
 end
 
+local function _whHasAny(t)
+    if type(t) ~= "table" then return false end
+    for _ in pairs(t) do return true end
+    return false
+end
+local _whTickFn
+local function _whWakeTick()
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.wakeTask) == "function" then
+        rt.wakeTask("kg_slots", 1000, _whTickFn)
+    end
+end
 function SS.handle(player, command, args)
+    _whWakeTick()
     local name = string.sub(command, 4)
     local action = ACTIONS[name]
     if not action then return end
@@ -168,7 +181,8 @@ function SS.tick()
     end
 end
 
-Events.OnTick.Add(function()
+_whTickFn = function()
     local ok, err = pcall(SS.tick)
     if not ok then print("[KnoxGamble] Slot machine error: " .. tostring(err)) end
-end)
+    if not _whHasAny(sessions) then last = 0; return false end
+end

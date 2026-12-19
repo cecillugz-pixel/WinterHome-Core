@@ -90,8 +90,8 @@ local function adminAccountRows()
                 table.insert(rows, {
                     accountKey = accountKey,
                     playerName = YeseMarketServer.SafeString(playerName, 64),
-                    balance = YeseMarketServer.ClampCoins(data.coins or 0),
-                    mewCoins = YeseMarketServer.ClampCoins(data.mewCoins or 0),
+                    balance = YeseMarketServer.GetCoinsByKey(accountKey),
+                    mewCoins = YeseMarketServer.GetMewCoinsByKey and YeseMarketServer.GetMewCoinsByKey(accountKey) or 0,
                     recipePages = revision and growthBalance(growth,"recipePages") or nil,
                     researchData = revision and growthBalance(growth,"researchData") or nil,
                     gunsmithRevision = revision,
@@ -417,9 +417,8 @@ function YeseMarketServer.AdjustAdminBalance(player, args)
         return
     end
 
-    local data = YeseMarketServer.AuthoritativeBuckets[accountKey]
     local playerName = playerNameFromKey(accountKey)
-    local currentBalance = YeseMarketServer.ClampCoins(data.coins or 0)
+    local currentBalance = YeseMarketServer.GetCoinsByKey(accountKey)
     local operation = YeseMarketServer.SafeTrimmedString(args.operation, 16)
     local amountNumber = tonumber(args.amount)
     local expectedNumber = tonumber(args.expectedBalance)
@@ -454,7 +453,19 @@ function YeseMarketServer.AdjustAdminBalance(player, args)
         newBalance = currentBalance - amountNumber
     end
 
-    data.coins = newBalance
+    local delta = operation == "add" and amountNumber or -amountNumber
+    local updatedBal, okAdj, adjErr = YeseMarketServer.AddCoinsByKey(
+        accountKey,
+        delta,
+        operation == "add" and "admin_balance_add" or "admin_balance_subtract"
+    )
+    if not okAdj then
+        local errKey = adjErr == "balance_full" and "AdminBalanceOverflow"
+            or (adjErr == "insufficient_balance" and "AdminBalanceInsufficient" or "AdminBalanceInvalid")
+        rejectBalance(player, errKey, accountKey, playerName, updatedBal)
+        return
+    end
+    newBalance = updatedBal
     if YeseMarketServer.RecordPlayerFlowByKey then
         YeseMarketServer.RecordPlayerFlowByKey(
             accountKey,

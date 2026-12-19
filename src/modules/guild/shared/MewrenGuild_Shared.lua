@@ -28,8 +28,8 @@ G.SHOP={}
 -- Reserved account-currency product types; client display uses the same
 -- registry as the server. These paths reuse the gunsmith UI art.
 G.SHOP_CURRENCIES={
- ['currency.recipePages']={field='recipePages',name='IGUI_MewrenGuild_ShopRecipePages',texture='media/textures/WinterHomeGrowth/Gunsmith/Symbols/pages.png'},
- ['currency.researchData']={field='researchData',name='IGUI_MewrenGuild_ShopResearchData',texture='media/textures/WinterHomeGrowth/Gunsmith/Symbols/research.png'},
+ ['currency.recipePages']={field='recipePages',name='IGUI_MewrenGuild_ShopRecipePages',texture='media/textures/WinterHomeCore/Currency/pages.png'},
+ ['currency.researchData']={field='researchData',name='IGUI_MewrenGuild_ShopResearchData',texture='media/textures/WinterHomeCore/Currency/research.png'},
 }
 function G.config(key,default,minVal,maxVal)
  local cfg=SandboxVars and SandboxVars.MewrenGuild
@@ -51,10 +51,6 @@ function G.now()
  -- Prefer Project Zomboid's real-world epoch API, not accelerated world time.
  if getTimestamp then
   local ok,v=pcall(getTimestamp)
-  if ok and tonumber(v) and tonumber(v)>1000000000 then return math.floor(tonumber(v)) end
- end
- if os and os.time then
-  local ok,v=pcall(os.time)
   if ok and tonumber(v) and tonumber(v)>1000000000 then return math.floor(tonumber(v)) end
  end
  return nil

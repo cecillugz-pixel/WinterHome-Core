@@ -376,7 +376,10 @@ local function addVehicleSkinMenu(player, context, vehicle)
 end
 
 local TICKET_TYPE = YeseMarket.Const and YeseMarket.Const.TICKET_TYPE or "YeseMarket.VehicleTicket"
-local ticketNameScanCooldown = 0
+local ticketScanAttached = false
+local ticketScanDirty = false
+local ticketLastScanMs = -10000
+local TICKET_SCAN_MIN_INTERVAL_MS = 500
 
 local function scriptText(script, methodName)
     if not script or not script[methodName] then
@@ -509,6 +512,11 @@ local function scanItemList(items)
     end
 end
 
+local function _getInventory(player) return player:getInventory() end
+local function _getItems(inventory) return inventory:getItems() end
+local function _getWorldObjects(square) return square:getWorldObjects() end
+local function _getWorldItem(worldObject) return worldObject:getItem() end
+
 local function refreshLocalTicketNames()
     if getSpecificPlayer == nil then
         return
@@ -518,9 +526,9 @@ local function refreshLocalTicketNames()
         return
     end
     if player.getInventory then
-        local ok, inventory = pcall(function() return player:getInventory() end)
+        local ok, inventory = pcall(_getInventory, player)
         if ok and inventory and inventory.getItems then
-            local okItems, items = pcall(function() return inventory:getItems() end)
+            local okItems, items = pcall(_getItems, inventory)
             if okItems then
                 scanItemList(items)
             end
@@ -543,14 +551,14 @@ local function refreshLocalTicketNames()
         while dy <= 1 do
             local nearby = cell:getGridSquare(originX + dx, originY + dy, originZ)
             if nearby and nearby.getWorldObjects then
-                local okObjects, objects = pcall(function() return nearby:getWorldObjects() end)
+                local okObjects, objects = pcall(_getWorldObjects, nearby)
                 if okObjects and objects and objects.size and objects.get then
                     local index = 0
                     local count = objects:size()
                     while index < count do
                         local worldObject = objects:get(index)
                         if worldObject and worldObject.getItem then
-                            local okItem, item = pcall(function() return worldObject:getItem() end)
+                            local okItem, item = pcall(_getWorldItem, worldObject)
                             if okItem then
                                 applyLocalTicketName(item)
                             end
@@ -565,15 +573,72 @@ local function refreshLocalTicketNames()
     end
 end
 
-if Events and Events.OnTick then
-    Events.OnTick.Add(function()
-        ticketNameScanCooldown = ticketNameScanCooldown + 1
-        if ticketNameScanCooldown < 60 then
+local _runTicketNameScanTick
+local function _detachTicketScanTick()
+    if not ticketScanAttached then return end
+    if Events and Events.OnTick and type(Events.OnTick.Remove) == "function" then
+        pcall(Events.OnTick.Remove, _runTicketNameScanTick)
+    end
+    ticketScanAttached = false
+end
+
+local function _nowTicketMs()
+    if getTimestampMs then return getTimestampMs() end
+    if getTimestamp then return getTimestamp() * 1000 end
+    return 0
+end
+
+_runTicketNameScanTick = function()
+    if not ticketScanDirty then
+        _detachTicketScanTick()
+        return
+    end
+    local now = _nowTicketMs()
+    if now < ticketLastScanMs then ticketLastScanMs = now - TICKET_SCAN_MIN_INTERVAL_MS end
+    if now - ticketLastScanMs < TICKET_SCAN_MIN_INTERVAL_MS then
+        return
+    end
+    ticketScanDirty = false
+    ticketLastScanMs = now
+    refreshLocalTicketNames()
+    if not ticketScanDirty then
+        _detachTicketScanTick()
+    end
+end
+
+local function scheduleTicketNameRefresh()
+    ticketScanDirty = true
+    if ticketScanAttached then return end
+    if Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
+        if pcall(Events.OnTick.Add, _runTicketNameScanTick) then
+            ticketScanAttached = true
             return
         end
-        ticketNameScanCooldown = 0
-        refreshLocalTicketNames()
-    end)
+    end
+    ticketScanDirty = false
+    refreshLocalTicketNames()
+end
+
+local function _resetTicketScanState()
+    ticketScanDirty = false
+    ticketLastScanMs = -10000
+    _detachTicketScanTick()
+end
+
+if Events then
+    if Events.OnGameStart then Events.OnGameStart.Add(scheduleTicketNameRefresh) end
+    if Events.OnCreatePlayer then Events.OnCreatePlayer.Add(scheduleTicketNameRefresh) end
+    if Events.OnContainerUpdate then Events.OnContainerUpdate.Add(scheduleTicketNameRefresh) end
+    if Events.OnFillInventoryObjectContextMenu then Events.OnFillInventoryObjectContextMenu.Add(scheduleTicketNameRefresh) end
+    if Events.OnFillWorldObjectContextMenu then Events.OnFillWorldObjectContextMenu.Add(scheduleTicketNameRefresh) end
+    if Events.OnServerCommand then
+        Events.OnServerCommand.Add(function(moduleName)
+            local mod = (YeseMarket and YeseMarket.Protocol and YeseMarket.Protocol.Module) or "YeseMarket"
+            if moduleName == mod then scheduleTicketNameRefresh() end
+        end)
+    end
+    if Events.OnDisconnect then Events.OnDisconnect.Add(_resetTicketScanState) end
+    if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(_resetTicketScanState) end
 end
 
 pcall(require, "Vehicles/ISUI/ISVehicleMenu")

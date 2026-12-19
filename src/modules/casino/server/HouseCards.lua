@@ -168,7 +168,20 @@ local function open(game,p,args)
     if not active(m) then R.invalidate(m) end
     publish(m)
 end
+local function _whHasAny(t)
+    if type(t) ~= "table" then return false end
+    for _ in pairs(t) do return true end
+    return false
+end
+local _whTickFn
+local function _whWakeTick()
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.wakeTask) == "function" then
+        rt.wakeTask("mc_housecards", 250, _whTickFn)
+    end
+end
 function H.handle(game,p,command,args)
+    _whWakeTick()
     args=args or {};local op=string.sub(command,4)
     if op=="open" then return open(game,p,args) end
     local m=R.bucket(game)[R.index(game)[p:getUsername()]]
@@ -217,7 +230,7 @@ function H.handle(game,p,command,args)
 end
 local last=0
 function H.tick()
-    local t=now();if t-last<250 then return end;local dt=math.min(1000,t-last);last=t
+    local t=now();if last>0 and t-last<250 then return end;local dt=(last>0) and math.min(1000,t-last) or 0;last=t
     for _,game in ipairs({"bj","tc"}) do for _,m in pairs(R.bucket(game)) do
         if m.settling and t>=(m.retryAt or 0) then settle(m) end
         local dirty=false;local paused=false
@@ -251,5 +264,9 @@ local function adapter(game)
         forget=function()R.reset(game)end}
 end
 KG.BlackjackServer=adapter("bj");KG.ThreeCardServer=adapter("tc")
-Events.OnTick.Add(function()local ok,err=pcall(H.tick);if not ok then print("[MewrenCasino] house room error: "..tostring(err)) end end)
+_whTickFn = function()
+    local ok, err = pcall(H.tick)
+    if not ok then print("[MewrenCasino] house room error: " .. tostring(err)) end
+    if not _whHasAny(R.bucket("bj")) and not _whHasAny(R.bucket("tc")) then last = 0; return false end
+end
 return H

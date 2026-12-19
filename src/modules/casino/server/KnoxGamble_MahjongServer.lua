@@ -698,7 +698,20 @@ local function sitBackDown(player, args)
     return false
 end
 
+local function _whHasAny(t)
+    if type(t) ~= "table" then return false end
+    for _ in pairs(t) do return true end
+    return false
+end
+local _whTickFn
+local function _whWakeTick()
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.wakeTask) == "function" then
+        rt.wakeTask("kg_mahjong", 0, _whTickFn)
+    end
+end
 function MS.handle(player, command, args)
+    _whWakeTick()
     local name = string.sub(command, 4)
     args = args or {}
     if name == "host" or name == "join" then
@@ -722,7 +735,8 @@ function MS.handle(player, command, args)
     return action(player, args, tbl, i)
 end
 
-Events.OnTick.Add(function()
+_whTickFn = function()
     local ok, err = pcall(MS.tick)
     if not ok then print("[KnoxGamble] Mahjong error: " .. tostring(err)) end
-end)
+    if not _whHasAny(tables) then return false end
+end

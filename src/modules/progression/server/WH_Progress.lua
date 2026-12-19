@@ -500,7 +500,7 @@ function W.claim(player,key,amount,currency)
  currency=currency or 'YeseMarket'
  if currency~='YeseMarket' and currency~='MewCoins' then return false,'reward_unconfigured' end
  local mew=currency=='MewCoins'
- local function balance()return mew and m.GetMewCoins(player) or m.PlayerData(player).coins end
+ local function balance()return mew and m.GetMewCoins(player) or (type(m.GetCoins)=="function" and m.GetCoins(player) or m.PlayerData(player).coins) end
  if amount>0 then
   if not m then return false,'market_unavailable' end
   if mew then

@@ -4099,5 +4099,16 @@
   "IGUI_WH_BookTotal": "Overall progress",
   "IGUI_WH_BookRoute": "Chapter route",
   "IGUI_WH_BookPrefix": "Chapter ",
-  "IGUI_WH_BookSuffix": ""
+  "IGUI_WH_BookSuffix": "",
+  "IGUI_WH_Currency_coins": "Winter Coins",
+  "IGUI_WH_Currency_mew_coins": "Mew Coins",
+  "IGUI_WH_Currency_guild_contrib": "Guild Contribution",
+  "IGUI_WH_Currency_casino_chips": "Casino Chips",
+  "IGUI_WH_Currency_recipe_pages": "Recipe Pages",
+  "IGUI_WH_Currency_research_data": "Research Points",
+  "IGUI_WH_Notify_new": "New Task: ",
+  "IGUI_WH_Notify_complete": "Task Complete: ",
+  "IGUI_WH_Notify_reward": "Reward Claimed: ",
+  "IGUI_WH_Notify_info": "",
+  "IGUI_WH_Notify_separator": ", "
 }

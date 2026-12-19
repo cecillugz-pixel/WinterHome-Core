@@ -383,5 +383,14 @@ function S.RetireLegacy(body)
         .." service="..tostring(tag and tag.id or dedicated))
 end
 Events.OnClientCommand.Add(S.Command)
-Events.OnTick.Add(S.Tick)
+local okRt, rt = pcall(require, "Core/WH_Runtime")
+if okRt and type(rt) == "table" and type(rt.registerTask) == "function" then
+    if type(rt.onStartupRetry) == "function" then
+        rt.onStartupRetry(function() return rt.registerTask("mewren_bandit_npc", 1000, S.Tick) end)
+    else
+        rt.registerTask("mewren_bandit_npc", 1000, S.Tick)
+    end
+else
+    Events.OnTick.Add(S.Tick)
+end
 return S

@@ -523,6 +523,7 @@ S.status=status
 
 local function currencyBalance(market,player,kind)
     if kind=="MewCoins" then return tonumber(market.GetMewCoins(player)) end
+    if type(market.GetCoins)=="function" then return tonumber(market.GetCoins(player)) end
     return tonumber(market.PlayerData(player).coins)
 end
 local function preflight(player,reward,token)
@@ -562,7 +563,7 @@ end
 -- Conservative reservation ledger: if server crashes while paying, do not assume the
 -- previous external market mutation failed. A pending attempt requires admin review.
 local activeClaims={}
-local Banner=require "MewrenUI/BannerServer"
+local Banner=require "Core/WH_NotifyServer"
 local function fulfill(player,token,reward,account,claimKind,period,num,day)
     if token.status=="done" then return true,"already_claimed" end
     if token.status=="review" or token.currencyState=="attempting" or token.itemState=="attempting" then

@@ -201,7 +201,7 @@ function S.RestoreTraitSnapshot(player,args)
     if S.CommandArgs(args).lossRule~=LOSS_RULE then
         S.Reply(player,"TraitRestoreRuleChanged",nil,{player=true}); return
     end
-    if (tonumber(data.coins) or 0)<price then
+    if S.GetCoins(player)<price then
         S.Reply(player,"TraitRestoreNoMoney",{tostring(price)},{player=true}); return
     end
     local prepared, plan = pcall(prepareRestore,snapshot,target)

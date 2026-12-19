@@ -11,11 +11,17 @@ local slots = {create="onCreate",dead="onDead",hit="onHit",weaponHit="onWeaponHi
 
 -- Derive readiness from the existing market runtime state. No extra protocol
 -- flag is needed and no code in market event registration needs changing.
+local cachedMarketReady = false
 function R.marketEnabled()
+    if cachedMarketReady then return true end
     local market=YeseMarketServer
-    return type(market)=="table" and type(market.RewardZombieKill)=="function"
-        and (market.EventsLoaded==true
-            or (YeseMarket and YeseMarket.SinglePlayerServerLoaded==true))
+    if type(market)=="table" and type(market.RewardZombieKill)=="function"
+            and (market.EventsLoaded==true
+                or (YeseMarket and YeseMarket.SinglePlayerServerLoaded==true)) then
+        cachedMarketReady = true
+        return true
+    end
+    return false
 end
 
 function R.subscribe(name,handlers)
@@ -69,7 +75,7 @@ end
 -- Campaign/Boss no longer subscribes to this error-prone death path.
 if Events.OnZombieDead then
     Events.OnZombieDead.Add(function(zombie)
-        if not R.marketEnabled() then dispatch("dead",zombie) end
+        if not R.marketEnabled() and #lists.dead > 0 then dispatch("dead",zombie) end
     end)
 end
 if Events.OnHitZombie then

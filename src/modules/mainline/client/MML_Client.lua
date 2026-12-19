@@ -26,7 +26,8 @@ C.view = nil
 
 local function nowMs()
     if getTimestampMs then return getTimestampMs() end
-    return os.time() * 1000
+    if getTimestamp then return getTimestamp() * 1000 end
+    return 0
 end
 
 local function tr(key)
@@ -245,7 +246,7 @@ end
 local function taskLabel(t)
     return string.format("[%s] %s",tostring(t.designId or t.id),tostring(t.title or t.id))
 end
-local qualityLoaded,Quality=pcall(require,"WinterHomeItemQuality/ItemQuality")
+local qualityLoaded,Quality=pcall(require,"Core/WH_ItemMeta")
 local function card(r)
     -- The reward has a type, not a live inventory instance. The registry
     -- checks fixed types first and protects instance-dependent resolvers.

@@ -262,16 +262,18 @@ local function onTick()
     if not players then
         return
     end
+    local playerCount = players:size()
+    if playerCount <= 0 then
+        return
+    end
 
     local tick = math.floor(tonumber(YeseMarketServer.ExtraLifeMonitorTick) or 0)
     local monitorDue = (tick % EXTRA_LIFE_MONITOR_INTERVAL) == 0
 
-    for i = 0, players:size() - 1 do
+    for i = 0, playerCount - 1 do
         local player = players:get(i)
         if player then
-            local okFall, fallErr = pcall(function()
-                protectFall(player)
-            end)
+            local okFall, fallErr = pcall(protectFall, player)
             if not okFall then
                 local state = transientState(player)
                 if not state.lastFallErrorTick or tick - state.lastFallErrorTick >= 60 then
@@ -280,9 +282,7 @@ local function onTick()
                 end
             end
             if monitorDue then
-                local ok, err = pcall(function()
-                    monitorPlayer(player)
-                end)
+                local ok, err = pcall(monitorPlayer, player)
                 if not ok then
                     local state = transientState(player)
                     if not state.lastMonitorErrorTick or tick - state.lastMonitorErrorTick >= 60 then

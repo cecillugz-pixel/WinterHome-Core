@@ -26,11 +26,11 @@ class AuditContracts(unittest.TestCase):
         rows = load_mapping()
         self.assertEqual(len(rows), len(set(destination for _, destination in rows)))
 
-    def test_shadow_guard_still_published(self):
+    def test_stage5_retired_casino_test_context_not_published(self):
         rows = dict((o, s) for s, o in load_mapping())
-        output = "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_CasinoTestContext.lua"
-        self.assertEqual(rows[output], "src/integrations/legacy/42/client/MewrenActivity/Mainline/MML_CasinoTestContext.lua")
-        self.assertEqual(audit.classify((ROOT / rows[output]).read_text(encoding="utf-8"))[0], "INERT_GUARD")
+        root = "Contents/mods/Mewren_ActivityCenter/42/media/lua/"
+        self.assertNotIn(root + "client/MewrenActivity/Mainline/MML_CasinoTestContext.lua", rows)
+        self.assertNotIn(root + "server/MewrenActivity/Mainline/MML_QuickClaimTest.lua", rows)
 
     def test_npc_compat_duplicate_sources(self):
         lookup = dict((o, s) for s, o in load_mapping())

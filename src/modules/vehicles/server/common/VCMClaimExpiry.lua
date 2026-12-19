@@ -202,4 +202,13 @@ function VCM.claimExpiryTick()
     broadcastUpdates(updates)
 end
 
-Events.OnTick.Add(VCM.claimExpiryTick)
+local okRt, rt = pcall(require, "Core/WH_Runtime")
+if okRt and type(rt) == "table" and type(rt.registerTask) == "function" then
+    if type(rt.onStartupRetry) == "function" then
+        rt.onStartupRetry(function() return rt.registerTask("vcm_claim_expiry", 1000, VCM.claimExpiryTick) end)
+    else
+        rt.registerTask("vcm_claim_expiry", 1000, VCM.claimExpiryTick)
+    end
+else
+    Events.OnTick.Add(VCM.claimExpiryTick)
+end

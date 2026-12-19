@@ -40,6 +40,10 @@ function E.snapshot(now)
     return rows
 end
 local function balance(market,player)
+    if type(market.GetCoins)=="function" then
+        local ok,bal=pcall(market.GetCoins,player)
+        return ok and tonumber(bal) or nil
+    end
     local ok,data=pcall(market.PlayerData,player)
     return ok and type(data)=="table" and tonumber(data.coins) or nil
 end

@@ -51,8 +51,19 @@ function E.uid(prefix)
     local d=E.db();d.seq=d.seq+1
     return (prefix or "tx")..":"..tostring(d.seq)..":"..tostring(ZombRand(1000000000))
 end
+local function nowEpochSec()
+    if getTimestamp then
+        local ok, v = pcall(getTimestamp)
+        if ok and tonumber(v) then return math.floor(tonumber(v)) end
+    end
+    if getTimestampMs then
+        local ok, v = pcall(getTimestampMs)
+        if ok and tonumber(v) then return math.floor(tonumber(v) / 1000) end
+    end
+    return 0
+end
 function E.log(a,kind,r,b,ref)
-    local d=E.db();local row={kind=kind,sid=a.sid,r=r or 0,b=b or 0,ref=ref,time=os.time()}
+    local d=E.db();local row={kind=kind,sid=a.sid,r=r or 0,b=b or 0,ref=ref,time=nowEpochSec()}
     d.audit[#d.audit+1]=row
     if #d.audit>1000 then table.remove(d.audit,1) end
 end
@@ -166,11 +177,35 @@ function E.state(p)
     table.sort(gifts,function(x,y)return x.sku<y.sku end)
     local market=C.Services and C.Services.market(p)
     return {sid=a.sid,identityMode=C.usesSteamIdentity() and "steam" or "character",member=a.member==true,cardPrice=C.Config.cardPrice,reissuePrice=C.Config.reissuePrice,ticketPrices=C.Config.ticketPrices,
-        marketReady=market~=nil,marketCoins=market and market.coins or nil,gifts=gifts,nextTier=nextTier,pointsPer=C.Config.pointsPer,total=E.total(a),redeemable=a.r,reward=a.b,growth=a.growth/C.Config.pointScale,
+        marketReady=market~=nil,marketCoins=(market and YeseMarketServer and type(YeseMarketServer.GetCoins)=="function") and YeseMarketServer.GetCoins(p) or nil,gifts=gifts,nextTier=nextTier,pointsPer=C.Config.pointsPer,total=E.total(a),redeemable=a.r,reward=a.b,growth=a.growth/C.Config.pointScale,
         points=a.points/C.Config.pointScale,tier=tier.id,tierName=C.text("IGUI_MewrenCasino_Local_0051")..tier.name..C.text("IGUI_MewrenCasino_Local_0052"),
         hasCard=E.card(p)~=nil,losersNeed=tier.second,zones=C.Config.zones,servicePoints=C.Config.servicePoints}
 end
+-- P1-02 (R10): Fail-closed recovery lock gate for new casino wagers, buy-ins, and crash recovery.
+-- Legal settlements of already-active games (refund/house/groupFinish/cashOut/poker/mahjong/craps)
+-- remain unblocked so in-flight staked chips are never lost.
+local function isAccountLocked(p)
+    local okSt, WH_Storage = pcall(require, "Core/WH_Storage")
+    if not okSt or type(WH_Storage) ~= "table" or type(WH_Storage.isAccountRecoveryLocked) ~= "function" then
+        return true
+    end
+    local accKey = nil
+    if p and YeseMarketServer and type(YeseMarketServer.PlayerKey) == "function"
+            and type(YeseMarketServer.AccountNameFromKey) == "function" then
+        local okK, mk = pcall(YeseMarketServer.PlayerKey, p)
+        if okK and mk then
+            local okA, ak = pcall(YeseMarketServer.AccountNameFromKey, mk)
+            if okA and ak and ak ~= "" then accKey = ak end
+        end
+    end
+    if (not accKey or accKey == "") and p and type(p.getUsername) == "function" then
+        accKey = tostring(p:getUsername() or "")
+    end
+    if not accKey or accKey == "" then return true end
+    return WH_Storage.isAccountRecoveryLocked(accKey) == true
+end
 function E.hold(p,n,game,key)
+    if isAccountLocked(p) then return false end
     local a=E.account(p)
     if not a or not E.integer(n,1,C.Config.maxTransaction) or E.total(a)<n then return false end
     local hkey=game..":"..(key or "main")
@@ -236,6 +271,7 @@ function E.groupFinish(m,winner,game,draw)
 end
 -- 
 function E.buyIn(p,n,game)
+    if isAccountLocked(p) then return nil end
     local a=E.account(p);if not a or E.total(a)<n or not E.integer(n,1,C.Config.maxTransaction) then return nil end
     if game=="poker" and a.holds["poker:hand"] then return nil end
     local stack=a.stacks[game] or {r=0,b=0,eligible=0};E.add(stack,E.split(a,n));a.stacks[game]=stack
@@ -343,6 +379,7 @@ function E.mahjongPayments(t,winner,payments)
 
 end
 function E.recover(p)
+    if isAccountLocked(p) then return end
     local a=E.account(p);if not a then return end
     -- 
     if a.recoveredBoot==E.boot then return end;a.recoveredBoot=E.boot

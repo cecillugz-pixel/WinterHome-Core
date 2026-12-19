@@ -214,7 +214,7 @@ local function prepareRewards(c,data,playerKey)
             end
         end
     end
-    if data.coins+reward.coins>MAX or (data.mewCoins or 0)+reward.mew>MAX then return nil,"RedeemOverflow" end
+    if S.GetCoinsByKey(playerKey)+reward.coins>MAX or S.GetMewCoinsByKey(playerKey)+reward.mew>MAX then return nil,"RedeemOverflow" end
     local types={};for id in pairs(piles) do types[#types+1]=id end;table.sort(types)
     for _,id in ipairs(types) do
         local pile=piles[id]
@@ -273,17 +273,78 @@ function S.RedeemCode(player,args)
     local receipt={token=args.token,codeKey=key,result=result}
     data.returns=type(data.returns)=="table" and data.returns or {}
     data.redeemReceipts=type(data.redeemReceipts)=="table" and data.redeemReceipts or {}
-    if reward.mewPlan then S.CommitMewCoinChange(reward.mewPlan) end
-    data.coins=data.coins+reward.coins
-    for _,row in ipairs(reward.queues) do data.returns[#data.returns+1]=row end
-    c.redeemedBy=redeemed;redeemed[playerKey]=used+1
-    if c.identityPolicy~="account" and steam~="" then redeemed[steam]=used+1 end
-    c.used=(c.used or 0)+1
-    d.history[#d.history+1]=history;if #d.history>MAX_HISTORY then table.remove(d.history,1) end
-    data.redeemReceipts[#data.redeemReceipts+1]=receipt
-    if #data.redeemReceipts>32 then table.remove(data.redeemReceipts,1) end
+    local WH_Currency = require "Core/WH_Currency"
+    local WH_Storage = require "Core/WH_Storage"
+    local needTx = (reward.mewPlan ~= nil) or (reward.coins > 0)
+    local accKey = S.PlayerName(player)
+    local txTag = "redeem_" .. tostring(key)
+    local baseReceipt = "redeem_" .. tostring(accKey) .. "_" .. tostring(key) .. "_" .. tostring(used + 1)
+    local settleState, settledRec = WH_Storage.lookupBusinessSettlement("redeem", baseReceipt)
+    if settleState == "settled" then
+        -- P1-03 (R5): ModStorage already settled this redemption, yet ModData 'used' count did not advance
+        -- (pre-save crash). Because queued items/counts may be missing, lock for manual review instead of
+        -- silently dropping rewards!
+        if type(settledRec) ~= "table" or settledRec.account ~= accKey or settledRec.code ~= key then
+            busy[playerKey] = nil
+            notify(player, args.token, false, "RedeemDeliveryFailed")
+            return
+        end
+        pcall(WH_Currency.lockForRecovery, accKey, "redeem_moddata_mismatch:" .. baseReceipt)
+        busy[playerKey] = nil
+        notify(player, args.token, false, "RedeemDeliveryFailed")
+        return
+    elseif settleState == "review" then
+        busy[playerKey] = nil
+        notify(player, args.token, false, "RedeemDeliveryFailed")
+        return
+    end
+    if needTx then
+        local txOk = WH_Storage.runBusinessTx(accKey, txTag, function()
+            if reward.mewPlan then
+                reward.mewPlan.receiptId = baseReceipt .. ":mew"
+                local okMew, _, mewStatus = S.CommitMewCoinChange(reward.mewPlan)
+                if not okMew then
+                    return mewStatus == "review" and "review" or "failed"
+                end
+            end
+            if reward.coins > 0 then
+                local _, okCoins, _, coinStatus = S.AddCoinsByKey(playerKey, reward.coins, "redeem_code", { receiptId = baseReceipt .. ":coins" })
+                if not okCoins then
+                    if coinStatus == "review" or reward.mewPlan ~= nil then
+                        return "review"
+                    end
+                    return "failed"
+                end
+            end
+            for _,row in ipairs(reward.queues) do data.returns[#data.returns+1]=row end
+            c.redeemedBy=redeemed;redeemed[playerKey]=used+1
+            if c.identityPolicy~="account" and steam~="" then redeemed[steam]=used+1 end
+            c.used=(c.used or 0)+1
+            d.history[#d.history+1]=history;if #d.history>MAX_HISTORY then table.remove(d.history,1) end
+            data.redeemReceipts[#data.redeemReceipts+1]=receipt
+            if #data.redeemReceipts>32 then table.remove(data.redeemReceipts,1) end
+            -- P1-04: Persist durable settlement record to ModStorage BEFORE closing .biztx.
+            local okSettle = WH_Storage.recordBusinessSettlement("redeem", baseReceipt, {
+                account = accKey, code = key, used = used + 1, coins = reward.coins, mew = reward.mew,
+            })
+            if not okSettle then return "review" end
+            return "ok"
+        end)
+        if not txOk then
+            busy[playerKey] = nil
+            notify(player, args.token, false, "RedeemDeliveryFailed")
+            return
+        end
+    else
+        for _,row in ipairs(reward.queues) do data.returns[#data.returns+1]=row end
+        c.redeemedBy=redeemed;redeemed[playerKey]=used+1
+        if c.identityPolicy~="account" and steam~="" then redeemed[steam]=used+1 end
+        c.used=(c.used or 0)+1
+        d.history[#d.history+1]=history;if #d.history>MAX_HISTORY then table.remove(d.history,1) end
+        data.redeemReceipts[#data.redeemReceipts+1]=receipt
+        if #data.redeemReceipts>32 then table.remove(data.redeemReceipts,1) end
+    end
     busy[playerKey]=nil
-    -- Delivery has committed. A notification failure must not report a failed grant or undo counters.
     safePublish(S.Transmit,playerKey);safePublish(S.Transmit,C.REDEEM_CODE_KEY)
     if reward.mewPlan then safePublish(S.PublishMewCoinChange,reward.mewPlan) end
     if reward.coins>0 and S.RecordPlayerFlow then safePublish(S.RecordPlayerFlow,player,"in","redeem_code","",0,reward.coins) end

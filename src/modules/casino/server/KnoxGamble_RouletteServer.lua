@@ -427,7 +427,20 @@ function RS.tick()
     end
 end
 
+local function _whHasAny(t)
+    if type(t) ~= "table" then return false end
+    for _ in pairs(t) do return true end
+    return false
+end
+local _whTickFn
+local function _whWakeTick()
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.wakeTask) == "function" then
+        rt.wakeTask("kg_roulette", 250, _whTickFn)
+    end
+end
 function RS.handle(player, command, args)
+    _whWakeTick()
     local name = string.sub(command, 4)
     args = args or {}
     local username = S.keyOf(player)
@@ -448,7 +461,8 @@ function RS.handle(player, command, args)
     return action(player, args, tbl, p)
 end
 
-Events.OnTick.Add(function()
+_whTickFn = function()
     local ok, err = pcall(RS.tick)
     if not ok then print("[KnoxGamble] Roulette error: " .. tostring(err)) end
-end)
+    if not _whHasAny(tables) then lastTick = nil; return false end
+end

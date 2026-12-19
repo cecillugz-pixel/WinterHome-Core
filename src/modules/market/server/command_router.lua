@@ -379,7 +379,14 @@ end
 if Events.EveryTenMinutes then
     Events.EveryTenMinutes.Add(onMarketMaintenanceTimer)
 end
-if Events.OnTick then
+local okRt, rt = pcall(require, "Core/WH_Runtime")
+if okRt and type(rt) == "table" and type(rt.registerTask) == "function" then
+    if type(rt.onStartupRetry) == "function" then
+        rt.onStartupRetry(function() return rt.registerTask("trading_expiry", 1000, onTradeExpiryTick) end)
+    else
+        rt.registerTask("trading_expiry", 1000, onTradeExpiryTick)
+    end
+elseif Events.OnTick then
     Events.OnTick.Add(onTradeExpiryTick)
 end
 if Events.EveryDays then

@@ -91,48 +91,89 @@ function S.BuyMewMarket(player,args)
         stock = S.ManagedStockData()
         if amount>M.RemainingStock(record,stock.soldByType[id] or 0) then reject("MewShopSoldOut");return end
     end
+    local WH_Storage = require "Core/WH_Storage"
+    local accKey = S.PlayerName(player)
+    local WH_Currency = require "Core/WH_Currency"
+    local settleState, settledRec = WH_Storage.lookupBusinessSettlement("mew_shop", token)
+    if settleState == "settled" then
+        -- P1-03 (R5): ModStorage already settled this token, yet ModData purchase receipt is absent
+        -- (pre-save crash; extraLifeCharges/stock may have rolled back). Lock for manual review!
+        if type(settledRec) == "table" and settledRec.account == accKey then
+            pcall(WH_Currency.lockForRecovery, accKey, "mew_shop_moddata_mismatch:" .. tostring(token))
+        end
+        reject("DeliveryFailed"); return
+    elseif settleState ~= "absent" then
+        reject("DeliveryFailed"); return
+    end
     local reason = getText("IGUI_WinterHome0844_6088b612e7bd") .. id .. getText("IGUI_WinterHome0844_4d4655d116f7") .. tostring(amount)
     local plan,why = S.PrepareMewCoinChange(S.PlayerKey(player),-total,reason,"mew_shop")
     if not plan then reject(why or "MewInsufficient");return end
-    local delivered = {}
-    local failed = false
-    if not service then
-        for _=1,amount do
-            local ok,item = pcall(S.AddInventoryItem,player,id)
-            if not ok or not item then failed=true;break end
-            delivered[#delivered+1]=item
-            if id==C.VEHICLE_REPAIR_TOOL_TYPE then
-                local initialized = pcall(function()
-                    if not S.InitializeVehicleRepairTool or not S.InitializeVehicleRepairTool(item) then error("repair initialization failed") end
-                end)
-                if not initialized then failed=true;break end
+
+    -- P1-03 + P1-04 + P1-06: Open .biztx BEFORE item delivery; persist settlement record BEFORE closing .biztx.
+    local receipt = nil
+    local txOk = WH_Storage.runBusinessTx(accKey, "mew_shop_" .. tostring(id), function()
+        local delivered = {}
+        local failed = false
+        if not service then
+            for _=1,amount do
+                local ok,item = pcall(S.AddInventoryItem,player,id)
+                if not ok or not item then failed=true;break end
+                delivered[#delivered+1]=item
+                if id==C.VEHICLE_REPAIR_TOOL_TYPE then
+                    local initialized = pcall(function()
+                        if not S.InitializeVehicleRepairTool or not S.InitializeVehicleRepairTool(item) then error("repair initialization failed") end
+                    end)
+                    if not initialized then failed=true;break end
+                end
             end
         end
-    end
-    local chargedUnits = amount
-    if failed then
-        local retained=0
-        for _,item in ipairs(delivered) do
-            local ok,removed=pcall(S.RemoveInventoryItem,player,item)
-            if not ok or removed~=true then retained=retained+1 end
+        local chargedUnits = amount
+        if failed then
+            local retained=0
+            for _,item in ipairs(delivered) do
+                local ok,removed=pcall(S.RemoveInventoryItem,player,item)
+                if not ok or removed~=true then retained=retained+1 end
+            end
+            if retained==0 then return "failed" end
+            chargedUnits=retained
+            plan,why=S.PrepareMewCoinChange(S.PlayerKey(player),-price*retained,
+                getText("IGUI_WinterHome0844_552a23b40050")..id..getText("IGUI_WinterHome0844_4d4655d116f7")..retained,"mew_shop")
+            if not plan then return "review" end
         end
-        if retained==0 then reject("DeliveryFailed");return end
-        -- Charge only the units that cannot be rolled back; never leave them free.
-        chargedUnits=retained
-        plan,why=S.PrepareMewCoinChange(S.PlayerKey(player),-price*retained,
-            getText("IGUI_WinterHome0844_552a23b40050")..id..getText("IGUI_WinterHome0844_4d4655d116f7")..retained,"mew_shop")
-        if not plan then error("prepared Mew debit unexpectedly invalid after rollback: "..tostring(why)) end
+        plan.receiptId = "mew_shop:" .. tostring(token)
+        local okCommit, _, commitStatus = S.CommitMewCoinChange(plan)
+        if not okCommit then
+            if commitStatus == "review" then
+                return "review"
+            end
+            local rollbackFailed = false
+            for _, item in ipairs(delivered) do
+                local okRm, removed = pcall(S.RemoveInventoryItem, player, item)
+                if not okRm or removed ~= true then rollbackFailed = true end
+            end
+            return rollbackFailed and "review" or "failed"
+        end
+        if service then data.extraLifeCharges=math.max(0,math.floor(tonumber(data.extraLifeCharges) or 0))+1 end
+        if stock then
+            stock.soldByType[id]=math.max(0,tonumber(stock.soldByType[id]) or 0)+chargedUnits
+            stock.revision=math.max(0,math.floor(tonumber(stock.revision) or 0))+1
+            if S.InvalidateSharedStateCache then S.InvalidateSharedStateCache() end
+        end
+        receipt={token=token,id=id,amount=chargedUnits,ok=not failed,key=failed and "MewShopPartialDelivery" or "MewShopBought"}
+        data.mewPurchaseReceipts=type(data.mewPurchaseReceipts)=="table" and data.mewPurchaseReceipts or {}
+        data.mewPurchaseReceipts[#data.mewPurchaseReceipts+1]=receipt
+        if #data.mewPurchaseReceipts>128 then table.remove(data.mewPurchaseReceipts,1) end
+        nextNonce(data)
+        local okSettle = WH_Storage.recordBusinessSettlement("mew_shop", token, {
+            account = accKey, id = id, amount = chargedUnits, total = price * chargedUnits,
+        })
+        if not okSettle then return "review" end
+        return "ok"
+    end)
+    if not txOk or not receipt then
+        reject("DeliveryFailed")
+        return
     end
-    -- Resolve all native buckets before delivery; these commits only assign Lua
-    -- tables on the single server thread. Notifications cannot undo a purchase.
-    if service then data.extraLifeCharges=math.max(0,math.floor(tonumber(data.extraLifeCharges) or 0))+1 end
-    S.CommitMewCoinChange(plan)
-    if stock then stock.soldByType[id]=math.max(0,tonumber(stock.soldByType[id]) or 0)+chargedUnits end
-    local receipt={token=token,id=id,amount=chargedUnits,ok=not failed,key=failed and "MewShopPartialDelivery" or "MewShopBought"}
-    data.mewPurchaseReceipts=type(data.mewPurchaseReceipts)=="table" and data.mewPurchaseReceipts or {}
-    data.mewPurchaseReceipts[#data.mewPurchaseReceipts+1]=receipt
-    if #data.mewPurchaseReceipts>128 then table.remove(data.mewPurchaseReceipts,1) end
-    nextNonce(data)
     safePublish(S.PublishMewCoinChange,plan)
     if stock then safePublish(S.Transmit,C.MANAGED_STOCK_KEY) end
     if S.ActivityBridge then S.ActivityBridge.mew(player,receipt) end

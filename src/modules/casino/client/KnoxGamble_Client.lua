@@ -711,23 +711,78 @@ end
 -- Played through the UI channel (only you hear them). C.sound queues one, `delay`
 -- ms from now, so a deal plays card by card instead of all at once.
 local soundQueue = {}
-function C.sound(name, delay)
-    if KG.sounds == false then return end
-    table.insert(soundQueue, { at = getTimestampMs() + (delay or 0), name = name })
+local _kgSoundAttached = false
+local _kgLastSoundNow = nil
+local playQueued
+
+local function _playUISound(name)
+    getSoundManager():playUISound(name)
 end
 
-local function playQueued()
-    if #soundQueue == 0 then return end
+local function _rebaseSoundClock(now)
+    if _kgLastSoundNow ~= nil and now < _kgLastSoundNow then
+        for i = 1, #soundQueue do
+            local item = soundQueue[i]
+            local rem = (item.at or _kgLastSoundNow) - _kgLastSoundNow
+            if rem < 0 then rem = 0 end
+            local maxDelay = item.delay or 0
+            if rem > maxDelay then rem = maxDelay end
+            item.at = now + rem
+        end
+    end
+    _kgLastSoundNow = now
+end
+
+local function _attachSoundTick()
+    if _kgSoundAttached then return end
+    if Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
+        if pcall(Events.OnTick.Add, playQueued) then _kgSoundAttached = true end
+    end
+end
+
+local function _detachSoundTick()
+    if not _kgSoundAttached then return end
+    if Events and Events.OnTick and type(Events.OnTick.Remove) == "function" then
+        pcall(Events.OnTick.Remove, playQueued)
+    end
+    _kgSoundAttached = false
+    _kgLastSoundNow = nil
+end
+
+local function _resetSoundQueue()
+    soundQueue = {}
+    _detachSoundTick()
+end
+
+function C.sound(name, delay)
+    if KG.sounds == false then return end
+    local d = tonumber(delay) or 0
+    if d < 0 then d = 0 end
     local now = getTimestampMs()
+    _rebaseSoundClock(now)
+    soundQueue[#soundQueue + 1] = { at = now + d, delay = d, name = name }
+    _attachSoundTick()
+end
+
+playQueued = function()
+    if #soundQueue == 0 then
+        _detachSoundTick()
+        return
+    end
+    local now = getTimestampMs()
+    _rebaseSoundClock(now)
     for i = #soundQueue, 1, -1 do
         local item = soundQueue[i]
         if now >= item.at then
             table.remove(soundQueue, i)
-            pcall(function() getSoundManager():playUISound(item.name) end)
+            pcall(_playUISound, item.name)
         end
     end
+    if #soundQueue == 0 then _detachSoundTick() end
 end
-Events.OnTick.Add(playQueued)
+if Events.OnGameStart then Events.OnGameStart.Add(_resetSoundQueue) end
+if Events.OnDisconnect then Events.OnDisconnect.Add(_resetSoundQueue) end
+if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(_resetSoundQueue) end
 
 -- The chip buttons: a soft click, not more than every 60 ms while held.
 local lastChipClick = -1000

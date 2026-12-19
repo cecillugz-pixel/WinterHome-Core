@@ -1145,13 +1145,25 @@ local function reconcileLoaded()
         end
     end
 end
-local last = 0
-Events.OnTick.Add(function()
+local function _vcmStorageTick()
     if not ready then return end
-    local now = getTimestampMs()
-    if now - last < 1000 then return end
-    last = now
     if loadedChunkPending then loadedChunkPending = false; reconcileLoaded() end
     Play.retryPendingScraps(false)
-end)
+end
+local okRt, rt = pcall(require, "Core/WH_Runtime")
+if okRt and type(rt) == "table" and type(rt.registerTask) == "function" then
+    if type(rt.onStartupRetry) == "function" then
+        rt.onStartupRetry(function() return rt.registerTask("vcm_storage_ctrl", 1000, _vcmStorageTick) end)
+    else
+        rt.registerTask("vcm_storage_ctrl", 1000, _vcmStorageTick)
+    end
+else
+    local last = 0
+    Events.OnTick.Add(function()
+        local now = getTimestampMs()
+        if now - last < 1000 then return end
+        last = now
+        _vcmStorageTick()
+    end)
+end
 return Play

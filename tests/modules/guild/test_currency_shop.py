@@ -65,7 +65,7 @@ local guildA={key='guild_A'}
 local guildB={key='guild_B'}
 local user='Tester'
 local state={recipePages=0,researchData=0,guildShopGranted={}}
-WHG_R1Service={guildShopCurrencyVersion=1,account=function()
+local provider={reconcileGuildShop=function()
  local totals=S.currencyShopTotals(user)
  for _,spec in pairs(G.SHOP_CURRENCIES) do
   local key=spec.field
@@ -73,7 +73,8 @@ WHG_R1Service={guildShopCurrencyVersion=1,account=function()
   state.guildShopGranted[key]=totals[key]
  end
  return state
-end,send=function()end}
+end,syncClient=function()end}
+package.preload['Core/WH_Currency']=function() return provider end
 local pages={type='currency.recipePages',id='recipe_pages',count=1,price=10,limit=1}
 local research={type='currency.researchData',id='research_data',count=1,price=2,limit=5}
 assert(purchaseCurrency({},guildA,user,pages))
@@ -95,10 +96,11 @@ row.pending={token=row.seq+1,day=201,id='research_data',itemType=research.type,c
 Store.save(key,row)
 assert(S.currencyShopTotals(user).researchData==5 and row.pending==nil)
 assert(account(guildA,user).available==80)
-WHG_R1Service=nil
+package.loaded['Core/WH_Currency']=nil
+package.preload['Core/WH_Currency']=nil
 assert(not purchaseCurrency({},guildA,user,pages))
 assert(account(guildA,user).available==80)
 print("PASS currency shop debit, daily limits across guilds, pending proof, unavailable provider")
 ''')
 assert "getTexture(currency.texture)" in WINDOW and "G.tr(currency.name)" in WINDOW
-assert "Symbols/pages.png" in SHARED and "Symbols/research.png" in SHARED
+assert "WinterHomeCore/Currency/pages.png" in SHARED and "WinterHomeCore/Currency/research.png" in SHARED

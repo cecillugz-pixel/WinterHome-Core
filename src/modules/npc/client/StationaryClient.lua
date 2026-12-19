@@ -5,6 +5,49 @@ local Identity=require "MewrenBandit/SavedCarrier"
 local MapMarkers=require "MewrenBandit/MapMarkers"
 N.Client=N.Client or {entries={},bodies={},grants={},retiredCarriers={},retiredLegacy={}}
 local C=N.Client
+local _tickAttached, _retireAttached = false, false
+local function _hasAny(t)
+    if type(t)~="table" then return false end
+    for _ in pairs(t) do return true end
+    return false
+end
+local function _attachTick()
+    if _tickAttached then return end
+    if Events and Events.OnTick and type(Events.OnTick.Add)=="function" then
+        if pcall(Events.OnTick.Add, C.Tick) then _tickAttached=true end
+    end
+end
+local function _detachTick()
+    if not _tickAttached then return end
+    if Events and Events.OnTick and type(Events.OnTick.Remove)=="function" then
+        pcall(Events.OnTick.Remove, C.Tick)
+    end
+    _tickAttached=false
+end
+local function _rebuildRetireMaps(data)
+    C.retireIDs={};C.legacyIDs={}
+    for id,owned in pairs(data.retiredCarriers or {}) do
+        local native=Identity.Normalize(id)
+        if owned and native~=0 then C.retireIDs[native]=true end
+    end
+    for id,service in pairs(data.retiredLegacy or {}) do
+        local native=Identity.Normalize(id)
+        if native~=0 then C.legacyIDs[native]=service end
+    end
+end
+local function _syncRetireHook()
+    local needed = _hasAny(C.retireIDs) or _hasAny(C.legacyIDs)
+    if needed and not _retireAttached then
+        if Events and Events.OnZombieUpdate and type(Events.OnZombieUpdate.Add)=="function" then
+            if pcall(Events.OnZombieUpdate.Add, C.RetireLegacy) then _retireAttached=true end
+        end
+    elseif not needed and _retireAttached then
+        if Events and Events.OnZombieUpdate and type(Events.OnZombieUpdate.Remove)=="function" then
+            pcall(Events.OnZombieUpdate.Remove, C.RetireLegacy)
+        end
+        _retireAttached=false
+    end
+end
 require "MewrenBandit/Nameplates"
 local reasonKeys={live="IGUI_MewrenNPC_UI_003",placement_saved="IGUI_MewrenNPC_UI_001",
     removed="IGUI_MewrenNPC_UI_002",too_far="IGUI_MewrenNPC_UI_006",admin_required="IGUI_MewrenNPC_UI_011",
@@ -24,7 +67,7 @@ end
 function C.RequestOpen(player,id,action,interactive)
     C.requestSerial=(C.requestSerial or 0)+1
     C.dialogueRequest=nil;C.openRequest=C.requestSerial
-    if interactive then C.interacting=true;C.dialoguePending=getTimestampMs()+5000 end
+    if interactive then C.interacting=true;C.dialoguePending=getTimestampMs()+5000;_attachTick() end
     local e=C.entries[id]
     C.Send(player,"open",{id=id,action=action,lease=e and e.lease,request=C.openRequest})
 end
@@ -35,10 +78,11 @@ function C.FinishInteraction(window)
     if C.interactionGrant then C.interactionGrant.valid=false end
     C.interacting=false;C.interactionWindow=nil;C.interactionGrant=nil;C.dialoguePending=nil;C.dialogueRequest=nil;C.openRequest=nil
     if active and active:isVisible() then active:setVisible(false);active:removeFromUIManager()end
+    _detachTick()
 end
 function C.RequestDialogue(player,id)
     if C.interacting then return end
-    C.interacting=true;C.dialoguePending=getTimestampMs()+5000
+    C.interacting=true;C.dialoguePending=getTimestampMs()+5000;_attachTick()
     C.requestSerial=(C.requestSerial or 0)+1;C.dialogueRequest=C.requestSerial
     C.Send(player,"dialogue",{id=id,request=C.dialogueRequest})
 end
@@ -63,15 +107,10 @@ function C.Receive(cmd,data,player)
         end
         if C.epoch~=data.epoch then
             MapMarkers.Clear();C.hasMapMarkers=false
-            C.bodies={};C.retireIDs={};C.legacyIDs={}
-            for id,owned in pairs(data.retiredCarriers or {}) do
-                local native=Identity.Normalize(id)
-                if owned and native~=0 then C.retireIDs[native]=true end
-            end
-            for id,service in pairs(data.retiredLegacy or {}) do
-                local native=Identity.Normalize(id)
-                if native~=0 then C.legacyIDs[native]=service end
-            end
+            C.bodies={}
+            _rebuildRetireMaps(data)
+        elseif data.retiredCarriers~=nil or data.retiredLegacy~=nil then
+            _rebuildRetireMaps(data)
         end
         for key,g in pairs(C.grants) do
             local e=entries[g.npcID]
@@ -81,6 +120,7 @@ function C.Receive(cmd,data,player)
         C.epoch=data.epoch;C.entries=entries;C.retiredCarriers=data.retiredCarriers or {}
         C.retiredLegacy=data.retiredLegacy or {};C.protocolError=nil
         for id in pairs(C.bodies) do if not entries[id] then C.bodies[id]=nil end end
+        _syncRetireHook()
     elseif cmd=="dialogue" then
         local ui=N.InteractionUI;local current=ui and ui.panels[player:getPlayerNum()]
         local initial=C.interacting and C.dialogueRequest and data.request==C.dialogueRequest
@@ -128,7 +168,7 @@ function C.Receive(cmd,data,player)
         C.grants[key]=ctx
         local ok,window=pcall(view,ctx,data.data or {})
         C.dialoguePending=nil
-        if ok and window then C.interacting=true;C.interactionWindow=window;C.interactionGrant=ctx
+        if ok and window then C.interacting=true;C.interactionWindow=window;C.interactionGrant=ctx;_attachTick()
         else C.FinishInteraction();if not ok then print("[MewrenBandit] counter view: "..tostring(window)) end end
     elseif cmd=="management" then
         C.management=data
@@ -143,14 +183,19 @@ function C.Body(e)
     if body:getSquare() then return body end
 end
 function C.Tick()
-    if C.dialoguePending and getTimestampMs()>=C.dialoguePending then C.FinishInteraction() end
-    if C.interactionWindow and not C.interactionWindow:isVisible() then C.FinishInteraction() end
+    if C.dialoguePending then
+        local now=getTimestampMs()
+        if now<C.dialoguePending-5000 then C.dialoguePending=now+5000 end
+        if now>=C.dialoguePending then C.FinishInteraction();return end
+    end
+    if C.interactionWindow and not C.interactionWindow:isVisible() then C.FinishInteraction();return end
     local grant=C.interactionGrant
     if grant then
         local e=C.entries[grant.npcID]
         if not grant.valid or not e or e.lease~=grant.lease or not C.Body(e)
-            or not N.Near(grant.player,e.position,N.Config.interactRadius) then C.FinishInteraction() end
+            or not N.Near(grant.player,e.position,N.Config.interactRadius) then C.FinishInteraction();return end
     end
+    if not C.dialoguePending and not C.interactionWindow and not C.interactionGrant then _detachTick() end
 end
 function C.Nearby(player)
     local out={}
@@ -196,8 +241,7 @@ require "MewrenBandit/QuickAccess"
 MapMarkers.Install()
 Events.OnFillWorldObjectContextMenu.Add(C.BuildMenu)
 Events.OnServerCommand.Add(function(module,cmd,args)if module==N.MODULE then C.Receive(cmd,args) end end)
-Events.OnTick.Add(C.Tick)
-Events.OnZombieUpdate.Add(C.RetireLegacy)
+-- M4-R1: OnTick and OnZombieUpdate are attached dynamically only while active.
 if Events.OnZombieCreate then Events.OnZombieCreate.Add(C.RetireLegacy) end
 local function sync()
     for i=0,getNumActivePlayers()-1 do
@@ -209,8 +253,11 @@ Events.OnGameStart.Add(function()
     MapMarkers.Clear()
     C.entries={};C.bodies={};C.epoch=nil;C.hasMapMarkers=false;C.retiredCarriers={};C.retiredLegacy={}
     C.retireIDs={};C.legacyIDs={}
+    _syncRetireHook()
     sync()
 end)
+if Events.OnDisconnect then Events.OnDisconnect.Add(function() C.FinishInteraction();C.retireIDs={};C.legacyIDs={};_syncRetireHook() end) end
+if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(function() C.FinishInteraction();C.retireIDs={};C.legacyIDs={};_syncRetireHook() end) end
 Events.EveryOneMinute.Add(function() if not C.epoch or not C.hasMapMarkers then sync() end end)
 print("[WinterHomeNPC] STATIONARY_CLIENT_LOADED renderer=world-mannequin simulation=false")
 return C

@@ -568,7 +568,7 @@ function M.submit(player,id,stageId,goalId,send)
     respond(send,player,id,stageId,"submitted",cap)
 end
 
-local Banner=require "MewrenUI/BannerServer"
+local Banner=require "Core/WH_NotifyServer"
 local function award(player,e,r,account,key,rewards,send,stageId)
     if r.claims[account] and r.claims[account][key] then
         respond(send,player,e.id,stageId,"claimed");return

@@ -3,6 +3,7 @@
 if isClient and isClient() then return end
 require "MewrenTrading/server_runtime"
 require "MewrenTrading/state_sync"
+local WH_Currency = require "Core/WH_Currency"
 local S = YeseMarketServer
 if S.MewCurrencyLoaded then return end
 S.MewCurrencyLoaded = true
@@ -70,19 +71,23 @@ function S.RememberMarketMutationToken(player, operation, token)
 end
 
 function S.GetMewCoins(player)
-    return S.ClampCoins(S.PlayerData(player).mewCoins or 0)
+    if not S.IsPlayerObject(player) then return 0 end
+    return S.ClampCoins(WH_Currency.getBalance(player, "mew_coins") or 0)
 end
 function S.GetMewCoinsByKey(key)
     if not S.HasExistingPlayerAccount(key) then return 0 end
-    return S.ClampCoins(S.PlayerDataByKey(key).mewCoins or 0)
+    local accKey = S.AccountNameFromKey and S.AccountNameFromKey(key) or key
+    return S.ClampCoins(WH_Currency.getBalance(accKey, "mew_coins") or 0)
 end
 
 -- Server-only integration API. Every successful change appends a ledger row.
 -- Returns ok, newBalance, errorKey. No transfer or spending rule is installed.
 function S.PrepareMewCoinChange(key, delta, reason, operator)
     if not S.HasExistingPlayerAccount(key) then return nil, "AdminAccountMissing" end
+    local accKey = S.AccountNameFromKey and S.AccountNameFromKey(key) or key
+    if WH_Currency.isRecoveryLocked(accKey) then return nil, "MewInvalid" end
     local data = S.PlayerDataByKey(key)
-    local old = S.ClampCoins(data.mewCoins or 0)
+    local old = S.GetMewCoinsByKey(key)
     reason = clean(reason, 480)
     if not integer(delta, -MAX, MAX) or delta == 0 or not reason or reason == "" then
         return nil, "MewInvalid"
@@ -114,16 +119,27 @@ function S.PrepareMewCoinChange(key, delta, reason, operator)
         accountId=accountId,personalNumber=personalNumber,globalNumber=globalNumber,
         globalKey=globalKey,personalKey=personalKey,key=key}
 end
--- Commit contains only table assignments; resolve/validate every bucket first.
+-- Commit persists authoritative mew_coins to Core/WH_Currency first (zero dual ledger),
+-- then records immutable ledger metadata in ModData.
 function S.CommitMewCoinChange(plan)
     local data,index,row=plan.data,plan.index,plan.row
+    local ok, err, status
+    local accKey = S.AccountNameFromKey and S.AccountNameFromKey(plan.key) or plan.key
+    if row.delta > 0 then
+        ok, err, status = WH_Currency.credit(accKey, "mew_coins", row.delta, row.reason or "mew_credit", plan.receiptId)
+    else
+        ok, err, status = WH_Currency.debit(accKey, "mew_coins", -row.delta, row.reason or "mew_debit", plan.receiptId)
+    end
+    if not ok then
+        return false, err or "MewInvalid", status or "failed"
+    end
     plan.global.rows[plan.globalSlot]=row
     plan.personal.rows[plan.personalSlot]=row
     if data.mewLedgerId~=plan.accountId then index.nextAccount=plan.accountId+1 end
     data.mewLedgerId=plan.accountId
     data.mewFlowCount=plan.personalNumber
-    data.mewCoins=row.balance
     index.count=plan.globalNumber
+    return true, nil, "ok"
 end
 function S.PublishMewCoinChange(plan)
     local row=plan.row
@@ -140,9 +156,13 @@ end
 function S.AddMewCoinsByKey(key, delta, reason, operator)
     local plan, why=S.PrepareMewCoinChange(key,delta,reason,operator)
     if not plan then return false,S.GetMewCoinsByKey(key),why end
-    S.CommitMewCoinChange(plan)
+    local ok, err = S.CommitMewCoinChange(plan)
+    if not ok then
+        local mapped = err == "balance_full" and "MewOverflow" or (err == "insufficient_balance" and "MewInsufficient" or "MewInvalid")
+        return false, S.GetMewCoinsByKey(key), mapped
+    end
     S.PublishMewCoinChange(plan)
-    return true,plan.row.balance
+    return true, S.GetMewCoinsByKey(key)
 end
 function S.AddMewCoins(player, delta, reason, operator)
     if not S.IsPlayerObject(player) then return false, 0, "MewInvalid" end

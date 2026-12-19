@@ -79,7 +79,7 @@ local transport = {
     end,
     send = function(p, module, command, args) updates[#updates + 1] = args end,
 }
-local Quality = dofile(ROOT .. "/src/modules/itemquality/shared/ItemQuality.lua")
+local Quality = dofile(ROOT .. "/src/core/items/shared/WH_ItemMeta.lua")
 Quality.registerItem("WinterHomeGrowth.Plywood", 2)
 Quality.registerResolver("test.gun", function(item, fullType)
     if fullType == "Base.GrowthTestGun" and item:hasModData() then
@@ -89,7 +89,7 @@ end)
 require = function(path)
     if path == "MewrenCharacterPanel/MCP_ItemLinks" then return L end
     if path == "MewrenActivity/MAC_Transport" then return transport end
-    if path == "WinterHomeItemQuality/ItemQuality" then return Quality end
+    if path == "Core/WH_ItemMeta" then return Quality end
 end
 
 source("server", "ItemLinksServer")
@@ -209,6 +209,7 @@ ISToolTipInv = {new = function()
             self.javaObject = {setConsumeMouseEvents = function(_, value) consumes = value end}
         end,
         setVisible = function(self, visible) self.visible = visible end,
+        getIsVisible = function(self) return self.visible == true end,
         addToUIManager = function(self) assert(self.item, "item must be bound before showing") end,
         removeFromUIManager = function() end,
         setOwner = function() end}

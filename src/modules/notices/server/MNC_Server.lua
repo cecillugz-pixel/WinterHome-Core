@@ -105,6 +105,7 @@ local function list(folder)
     K.sort(files,K.numericLess);return files
 end
 function S.startScan()
+    if S._wakeFast then S._wakeFast() end
     if S.scan then return true end
     if not S.bootstrap() then return false,"storage_unavailable" end
     local ok,result=pcall(function()
@@ -203,6 +204,7 @@ local function nextText(state)
     reply(state.player,"end",{token=job.token});state.text=nil;return true
 end
 function S.request(player,command,args)
+    if S._wakeFast then S._wakeFast() end
     args=type(args)=="table" and args or {}
     local user=username(player);local state=S.clients[user]
     if not state then state={player=player};S.clients[user]=state end
@@ -294,8 +296,61 @@ local Scheduler=require "MewrenActivity/MAC_ConfigScheduler"
 Scheduler.register("notice",function() return K.Settings.refreshIntervalMinutes()*60000 end,2/3,
     function() if S.started and K.Settings.autoRefresh() and not S.scan then S.startScan() end end,
     function() return S.scan~=nil end)
-local configTickEvent=Events.OnTickEvenPaused or Events.OnTick
-configTickEvent.Add(S.tick)
+local _mncFastActive = false
+local _mncIdleScheduled = false
+local _mncLastFastFrame = nil
+local function _mncHasActiveWork()
+    if S.scan ~= nil then return true end
+    for _, st in pairs(S.clients) do if st.text ~= nil then return true end end
+    return false
+end
+local function _mncFastTick(frameNow)
+    _mncLastFastFrame = frameNow
+    S.tick()
+    if not _mncHasActiveWork() then
+        _mncFastActive = false
+        return false
+    end
+end
+local function _mncEnsureIdle()
+    if _mncIdleScheduled then return true end
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.registerPausedTask) == "function" then
+        if rt.registerPausedTask("mnc_server_idle", 1000, function(frameNow)
+            if _mncFastActive or (frameNow ~= nil and _mncLastFastFrame == frameNow) then return end
+            S.tick()
+            if _mncHasActiveWork() then S._wakeFast() end
+        end) == true then
+            _mncIdleScheduled = true
+            return true
+        end
+        return false
+    end
+    local configTickEvent = Events and (Events.OnTickEvenPaused or Events.OnTick)
+    if configTickEvent and type(configTickEvent.Add) == "function" then
+        configTickEvent.Add(S.tick)
+        _mncIdleScheduled = true
+        return true
+    end
+    return false
+end
+function S._wakeFast()
+    _mncEnsureIdle()
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.wakePausedTask) == "function" then
+        if rt.wakePausedTask("mnc_server_fast", 0, _mncFastTick) == true then
+            _mncFastActive = true
+            return true
+        end
+    end
+    return false
+end
+local okRtInit, rtInit = pcall(require, "Core/WH_Runtime")
+if okRtInit and type(rtInit) == "table" and type(rtInit.onStartupRetry) == "function" then
+    rtInit.onStartupRetry(_mncEnsureIdle)
+else
+    _mncEnsureIdle()
+end
 Events.OnClientCommand.Add(function(module,command,player,args)
     if module==K.MODULE then S.request(player,command,args) end
 end)

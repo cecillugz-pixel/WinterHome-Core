@@ -1,5 +1,7 @@
 require "MewrenTrading/server_settings"
 require "MewrenTrading/protocol"
+local WH_Currency = require "Core/WH_Currency"
+local WH_Storage = require "Core/WH_Storage"
 
 if YeseMarketServer.CoreLoaded then
     return
@@ -60,12 +62,36 @@ function YeseMarketServer.ClampCoins(value)
     return YeseMarketServer.SafeInt(value, 0, 0, MAX_ACCOUNT_BALANCE)
 end
 
+function YeseMarketServer.GetCoins(player)
+    if not YeseMarketServer.IsPlayerObject(player) then
+        return 0
+    end
+    return YeseMarketServer.ClampCoins(WH_Currency.getBalance(player, "coins") or 0)
+end
+
+function YeseMarketServer.AccountNameFromKey(playerKey)
+    playerKey = YeseMarketServer.SafeTrimmedString(playerKey, 128)
+    if playerKey == "" then return "" end
+    local prefix = tostring(C.PLAYER_KEY_PREFIX or "YeseMarketPlayer_")
+    if #playerKey > #prefix and string.sub(playerKey, 1, #prefix) == prefix then
+        return string.sub(playerKey, #prefix + 1)
+    end
+    return playerKey
+end
+
+function YeseMarketServer.GetCoinsByKey(playerKey)
+    local accName = YeseMarketServer.AccountNameFromKey(playerKey)
+    if accName == "" then
+        return 0
+    end
+    return YeseMarketServer.ClampCoins(WH_Currency.getBalance(accName, "coins") or 0)
+end
+
 function YeseMarketServer.CoinRoom(player)
     if not YeseMarketServer.IsPlayerObject(player) then
         return 0
     end
-    local data = YeseMarketServer.PlayerData(player)
-    return math.max(0, MAX_ACCOUNT_BALANCE - YeseMarketServer.ClampCoins(data and data.coins or 0))
+    return math.max(0, MAX_ACCOUNT_BALANCE - YeseMarketServer.GetCoins(player))
 end
 
 function YeseMarketServer.CoinRoomByKey(playerKey)
@@ -73,8 +99,7 @@ function YeseMarketServer.CoinRoomByKey(playerKey)
     if playerKey == "" then
         return 0
     end
-    local data = YeseMarketServer.PlayerDataByKey(playerKey)
-    return math.max(0, MAX_ACCOUNT_BALANCE - YeseMarketServer.ClampCoins(data and data.coins or 0))
+    return math.max(0, MAX_ACCOUNT_BALANCE - YeseMarketServer.GetCoinsByKey(playerKey))
 end
 
 function YeseMarketServer.SafeString(value, maxLength)
@@ -676,8 +701,8 @@ function YeseMarketServer.PlayerData(player)
         }
     end
     local data = YeseMarketServer.DataBucket(YeseMarketServer.PlayerKey(player))
-    data.coins = YeseMarketServer.SafeInt(data.coins, 0, 0, MAX_ACCOUNT_BALANCE)
-    data.mewCoins = YeseMarketServer.SafeInt(data.mewCoins, 0, 0, MAX_ACCOUNT_BALANCE)
+    -- M2: coins and mew_coins are authoritative in Core/WH_Currency (ModStorage).
+    -- Legacy data.coins / data.mewCoins are left untouched for one-time migration only.
     data.flowDay = math.floor(tonumber(data.flowDay) or 0)
     data.flowIncome = math.max(0, math.floor(tonumber(data.flowIncome) or 0))
     data.flowExpense = math.max(0, math.floor(tonumber(data.flowExpense) or 0))
@@ -702,8 +727,7 @@ end
 
 function YeseMarketServer.PlayerDataByKey(playerKey)
     local data = YeseMarketServer.DataBucket(playerKey)
-    data.coins = YeseMarketServer.SafeInt(data.coins, 0, 0, MAX_ACCOUNT_BALANCE)
-    data.mewCoins = YeseMarketServer.SafeInt(data.mewCoins, 0, 0, MAX_ACCOUNT_BALANCE)
+    -- M2: coins and mew_coins are authoritative in Core/WH_Currency (ModStorage).
     data.flowDay = math.floor(tonumber(data.flowDay) or 0)
     data.flowIncome = math.max(0, math.floor(tonumber(data.flowIncome) or 0))
     data.flowExpense = math.max(0, math.floor(tonumber(data.flowExpense) or 0))
@@ -729,31 +753,68 @@ function YeseMarketServer.TradeFeeRate(stars)
     return C.LISTING_FEE_RATE
 end
 
-function YeseMarketServer.AddCoins(player, amount)
-    if not YeseMarketServer.IsPlayerObject(player) then
-        return 0
+function YeseMarketServer.AddCoinsByKey(playerKey, amount, reason, opts)
+    local accName = YeseMarketServer.AccountNameFromKey(playerKey)
+    if accName == "" then
+        return 0, false, "invalid_account", "failed"
     end
     amount = YeseMarketServer.SafeInt(amount, 0, -MAX_COMMAND_NUMBER, MAX_COMMAND_NUMBER)
-    local data = YeseMarketServer.PlayerData(player)
-    data.coins = YeseMarketServer.ClampCoins((data.coins or 0) + amount)
-    YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
-    return data.coins
+    if amount == 0 then
+        return YeseMarketServer.GetCoinsByKey(playerKey), true, nil, "ok"
+    end
+    local receiptId = type(opts) == "table" and opts.receiptId or nil
+    local ok, err, status
+    if amount > 0 then
+        ok, err, status = WH_Currency.credit(accName, "coins", amount, reason or "market_credit", receiptId, opts)
+    else
+        ok, err, status = WH_Currency.debit(accName, "coins", -amount, reason or "market_debit", receiptId, opts)
+    end
+    return YeseMarketServer.GetCoinsByKey(playerKey), ok == true, err, status or (ok and "ok" or "failed")
 end
 
-function YeseMarketServer.Pay(player, price)
+function YeseMarketServer.AddCoins(player, amount, reason, opts)
     if not YeseMarketServer.IsPlayerObject(player) then
-        return false
+        return 0, false, "invalid_player", "failed"
+    end
+    amount = YeseMarketServer.SafeInt(amount, 0, -MAX_COMMAND_NUMBER, MAX_COMMAND_NUMBER)
+    if amount == 0 then
+        return YeseMarketServer.GetCoins(player), true, nil, "ok"
+    end
+    local receiptId = type(opts) == "table" and opts.receiptId or nil
+    local ok, err, status
+    if amount > 0 then
+        ok, err, status = WH_Currency.credit(player, "coins", amount, reason or "market_credit", receiptId, opts)
+    else
+        ok, err, status = WH_Currency.debit(player, "coins", -amount, reason or "market_debit", receiptId, opts)
+    end
+    return YeseMarketServer.GetCoins(player), ok == true, err, status or (ok and "ok" or "failed")
+end
+
+function YeseMarketServer.Pay(player, price, reason, opts)
+    if not YeseMarketServer.IsPlayerObject(player) then
+        return false, "invalid_player", "failed"
     end
     price = YeseMarketServer.SafeInt(price, 0, nil, MAX_COMMAND_NUMBER)
     if price <= 0 then
-        return false
+        return false, "invalid_amount", "failed"
     end
-    local data = YeseMarketServer.PlayerData(player)
-    if (data.coins or 0) < price then
-        return false
+    local receiptId = type(opts) == "table" and opts.receiptId or nil
+    local ok, err, status = WH_Currency.debit(player, "coins", price, reason or "market_pay", receiptId, opts)
+    return ok == true, err, status or (ok and "ok" or "failed")
+end
+
+function YeseMarketServer.PayByKey(playerKey, price, reason, opts)
+    local accName = YeseMarketServer.AccountNameFromKey(playerKey)
+    if accName == "" then
+        return false, "invalid_account", "failed"
     end
-    YeseMarketServer.AddCoins(player, -price)
-    return true
+    price = YeseMarketServer.SafeInt(price, 0, nil, MAX_COMMAND_NUMBER)
+    if price <= 0 then
+        return false, "invalid_amount", "failed"
+    end
+    local receiptId = type(opts) == "table" and opts.receiptId or nil
+    local ok, err, status = WH_Currency.debit(accName, "coins", price, reason or "market_pay", receiptId, opts)
+    return ok == true, err, status or (ok and "ok" or "failed")
 end
 
 local function collectInventoryItems(container, fullType, found, limit)
@@ -2245,6 +2306,28 @@ local ZOMBIE_REWARD_FLOW_COUNT_LIMIT = 2000
 
 YeseMarketServer.ZombieRewardFlowBatches = YeseMarketServer.ZombieRewardFlowBatches or {}
 YeseMarketServer.ZombieRewardFlowNextFlushAt = YeseMarketServer.ZombieRewardFlowNextFlushAt or 0
+YeseMarketServer.ZombieRewardFlowBatchCount = YeseMarketServer.ZombieRewardFlowBatchCount or 0
+YeseMarketServer.CurrencyDirtyNextFlushAt = YeseMarketServer.CurrencyDirtyNextFlushAt or 0
+YeseMarketServer.ZombieFlushTickAttached = YeseMarketServer.ZombieFlushTickAttached == true
+local CURRENCY_DIRTY_FLUSH_INTERVAL_MS = 10 * 1000
+
+local function attachZombieFlushTick()
+    if YeseMarketServer.ZombieFlushTickAttached then return end
+    if Events and Events.OnTick and Events.OnTick.Add then
+        Events.OnTick.Add(YeseMarketServer.FlushZombieKillRewardFlows)
+        YeseMarketServer.ZombieFlushTickAttached = true
+    end
+end
+
+local function detachZombieFlushTickIfIdle()
+    if not YeseMarketServer.ZombieFlushTickAttached then return end
+    if YeseMarketServer.ZombieRewardFlowBatchCount > 0 then return end
+    if WH_Currency.hasDirty and WH_Currency.hasDirty() then return end
+    if Events and Events.OnTick and Events.OnTick.Remove then
+        Events.OnTick.Remove(YeseMarketServer.FlushZombieKillRewardFlows)
+        YeseMarketServer.ZombieFlushTickAttached = false
+    end
+end
 
 local function zombieRewardFlowTimestamp()
     if getTimestampMs == nil then
@@ -2270,24 +2353,44 @@ local function flushZombieRewardFlow(playerKey)
     end
     YeseMarketServer.RecordPlayerFlowByKey(playerKey, "in", "zombie_kill_reward", "YeseMarket.ZombieKillReward", count, coins)
     YeseMarketServer.ZombieRewardFlowBatches[playerKey] = nil
+    if YeseMarketServer.ZombieRewardFlowBatchCount > 0 then
+        YeseMarketServer.ZombieRewardFlowBatchCount = YeseMarketServer.ZombieRewardFlowBatchCount - 1
+    end
     return true
 end
 
 function YeseMarketServer.FlushZombieKillRewardFlows()
+    -- O(1) idle fast-path: skip timestamp pcall and table iteration when nothing is queued.
+    local hasFlowBatches = YeseMarketServer.ZombieRewardFlowBatchCount > 0
+    local hasDirtyCurrency = WH_Currency.hasDirty and WH_Currency.hasDirty()
+    if not hasFlowBatches and not hasDirtyCurrency then
+        detachZombieFlushTickIfIdle()
+        return
+    end
     local now = zombieRewardFlowTimestamp()
     if now == nil then
         return
     end
-    if now < YeseMarketServer.ZombieRewardFlowNextFlushAt then
-        return
-    end
-    YeseMarketServer.ZombieRewardFlowNextFlushAt = now + 1000
-    for playerKey, batch in pairs(YeseMarketServer.ZombieRewardFlowBatches) do
-        local firstAt = math.floor(tonumber(batch and batch.firstAt) or 0)
-        if firstAt <= 0 or now - firstAt >= ZOMBIE_REWARD_FLOW_WINDOW_MS then
-            flushZombieRewardFlow(playerKey)
+    if hasFlowBatches and now >= YeseMarketServer.ZombieRewardFlowNextFlushAt then
+        YeseMarketServer.ZombieRewardFlowNextFlushAt = now + 1000
+        for playerKey, batch in pairs(YeseMarketServer.ZombieRewardFlowBatches) do
+            local firstAt = math.floor(tonumber(batch and batch.firstAt) or 0)
+            if firstAt <= 0 or now - firstAt >= ZOMBIE_REWARD_FLOW_WINDOW_MS then
+                flushZombieRewardFlow(playerKey)
+            end
         end
     end
+    if hasFlowBatches and now < YeseMarketServer.ZombieRewardFlowNextFlushAt - 1000 then
+        YeseMarketServer.ZombieRewardFlowNextFlushAt = now
+    end
+    if hasDirtyCurrency and now < YeseMarketServer.CurrencyDirtyNextFlushAt - CURRENCY_DIRTY_FLUSH_INTERVAL_MS then
+        YeseMarketServer.CurrencyDirtyNextFlushAt = now
+    end
+    if hasDirtyCurrency and now >= YeseMarketServer.CurrencyDirtyNextFlushAt then
+        YeseMarketServer.CurrencyDirtyNextFlushAt = now + CURRENCY_DIRTY_FLUSH_INTERVAL_MS
+        WH_Currency.flushAllDirty()
+    end
+    detachZombieFlushTickIfIdle()
 end
 
 function YeseMarketServer.QueueZombieKillRewardFlow(player, amount, rewardedKillCount)
@@ -2306,11 +2409,15 @@ function YeseMarketServer.QueueZombieKillRewardFlow(player, amount, rewardedKill
     if type(batch) ~= "table" then
         batch = { firstAt = now, count = 0, coins = 0 }
         batches[playerKey] = batch
+        YeseMarketServer.ZombieRewardFlowBatchCount = YeseMarketServer.ZombieRewardFlowBatchCount + 1
     end
     batch.count = YeseMarketServer.SafeInt(batch.count, 0, 0, ZOMBIE_REWARD_FLOW_COUNT_LIMIT) + count
     batch.coins = YeseMarketServer.SafeInt(batch.coins, 0, 0, YeseMarketServer.MAX_ACCOUNT_BALANCE or 2147483647) + coins
     if batch.count >= ZOMBIE_REWARD_FLOW_MAX_COUNT then
         flushZombieRewardFlow(playerKey)
+    end
+    if YeseMarketServer.ZombieRewardFlowBatchCount > 0 or (WH_Currency.hasDirty and WH_Currency.hasDirty()) then
+        attachZombieFlushTick()
     end
 end
 
@@ -2524,6 +2631,25 @@ local function notifyZombieKillReward(player, amount)
     })
 end
 
+-- R3 P1-03: Unified post-commit notification listener covers 10s batch flush,
+-- OnSave/EveryOneMinute auto-save, and cross-currency/trade fold-in commits.
+if WH_Currency and type(WH_Currency.onPendingCoinsCommitted) == "function" and not YeseMarketServer._pendingCoinsListenerRegistered then
+    YeseMarketServer._pendingCoinsListenerRegistered = true
+    WH_Currency.onPendingCoinsCommitted(function(accKey, committedAmt)
+        if (committedAmt or 0) <= 0 or not YeseMarketServer.GetOnlinePlayerByKey then return end
+        local prefix = tostring(C.PLAYER_KEY_PREFIX or "YeseMarketPlayer_")
+        local onlinePlayer = YeseMarketServer.GetOnlinePlayerByKey(prefix .. tostring(accKey))
+        if not onlinePlayer then return end
+        notifyZombieKillReward(onlinePlayer, committedAmt)
+        pcall(WH_Currency.syncClient, onlinePlayer)
+        if YeseMarketServer.SendPlayerCoinsUpdate then
+            YeseMarketServer.SendPlayerCoinsUpdate(onlinePlayer)
+        elseif YeseMarketServer.SendPlayerState then
+            YeseMarketServer.SendPlayerState(onlinePlayer)
+        end
+    end)
+end
+
 function YeseMarketServer.RewardZombieKillsForPlayer(player, killCount, deferState, rewardCategory)
     if not YeseMarketServer.IsPlayerObject(player) then
         return 0
@@ -2551,11 +2677,26 @@ function YeseMarketServer.RewardZombieKillsForPlayer(player, killCount, deferSta
         return 0
     end
 
-    YeseMarketServer.AddCoins(player, amount)
-    notifyZombieKillReward(player, amount)
+    local _, okCredit, _, creditStatus = YeseMarketServer.AddCoins(player, amount, "zombie_kill", {
+        deferredFlush = true,
+        skipClientSync = true,
+    })
+    if not okCredit then
+        return 0
+    end
+    attachZombieFlushTick()
     YeseMarketServer.QueueZombieKillRewardFlow(player, amount, rewardedKillCount)
-    if not deferState then
-        YeseMarketServer.SendPlayerState(player)
+    -- P1-02: Only notify arrival and push updated balance once persisted to disk.
+    -- When creditStatus == "pending", notification fires in FlushZombieKillRewardFlows after commit.
+    if creditStatus ~= "pending" then
+        notifyZombieKillReward(player, amount)
+        if not deferState then
+            if YeseMarketServer.SendPlayerCoinsUpdate then
+                YeseMarketServer.SendPlayerCoinsUpdate(player)
+            else
+                YeseMarketServer.SendPlayerState(player)
+            end
+        end
     end
     return amount
 end
@@ -2564,9 +2705,7 @@ function YeseMarketServer.RewardZombieKillForPlayer(player, deferState, rewardCa
     return YeseMarketServer.RewardZombieKillsForPlayer(player, 1, deferState, rewardCategory)
 end
 
-if Events and Events.OnTick then
-    Events.OnTick.Add(YeseMarketServer.FlushZombieKillRewardFlows)
-end
+-- P2-03: FlushZombieKillRewardFlows is dynamically attached only when flow batches or dirty coins exist.
 
 function YeseMarketServer.GetOnlinePlayerByKey(targetKey)
     if YeseMarket and YeseMarket.IsSinglePlayer and YeseMarket.IsSinglePlayer() and getSpecificPlayer then
@@ -2632,9 +2771,13 @@ function YeseMarketServer.TransferCoins(player, args)
         return
     end
 
-    local senderData = YeseMarketServer.PlayerDataByKey(senderKey)
-    local targetData = YeseMarketServer.PlayerDataByKey(targetKey)
-    if (senderData.coins or 0) < totalDebit then
+    local senderAccKey = YeseMarketServer.PlayerName(player)
+    local targetAccKey = YeseMarketServer.AccountNameFromKey(targetKey)
+    if WH_Currency.isRecoveryLocked(senderAccKey) or WH_Currency.isRecoveryLocked(targetAccKey) then
+        YeseMarketServer.Reply(player, "TransferInvalid")
+        return
+    end
+    if YeseMarketServer.GetCoins(player) < totalDebit then
         YeseMarketServer.Reply(player, "NoMoney")
         return
     end
@@ -2643,8 +2786,33 @@ function YeseMarketServer.TransferCoins(player, args)
         return
     end
 
-    senderData.coins = YeseMarketServer.ClampCoins((senderData.coins or 0) - totalDebit)
-    targetData.coins = YeseMarketServer.ClampCoins((targetData.coins or 0) + amount)
+    local txStamp = zombieRewardFlowTimestamp() or 0
+    local txTag = "transfer_" .. tostring(senderAccKey) .. "_" .. tostring(targetAccKey) .. "_" .. tostring(txStamp)
+    local replyKey = "TransferInvalid"
+    local txOk = WH_Storage.runBusinessTx({ senderAccKey, targetAccKey }, txTag, function()
+        local okDebit, _, debitStatus = WH_Currency.debit(player, "coins", totalDebit, "transfer_out")
+        if not okDebit then
+            replyKey = "NoMoney"
+            return debitStatus == "review" and "review" or "failed"
+        end
+        local okCredit, creditErr, creditStatus = WH_Currency.credit(targetAccKey, "coins", amount, "transfer_in")
+        if not okCredit then
+            replyKey = creditErr == "balance_full" and "TransferTargetBalanceFull" or "TransferInvalid"
+            if creditStatus == "review" then
+                return "review"
+            end
+            local okRefund, _, refStatus = WH_Currency.credit(player, "coins", totalDebit, "transfer_rollback")
+            if not okRefund or refStatus == "review" then
+                return "review"
+            end
+            return "failed"
+        end
+        return "ok"
+    end)
+    if not txOk then
+        YeseMarketServer.Reply(player, replyKey)
+        return
+    end
     YeseMarketServer.RecordPlayerFlowByKey(senderKey, "out", "transfer", "", 1, amount, {
         peer = targetName,
     })

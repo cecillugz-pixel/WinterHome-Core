@@ -857,6 +857,16 @@ end
 
 local function applyPlayerState(player, args)
     local pdata = YeseMarket.PlayerData(player)
+    if args and args.partial == true then
+        if args.coins ~= nil then
+            pdata.coins = math.max(0, math.floor(tonumber(args.coins) or 0))
+        end
+        if args.mewCoins ~= nil then
+            pdata.mewCoins = math.max(0, math.floor(tonumber(args.mewCoins) or 0))
+        end
+        pdata.stateRevision = math.max(0, math.floor(tonumber(pdata.stateRevision) or 0)) + 1
+        return
+    end
     local previousCharges = pdata.extraLifeCharges or 0
     pdata.stateReady = true
     pdata.mewCheckoutNonce = args and args.mewCheckoutNonce or nil

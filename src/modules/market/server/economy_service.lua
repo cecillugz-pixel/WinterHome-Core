@@ -218,13 +218,6 @@ local function realTimeSeconds()
             return math.floor(value)
         end
     end
-    if os and os.time then
-        local ok, value = pcall(os.time)
-        value = tonumber(ok and value or nil)
-        if value and value > 0 then
-            return math.floor(value)
-        end
-    end
     return 0
 end
 
@@ -328,6 +321,31 @@ local function filterAccountFlowRows(rows, recDay, today, cutoff)
     return kept, removed
 end
 
+local function isCleanFlowLedger(list, recDay, today, cutoff)
+    if type(list) ~= "table" then return false end
+    local n = #list
+    if n > ACCOUNT_FLOW_LEDGER_MAX_ROWS then return false end
+    if n == 0 then
+        return isTableEmpty(list)
+    end
+    for i = 1, n do
+        local row = list[i]
+        if type(row) ~= "table" then return false end
+        local ts = tonumber(row.timestamp) or 0
+        if ts > 0 and cutoff > 0 then
+            if ts < cutoff then return false end
+        elseif today > 0 and recDay ~= today then
+            return false
+        end
+    end
+    -- Verify no stray non-sequential keys (e.g. sparse legacy tables)
+    local totalKeys = 0
+    for _ in pairs(list) do
+        totalKeys = totalKeys + 1
+    end
+    return totalKeys == n
+end
+
 function YeseMarketServer.RollAccountFlowLedger(data)
     if type(data) ~= "table" then
         return nil
@@ -336,6 +354,12 @@ function YeseMarketServer.RollAccountFlowLedger(data)
     local now = realTimeSeconds()
     local cutoff = now > ACCOUNT_FLOW_LEDGER_MAX_AGE_SECONDS and (now - ACCOUNT_FLOW_LEDGER_MAX_AGE_SECONDS) or 0
     local recDay = math.max(0, math.floor(tonumber(data.accountFlowLedgerDay) or 0))
+    if isCleanFlowLedger(data.accountFlowLedger, recDay, today, cutoff) then
+        if today > 0 and recDay ~= today then
+            data.accountFlowLedgerDay = today
+        end
+        return data
+    end
     local compacted = compactAccountFlowLedger(data.accountFlowLedger)
     local kept = filterAccountFlowRows(compacted, recDay, today, cutoff)
     data.accountFlowLedger = kept
@@ -599,6 +623,7 @@ function YeseMarketServer.RollEconomy(force)
         data.previous[id] = price
     end
     YeseMarketServer.Transmit(C.ECONOMY_KEY)
+    if YeseMarketServer.InvalidateSharedStateCache then YeseMarketServer.InvalidateSharedStateCache() end
 end
 
 function YeseMarketServer.MarketPrice(item)

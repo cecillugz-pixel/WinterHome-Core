@@ -609,7 +609,20 @@ end
 -- Stacks from a cash game that closed (crash, quit) go back to their owner.
 function PS.refund(player) end -- startup source-aware recovery owns this -- startup source-aware recovery owns this
 
+local function _whHasAny(t)
+    if type(t) ~= "table" then return false end
+    for _ in pairs(t) do return true end
+    return false
+end
+local _whTickFn
+local function _whWakeTick()
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.wakeTask) == "function" then
+        rt.wakeTask("kg_poker", 0, _whTickFn)
+    end
+end
 function PS.handle(player, command, args)
+    _whWakeTick()
     local name = string.sub(command, 4)
     args = args or {}
     if name == "host" or name == "join" or name == "tables" then
@@ -634,7 +647,8 @@ function PS.handle(player, command, args)
     return action(player, args, tbl, i)
 end
 
-Events.OnTick.Add(function()
+_whTickFn = function()
     local ok, err = pcall(PS.tick)
     if not ok then print("[KnoxGamble] Poker error: " .. tostring(err)) end
-end)
+    if not _whHasAny(tables) then return false end
+end

@@ -19,7 +19,13 @@ end
 
 local function readBalance(player)
     local E = economy()
-    if not E or not E.PlayerData or not E.ClampCoins then return nil end
+    if not E or not E.ClampCoins then return nil end
+    if type(E.GetCoins) == "function" then
+        local ok, bal = pcall(E.GetCoins, player)
+        if not ok or type(bal) ~= "number" then return nil end
+        return E.ClampCoins(bal)
+    end
+    if not E.PlayerData then return nil end
     local ok, data = pcall(E.PlayerData, player)
     if not ok or type(data) ~= "table" then return nil end
     return E.ClampCoins(data.coins)

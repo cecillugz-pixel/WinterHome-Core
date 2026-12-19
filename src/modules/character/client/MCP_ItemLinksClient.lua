@@ -3,7 +3,7 @@ if not isClient() then return end
 require "ISUI/ISToolTipInv"
 local L = require "MewrenCharacterPanel/MCP_ItemLinks"
 local Transport = require "MewrenActivity/MAC_Transport"
-local Quality = require "WinterHomeItemQuality/ItemQuality"
+local Quality = require "Core/WH_ItemMeta"
 local C = {}
 WinterHomeItemLinksClient = C
 

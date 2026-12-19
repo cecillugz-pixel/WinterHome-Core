@@ -35,18 +35,17 @@ function R.registerProvider(name, handler)
     R.providers[name] = handler
 end
 
--- P1-5: Shared lookup for WHG_R1Service.rewardReceipts (reuses existing authoritative receipt set).
+-- M1-R2: Shared lookup via Core/WH_Currency authoritative receipt store (returns "done" | "unpaid" | "review").
 local function lookupWhgReceipt(player, key)
-    local ok, svc = pcall(require, "WHG_R1Service")
-    if not ok or type(svc) ~= "table" or type(svc.account) ~= "function" then
+    local ok, cur = pcall(require, "Core/WH_Currency")
+    if not ok or type(cur) ~= "table" or type(cur.lookupReceipt) ~= "function" then
         return "review"
     end
-    local okA, state = pcall(svc.account, player)
-    if not okA or type(state) ~= "table" or type(state.rewardReceipts) ~= "table" then
-        return "review"
-    end
-    if state.rewardReceipts[key] then return "done", key end
-    return "unpaid"
+    local okL, status, receipt = pcall(cur.lookupReceipt, player, key)
+    if not okL then return "review" end
+    if status == "done" then return "done", receipt or key end
+    if status == "unpaid" then return "unpaid" end
+    return "review"
 end
 
 -- Built-in provider: WeaponsGrowth Recipe Pages (idempotent account currency + receipt lookup)

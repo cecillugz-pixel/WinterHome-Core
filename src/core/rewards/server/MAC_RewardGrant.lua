@@ -12,7 +12,8 @@ function G.grant(player, event, rewards, dryRun)
             return false, "bank_unavailable"
         end
         local ok, before, room = pcall(function()
-            return math.floor(tonumber(market.PlayerData(player).coins) or 0),
+            local bal = type(market.GetCoins) == "function" and market.GetCoins(player) or tonumber(market.PlayerData(player).coins)
+            return math.floor(tonumber(bal) or 0),
                 market.CoinRoom(player)
         end)
         if not ok or type(room) ~= "number" then return false, "bank_unavailable" end
@@ -23,7 +24,7 @@ function G.grant(player, event, rewards, dryRun)
             -- AddCoins may throw during transmission after updating the account.
             -- Treat an already credited balance as paid, so retry cannot pay twice.
             local readOk, current = pcall(function()
-                return market.PlayerData(player).coins
+                return type(market.GetCoins) == "function" and market.GetCoins(player) or market.PlayerData(player).coins
             end)
             if readOk and current == before + currencyReward.amount then
                 paid, newBalance = true, current

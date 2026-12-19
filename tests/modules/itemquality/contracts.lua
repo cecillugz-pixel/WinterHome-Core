@@ -1,8 +1,8 @@
 -- Run from repository root with Lua 5.1.
 package.preload["ISUI/ISInventoryPane"] = function() return {} end
-local Q = dofile("src/modules/itemquality/shared/ItemQuality.lua")
-package.loaded["WinterHomeItemQuality/ItemQuality"] = Q
-local T = dofile("src/modules/itemquality/client/InventoryNameTint.lua")
+local Q = dofile("src/core/items/shared/WH_ItemMeta.lua")
+package.loaded["Core/WH_ItemMeta"] = Q
+local T = dofile("src/core/items/client/WH_ItemTint.lua")
 getSpecificPlayer = function() return {} end
 local function item(ft, tier, customName)
     return {

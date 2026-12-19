@@ -381,29 +381,22 @@ end
 function H.RestoreRelocationCredit(j)
     local cost=tonumber(j and j.cost) or 0
     if cost<=0 then return true end
-    if type(j.payerKey)~='string' or type(j.walletBefore)~='number' or not Market.PlayerDataByKey then
+    if type(j.payerKey)~='string' or type(j.walletBefore)~='number'
+            or type(Market.GetCoinsByKey)~='function' or type(Market.AddCoinsByKey)~='function' then
         print('[MewrenSafehouse][CRITICAL] relocation credit lacks account identity/baseline')
         return false
     end
-    local wallet=Market.PlayerDataByKey(j.payerKey)
-    local current=wallet and tonumber(wallet.coins)
-    if not current then return false end
+    local current=Market.GetCoinsByKey(j.payerKey)
+    if type(current)~='number' then return false end
     local original=j.walletBefore
     if current==original then return true end
     if current~=original-cost then
         print('[MewrenSafehouse][CRITICAL] relocation wallet mismatch, manual reconciliation required: '..tostring(j.payerKey))
         return false
     end
-    wallet.coins=original
-    if not Market.Transmit then
-        wallet.coins=current
-        print('[MewrenSafehouse][CRITICAL] market persistence unavailable for relocation refund')
-        return false
-    end
-    local ok,err=pcall(Market.Transmit,j.payerKey)
-    if not ok then
-        wallet.coins=current
-        print('[MewrenSafehouse][CRITICAL] failed to persist relocation refund: '..tostring(err))
+    local _,okRef,refErr=Market.AddCoinsByKey(j.payerKey,cost,'safehouse_relocation_refund')
+    if not okRef then
+        print('[MewrenSafehouse][CRITICAL] failed to persist relocation refund: '..tostring(refErr))
         return false
     end
     return true

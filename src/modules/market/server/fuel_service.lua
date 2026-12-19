@@ -74,17 +74,22 @@ local function refundLegacyFuelPrepay(playerKey)
         return
     end
     local refund = 0
-    local changed = false
+    local tokens = {}
     for token, row in pairs(pending) do
         refund = refund + math.max(0, math.floor(tonumber(row and row.cost) or 0))
-        pending[token] = nil
-        changed = true
+        tokens[#tokens + 1] = token
     end
-    if not changed then
+    if #tokens == 0 then
         return
     end
     if refund > 0 then
-        data.coins = YeseMarketServer.ClampCoins((data.coins or 0) + refund)
+        local _, okRef = YeseMarketServer.AddCoinsByKey(playerKey, refund, "fuel_legacy_refund")
+        if not okRef then
+            return
+        end
+    end
+    for i = 1, #tokens do
+        pending[tokens[i]] = nil
     end
     YeseMarketServer.Transmit(playerKey)
 end
@@ -190,7 +195,7 @@ function YeseMarketServer.FuelPumpPrepay(player, args)
         return
     end
 
-    local balance = math.max(0, math.floor(tonumber(data.coins) or 0))
+    local balance = YeseMarketServer.GetCoins(player)
     local units, cost = approvedUnitsForBalance(balance - outstanding, requestedUnits)
     if units <= 0 or cost <= 0 then
         if pruned then
@@ -261,7 +266,7 @@ function YeseMarketServer.FuelPumpSettle(player, args)
         end
         return
     end
-    local balance = math.max(0, math.floor(tonumber(data.coins) or 0))
+    local balance = YeseMarketServer.GetCoins(player)
     local charge = math.min(cost, balance)
     if charge <= 0 then
         if quote then
@@ -269,7 +274,8 @@ function YeseMarketServer.FuelPumpSettle(player, args)
         end
         return
     end
-    YeseMarketServer.AddCoins(player, -charge)
+    local _, okCharge = YeseMarketServer.AddCoins(player, -charge, "fuel")
+    if not okCharge then return end
     if YeseMarketServer.RecordPlayerFlow then
         YeseMarketServer.RecordPlayerFlow(player, "out", "fuel", "YeseMarket.Fuel", usedUnits, charge, {
             labelKey = "FuelPaid",

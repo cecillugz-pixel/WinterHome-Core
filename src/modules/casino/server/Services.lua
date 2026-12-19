@@ -7,7 +7,7 @@ require "KnoxGamble/KG_Rewards"
 local V={};C.Services=V
 local TK=KnoxGamble.Tickets
 local Quest=require "MewrenCasino/QuestBridge"
-local Banner=require "MewrenUI/BannerServer"
+local Banner=require "Core/WH_NotifyServer"
 function V.admin(p)
     if not p then return false end
     if not isServer() and not isClient() then return true end
@@ -55,39 +55,284 @@ function V.find(p,id) return p:getInventory():getItemWithIDRecursiv(tonumber(id)
 function V.market(p)
     local S=YeseMarketServer
     if not S or type(S.PlayerData)~="function" or type(S.PlayerKey)~="function"
+        or type(S.GetCoinsByKey)~="function" or type(S.AddCoinsByKey)~="function"
         or type(S.Transmit)~="function" then
         return nil,C.text("IGUI_MewrenCasino_Local_0055")
     end
     local ok,bucket,key=pcall(function()return S.PlayerData(p),S.PlayerKey(p)end)
-    if not ok or type(bucket)~="table" or type(key)~="string"
-        or type(bucket.coins)~="number" or bucket.coins<0 or bucket.coins~=bucket.coins then
+    if not ok or type(bucket)~="table" or type(key)~="string" then
+        return nil,C.text("IGUI_MewrenCasino_Local_0055")
+    end
+    local okBal,bal=pcall(S.GetCoinsByKey,key)
+    if not okBal or type(bal)~="number" or bal<0 or bal~=bal then
         return nil,C.text("IGUI_MewrenCasino_Local_0055")
     end
     return bucket,key
 end
 -- Mutations run without yielding. The market persists its authoritative bucket on Transmit.
 -- Marker stored on both sides permits restart reconciliation; conflicting snapshots are retained for review.
+local CASINO_IDX_DOMAIN = "casino_ex_idx"
+local casinoWorldSaveSeq = 0
+local casinoSessionRefs = {}
+
+if Events and Events.OnSave and Events.OnSave.Add then
+    Events.OnSave.Add(function()
+        casinoWorldSaveSeq = casinoWorldSaveSeq + 1
+        -- P2-02 (R9): ModData is now persisted on disk; immediately clear in-memory session refs in O(1).
+        casinoSessionRefs = {}
+    end)
+end
+
+-- P1-01 (R9): Fail-closed recovery lock gate for ALL direct casino asset operations.
+local function isCasinoAccountLocked(p, explicitAccKey)
+    local okSt, WH_Storage = pcall(require, "Core/WH_Storage")
+    if not okSt or type(WH_Storage) ~= "table" or type(WH_Storage.isAccountRecoveryLocked) ~= "function" then
+        return true
+    end
+    local accKey = explicitAccKey
+    if not accKey or accKey == "" then
+        if p and YeseMarketServer and type(YeseMarketServer.PlayerKey) == "function"
+                and type(YeseMarketServer.AccountNameFromKey) == "function" then
+            local okK, mk = pcall(YeseMarketServer.PlayerKey, p)
+            if okK and mk then
+                local okA, ak = pcall(YeseMarketServer.AccountNameFromKey, mk)
+                if okA and ak and ak ~= "" then accKey = ak end
+            end
+        end
+        if (not accKey or accKey == "") and p and type(p.getUsername) == "function" then
+            accKey = tostring(p:getUsername() or "")
+        end
+    end
+    if not accKey or accKey == "" then return true end
+    return WH_Storage.isAccountRecoveryLocked(accKey) == true
+end
+
+local function isRefCommittedInModData(a, m, r)
+    local jRow = a and a.exchangeJournal and a.exchangeJournal[r] or nil
+    return type(jRow) == "table"
+        and jRow.committed == true
+        and jRow.reviewPending ~= true
+        and m ~= nil and m.mcCasinoTransfers ~= nil and m.mcCasinoTransfers[r] ~= nil
+end
+
+-- P1-02 & P2-01 (R8): Prune ONLY refs confirmed persisted in ModData (from prior session
+-- WITHOUT needing recovery, or before last Events.OnSave), and simultaneously clean up
+-- in-memory casinoSessionRefs so neither disk index nor memory grows unboundedly.
+local function prunePersistedIndexRefs(idx, a, m, accKey, allowCrossSessionPrune, justRecoveredMap)
+    if type(idx) ~= "table" or type(idx.refs) ~= "table" then return false, false end
+    local pruned = false
+    local hasRemaining = false
+    local sessMap = casinoSessionRefs[accKey]
+    for r, tag in pairs(idx.refs) do
+        local isCurrentSession = (sessMap and sessMap[r] ~= nil) or (justRecoveredMap and justRecoveredMap[r] == true)
+        local savedByWorldSave = (type(tag) == "number" and tag < casinoWorldSaveSeq and not (justRecoveredMap and justRecoveredMap[r] == true))
+        local persistedBeforeRestart = (allowCrossSessionPrune and not isCurrentSession)
+        if (savedByWorldSave or persistedBeforeRestart) and isRefCommittedInModData(a, m, r) then
+            idx.refs[r] = nil
+            if sessMap then sessMap[r] = nil end
+            pruned = true
+        else
+            hasRemaining = true
+        end
+    end
+    if sessMap then
+        local hasSess = false
+        for r in pairs(sessMap) do
+            if idx.refs[r] == nil then sessMap[r] = nil else hasSess = true end
+        end
+        if not hasSess then
+            casinoSessionRefs[accKey] = nil
+        end
+    end
+    return pruned, hasRemaining
+end
+
+local function recordCasinoSettlementIndex(accKey, ref, a, m)
+    local WH_Storage = require "Core/WH_Storage"
+    local rec, err = WH_Storage.loadSingle(CASINO_IDX_DOMAIN, accKey)
+    if err then return false, err end
+    if rec ~= nil and (type(rec) ~= "table" or type(rec.refs) ~= "table") then
+        return false, "corrupt_index"
+    end
+    local idx = rec or { refs = {} }
+    prunePersistedIndexRefs(idx, a, m, accKey, false, nil)
+    idx.refs[ref] = casinoWorldSaveSeq
+    casinoSessionRefs[accKey] = casinoSessionRefs[accKey] or {}
+    casinoSessionRefs[accKey][ref] = true
+    local ok, sErr = WH_Storage.saveSingle(CASINO_IDX_DOMAIN, accKey, idx)
+    return ok == true, sErr
+end
+
+-- M2-R8 (P1-02 & P2-01): Strict two-phase proactive recovery from durable ModStorage index.
+-- 1) Checks account recovery lock & existing conflict first.
+-- 2) Rejects malformed index files (never treats corrupt index as empty).
+-- 3) Validates ALL pending indexed refs, sums net totalDelta (order-independent), commits atomically.
+-- 4) NEVER prunes refs that were just recovered into memory (only refs already persisted on disk).
+local function recoverPendingCasinoSettlements(p, a, m, marketKey, accKey, allowCrossSessionPrune)
+    local WH_Storage = require "Core/WH_Storage"
+    local WH_Currency = require "Core/WH_Currency"
+    if isCasinoAccountLocked(p, accKey) then
+        return false, "recovery_locked"
+    end
+    if a.exchangeConflict ~= nil then
+        return false, "review"
+    end
+    local idx, idxErr = WH_Storage.loadSingle(CASINO_IDX_DOMAIN, accKey)
+    if idxErr then
+        a.exchangeConflict = "idx_read_error"
+        pcall(WH_Currency.lockForRecovery, accKey, "casino_idx_read_error")
+        return false, "review"
+    end
+    if idx == nil then
+        return true, nil
+    end
+    if type(idx) ~= "table" or type(idx.refs) ~= "table" then
+        a.exchangeConflict = "corrupt_idx"
+        pcall(WH_Currency.lockForRecovery, accKey, "casino_corrupt_index")
+        return false, "review"
+    end
+    a.exchangeJournal = a.exchangeJournal or {}
+    m.mcCasinoTransfers = m.mcCasinoTransfers or {}
+
+    local pending = {}
+    local totalDelta = 0
+    for r in pairs(idx.refs) do
+        if type(r) ~= "string" or r == "" then
+            a.exchangeConflict = "invalid_idx_ref"
+            pcall(WH_Currency.lockForRecovery, accKey, "casino_invalid_idx_ref")
+            return false, "review"
+        end
+        if not isRefCommittedInModData(a, m, r) then
+            local st, sRec = WH_Storage.lookupBusinessSettlement("casino_ex", r)
+            if st ~= "settled" or type(sRec) ~= "table" then
+                a.exchangeConflict = r
+                pcall(WH_Currency.lockForRecovery, accKey, "casino_missing_or_corrupt_settlement:" .. r)
+                return false, "review"
+            end
+            if sRec.sid ~= a.sid or sRec.marketKey ~= marketKey or sRec.ref ~= r
+                    or type(sRec.delta) ~= "number" or sRec.delta == 0 then
+                a.exchangeConflict = r
+                pcall(WH_Currency.lockForRecovery, accKey, "casino_settlement_mismatch:" .. r)
+                return false, "review"
+            end
+            local jRow = a.exchangeJournal[r]
+            local needChips = (type(jRow) ~= "table" or jRow.committed ~= true)
+            if needChips then
+                totalDelta = totalDelta + sRec.delta
+            end
+            pending[#pending + 1] = { ref = r, rec = sRec }
+        end
+    end
+
+    local justRecovered = nil
+    local needIdxSave = false
+    if #pending > 0 then
+        local finalChips = (a.r or 0) + totalDelta
+        if finalChips < 0 or (E.total(a) + totalDelta) > C.Config.maxBalance then
+            a.exchangeConflict = pending[1].ref
+            pcall(WH_Currency.lockForRecovery, accKey, "casino_balance_bounds_conflict:" .. tostring(pending[1].ref))
+            return false, "review"
+        end
+        a.r = finalChips
+        justRecovered = {}
+        casinoSessionRefs[accKey] = casinoSessionRefs[accKey] or {}
+        for i = 1, #pending do
+            local entry = pending[i]
+            a.exchangeJournal[entry.ref] = entry.rec
+            m.mcCasinoTransfers[entry.ref] = entry.rec
+            justRecovered[entry.ref] = true
+            casinoSessionRefs[accKey][entry.ref] = true
+            if idx.refs[entry.ref] ~= casinoWorldSaveSeq then
+                idx.refs[entry.ref] = casinoWorldSaveSeq
+                needIdxSave = true
+            end
+        end
+        pcall(YeseMarketServer.Transmit, marketKey)
+    end
+
+    local pruned = prunePersistedIndexRefs(idx, a, m, accKey, allowCrossSessionPrune == true, justRecovered)
+    if pruned or needIdxSave then
+        pcall(WH_Storage.saveSingle, CASINO_IDX_DOMAIN, accKey, idx)
+    end
+    return true, nil
+end
+
 function V.exchange(p,n,direction,ref)
     if not E.integer(n,1,C.Config.maxTransaction) then return false,C.text("IGUI_MewrenCasino_Local_0056") end
     local a=E.account(p);local m,key=V.market(p);if not m then return false,key end
-    -- Both characters share a Steam casino ledger but have different market wallets.
-    -- Never replay a completed exchange against the other character wallet.
+    local accKeyEarly = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(key) or p:getUsername()
+    local okRecov = recoverPendingCasinoSettlements(p, a, m, key, accKeyEarly, false)
+    if not okRecov then return false,C.text("IGUI_MewrenCasino_Local_0060") end
+    -- P1-05: Distinguish committed exchange journal entries from pending review entries.
     if a.exchangeJournal and a.exchangeJournal[ref] then
-        return true,C.text("IGUI_MewrenCasino_Local_0059")
+        local jRow = a.exchangeJournal[ref]
+        if jRow.committed == true and jRow.reviewPending ~= true then
+            return true,C.text("IGUI_MewrenCasino_Local_0059")
+        end
+        return false,C.text("IGUI_MewrenCasino_Local_0060")
     end
-    -- Historical mismatch is retained in the journal for later examination.
-    -- It does not prohibit an independent, new transfer between valid current wallets.
     if direction~="in" and direction~="out" then return false,C.text("IGUI_MewrenCasino_Local_0058") end
     m.mcCasinoTransfers=m.mcCasinoTransfers or {}
     if m.mcCasinoTransfers[ref] then return true,C.text("IGUI_MewrenCasino_Local_0059") end
-    if direction=="in" and m.coins<n then return false,C.text("IGUI_MewrenCasino_Local_0060") end
+
+    -- P1-02 + P1-03: Query durable ModStorage settlement proof (tri-state) BEFORE mutating coins/chips.
+    -- If ModData rolled back on crash before world save while ModStorage already settled, recover ModData
+    -- state idempotently without re-debiting coins!
+    local WH_Storage = require "Core/WH_Storage"
+    local settleState, settledRec = WH_Storage.lookupBusinessSettlement("casino_ex", ref)
+    if settleState == "review" then
+        return false,C.text("IGUI_MewrenCasino_Local_0060")
+    elseif settleState == "settled" and type(settledRec) == "table" then
+        -- P1-05 (R5): Strict ownership & integrity verification; mismatch NEVER returns true!
+        if settledRec.sid ~= a.sid or settledRec.marketKey ~= key
+                or settledRec.ref ~= ref or type(settledRec.delta) ~= "number" then
+            return false,C.text("IGUI_MewrenCasino_Local_0060")
+        end
+        -- P1-03 (R5): Order-independent delta recovery so multiple exchanges retried in ANY order
+        -- restore exact chip totals (a.r + delta), or enter conflict review if bounds fail.
+        local nextChips = (a.r or 0) + settledRec.delta
+        if nextChips < 0 or (E.total(a) + settledRec.delta) > C.Config.maxBalance then
+            a.exchangeConflict = ref
+            return false,C.text("IGUI_MewrenCasino_Local_0060")
+        end
+        a.r = nextChips
+        a.exchangeJournal = a.exchangeJournal or {}
+        a.exchangeJournal[ref] = settledRec
+        m.mcCasinoTransfers[ref] = settledRec
+        pcall(YeseMarketServer.Transmit, key)
+        return true,C.text("IGUI_MewrenCasino_Local_0059")
+    end
+
+    local curCoins=YeseMarketServer.GetCoinsByKey(key)
+    if direction=="in" and curCoins<n then return false,C.text("IGUI_MewrenCasino_Local_0060") end
     if direction=="out" and a.r<n then return false,C.text("IGUI_MewrenCasino_Local_0061") end
     local delta=direction=="in" and n or -n
-    if E.total(a)+delta>C.Config.maxBalance or m.coins-delta>C.Config.maxBalance then return false,C.text("IGUI_MewrenCasino_Local_0062") end
-    local row={sid=a.sid,marketKey=key,delta=delta,beforeMarket=m.coins,afterMarket=m.coins-delta,beforeCasino=a.r,afterCasino=a.r+delta,ref=ref}
-    a.exchangeJournal=a.exchangeJournal or {};a.exchangeJournal[ref]=row
-    m.coins=row.afterMarket;a.r=row.afterCasino
-    m.mcCasinoTransfers[ref]=row;row.committed=true
+    if E.total(a)+delta>C.Config.maxBalance or curCoins-delta>C.Config.maxBalance then return false,C.text("IGUI_MewrenCasino_Local_0062") end
+    local accKey = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(key) or p:getUsername()
+    local row={sid=a.sid,marketKey=key,delta=delta,beforeMarket=curCoins,afterMarket=curCoins-delta,beforeCasino=a.r,afterCasino=a.r+delta,ref=ref}
+    local txOk = WH_Storage.runBusinessTx(accKey, "casino_ex_" .. tostring(ref), function()
+        local _,okCoin,_,coinStatus=YeseMarketServer.AddCoinsByKey(key,-delta,"casino_exchange",{ receiptId = "casino_ex:" .. tostring(ref) })
+        if not okCoin then
+            if coinStatus=="review" then
+                row.reviewPending=true
+                a.exchangeJournal=a.exchangeJournal or {};a.exchangeJournal[ref]=row
+                a.exchangeConflict=ref
+                return "review"
+            end
+            return "failed"
+        end
+        a.exchangeJournal=a.exchangeJournal or {};a.exchangeJournal[ref]=row
+        a.r=row.afterCasino
+        m.mcCasinoTransfers[ref]=row;row.committed=true
+        local okSettle = WH_Storage.recordBusinessSettlement("casino_ex", ref, row)
+        if not okSettle then return "review" end
+        local okIdx = recordCasinoSettlementIndex(accKey, ref, a, m)
+        if not okIdx then return "review" end
+        return "ok"
+    end)
+    if not txOk then
+        return false,C.text("IGUI_MewrenCasino_Local_0060")
+    end
     E.log(a,"exchange",delta,0,ref)
     -- Casino escrow is authoritative here; market balance and client view are updated together.
     local okRecord,errRecord=pcall(function()
@@ -107,6 +352,7 @@ function V.exchange(p,n,direction,ref)
     return true,C.text("IGUI_MewrenCasino_Local_0064")
 end
 function V.card(p,bindId,reissue)
+    if isCasinoAccountLocked(p) then return false,C.text("IGUI_MewrenCasino_Local_0060") end
     local a=E.account(p)
     if not a then return false,C.text("IGUI_MewrenCasino_Local_0085") end
     if bindId then
@@ -128,15 +374,37 @@ function V.card(p,bindId,reissue)
     local m,key=V.market(p)
     if not m then return false,key end
     local price=reissue and C.Config.reissuePrice or C.Config.cardPrice
-    if m.coins<price then return false,C.text("IGUI_MewrenCasino_Local_0060") end
-    local serial=E.uid("card")
-    -- Production purchases are bound on issue; old blank cards can still be bound separately.
-    local item=V.give(p,"KnoxGamble.RewardsCard",function(md)
-        md.mcSerial=serial;md.mcOwner=a.sid;md.kgOwner=a.sid;md.kgOwnerName=p:getUsername()
+    if YeseMarketServer.GetCoinsByKey(key)<price then return false,C.text("IGUI_MewrenCasino_Local_0060") end
+    local WH_Storage = require "Core/WH_Storage"
+    local accKey = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(key) or p:getUsername()
+    local txTag = reissue and "casino_card_reissue" or "casino_card"
+    local cardErr = C.text("IGUI_MewrenCasino_Local_0060")
+    local txOk = WH_Storage.runBusinessTx(accKey, txTag, function()
+        local okPay,_,payStatus=YeseMarketServer.PayByKey(key,price,txTag)
+        if not okPay then
+            cardErr = C.text("IGUI_MewrenCasino_Local_0060")
+            return payStatus == "review" and "review" or "failed"
+        end
+        local serial=E.uid("card")
+        local item=V.give(p,"KnoxGamble.RewardsCard",function(md)
+            md.mcSerial=serial;md.mcOwner=a.sid;md.kgOwner=a.sid;md.kgOwnerName=p:getUsername()
+        end)
+        if not item then
+            cardErr = C.text("IGUI_MewrenCasino_Local_0068")
+            local _,okRef,_,refStatus=YeseMarketServer.AddCoinsByKey(key,price,"casino_card_rollback")
+            if not okRef or refStatus == "review" then return "review" end
+            return "failed"
+        end
+        E.db().cards=E.db().cards or {};E.db().cards[serial]=a.sid;a.member=true
+        local okSettle = WH_Storage.recordBusinessSettlement("casino_card", serial, {
+            account = accKey, sid = a.sid, serial = serial, price = price, reissue = reissue == true,
+        })
+        if not okSettle then return "review" end
+        return "ok"
     end)
-    if not item then return false,C.text("IGUI_MewrenCasino_Local_0068") end
-    E.db().cards=E.db().cards or {};E.db().cards[serial]=a.sid;a.member=true
-    m.coins=m.coins-price
+    if not txOk then
+        return false, cardErr
+    end
     local okRecord,errRecord=pcall(function()
         if type(YeseMarketServer.RecordPlayerFlowByKey)=="function" then
             YeseMarketServer.RecordPlayerFlowByKey(key,"out",reissue and "casino_card_reissue" or "casino_card","",1,price,
@@ -218,6 +486,7 @@ function V.ticket(p,item)
     return rec,id
 end
 function V.redeemPoints(p,kind)
+    if isCasinoAccountLocked(p) then return false,C.text("IGUI_MewrenCasino_Local_0060") end
     if TK.enabled==false then return false,MewrenCasino.text("IGUI_WinterHome0844_8573b709825c") end
     local a=E.account(p);local price=C.Config.ticketPrices[kind]
     if not E.card(p) then return false,C.text("IGUI_MewrenCasino_Local_0045") end
@@ -227,6 +496,7 @@ function V.redeemPoints(p,kind)
     a.points=a.points-units;return true,C.text("IGUI_MewrenCasino_Local_0075")
 end
 function V.cashTickets(p)
+    if isCasinoAccountLocked(p) then return false,C.text("IGUI_MewrenCasino_Local_0060") end
     if not E.card(p) then return false,C.text("IGUI_MewrenCasino_Local_0045") end
     local a=E.account(p);local total=0;local settled={}
     for _,item in ipairs(E.scan(p:getInventory(),function(i) return TK.kindOf(i:getFullType())~=nil end)) do
@@ -254,6 +524,7 @@ function V.cashTickets(p)
     return true,C.text("IGUI_MewrenCasino_Local_0076")..KnoxGamble.money(total)
 end
 function V.tradeLosers(p)
+    if isCasinoAccountLocked(p) then return false,C.text("IGUI_MewrenCasino_Local_0060") end
     if TK.enabled==false then return false,MewrenCasino.text("IGUI_WinterHome0844_8573b709825c") end
     if not E.card(p) then return false,C.text("IGUI_MewrenCasino_Local_0045") end
     local a=E.account(p);local need=C.tier(a.growth/C.Config.pointScale).second;local losers,seen={},{}
@@ -267,6 +538,7 @@ function V.tradeLosers(p)
     return true,C.text("IGUI_MewrenCasino_Local_0080")
 end
 function V.gift(p,sku)
+    if isCasinoAccountLocked(p) then return false,C.text("IGUI_MewrenCasino_Local_0060") end
     local a=E.account(p);local goods=V.Gifts and V.Gifts[sku]
     if not goods or not E.integer(goods.price,1,C.Config.maxTransaction) then return false,C.text("IGUI_MewrenCasino_Local_0081") end
     if a.r<goods.price then return false,C.text("IGUI_MewrenCasino_Local_0082") end
@@ -281,20 +553,37 @@ end
 local loggedConflicts={}
 local reconciledSession=setmetatable({},{__mode="k"})
 function V.reconcile(p)
-    local a=E.account(p);local m,marketKey=V.market(p);if not a or not m then return end
+    local a=E.account(p);local m,marketKey=V.market(p);if not a or not m then return false end
     local sessionKey=tostring(a.sid)..":"..tostring(marketKey)
     local now=getTimestampMs and getTimestampMs() or 0
     local byWallet=reconciledSession[p]
     local prevRec=byWallet and byWallet[sessionKey] or nil
     if prevRec then
-        if not prevRec.conflict then return end
-        if now>=prevRec.at and now-prevRec.at<60000 then return end
+        if not prevRec.conflict then
+            if a.exchangeConflict ~= nil or isCasinoAccountLocked(p) then return false end
+            return true
+        end
+        if now>=prevRec.at and now-prevRec.at<60000 then return false end
     end
     a.exchangeJournal=a.exchangeJournal or {};m.mcCasinoTransfers=m.mcCasinoTransfers or {}
     -- A native save can capture one bucket before another. Complete only an exact known snapshot;
     -- later conflicting account activity is frozen for manual review rather than guessed away.
     local priorConflict=a.exchangeConflict
     local conflict=nil
+    local accKeyRec = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(marketKey) or p:getUsername()
+    local okRecov, recovReason = recoverPendingCasinoSettlements(p, a, m, marketKey, accKeyRec, true)
+    if not okRecov then
+        -- P1-01 (R10): Distinguish temporary account recovery lock from real data conflict.
+        -- Never poison a.exchangeConflict or cache a 60s conflict cooldown for a temporary lock.
+        if recovReason == "recovery_locked" then
+            return false
+        end
+        -- P1-02 (R9): Immediately halt reconcile on real recovery failure; preserve balances & journals for manual audit.
+        a.exchangeConflict = a.exchangeConflict or "idx_read_error"
+        byWallet = byWallet or {}; reconciledSession[p] = byWallet
+        byWallet[sessionKey] = { at = now, conflict = true }
+        return false
+    end
     local refs={}
     for ref,row in pairs(a.exchangeJournal) do if type(row)=="table" and row.marketKey==marketKey then refs[ref]=true end end
     for ref,row in pairs(m.mcCasinoTransfers) do if type(row)=="table" and row.sid==a.sid and row.marketKey==marketKey then refs[ref]=true end end
@@ -326,25 +615,73 @@ function V.reconcile(p)
             elseif a.r==row.afterCasino then a.exchangeJournal[ref]=row
             else conflict=ref end
         elseif not right then
-            if m.coins==row.beforeMarket then m.coins=row.afterMarket;m.mcCasinoTransfers[ref]=row
-            elseif m.coins==row.afterMarket then m.mcCasinoTransfers[ref]=row
-            else conflict=ref end
+            -- P1-05: NEVER auto-clear reviewPending or mismatched casino chip balance!
+            local WH_Currency = require "Core/WH_Currency"
+            local WH_Storage = require "Core/WH_Storage"
+            local accKey = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(marketKey) or p:getUsername()
+            local stSettle, sRec = WH_Storage.lookupBusinessSettlement("casino_ex", ref)
+            if stSettle == "review" or row.reviewPending == true or WH_Currency.isRecoveryLocked(accKey) then
+                conflict = ref
+            elseif stSettle == "settled" and type(sRec) == "table" then
+                if sRec.sid ~= a.sid or sRec.marketKey ~= marketKey or sRec.ref ~= ref or type(sRec.delta) ~= "number" then
+                    conflict = ref
+                elseif not right then
+                    -- Apply delta only if journal row was not yet committed; otherwise preserve chip balance.
+                    if row.committed ~= true then
+                        local nextChips = (a.r or 0) + sRec.delta
+                        if nextChips < 0 or (E.total(a) + sRec.delta) > C.Config.maxBalance then
+                            conflict = ref
+                        else
+                            a.r = nextChips
+                            a.exchangeJournal[ref] = sRec
+                            m.mcCasinoTransfers[ref] = sRec
+                        end
+                    else
+                        a.exchangeJournal[ref] = sRec
+                        m.mcCasinoTransfers[ref] = sRec
+                    end
+                end
+            else
+                local curCoins=YeseMarketServer.GetCoinsByKey(marketKey)
+                if curCoins==row.beforeMarket and a.r==row.afterCasino then
+                    local _,okAdj=YeseMarketServer.AddCoinsByKey(marketKey,-row.delta,"casino_reconcile")
+                    if okAdj then m.mcCasinoTransfers[ref]=row else conflict=ref end
+                elseif curCoins==row.afterMarket and a.r==row.afterCasino then
+                    m.mcCasinoTransfers[ref]=row
+                else
+                    conflict=ref
+                end
+            end
         end
     end
     byWallet=byWallet or {};reconciledSession[p]=byWallet
     if conflict then
         a.exchangeConflict=conflict
         byWallet[sessionKey]={at=now,conflict=true}
+        return false
     else
         if priorConflict and a.exchangeJournal[priorConflict] and m.mcCasinoTransfers[priorConflict] then
             a.exchangeConflict=nil
         end
         byWallet[sessionKey]={at=now,conflict=false}
+        return a.exchangeConflict == nil
     end
 end
 
 function V.handshake(p)
-    E.recover(p);V.reconcile(p);Quest.restore(p);local a=E.account(p);if not a then return end
+    -- P1-01 (R11): Reconcile FIRST and verify both entry lock and post-reconcile status/lock.
+    -- Only after reconciliation succeeds cleanly with no newly triggered lock/conflict may
+    -- E.recover, Quest.restore, and pendingTickets issuance proceed.
+    if isCasinoAccountLocked(p) then
+        E.push(p)
+        return
+    end
+    local okReconcile = V.reconcile(p)
+    if not okReconcile or isCasinoAccountLocked(p) then
+        E.push(p)
+        return
+    end
+    E.recover(p);Quest.restore(p);local a=E.account(p);if not a then return end
     if a.pendingTickets then
         local waiting={}
         for _,kind in ipairs(a.pendingTickets) do if not V.issue(p,kind) then waiting[#waiting+1]=kind end end

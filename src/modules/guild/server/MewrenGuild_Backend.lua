@@ -33,8 +33,8 @@ local SHOP_HEADER='# id\titem_type\tcount\tprice\tlimit\tstock\n'
 -- One bounded journal per character, with one pending operation, two
 -- cumulative currency totals and today's purchase counts. No tick or scan.
 local function currencyShopReady()
- local service=WHG_R1Service
- return service and service.guildShopCurrencyVersion==1 and type(service.account)=='function' and type(service.send)=='function'
+ local ok,cur=pcall(require,'Core/WH_Currency')
+ return ok and type(cur)=='table' and type(cur.reconcileGuildShop)=='function'
 end
 local function shopInteger(n)
  return type(n)=='number' and n>=0 and n==math.floor(n) and n<=9007199254740991
@@ -393,7 +393,10 @@ local function snapshot(player)
   localWallet=math.floor(tonumber(db().offlineWallets[user]) or 0)
  end
  local marketCoins=nil
- if YeseMarketServer and type(YeseMarketServer.PlayerData)=='function' then
+ if YeseMarketServer and type(YeseMarketServer.GetCoins)=='function' then
+  local success,bal=pcall(YeseMarketServer.GetCoins,player)
+  if success and bal~=nil then marketCoins=math.floor(tonumber(bal) or 0) end
+ elseif YeseMarketServer and type(YeseMarketServer.PlayerData)=='function' then
   local success,pd=pcall(YeseMarketServer.PlayerData,player)
   if success and pd then marketCoins=math.floor(tonumber(pd.coins) or 0) end
  end
@@ -604,8 +607,8 @@ local function purchaseCurrency(player,m,user,item)
  local date=G.dayKey()
  if not date then return false,G.tr("IGUI_MewrenGuild_V021_2129089e832d") end
  local safe,ok,message=pcall(function()
-  local service=WHG_R1Service
-  local state=service.account(player)
+  local cur=require 'Core/WH_Currency'
+  local state=cur.reconcileGuildShop(player)
   if not state then return false,G.tr('IGUI_MewrenGuild_ShopCurrencyUnavailable') end
   local row,key=currencyJournal(user)
   assert(not row.day or row.day<=date,'currency shop day moved backwards')
@@ -629,10 +632,13 @@ local function purchaseCurrency(player,m,user,item)
   end
   -- account() first completes the proved debit journal, then reconciles
   -- the balance. A sync failure cannot cause an additional grant.
-  local credited=service.account(player)
+  local credited=cur.reconcileGuildShop(player)
   assert(credited and credited.guildShopGranted and credited.guildShopGranted[currency]==expected and row.totals[currency]==expected and not row.pending,'currency shop credit pending')
-  local sent,err=pcall(service.send,player)
-  if not sent then print('[MewrenGuild] currency credited; sync failed: '..tostring(err)) end
+  pcall(cur.syncClient,player)
+  if WHG_R1Service and type(WHG_R1Service.send)=='function' then
+   local sent,err=pcall(WHG_R1Service.send,player)
+   if not sent then print('[MewrenGuild] currency credited; sync failed: '..tostring(err)) end
+  end
   pcall(function()
    local bridge = require "MewrenActivity/MAC_HandbookBridge"
    if bridge and type(bridge.emit) == "function" then
@@ -895,6 +901,7 @@ local function process(player,command,args)
   if not enough then reply(player,false,err);return end
   local pending={name=name,tag=tag,cost=cost,expires=(getTimestamp and getTimestamp() or 0)+90}
   db().pendingCreates[user]=pending
+  if S._wakePendingCreates then S._wakePendingCreates() end
   if isServer() and not (Faction and Faction.createFaction) then
    -- Current B42 vanilla UI uses sendFactionCreate + sendFactionChangeTag.
    -- The client performs those native requests; the server verifies their
@@ -1125,21 +1132,33 @@ Events.OnClientCommand.Add(function(module,command,player,args)
  local ok,err=pcall(process,player,command,args)
  if not ok then print('[MewrenGuild] request failure '..tostring(command)..' '..tostring(err)) end
 end)
-if Events.OnTick then
- local tick=0
- Events.OnTick.Add(function()
-  tick=tick+1;if tick<60 then return end;tick=0
-  for user,pending in pairs(db().pendingCreates) do
-   local player=getPlayerFromUsername and getPlayerFromUsername(user)
-   if player then
-    local f=G.playerFaction(player)
-    if (f and G.factionName(f)==pending.name) or (getTimestamp and getTimestamp()>pending.expires) then finishCreation(player) end
-   elseif getTimestamp and getTimestamp()>pending.expires then
-    local f=G.factionByName(pending.name)
-    if f and G.owner(f)==user then removeNative(f) end
-    db().pendingCreates[user]=nil
-   end
+local function _pollPendingCreates()
+ local hasAny=false
+ for user,pending in pairs(db().pendingCreates) do
+  hasAny=true
+  local player=getPlayerFromUsername and getPlayerFromUsername(user)
+  if player then
+   local f=G.playerFaction(player)
+   if (f and G.factionName(f)==pending.name) or (getTimestamp and getTimestamp()>pending.expires) then finishCreation(player) end
+  elseif getTimestamp and getTimestamp()>pending.expires then
+   local f=G.factionByName(pending.name)
+   if f and G.owner(f)==user then removeNative(f) end
+   db().pendingCreates[user]=nil
   end
+ end
+ local stillAny=false
+ for _ in pairs(db().pendingCreates) do stillAny=true;break end
+ if not stillAny then return false end
+end
+function S._wakePendingCreates()
+ local okRt, rt = pcall(require, 'Core/WH_Runtime')
+ if okRt and type(rt) == 'table' and type(rt.wakeTask) == 'function' then
+  rt.wakeTask('guild_pending_creates', 1000, _pollPendingCreates)
+ end
+end
+if Events and Events.OnServerStarted then
+ Events.OnServerStarted.Add(function()
+  for _ in pairs(db().pendingCreates) do S._wakePendingCreates(); break end
  end)
 end
 -- Initialize even when no player has opened the guild window yet.

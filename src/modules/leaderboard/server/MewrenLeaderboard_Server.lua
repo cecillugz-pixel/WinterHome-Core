@@ -67,7 +67,6 @@ local function nowSeconds()
         local ok, value = pcall(getTimestamp)
         if ok and tonumber(value) then return tonumber(value) end
     end
-    if os and os.time then return os.time() end
     return 0
 end
 
@@ -731,9 +730,15 @@ local function sampleMarketBalances()
     for key in pairs(keys) do
         local username = key:sub(#prefix + 1)
         if nameOk(username) then
-            local bucket = type(authoritative) == "table" and authoritative[key] or nil
-            if type(bucket) ~= "table" then bucket = ModData.get(key) end
-            local coins = type(bucket) == "table" and tonumber(bucket.coins) or nil
+            local coins = nil
+            if YeseMarketServer and type(YeseMarketServer.GetCoinsByKey) == "function" then
+                local okBal, bal = pcall(YeseMarketServer.GetCoinsByKey, key)
+                if okBal and type(bal) == "number" then coins = bal end
+            else
+                local bucket = type(authoritative) == "table" and authoritative[key] or nil
+                if type(bucket) ~= "table" then bucket = ModData.get(key) end
+                coins = type(bucket) == "table" and tonumber(bucket.coins) or nil
+            end
             if coins == nil and type(rankData) == "table" then
                 local legacy = rankData[username]
                 coins = type(legacy) == "table" and tonumber(legacy.balance) or nil
@@ -898,7 +903,14 @@ local function onlineTick()
         end)
     end
 end
-if Events.OnTickEvenPaused then
+local okRt, rt = pcall(require, 'Core/WH_Runtime')
+if okRt and type(rt) == 'table' and type(rt.registerPausedTask) == 'function' then
+    if type(rt.onStartupRetry) == 'function' then
+        rt.onStartupRetry(function() return rt.registerPausedTask('mewren_leaderboard', 1000, onlineTick) end)
+    else
+        rt.registerPausedTask('mewren_leaderboard', 1000, onlineTick)
+    end
+elseif Events.OnTickEvenPaused then
     Events.OnTickEvenPaused.Add(onlineTick)
 else
     Events.OnTick.Add(onlineTick)

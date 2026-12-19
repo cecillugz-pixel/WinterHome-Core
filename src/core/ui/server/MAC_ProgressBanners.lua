@@ -1,5 +1,5 @@
 if isClient and isClient() then return end
-local Banner=require "MewrenUI/BannerServer"
+local Banner=require "Core/WH_NotifyServer"
 local P={states=setmetatable({},{__mode="k"})}
 local function snapshot(domain,row)
     local out={}

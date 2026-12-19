@@ -13,7 +13,21 @@ function S.start(paths,read,discover,commit,fail)
         if #job.paths>1000 then error("configuration file limit") end
     end
     for _,path in ipairs(paths) do job.add(path) end
-    current=job;return true
+    current=job
+    local scheduled = false
+    local okRt, rt = pcall(require, "Core/WH_Runtime")
+    if okRt and type(rt) == "table" and type(rt.wakePausedTask) == "function" then
+        scheduled = (rt.wakePausedTask("mac_config_scan", 0, function()
+            S.tick()
+            if current == nil then return false end
+        end) == true)
+    end
+    if not scheduled then
+        current = nil
+        if fail then pcall(fail, "scheduler unavailable") end
+        return false
+    end
+    return true
 end
 function S.tick()
     local j=current;if not j then return end
@@ -42,6 +56,5 @@ function S.list(folder)
     end
     table.sort(result);return result
 end
-local configTickEvent=Events.OnTickEvenPaused or Events.OnTick
-configTickEvent.Add(S.tick)
+-- M3-R1: Zero-idle dynamic wake via Core/WH_Runtime.wakePausedTask inside S.start().
 return S

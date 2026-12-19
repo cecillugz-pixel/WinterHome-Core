@@ -4,6 +4,25 @@
 require "VCMStorage/Core"
 local M = VCMStorage
 local Effects = { active = {}, played = 0 }
+local _drawAttached = false
+local _drawActive
+local function _attachDraw()
+    if _drawAttached then return end
+    if Events and Events.OnPreUIDraw and type(Events.OnPreUIDraw.Add) == "function" then
+        if pcall(Events.OnPreUIDraw.Add, _drawActive) then _drawAttached = true end
+    end
+end
+local function _detachDraw()
+    if not _drawAttached then return end
+    if Events and Events.OnPreUIDraw and type(Events.OnPreUIDraw.Remove) == "function" then
+        pcall(Events.OnPreUIDraw.Remove, _drawActive)
+    end
+    _drawAttached = false
+end
+local function _resetEffects()
+    Effects.active = {}
+    _detachDraw()
+end
 M.Effects = Effects
 local DIR = "media/textures/MinidoracatPackThrow/"
 local SOUND = { pack = "pack", unpack = "pop" }
@@ -29,6 +48,7 @@ function Effects.play(args)
     getCell():addLamppost(IsoLightSource.new(x, y, z, c[1], c[2], c[3], 8, 6))
     getSoundManager():PlayWorldSoundImpl(sound, false, x, y, z, 0, 20, 1, false)
     Effects.active[args.id] = fx
+    _attachDraw()
 end
 
 function Effects.lifetime(fx)
@@ -44,14 +64,16 @@ local function drawSmoke(p, fx, age)
     UIManager.DrawTexture(tex, sx - w / 2, sy - w * st.anchor, w, w, 1)
 end
 
-Events.OnPreUIDraw.Add(function()
-    local now, done = getTimestampMs(), nil
+_drawActive = function()
+    local now, done, remaining = getTimestampMs(), nil, 0
     for id, fx in pairs(Effects.active) do
         local age = now - fx.t0
+        if age < 0 then fx.t0 = now; age = 0 end
         if age >= Effects.lifetime(fx) then
             done = done or {}
             done[#done + 1] = id
         else
+            remaining = remaining + 1
             for p = 0, getNumActivePlayers() - 1 do
                 if getSpecificPlayer(p) then drawSmoke(p, fx, age) end
             end
@@ -60,5 +82,9 @@ Events.OnPreUIDraw.Add(function()
     if done then
         for _, id in ipairs(done) do Effects.active[id] = nil end
     end
-end)
+    if remaining == 0 then _detachDraw() end
+end
+if Events.OnGameStart then Events.OnGameStart.Add(_resetEffects) end
+if Events.OnDisconnect then Events.OnDisconnect.Add(_resetEffects) end
+if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(_resetEffects) end
 return Effects

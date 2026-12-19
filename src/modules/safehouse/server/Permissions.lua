@@ -84,6 +84,17 @@ function P.deniesAt(player,x,y,bit,label,preview)
     if not preview then
         P.outbox[player]={field=bit}
         P.hasPending=true
+        local scheduled = false
+        local okRt, rt = pcall(require, 'Core/WH_Runtime')
+        if okRt and type(rt) == 'table' and type(rt.wakeTask) == 'function' then
+            scheduled = (rt.wakeTask('safehouse_perm_flush', 0, function()
+                P.flush()
+                if not P.hasPending then return false end
+            end) == true)
+        end
+        if not scheduled then
+            P.flush()
+        end
     end
     return true
 end
@@ -276,6 +287,6 @@ function P.install()
     wrapFarmingCommands()
 end
 Events.OnServerStarted.Add(P.install)
-Events.OnTick.Add(P.flush) -- Only flushes queued denial messages; no region/world sweeps.
+-- M3-R1: Zero-idle dynamic wake via Core/WH_Runtime.wakeTask when P.outbox is queued.
 Events.OnClientCommand.Add(P.onClientCommand)
 return P

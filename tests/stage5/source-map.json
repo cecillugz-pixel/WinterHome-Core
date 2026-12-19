@@ -1,0 +1,412 @@
+[
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/currency/client/WH_CurrencyClient.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/Core/WH_CurrencyClient.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/items/client/WH_ItemTint.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/Core/WH_ItemTint.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/notify/client/WH_NotifyClient.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/Core/WH_NotifyClient.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/client/KnoxGamble_Client.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/KnoxGamble_Client.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/mainline/client/MML_Client.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/MewrenActivity/Mainline/MML_Client.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/npc/client/Nameplates.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/Nameplates.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/npc/client/StationaryClient.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/MewrenBandit/StationaryClient.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/character/client/MCP_ItemLinksClient.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/MewrenCharacterPanel/MCP_ItemLinksClient.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/client/event_handlers.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/event_handlers.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/client/vehicle_ticket_patch.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/vehicle_ticket_patch.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/currency/server/WH_Currency.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/Core/WH_Currency.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/notify/server/WH_NotifyServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/Core/WH_NotifyServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/scheduler/server/WH_Runtime.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/Core/WH_Runtime.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/storage/server/WH_Storage.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/Core/WH_Storage.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/KnoxGamble_BoardServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_BoardServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/KnoxGamble_CrapsServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_CrapsServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/KnoxGamble_DartServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_DartServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/KnoxGamble_MahjongServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_MahjongServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/KnoxGamble_PokerServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_PokerServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/KnoxGamble_RouletteServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_RouletteServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/KnoxGamble_SlotServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_SlotServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/activity/server/MACE_Campaign.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Campaign.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/activity/server/MACE_Effects.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Effects.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/activity/server/MACE_Server.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Server.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/activity/server/MAC_ConfigScan.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_ConfigScan.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/scheduler/server/MAC_ConfigScheduler.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_ConfigScheduler.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/kills/server/MAC_KillRouter.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_KillRouter.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/ui/server/MAC_ProgressBanners.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_ProgressBanners.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/rewards/server/MAC_RewardGrant.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_RewardGrant.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/activity/server/MAC_Server.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_Server.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/mainline/server/MML_Rewards.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Rewards.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/resources/server/AssetServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenAssets/AssetServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/npc/server/StationaryServer.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/StationaryServer.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/Accounts.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Accounts.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/HouseCards.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/HouseCards.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/casino/server/Services.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Services.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/guild/server/MewrenGuild_Backend.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/leaderboard/server/MewrenLeaderboard_Server.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/notices/server/MNC_Server.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenNotice/MNC_Server.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/safehouse/server/Permissions.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Permissions.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/safehouse/server/ServerCore.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/ServerCore.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/safehouse/server/Transactions.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Transactions.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/admin_commands.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/auction_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/auction_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/catalog_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/catalog_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/command_router.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/command_router.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/economy_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/economy_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/extra_life_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/extra_life_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/fuel_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/fuel_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/mew_currency_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/mew_currency_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/mew_market_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/mew_market_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/redeem_code_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/redeem_code_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/server_runtime.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_runtime.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/skill_restore_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/skill_restore_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/state_sync.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/state_sync.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/trade_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/trade_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/market/server/trait_restore_service.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/trait_restore_service.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/progression/server/WH_Progress.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/appearance/server/Server.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Server.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/conditions/shared/WH_Conditions.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/Core/WH_Conditions.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/currency/shared/WH_CurrencyMeta.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/Core/WH_CurrencyMeta.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/items/shared/WH_ItemMeta.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/Core/WH_ItemMeta.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/storage/shared/WH_Json.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/Core/WH_Json.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/core/notify/shared/WH_Notify.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/Core/WH_Notify.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/guild/shared/MewrenGuild_Shared.lua",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "config/translations/42/shared/CH/IG_UI.json",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/Translate/CH/IG_UI.json"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "config/translations/42/shared/CN/IG_UI.json",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "config/translations/42/shared/EN/IG_UI.json",
+    "output": "Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "assets/core/42/textures/WinterHomeCore/Currency/Journal_Coin.png",
+    "output": "Mewren_ActivityCenter/42/media/textures/WinterHomeCore/Currency/Journal_Coin.png"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "assets/core/42/textures/WinterHomeCore/Currency/pages.png",
+    "output": "Mewren_ActivityCenter/42/media/textures/WinterHomeCore/Currency/pages.png"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "assets/core/42/textures/WinterHomeCore/Currency/research.png",
+    "output": "Mewren_ActivityCenter/42/media/textures/WinterHomeCore/Currency/research.png"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/vehicles/client/common/VCMStorage/Effects.lua",
+    "output": "Mewren_ActivityCenter/common/media/lua/client/VCMStorage/Effects.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/vehicles/server/common/VCMClaimExpiry.lua",
+    "output": "Mewren_ActivityCenter/common/media/lua/server/VCMClaimExpiry.lua"
+  },
+  {
+    "repository": "WinterHome-Core",
+    "source": "src/modules/vehicles/server/common/VCMStorage/Controller.lua",
+    "output": "Mewren_ActivityCenter/common/media/lua/server/VCMStorage/Controller.lua"
+  },
+  {
+    "repository": "WinterHome-Weapons",
+    "source": "src/modules/gunsmith/client/WHG_R1Theme.lua",
+    "output": "WinterHomeGrowth/42/media/lua/client/WHG_R1Theme.lua"
+  },
+  {
+    "repository": "WinterHome-Weapons",
+    "source": "src/modules/firearms/core/special_parts/bayonet/WHG_Bayonet.lua",
+    "output": "WinterHomeGrowth/42/media/lua/client/WinterHomeGrowth/WHG_Bayonet.lua"
+  },
+  {
+    "repository": "WinterHome-Weapons",
+    "source": "src/modules/firearms/core/special_parts/muzzle/WHG_MuzzleSmoke.lua",
+    "output": "WinterHomeGrowth/42/media/lua/client/WinterHomeGrowth/WHG_MuzzleSmoke.lua"
+  },
+  {
+    "repository": "WinterHome-Weapons",
+    "source": "src/modules/firearms/core/special_parts/thermal/WHG_ThermalImaging.lua",
+    "output": "WinterHomeGrowth/42/media/lua/client/WinterHomeGrowth/WHG_ThermalImaging.lua"
+  },
+  {
+    "repository": "WinterHome-Weapons",
+    "source": "src/modules/firearms/core/special_parts/underbarrel/WHG_UnderbarrelClient.lua",
+    "output": "WinterHomeGrowth/42/media/lua/client/WinterHomeGrowth/WHG_UnderbarrelClient.lua"
+  },
+  {
+    "repository": "WinterHome-Weapons",
+    "source": "src/modules/firearms/core/special_parts/underbarrel/WHG_UnderbarrelFX.lua",
+    "output": "WinterHomeGrowth/42/media/lua/client/WinterHomeGrowth/WHG_UnderbarrelFX.lua"
+  },
+  {
+    "repository": "WinterHome-Weapons",
+    "source": "src/modules/gunsmith/server/WHG_R1Service.lua",
+    "output": "WinterHomeGrowth/42/media/lua/server/WHG_R1Service.lua"
+  },
+  {
+    "repository": "WinterHome-Weapons",
+    "source": "src/modules/gunsmith/shared/WHG_R1QualityRegistration.lua",
+    "output": "WinterHomeGrowth/42/media/lua/shared/WHG_R1QualityRegistration.lua"
+  }
+]
