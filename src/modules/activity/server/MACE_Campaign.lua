@@ -596,7 +596,7 @@ local function award(player,e,r,account,key,rewards,send,stageId)
     end
     if rewards[1].currency then
         local market=YeseMarketServer
-        if not market or type(market.CoinRoom)~="function" or type(market.PlayerData)~="function" then
+        if not market or type(market.CoinRoom)~="function" or type(market.GetCoins)~="function" then
             respond(send,player,e.id,stageId,"bank_unavailable");return
         end
         local ok,room=pcall(market.CoinRoom,player)

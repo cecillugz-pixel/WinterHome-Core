@@ -28,7 +28,7 @@ end
 
 local function hasServerEconomy()
     return YeseMarketServer ~= nil
-        and type(YeseMarketServer.PlayerData) == "function"
+        and type(YeseMarketServer.GetCoins) == "function"
         and type(YeseMarketServer.Pay) == "function"
 end
 
@@ -44,7 +44,7 @@ local function canAfford(player, amount)
         return false, "err_no_currency", { "YeseMarket", tostring(amount), "0" }
     end
     local ok, coins = pcall(function()
-        return math.max(0, math.floor(tonumber(YeseMarketServer.PlayerData(player).coins) or 0))
+        return math.max(0, math.floor(tonumber(YeseMarketServer.GetCoins(player)) or 0))
     end)
     if not ok then
         print("[YeseMarket] WARNING BusAPI.canAfford failed: " .. tostring(coins))
@@ -65,20 +65,21 @@ end
 local function deduct(player, amount)
     amount = normalizeAmount(amount)
     if amount <= 0 then
-        return
+        return true
     end
     if not hasServerEconomy() then
         print("[YeseMarket] ERROR BusAPI.deduct called without server economy context, amount=" .. tostring(amount))
-        return
+        return false
     end
-    local ok, paid = pcall(YeseMarketServer.Pay, player, amount)
-    if not ok or not paid then
+    local ok, paid, err, status = pcall(YeseMarketServer.Pay, player, amount)
+    if not ok or paid ~= true or status ~= "ok" then
         print("[YeseMarket] WARNING BusAPI.deduct: Pay failed for amount=" .. tostring(amount))
-        return
+        return false
     end
     if type(YeseMarketServer.RecordPlayerFlow) == "function" then
         pcall(YeseMarketServer.RecordPlayerFlow, player, "out", "busFare", "", 1, amount)
     end
+    return true
 end
 
 local function formatLabel(amount)

@@ -718,8 +718,7 @@ local function sampleMarketBalances()
             if key:sub(1, #prefix) == prefix then keys[key] = true end
         end
     end
-    -- The old market's rankData can identify accounts even when the native
-    -- table list is unavailable. Its balance is a *fallback*, not authority.
+    -- Legacy rankData identifies accounts only; currency balances are authoritative.
     local stats = ModData.get("YeseMarketStats")
     local rankData = type(stats) == "table" and stats.rankData or nil
     if type(rankData) == "table" then
@@ -734,14 +733,6 @@ local function sampleMarketBalances()
             if YeseMarketServer and type(YeseMarketServer.GetCoinsByKey) == "function" then
                 local okBal, bal = pcall(YeseMarketServer.GetCoinsByKey, key)
                 if okBal and type(bal) == "number" then coins = bal end
-            else
-                local bucket = type(authoritative) == "table" and authoritative[key] or nil
-                if type(bucket) ~= "table" then bucket = ModData.get(key) end
-                coins = type(bucket) == "table" and tonumber(bucket.coins) or nil
-            end
-            if coins == nil and type(rankData) == "table" then
-                local legacy = rankData[username]
-                coins = type(legacy) == "table" and tonumber(legacy.balance) or nil
             end
             if coins ~= nil then
                 local e = entry(username)

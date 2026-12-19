@@ -19,16 +19,10 @@ end
 
 local function readBalance(player)
     local E = economy()
-    if not E or not E.ClampCoins then return nil end
-    if type(E.GetCoins) == "function" then
-        local ok, bal = pcall(E.GetCoins, player)
-        if not ok or type(bal) ~= "number" then return nil end
-        return E.ClampCoins(bal)
-    end
-    if not E.PlayerData then return nil end
-    local ok, data = pcall(E.PlayerData, player)
-    if not ok or type(data) ~= "table" then return nil end
-    return E.ClampCoins(data.coins)
+    if not E or not E.ClampCoins or type(E.GetCoins) ~= "function" then return nil end
+    local ok, bal = pcall(E.GetCoins, player)
+    if not ok or type(bal) ~= "number" then return nil end
+    return E.ClampCoins(bal)
 end
 
 local function sendToPlayer(player, cmd, data)
@@ -84,7 +78,7 @@ end
 --      notifications never misreport a completed paid transaction as failed.
 local function commitAppearance(player, sessionID, fresh)
     local E = economy()
-    if not E or not E.PlayerData or not E.Pay or not E.AddCoins then
+    if not E or type(E.GetCoins) ~= "function" or not E.Pay or not E.AddCoins then
         return nil, "economy_unavailable"
     end
 
@@ -125,8 +119,8 @@ local function commitAppearance(player, sessionID, fresh)
             local balanceAfter = readBalance(player)
             if balanceAfter ~= nil and balanceAfter < balanceBefore then
                 local delta = balanceBefore - balanceAfter
-                local refundOk, refundErr = pcall(E.AddCoins, player, delta)
-                if not refundOk then
+                local refundOk, refundBalance, refunded, refundErr, refundStatus = pcall(E.AddCoins, player, delta)
+                if not refundOk or refunded ~= true or refundStatus ~= "ok" then
                     print("[WinterHomeAppearance] CRITICAL refund failed session=" .. tostring(sessionID) .. " delta=" .. tostring(delta) .. " err=" .. tostring(refundErr))
                 elseif E.SendPlayerState then
                     pcall(E.SendPlayerState, player)

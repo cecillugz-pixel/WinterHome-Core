@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const. Currency integration compatibility: authoritative balance reads and explicit status handling for existing rewards, vehicle quota, admin growth and timed effects. Targeted offline Lua checks; full Workshop build and native B42.23 acceptance pending. Guild shop hotfix: reconcile proved entitlements for warm cached accounts; propagate reconciliation failure to prevent further debits until resolved. Original regression reproduced with live provider in offline Lua; native acceptance and complete Workshop build pending.",
+  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const. Currency integration compatibility: authoritative balance reads and explicit status handling for existing rewards, vehicle quota, admin growth and timed effects. Targeted offline Lua checks; full Workshop build and native B42.23 acceptance pending. Guild shop hotfix: reconcile proved entitlements for warm cached accounts; propagate reconciliation failure to prevent further debits until resolved. Original regression reproduced with live provider in offline Lua; native acceptance and complete Workshop build pending. Currency follow-up inventory: remove stale balance reads from shared bus adapter, guild, appearance, campaign readiness and leaderboard fallback. Preserve legacy account discovery and explicit mutation status. Targeted offline syntax and entry-point checks passed; full Workshop/native acceptance pending.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2824,8 +2824,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Campaign.lua",
-      "bytes": 32447,
-      "sha256": "b4c8199eb8910cb9e8bd4ae77914f3bf69c5dc3b96d7329b3f9ac2b4373d0478"
+      "bytes": 32445,
+      "sha256": "7022d650a3db7c01840f4a0bcdcac1aa4b8a9890a0047f65af2710137532f7f4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_ConfigFiles.lua",
@@ -3059,8 +3059,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
-      "bytes": 59854,
-      "sha256": "333a6400818771d363193ed8743212ca061b297a89c66c11e76e8d7aeac0f301"
+      "bytes": 59635,
+      "sha256": "55cb33ec4eef0da4e00b8a29ffb876a5d1d9f7c5c674cbb3ce0f73cdeaf6de9a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua",
@@ -3089,8 +3089,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua",
-      "bytes": 57194,
-      "sha256": "901622670df1de0488572bd12b1fe6d47214e277ebf0cfb7fed2e8577c1e3fed"
+      "bytes": 56644,
+      "sha256": "8ec10a60229b1b3b5bb270224a6aae2c640192803a822feeded3d820c19e520d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Guild.lua",
@@ -3314,8 +3314,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Server.lua",
-      "bytes": 11807,
-      "sha256": "64bd64dd6383e402db4b5dd6dd3927e97293a0116916dadfff7590621d2db8dc"
+      "bytes": 11687,
+      "sha256": "e814e179267d93fea60e042ed2066fe2ad0c354c910f20c5856e0803e9fa1e02"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/000_MACE_BehaviorBootstrap.lua",
@@ -3679,8 +3679,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/bus_stop_bridge.lua",
-      "bytes": 3569,
-      "sha256": "fdff6d31b26182784f6862f1b747aa802f1a1f8cc167c1ae4b776b3f37390d1f"
+      "bytes": 3627,
+      "sha256": "f53c4c371da17688d84239a14578ae86da696e0662418d8434e9f5cea04d8b00"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenTrading/catalog.lua",

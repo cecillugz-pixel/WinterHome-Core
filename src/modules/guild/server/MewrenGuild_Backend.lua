@@ -396,11 +396,9 @@ local function snapshot(player)
  if YeseMarketServer and type(YeseMarketServer.GetCoins)=='function' then
   local success,bal=pcall(YeseMarketServer.GetCoins,player)
   if success and bal~=nil then marketCoins=math.floor(tonumber(bal) or 0) end
- elseif YeseMarketServer and type(YeseMarketServer.PlayerData)=='function' then
-  local success,pd=pcall(YeseMarketServer.PlayerData,player)
-  if success and pd then marketCoins=math.floor(tonumber(pd.coins) or 0) end
+
  end
- local economyAvailable=localWallet~=nil or (YeseMarketServer and type(YeseMarketServer.Pay)=='function' and type(YeseMarketServer.PlayerData)=='function' and type(YeseMarketServer.AddCoins)=='function') or false
+ local economyAvailable=localWallet~=nil or (YeseMarketServer and type(YeseMarketServer.Pay)=='function' and type(YeseMarketServer.GetCoins)=='function' and type(YeseMarketServer.AddCoins)=='function') or false
  local data={username=user,solo=isSolo,wallet=localWallet or marketCoins,usesSoloWallet=(localWallet~=nil),pendingCreate=pending~=nil,synced=true,economyAvailable=economyAvailable,config={createCost=G.config('CreateCost',500,0,1000000),renameCost=G.config('RenameCost',500,0,1000000),tagCost=G.config('TagChangeCost',500,0,1000000),cost=100,contribution=10,reputation=100},guilds={},shop={}}
  for _,item in ipairs(G.SHOP) do
   local sold=math.max(0,math.floor(tonumber(db().shopSold[item.id]) or 0))
