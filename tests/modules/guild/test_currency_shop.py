@@ -104,3 +104,91 @@ print("PASS currency shop debit, daily limits across guilds, pending proof, unav
 ''')
 assert "getTexture(currency.texture)" in WINDOW and "G.tr(currency.name)" in WINDOW
 assert "WinterHomeCore/Currency/pages.png" in SHARED and "WinterHomeCore/Currency/research.png" in SHARED
+
+
+# Run the real Core provider, not the always-reconciling test double above.
+# Only persistence, time and engine network registration are stubbed.
+CURRENCY = (ROOT / "src/core/currency/server/WH_Currency.lua").read_text(encoding="utf-8")
+META = (ROOT / "src/core/currency/shared/WH_CurrencyMeta.lua").read_text(encoding="utf-8")
+run_lua(r'''
+G={tr=function(k)return k end,dayKey=function()return 200 end}
+S={};MewrenGuildServer=S;M={};Contributions=M
+local rows={}
+Store={load=function(key,initial)
+ if not rows[key] then rows[key]=initial;initial.seq=0 end
+ return rows[key]
+end,save=function(key,row)row.seq=row.seq+1 end,
+characterKey=function(user)return user end}
+local function route(m,user)return m.key end
+local function rowFor(saved,user)return saved.characters[user] end
+function M.open(m,user)
+ return Store.load(m.key,{characters={[user]={username=user,value={available=100}}}}).characters[user].value
+end
+function M.characterLedgerKey(m,user)return route(m,user)end
+local function account(m,user)return M.open(m,user)end
+local registry={shopAccounts={}}
+local function db()return registry end
+local function copy(v)
+ if type(v)~='table' then return v end
+ local out={};for k,x in pairs(v) do out[k]=copy(x) end;return out
+end
+local disk={};local saves=0;local failSave=nil
+local function fresh()
+ return {schema=4,coinsMigrated=true,balances={recipe_pages=0,research_data=0,coins=100,mew_coins=0},
+ guildShopGranted={recipePages=0,researchData=0},revision=0}
+end
+package.preload['Core/WH_Storage']=function()
+ return {loadDualSlot=function(_,key) return copy(disk[key] or fresh()) end,
+ saveDualSlot=function(_,key,row)
+  if failSave then return false,'injected_failure',{status=failSave} end
+  saves=saves+1;disk[key]=copy(row);return true
+ end,
+ loadSingle=function()return nil end,saveSingle=function()return true end}
+end
+package.preload['Core/WH_Runtime']=function()
+ return {registerCommand=function()end,nowMs=function()return 100000 end}
+end
+package.preload['Core/WH_CurrencyMeta']=function()
+''' + META + r'''
+end
+package.preload['Core/WH_Currency']=function()
+''' + CURRENCY + r'''
+end
+''' + registry + debit + journal + purchase + r'''
+local cur=require 'Core/WH_Currency'
+local guild={key='guild_A'}
+local user='Tester'
+local p={getUsername=function()return user end}
+local pages={type='currency.recipePages',id='recipe_pages',count=1,price=10,limit=5}
+local research={type='currency.researchData',id='research_data',count=2,price=2,limit=5}
+-- Warm the cache first, just like the live server.
+assert(cur.getBalance(p,'recipe_pages')==0)
+assert(purchaseCurrency(p,guild,user,pages),'cached purchase failed')
+assert(cur.getBalance(p,'recipe_pages')==1 and account(guild,user).available==90)
+assert(purchaseCurrency(p,guild,user,research))
+assert(cur.getBalance(p,'research_data')==2 and account(guild,user).available==88)
+local count=saves
+assert(cur.reconcileGuildShop(p).recipePages==1)
+assert(cur.reconcileGuildShop(p).researchData==2 and saves==count,'repeated reconciliation wrote or paid twice')
+-- Confirmed persistence failure after debit: the actual entitlement remains pending.
+assert(cur.credit(p,'coins',7,'zombie_kill',nil,{deferredFlush=true}))
+failSave='failed'
+assert(not purchaseCurrency(p,guild,user,pages))
+assert(account(guild,user).available==78 and cur.getBalance(p,'recipe_pages')==1)
+assert(not purchaseCurrency(p,guild,user,pages),'unresolved entitlement permitted new debit')
+assert(account(guild,user).available==78 and cur.getPendingCoins(p)==7)
+failSave=nil
+assert(cur.reconcileGuildShop(p).recipePages==2 and cur.getBalance(p,'coins')==107)
+assert(cur.getPendingCoins(p)==0)
+assert(cur.evictCache(p))
+assert(cur.reconcileGuildShop(p).recipePages==2,'restart replayed paid entitlement')
+assert(account(guild,user).available==78)
+-- Uncertain write must retain the original account lock and block retries.
+failSave='review'
+assert(not purchaseCurrency(p,guild,user,research))
+assert(cur.isRecoveryLocked(p))
+local before=account(guild,user).available
+failSave=nil
+assert(not purchaseCurrency(p,guild,user,research) and account(guild,user).available==before)
+print('PASS real cached guild provider, both currencies, durable proof, write failure, retry, pending kill coins, reload, recovery lock')
+''')

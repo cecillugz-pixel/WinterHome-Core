@@ -470,29 +470,34 @@ local function upgradeSchemaToV4(key, row, playerObj)
 end
 
 local function reconcileGuildShopInternal(key, acc)
-    if acc.recoveryLock or runtimeLocks[key] then return acc end
-    local totals = readGuildShopTotals(key)
-    if not totals then return acc end
+    if acc.recoveryLock or runtimeLocks[key] then return acc, "account_recovery_locked" end
+    local totals, totalsErr = readGuildShopTotals(key)
+    if not totals then return acc, totalsErr end
     local markP = safeNonNegInt(acc.guildShopGranted and acc.guildShopGranted.recipePages, MAX_BALANCE)
     local markR = safeNonNegInt(acc.guildShopGranted and acc.guildShopGranted.researchData, MAX_BALANCE)
     local deltaP = totals.recipePages - markP
     local deltaR = totals.researchData - markR
-    if deltaP <= 0 and deltaR <= 0 then return acc end
+    if deltaP < 0 or deltaR < 0 then return acc, "guild_totals_regressed" end
+    if deltaP == 0 and deltaR == 0 then return acc end
+    if acc.balances.recipe_pages + deltaP > MAX_BALANCE
+            or acc.balances.research_data + deltaR > MAX_BALANCE then
+        return acc, "balance_overflow"
+    end
 
     local draft = deepCopy(acc)
-    if deltaP > 0 and (draft.balances.recipe_pages + deltaP) <= MAX_BALANCE then
+    if deltaP > 0 then
         draft.balances.recipe_pages = draft.balances.recipe_pages + deltaP
         draft.guildShopGranted.recipePages = totals.recipePages
         appendLedger(draft, "in", "recipe_pages", deltaP, draft.balances.recipe_pages, "guild_shop_reconcile", "")
     end
-    if deltaR > 0 and (draft.balances.research_data + deltaR) <= MAX_BALANCE then
+    if deltaR > 0 then
         draft.balances.research_data = draft.balances.research_data + deltaR
         draft.guildShopGranted.researchData = totals.researchData
         appendLedger(draft, "in", "research_data", deltaR, draft.balances.research_data, "guild_shop_reconcile", "")
     end
-    local ok = commitDraft(key, draft)
+    local ok, err = commitDraft(key, draft)
     if ok then return cache[key] end
-    return acc
+    return acc, err or "guild_reconcile_failed"
 end
 
 local function loadAccount(key, playerObj)
@@ -622,6 +627,11 @@ function C.reconcileGuildShop(player)
     local acc, err = loadAccount(key, player)
     if not acc then return nil, err end
     if runtimeLocks[key] or acc.recoveryLock then return nil, "account_recovery_locked" end
+    -- loadAccount only reconciles on a cold load. Explicit shop calls must
+    -- also apply newly proved entitlements when the account is already cached.
+    local reconciled, reconcileErr = reconcileGuildShopInternal(key, acc)
+    if reconcileErr then return nil, reconcileErr end
+    acc = reconciled
     return {
         recipePages = acc.balances.recipe_pages or 0,
         researchData = acc.balances.research_data or 0,

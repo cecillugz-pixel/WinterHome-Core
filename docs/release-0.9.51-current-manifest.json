@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const. Currency integration compatibility: authoritative balance reads and explicit status handling for existing rewards, vehicle quota, admin growth and timed effects. Targeted offline Lua checks; full Workshop build and native B42.23 acceptance pending.",
+  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const. Currency integration compatibility: authoritative balance reads and explicit status handling for existing rewards, vehicle quota, admin growth and timed effects. Targeted offline Lua checks; full Workshop build and native B42.23 acceptance pending. Guild shop hotfix: reconcile proved entitlements for warm cached accounts; propagate reconciliation failure to prevent further debits until resolved. Original regression reproduced with live provider in offline Lua; native acceptance and complete Workshop build pending.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2739,8 +2739,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_Currency.lua",
-      "bytes": 39212,
-      "sha256": "3112a472f5225d36c8eb65edcb236bcebcdca4fbbd526a85d88204ce781337b4"
+      "bytes": 39738,
+      "sha256": "a163f2f897e5c93743120cc87e45da197be456f93b32d9119ad63802213ccc5c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_NotifyServer.lua",
