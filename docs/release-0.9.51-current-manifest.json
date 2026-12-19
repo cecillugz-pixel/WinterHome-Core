@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const.",
+  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const. Currency integration compatibility: authoritative balance reads and explicit status handling for existing rewards, vehicle quota, admin growth and timed effects. Targeted offline Lua checks; full Workshop build and native B42.23 acceptance pending.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2739,8 +2739,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_Currency.lua",
-      "bytes": 39198,
-      "sha256": "219f4143ed624f82be902cfb780a84dc7d12892cbc9592c1cc154eacca58b195"
+      "bytes": 39212,
+      "sha256": "3112a472f5225d36c8eb65edcb236bcebcdca4fbbd526a85d88204ce781337b4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_NotifyServer.lua",
@@ -2844,8 +2844,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Effects.lua",
-      "bytes": 5017,
-      "sha256": "76644f57fcb809df99f0d75f402d98bc3f99e4bbe54571b4dc345572960d68e6"
+      "bytes": 4711,
+      "sha256": "85bd3f071306a6a1b4112026ef01a0797d2f464e355b696f4a0b0522ebd74b6a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Rewards.lua",
@@ -2854,8 +2854,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Server.lua",
-      "bytes": 70348,
-      "sha256": "957638b34369a7367babe0a3d8f28cee46571cba1a64d3229f466cbc6faf0438"
+      "bytes": 70277,
+      "sha256": "6f7f980bb079dd6a0c1e949536548c2b784729502cef8b9e4f67d87ae2bb42f9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Integrations/MAC_TradingBridge.lua",
@@ -2904,13 +2904,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_RewardGrant.lua",
-      "bytes": 10496,
-      "sha256": "eeeb39d65da94143f30a7b0ade599315c8b5b619a0f8ca2a2eac351ecc1876ad"
+      "bytes": 9726,
+      "sha256": "4b0ba98e0256e19464007ccb5611b5e5fc68999547e5f879a4ccb8d04d20adf4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_Server.lua",
-      "bytes": 35934,
-      "sha256": "54f27d350e2004dcf8441aa20103ff8f10508d301201064674626a2cdce40d14"
+      "bytes": 36087,
+      "sha256": "57b87763fdc27e4df20183293f26e90e92b7c959ce9ccf269932d7ad24d46a08"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Config.lua",
@@ -3134,8 +3134,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua",
-      "bytes": 21956,
-      "sha256": "a4bee4c61c93aa9ab3badb75e9554f97659e3749927f0e339553d64b5860ddd2"
+      "bytes": 21830,
+      "sha256": "8b8c87ff7a8f8a38fc0fb38686b7a91fbcde5837409b57ce9c5fc224cc1a2491"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_catalog_transfer.lua",
@@ -3279,8 +3279,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Progress.lua",
-      "bytes": 25309,
-      "sha256": "29c920b575d6d462bdaf39eebd3537d793ae293d7b6afdb672887abf10e79075"
+      "bytes": 25378,
+      "sha256": "edb3a76fea403463ad2c4f2da1fbaa4e53a05eab7f9e9821d8a001c0e2980e54"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Recovery.lua",
@@ -7719,8 +7719,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServer.lua",
-      "bytes": 30912,
-      "sha256": "cea35ac8f3edbba90a728755e263be92fa9b996f6da7a272737c43e4ab38f141"
+      "bytes": 31370,
+      "sha256": "002bebc1be16522daae350e3bbbf6741ad5536226f71d53c1683a2f7d50d156f"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/common/media/lua/server/VCMServerOverride.lua",

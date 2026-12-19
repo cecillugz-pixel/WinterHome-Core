@@ -8,35 +8,21 @@ function G.grant(player, event, rewards, dryRun)
         local market = YeseMarketServer
         if not market or type(market.AddCoins) ~= "function"
             or type(market.CoinRoom) ~= "function"
-            or type(market.PlayerData) ~= "function" then
+            or type(market.GetCoins) ~= "function" then
             return false, "bank_unavailable"
         end
         local ok, before, room = pcall(function()
-            local bal = type(market.GetCoins) == "function" and market.GetCoins(player) or tonumber(market.PlayerData(player).coins)
+            local bal = market.GetCoins(player)
             return math.floor(tonumber(bal) or 0),
                 market.CoinRoom(player)
         end)
         if not ok or type(room) ~= "number" then return false, "bank_unavailable" end
         if room < currencyReward.amount then return false, "balance_full" end
         if dryRun then return true end
-        local paid, newBalance = pcall(market.AddCoins, player, currencyReward.amount)
-        if not paid then
-            -- AddCoins may throw during transmission after updating the account.
-            -- Treat an already credited balance as paid, so retry cannot pay twice.
-            local readOk, current = pcall(function()
-                return type(market.GetCoins) == "function" and market.GetCoins(player) or market.PlayerData(player).coins
-            end)
-            if readOk and current == before + currencyReward.amount then
-                paid, newBalance = true, current
-                if type(market.Transmit) == "function"
-                    and type(market.PlayerKey) == "function" then
-                    pcall(function() market.Transmit(market.PlayerKey(player)) end)
-                end
-            end
-        end
-        if not paid or newBalance ~= before + currencyReward.amount then
-            log("Balance reward failed for " .. event.id .. ": " .. tostring(newBalance))
-            return false, "bank_unavailable", true
+        local called, newBalance, paid, err, status = pcall(market.AddCoins, player, currencyReward.amount)
+        if not called or paid ~= true or status ~= "ok" then
+            log("Balance reward failed for " .. event.id .. ": " .. tostring(called and err or newBalance))
+            return false, "bank_unavailable", not (called and paid == false and status == "failed")
         end
         if type(market.RecordPlayerFlow) == "function" then
             local flowOk, flowErr = pcall(market.RecordPlayerFlow, player,

@@ -523,8 +523,7 @@ S.status=status
 
 local function currencyBalance(market,player,kind)
     if kind=="MewCoins" then return tonumber(market.GetMewCoins(player)) end
-    if type(market.GetCoins)=="function" then return tonumber(market.GetCoins(player)) end
-    return tonumber(market.PlayerData(player).coins)
+    return tonumber(market.GetCoins(player))
 end
 local function preflight(player,reward,token)
     local market=YeseMarketServer
@@ -541,7 +540,7 @@ local function preflight(player,reward,token)
                 return market.MAX_ACCOUNT_BALANCE-balance
             end)
         else
-            if type(market.AddCoins)~="function" or type(market.PlayerData)~="function"
+            if type(market.AddCoins)~="function" or type(market.GetCoins)~="function"
                 or type(market.CoinRoom)~="function" then return false,"market_unavailable" end
             ok,room=pcall(market.CoinRoom,player)
         end
@@ -584,23 +583,26 @@ local function fulfill(player,token,reward,account,claimKind,period,num,day)
         if not before then return false,"market_unavailable" end
         local amount=reward.currency.amount
         token.currencyState="attempting"
-        local ok,result
+        local ok,result,paid,err,status
         if isMew then
             -- The market's native API writes both its balance and Mew Coin ledger.
             ok,result=pcall(market.AddMewCoins,player,amount,
                 getText("IGUI_WinterHome0844_56330bd5ff71")..tostring(reward.id or "daily"),MODULE)
         else
-            ok,result=pcall(market.AddCoins,player,amount)
+            ok,result,paid,err,status=pcall(market.AddCoins,player,amount)
         end
-        local readOk,after=pcall(currencyBalance,market,player,reward.currency.type)
-        if readOk and after==before+amount then
+        local readOk,after
+        if isMew then readOk,after=pcall(currencyBalance,market,player,reward.currency.type) end
+        local success=(isMew and readOk and after==before+amount) or (not isMew and ok and paid==true and status=="ok")
+        local failed=(isMew and readOk and after==before and (not ok or result==false)) or (not isMew and ok and paid==false and status=="failed")
+        if success then
             token.currencyState="done"
             if not isMew and type(market.RecordPlayerFlow)=="function" then
                 pcall(market.RecordPlayerFlow,player,"in","activity_center",reward.id or "daily",1,amount,
                     {label="Activity Center reward"})
             end
             if not isMew and type(market.SendPlayerState)=="function" then pcall(market.SendPlayerState,player) end
-        elseif readOk and after==before and (not ok or (isMew and result==false)) then
+        elseif failed then
             token.currencyState=nil
             return false,"market_unavailable"
         else

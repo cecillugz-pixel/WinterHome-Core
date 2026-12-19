@@ -500,17 +500,21 @@ function W.claim(player,key,amount,currency)
  currency=currency or 'YeseMarket'
  if currency~='YeseMarket' and currency~='MewCoins' then return false,'reward_unconfigured' end
  local mew=currency=='MewCoins'
- local function balance()return mew and m.GetMewCoins(player) or (type(m.GetCoins)=="function" and m.GetCoins(player) or m.PlayerData(player).coins) end
+ local function balance()return mew and m.GetMewCoins(player) or m.GetCoins(player) end
  if amount>0 then
   if not m then return false,'market_unavailable' end
   if mew then
    if type(m.GetMewCoins)~='function' or type(m.AddMewCoins)~='function' or type(m.MAX_ACCOUNT_BALANCE)~='number' then return false,'market_unavailable' end
    if m.MAX_ACCOUNT_BALANCE-balance()<amount then return false,'market_unavailable' end
-  elseif not m.PlayerData or not m.AddCoins or not m.CoinRoom or m.CoinRoom(player)<amount then return false,'market_unavailable' end
+  elseif not m.GetCoins or not m.AddCoins or not m.CoinRoom or m.CoinRoom(player)<amount then return false,'market_unavailable' end
   t.pending={before=balance(),amount=amount,currency=currency};Store.save('honor_'..id,h)
-  if mew then pcall(m.AddMewCoins,player,amount,'WinterHome weekly '..key,'weekly-settlement')
-  else pcall(m.AddCoins,player,amount) end
-  if balance()~=t.pending.before+amount then return false,'review_required' end
+  if mew then
+   pcall(m.AddMewCoins,player,amount,'WinterHome weekly '..key,'weekly-settlement')
+   if balance()~=t.pending.before+amount then return false,'review_required' end
+  else
+   local called,newBalance,paid,err,status=pcall(m.AddCoins,player,amount)
+   if not called or paid~=true or status~='ok' then return false,'review_required' end
+  end
  end
  t.claimed=true;t.currencyUnconfigured=nil;t.pending=nil;Store.save('honor_'..id,h)
  if m and m.SendPlayerState then m.SendPlayerState(player) end

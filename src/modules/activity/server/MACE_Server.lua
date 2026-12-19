@@ -1041,7 +1041,7 @@ local function preflightBalance(player,rewards)
     if reward.currency ~= "YeseMarket" then return true end
     local market=YeseMarketServer
     if not market or type(market.AddCoins)~="function"
-        or type(market.PlayerData)~="function" or type(market.CoinRoom)~="function" then
+        or type(market.GetCoins)~="function" or type(market.CoinRoom)~="function" then
         return false,"bank_unavailable"
     end
     local ok,room=pcall(market.CoinRoom,player)
@@ -1186,7 +1186,7 @@ local function claim(player, id, exchangeId)
         if exchangeId then data.settlements[key].stage="granting" end
         if not bundle and rewards[1].currency then
             local bank=YeseMarketServer
-            local okBefore,before=pcall(function() return type(bank.GetCoins)=="function" and bank.GetCoins(player) or bank.PlayerData(player).coins end)
+            local okBefore,before=pcall(function() return bank.GetCoins(player) end)
             local journal=data.settlements[key] or {}
             journal.before=okBefore and before or nil
             journal.amount=rewards[1].amount; journal.periodId=state.period; journal.at=now

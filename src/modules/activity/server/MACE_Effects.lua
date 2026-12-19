@@ -39,14 +39,6 @@ function E.snapshot(now)
     end
     return rows
 end
-local function balance(market,player)
-    if type(market.GetCoins)=="function" then
-        local ok,bal=pcall(market.GetCoins,player)
-        return ok and tonumber(bal) or nil
-    end
-    local ok,data=pcall(market.PlayerData,player)
-    return ok and type(data)=="table" and tonumber(data.coins) or nil
-end
 local function attach(market,name,factory)
     if market[name]==wrapped[name] and owner[name]==market then return end
     local original=market[name]
@@ -58,7 +50,7 @@ function E.install()
     if isClient and isClient() then return false end
     local m=YeseMarketServer
     local required={"RewardZombieKillsForPlayer","AddCoins","SendToPlayer",
-        "QueueZombieKillRewardFlow","PlayerData"}
+        "QueueZombieKillRewardFlow","SafeInt"}
     for _,name in ipairs(required) do
         if not m or type(m[name])~="function" then E.ready=false;return false end
     end
@@ -70,10 +62,9 @@ function E.install()
             end
             c.creditStarted=true
             c.base=amount
-            local before=balance(m,player)
-            local result=pack(original(player,amount*c.factor,...))
-            local after=balance(m,player)
-            c.paid=before and after and math.max(0,after-before) or amount*c.factor
+            local requested=m.SafeInt(amount*c.factor,0,0,m.MAX_COMMAND_NUMBER)
+            local result=pack(original(player,requested,...))
+            c.paid=(result[2]==true and (result[4]=="ok" or result[4]=="pending")) and requested or 0
             return unpackArgs(result,1,result.n)
         end
     end)

@@ -782,7 +782,7 @@ function C.getAllBalances(playerOrKey)
             out[cid] = 0
         end
     end
-    return out, nil
+    return out, nil, acc.revision
 end
 
 function C.lookupReceipt(playerOrKey, receiptId)

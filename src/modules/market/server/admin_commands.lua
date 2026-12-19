@@ -23,20 +23,16 @@ local function wholeBalance(value)
     end
 end
 
-local function growthAccount(data, playerName)
-    local account=data.winterHomeGunsmith
-    if account==nil then return nil,0 end
-    if type(account)~="table" or (account.accountKey~=nil and account.accountKey~=playerName)
-            or (account.recipes~=nil and type(account.recipes)~="table")
-            or (account.rewardReceipts~=nil and type(account.rewardReceipts)~="table") then
-        return nil,nil
-    end
-    return account,wholeBalance(account.revision)
+local function growthAccount(playerName)
+    if not WH_Currency or type(WH_Currency.getAllBalances)~="function" then return nil,nil end
+    local balances,err,revision=WH_Currency.getAllBalances(playerName)
+    if err or not balances then return nil,nil end
+    return balances,wholeBalance(revision)
 end
 
 local function growthBalance(account,currency)
-    if not account or account[currency]==nil then return 0 end
-    return wholeBalance(account[currency])
+    if not account then return nil end
+    return wholeBalance(account[currency=="recipePages" and "recipe_pages" or "research_data"])
 end
 
 local function includeAccountFlow(row,currency)
@@ -86,7 +82,7 @@ local function adminAccountRows()
                 and type(data) == "table" then
             local playerName = playerNameFromKey(accountKey)
             if playerName ~= "" then
-                local growth,revision=growthAccount(data,playerName)
+                local growth,revision=growthAccount(playerName)
                 table.insert(rows, {
                     accountKey = accountKey,
                     playerName = YeseMarketServer.SafeString(playerName, 64),
@@ -334,8 +330,7 @@ end
 local function adjustGrowthBalance(player,args,accountKey)
     local currency=args.currency
     local playerName=playerNameFromKey(accountKey)
-    local data=YeseMarketServer.AuthoritativeBuckets[accountKey]
-    local growth,revision=growthAccount(data,playerName)
+    local growth,revision=growthAccount(playerName)
     local current=revision and growthBalance(growth,currency) or nil
     local operation=args.operation
     local amount=wholeBalance(args.amount)
@@ -357,16 +352,15 @@ local function adjustGrowthBalance(player,args,accountKey)
     if operation=="subtract" and amount>current then return reply("GrowthBalanceInsufficient") end
 
     local newBalance=current+(operation=="add" and amount or -amount)
-    -- This is the existing Gunsmith bucket, keyed by the Market account username.
-    -- Initialize an untouched account only after all checks have passed.
-    if not growth then
-        growth={schemaVersion=1,accountKey=playerName,workbenchLevel=1,
-            recipePages=0,researchData=0,recipes={},rewardReceipts={}}
-        data.winterHomeGunsmith=growth
+    local currencyId=currency=="recipePages" and "recipe_pages" or "research_data"
+    local mutate=operation=="add" and WH_Currency.credit or WH_Currency.debit
+    local paid,err,status=mutate(playerName,currencyId,amount,"admin_gunsmith_balance")
+    if paid~=true or status~="ok" then
+        print("[YeseMarket] growth currency adjustment failed: "..tostring(err).." status="..tostring(status))
+        return reply("GrowthBalanceUnavailable")
     end
-    growth.rewardReceipts=growth.rewardReceipts or {}
-    growth[currency]=newBalance
-    growth.revision=revision+1
+    local updated,updatedRevision=growthAccount(playerName)
+    newBalance=growthBalance(updated,currency) or newBalance
 
     local operator=YeseMarketServer.PlayerName(player)
     local direction=operation=="add" and "in" or "out"
@@ -385,7 +379,7 @@ local function adjustGrowthBalance(player,args,accountKey)
     end
     result.ok=true
     result.newBalance=newBalance
-    result.gunsmithRevision=growth.revision
+    result.gunsmithRevision=updatedRevision
     result.amount=amount
     result.operation=operation
     reply(operation=="add" and "GrowthBalanceAdded" or "GrowthBalanceSubtracted")

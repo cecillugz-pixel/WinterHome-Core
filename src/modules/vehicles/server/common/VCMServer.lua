@@ -506,15 +506,15 @@ end
 local function marketAPI(currency)
     local api = YeseMarketServer
     if type(api) ~= "table" or type(api.PlayerKey) ~= "function"
-        or type(api.PlayerData) ~= "function" or type(api.PersistBucket) ~= "function" then return nil end
-    if currency == "coins" and type(api.Pay) == "function" and type(api.AddCoins) == "function" then return api end
+        or type(api.PersistBucket) ~= "function" then return nil end
+    if currency == "coins" and type(api.GetCoins) == "function" and type(api.Pay) == "function" and type(api.AddCoins) == "function" then return api end
     if currency == "mewCoins" and type(api.GetMewCoins) == "function"
         and type(api.AddMewCoins) == "function" then return api end
 end
 
 local function readBalance(api, playerObj, currency)
     if currency == "mewCoins" then return tonumber(api.GetMewCoins(playerObj)) end
-    return tonumber(api.PlayerData(playerObj).coins)
+    return tonumber(api.GetCoins(playerObj))
 end
 
 local function changeBalance(api, playerObj, currency, amount, reason)
@@ -522,8 +522,8 @@ local function changeBalance(api, playerObj, currency, amount, reason)
         return api.AddMewCoins(playerObj, amount, reason, "VehicleClaimManager")
     end
     if amount < 0 then return api.Pay(playerObj, -amount) end
-    api.AddCoins(playerObj, amount)
-    return true
+    local _, ok, err, status = api.AddCoins(playerObj, amount)
+    return ok, err, status
 end
 
 function VCM.sendQuota(playerObj, outcome, replyID)
@@ -568,8 +568,9 @@ function VCM.buyClaimSlot(playerObj, args)
     purchaseLocks[name] = true
     local outcome, api, before, charged, price, currency = "failed", nil, nil, false, nil, nil
     local function refund(amount, reason)
-        local success = changeBalance(api, playerObj, currency, amount, reason .. " request=" .. id)
-        if success ~= true or readBalance(api, playerObj, currency) ~= before then error("refund-balance-mismatch") end
+        local success, err, status = changeBalance(api, playerObj, currency, amount, reason .. " request=" .. id)
+        if success ~= true or (currency == "coins" and status ~= "ok")
+            or (currency ~= "coins" and readBalance(api, playerObj, currency) ~= before) then error("refund-balance-mismatch") end
     end
     local function suspend(reason)
         entry.suspended = true
@@ -593,7 +594,13 @@ function VCM.buyClaimSlot(playerObj, args)
         before = readBalance(api, playerObj, currency)
         if not before or before < price then outcome = "nomoney" return end
         api.PersistBucket(accountKey)
-        local paid, result = pcall(changeBalance, api, playerObj, currency, -price, "Vehicle slot purchase request=" .. id)
+        local paid, result, paymentErr, status = pcall(changeBalance, api, playerObj, currency, -price, "Vehicle slot purchase request=" .. id)
+        if currency == "coins" then
+            if not (paid and result == true and status == "ok") then
+                if not (paid and result == false and status == "failed") then suspend("unknown payment: " .. tostring(paymentErr or result)) end
+                return
+            end
+        else
         local readOK, after = pcall(readBalance, api, playerObj, currency)
         local debit = readOK and after and before - after or nil
         if not paid or result ~= true or debit ~= price then
@@ -606,6 +613,7 @@ function VCM.buyClaimSlot(playerObj, args)
                 suspend("balance unreadable after payment")
             end
             return
+        end
         end
         charged = true
         local oldExtra, oldRequest = entry.extra, entry.lastRequest
