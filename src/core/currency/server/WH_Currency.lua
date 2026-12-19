@@ -795,6 +795,30 @@ function C.getAllBalances(playerOrKey)
     return out, nil, acc.revision
 end
 
+-- Pure in-memory read of cached authoritative balances without triggering disk I/O or migration.
+-- Returns: balances (table|nil), status ("authoritative" | "pending_review" | "unloaded" | "invalid_account"), revision (number|nil)
+function C.peekCachedBalances(playerOrKey)
+    local key = playerKey(playerOrKey)
+    if not key then return nil, "invalid_account", nil end
+    local acc = cache[key]
+    if runtimeLocks[key] ~= nil or (acc ~= nil and acc.recoveryLock == true) then
+        return nil, "pending_review", nil
+    end
+    if not acc or not acc.coinsMigrated or (acc.schema or 0) < 4 then
+        return nil, "unloaded", nil
+    end
+    local out = {}
+    for i = 1, #Meta.ORDER do
+        local cid = Meta.ORDER[i]
+        if AUTHORITY[cid] == "native" then
+            out[cid] = acc.balances[cid] or 0
+        else
+            out[cid] = 0
+        end
+    end
+    return out, "authoritative", acc.revision
+end
+
 function C.lookupReceipt(playerOrKey, receiptId)
     if type(receiptId) ~= "string" or receiptId == "" then return "review" end
     local key = playerKey(playerOrKey)

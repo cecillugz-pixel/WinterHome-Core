@@ -73,24 +73,43 @@ local function playerNameFromKey(accountKey)
     return string.sub(tostring(accountKey or ""), string.len(prefix) + 1)
 end
 
+local function currencyEngine()
+    if WH_Currency then return WH_Currency end
+    local ok, mod = pcall(require, "Core/WH_Currency")
+    if ok and type(mod) == "table" then return mod end
+    return WH_Currency
+end
+
 local function adminAccountRows()
     local rows = {}
     local prefix = tostring(C.PLAYER_KEY_PREFIX or "YeseMarketPlayer_")
+    local currencyApi = currencyEngine()
+    local canPeek = currencyApi and type(currencyApi.peekCachedBalances) == "function"
     for accountKey, data in pairs(YeseMarketServer.AuthoritativeBuckets or {}) do
         if type(accountKey) == "string"
                 and string.sub(accountKey, 1, string.len(prefix)) == prefix
                 and type(data) == "table" then
             local playerName = playerNameFromKey(accountKey)
             if playerName ~= "" then
-                local growth,revision=growthAccount(playerName)
+                local balances, status, revision
+                if canPeek then
+                    balances, status, revision = currencyApi.peekCachedBalances(playerName)
+                else
+                    status = "unloaded"
+                end
+                local isAuthoritative = (status == "authoritative" and type(balances) == "table")
+                local cleanRevision = isAuthoritative and wholeBalance(revision) or nil
                 table.insert(rows, {
                     accountKey = accountKey,
                     playerName = YeseMarketServer.SafeString(playerName, 64),
-                    balance = YeseMarketServer.GetCoinsByKey(accountKey),
-                    mewCoins = YeseMarketServer.GetMewCoinsByKey and YeseMarketServer.GetMewCoinsByKey(accountKey) or 0,
-                    recipePages = revision and growthBalance(growth,"recipePages") or nil,
-                    researchData = revision and growthBalance(growth,"researchData") or nil,
-                    gunsmithRevision = revision,
+                    balance = isAuthoritative and YeseMarketServer.ClampCoins(balances.coins or 0) or nil,
+                    mewCoins = isAuthoritative and YeseMarketServer.ClampCoins(balances.mew_coins or 0) or nil,
+                    recipePages = cleanRevision and growthBalance(balances, "recipePages") or nil,
+                    researchData = cleanRevision and growthBalance(balances, "researchData") or nil,
+                    gunsmithRevision = cleanRevision,
+                    balanceStatus = status or "unloaded",
+                    authoritative = isAuthoritative,
+                    needsReview = (status == "pending_review"),
                 })
             end
         end
@@ -113,6 +132,13 @@ local function jsonString(value)
     return "\"" .. text .. "\""
 end
 
+local function jsonNullableCoins(value, isAuthoritative)
+    if not isAuthoritative or value == nil then
+        return "null"
+    end
+    return tostring(YeseMarketServer.ClampCoins(value))
+end
+
 local function writeAccountBalanceLedger(rows, filename, currency)
     if not getFileWriter then
         return false, "getFileWriter unavailable"
@@ -124,18 +150,36 @@ local function writeAccountBalanceLedger(rows, filename, currency)
         if writer == nil then
             error("could not open export file")
         end
-        writer:write("{\r\n  \"accounts\": [\r\n")
+        local authoritativeCount, unloadedCount, pendingReviewCount = 0, 0, 0
+        for _, row in ipairs(rows or {}) do
+            local st = row.balanceStatus or (row.authoritative and "authoritative" or "unloaded")
+            if st == "authoritative" then
+                authoritativeCount = authoritativeCount + 1
+            elseif st == "pending_review" then
+                pendingReviewCount = pendingReviewCount + 1
+            else
+                unloadedCount = unloadedCount + 1
+            end
+        end
+        writer:write("{\r\n  \"snapshotMode\": \"in_memory_cache_only\",\r\n  \"authoritativeCount\": "
+            .. tostring(authoritativeCount) .. ",\r\n  \"unloadedCount\": "
+            .. tostring(unloadedCount) .. ",\r\n  \"pendingReviewCount\": "
+            .. tostring(pendingReviewCount) .. ",\r\n  \"accounts\": [\r\n")
         for index, row in ipairs(rows or {}) do
             local suffix = index < #rows and "," or ""
             local playerName = jsonString(row.playerName)
-            local balance = tostring(YeseMarketServer.ClampCoins(row.balance or 0))
+            local isAuth = (row.authoritative == true)
+            local statusStr = jsonString(row.balanceStatus or (isAuth and "authoritative" or "unloaded"))
             if GROWTH_CURRENCY[currency] then
-                local value=row[currency]~=nil and tostring(row[currency]) or "null"
-                writer:write("    {\"playerName\": " .. playerName .. ", \"" .. currency .. "\": " .. value .. "}" .. suffix .. "\r\n")
-            elseif currency=="mew" then
-                writer:write("    {\"playerName\": " .. playerName .. ", \"mewCoins\": " .. tostring(YeseMarketServer.ClampCoins(row.mewCoins or 0)) .. "}" .. suffix .. "\r\n")
+                local value = (isAuth and row[currency] ~= nil) and tostring(row[currency]) or "null"
+                writer:write("    {\"playerName\": " .. playerName .. ", \"" .. currency .. "\": " .. value .. ", \"status\": " .. statusStr .. "}" .. suffix .. "\r\n")
+            elseif currency == "mew" then
+                local mewVal = jsonNullableCoins(row.mewCoins, isAuth)
+                writer:write("    {\"playerName\": " .. playerName .. ", \"mewCoins\": " .. mewVal .. ", \"status\": " .. statusStr .. "}" .. suffix .. "\r\n")
             else
-                writer:write("    {\"playerName\": " .. playerName .. ", \"balance\": " .. balance .. ", \"mewCoins\": " .. tostring(YeseMarketServer.ClampCoins(row.mewCoins or 0)) .. "}" .. suffix .. "\r\n")
+                local balanceVal = jsonNullableCoins(row.balance, isAuth)
+                local mewVal = jsonNullableCoins(row.mewCoins, isAuth)
+                writer:write("    {\"playerName\": " .. playerName .. ", \"balance\": " .. balanceVal .. ", \"mewCoins\": " .. mewVal .. ", \"status\": " .. statusStr .. "}" .. suffix .. "\r\n")
             end
         end
         writer:write("  ]\r\n}\r\n")

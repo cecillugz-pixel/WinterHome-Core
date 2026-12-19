@@ -314,15 +314,18 @@ end
 local function sendNativeSafehouseSync(safehouse, player)
     if not safehouse then return false, "missing safehouse" end
     if T.isLocal() then return true end
+    local packet = packetType("SafehouseSync")
+    if not packet then return false, "SafehouseSync packet type unavailable" end
+    if not INetworkPacket then return false, "INetworkPacket unavailable" end
+    if player then
+        if not INetworkPacket.send then return false, "INetworkPacket.send unavailable" end
+    else
+        if not INetworkPacket.sendToAll then return false, "INetworkPacket.sendToAll unavailable" end
+    end
     local ok,result = pcall(function()
-        local packet = packetType("SafehouseSync")
-        if not packet then error("SafehouseSync packet type unavailable", 0) end
-        if not INetworkPacket then error("INetworkPacket unavailable", 0) end
         if player then
-            if not INetworkPacket.send then error("INetworkPacket.send unavailable", 0) end
             return INetworkPacket.send(player, packet, safehouse)
         end
-        if not INetworkPacket.sendToAll then error("INetworkPacket.sendToAll unavailable", 0) end
         return INetworkPacket.sendToAll(packet, safehouse)
     end)
     if not ok then return false, result end

@@ -40,11 +40,28 @@ function V.give(p,fullType,configure)
     return item
 end
 function V.sync(p,item)
+    if not p or not item then return false end
     if isServer() then
-        pcall(function() syncItemModData(p,item) end)
+        local okNative, errNative = pcall(function()
+            if type(item.getContainer)=="function" and item:getContainer()~=nil then
+                syncItemModData(p,item)
+            end
+        end)
+        if not okNative then
+            print("[MewrenCasino] native item modData sync failed: " .. tostring(errNative))
+        end
         -- Client mirror is cosmetic only; every action checks authoritative inventory/registry.
-        C.emit(p,"Mewren_Casino","ItemMetadata",{itemId=item:getID(),md=item:getModData()})
+        -- Decoupled best-effort emit: must never throw after a committed transaction.
+        local okEmit, errEmit = pcall(function()
+            C.emit(p,"Mewren_Casino","ItemMetadata",{itemId=item:getID(),md=item:getModData()})
+        end)
+        if not okEmit then
+            print("[MewrenCasino] item metadata emit failed: " .. tostring(errEmit))
+            return false
+        end
+        return okNative
     end
+    return true
 end
 function V.remove(item)
     local inv=item:getContainer();if not inv then return false end
@@ -379,6 +396,7 @@ function V.card(p,bindId,reissue)
     local accKey = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(key) or p:getUsername()
     local txTag = reissue and "casino_card_reissue" or "casino_card"
     local cardErr = C.text("IGUI_MewrenCasino_Local_0060")
+    local issuedItem = nil
     local txOk = WH_Storage.runBusinessTx(accKey, txTag, function()
         local okPay,_,payStatus=YeseMarketServer.PayByKey(key,price,txTag)
         if not okPay then
@@ -395,6 +413,7 @@ function V.card(p,bindId,reissue)
             if not okRef or refStatus == "review" then return "review" end
             return "failed"
         end
+        issuedItem = item
         E.db().cards=E.db().cards or {};E.db().cards[serial]=a.sid;a.member=true
         local okSettle = WH_Storage.recordBusinessSettlement("casino_card", serial, {
             account = accKey, sid = a.sid, serial = serial, price = price, reissue = reissue == true,
@@ -419,7 +438,7 @@ function V.card(p,bindId,reissue)
         end
     end)
     if not okSync then print("[MewrenCasino] card market sync error: "..tostring(errSync)) end
-    V.sync(p,item)
+    V.sync(p,issuedItem)
     return true,reissue and C.text("IGUI_MewrenCasino_Local_0070") or C.text("IGUI_MewrenCasino_Local_0119")
 end
 function V.ticketDB()

@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const. Currency integration compatibility: authoritative balance reads and explicit status handling for existing rewards, vehicle quota, admin growth and timed effects. Targeted offline Lua checks; full Workshop build and native B42.23 acceptance pending. Guild shop hotfix: reconcile proved entitlements for warm cached accounts; propagate reconciliation failure to prevent further debits until resolved. Original regression reproduced with live provider in offline Lua; native acceptance and complete Workshop build pending. Currency follow-up inventory: remove stale balance reads from shared bus adapter, guild, appearance, campaign readiness and leaderboard fallback. Preserve legacy account discovery and explicit mutation status. Targeted offline syntax and entry-point checks passed; full Workshop/native acceptance pending.",
+  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const. Currency integration compatibility: authoritative balance reads and explicit status handling for existing rewards, vehicle quota, admin growth and timed effects. Targeted offline Lua checks; full Workshop build and native B42.23 acceptance pending. Guild shop hotfix: reconcile proved entitlements for warm cached accounts; propagate reconciliation failure to prevent further debits until resolved. Original regression reproduced with live provider in offline Lua; native acceptance and complete Workshop build pending. Currency follow-up inventory: remove stale balance reads from shared bus adapter, guild, appearance, campaign readiness and leaderboard fallback. Preserve legacy account discovery and explicit mutation status. Targeted offline syntax and entry-point checks passed; full Workshop/native acceptance pending. Service hotfix v3: cache-only admin balance listing and explicit partial snapshot export; preserve authoritative currency reconciliation and recovery locks; quiet missing native safehouse packet and isolate casino post-commit metadata sync. Three-round source audit and offline fault injection passed; two known client UI follow-ups and full Workshop/native acceptance pending.",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2739,8 +2739,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_Currency.lua",
-      "bytes": 39738,
-      "sha256": "a163f2f897e5c93743120cc87e45da197be456f93b32d9119ad63802213ccc5c"
+      "bytes": 40665,
+      "sha256": "564d3ff7181266045fc56a908585559ef06b04e1fb5d0c8a984873477670fa5e"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_NotifyServer.lua",
@@ -3034,8 +3034,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Services.lua",
-      "bytes": 38276,
-      "sha256": "d698469a3b3ed6ce15e99054701434f56a095bde53a11d333b7cad0837fb3a73"
+      "bytes": 39011,
+      "sha256": "7094795dcad41d2bb4ba46055d0d3bcf8dea9a8a012dc2a88c3f324e4f4df63a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino_Runtime.lua",
@@ -3129,13 +3129,13 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Transactions.lua",
-      "bytes": 56895,
-      "sha256": "78773cf23e75cef5b8da33e8c0aa5bab84256cf63b1bee4a91ff6f62e4764f8f"
+      "bytes": 56931,
+      "sha256": "c93119a7bfd975e3150169d6e27228cd8e5e1848614c9eb2c3f7a1718e812116"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua",
-      "bytes": 21830,
-      "sha256": "8b8c87ff7a8f8a38fc0fb38686b7a91fbcde5837409b57ce9c5fc224cc1a2491"
+      "bytes": 24087,
+      "sha256": "05e5749940df1dab8d34b2cfad289b4bad87eb911bc51a810eafdfd266aa5ae2"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_catalog_transfer.lua",
