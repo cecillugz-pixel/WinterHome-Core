@@ -501,7 +501,7 @@ do
     local store = {
         exists = function(_, path) return vfs[path] ~= nil end,
         writer = function(_, path)
-            if path:find("/currency/", 1, true) and path:find(".json", 1, true) then
+            if (path:sub(1, 9) == "currency/" or path:find("/currency/", 1, true)) and path:find(".json", 1, true) then
                 dualSlotWrites = dualSlotWrites + 1
             end
             local buf = {}

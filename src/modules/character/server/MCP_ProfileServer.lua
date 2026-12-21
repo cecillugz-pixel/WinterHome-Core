@@ -4,10 +4,31 @@ local D=require "MewrenCharacterPanel/MCP_ProfileData"
 MewrenCharacterProfiles=MewrenCharacterProfiles or {}
 local S=MewrenCharacterProfiles
 S.appearanceWarnings=S.appearanceWarnings or {}
+local WH_Storage=require "Core/WH_Storage"
+local _profileRoot=nil
+local function profileRoot()
+    if not _profileRoot then
+        local loaded, srcTag, err = WH_Storage.loadDomainTable("character", "profiles", D.DATA_KEY, function()
+            return { profiles = {} }
+        end)
+        if err or type(loaded) ~= "table" then
+            error("character_profiles_load_failed: " .. tostring(err))
+        end
+        _profileRoot = loaded
+        _profileRoot.profiles = _profileRoot.profiles or {}
+        if srcTag == "legacy_gmd" then
+            WH_Storage.saveDomainTable("character", "profiles", _profileRoot)
+        end
+    end
+    return _profileRoot
+end
+function S.SaveProfiles()
+    if not _profileRoot then return true end
+    return WH_Storage.saveDomainTable("character", "profiles", _profileRoot)
+end
+function S.ResetCache() _profileRoot = nil end
 local function profiles()
-    local data=ModData.getOrCreate(D.DATA_KEY)
-    data.profiles=data.profiles or {}
-    return data.profiles
+    return profileRoot().profiles
 end
 function S.Capture(player)
     local ok,data=pcall(D.capture,player)
@@ -81,7 +102,7 @@ local function command(module,command,player,args)
 end
 Events.OnClientCommand.Add(command)
 Events.EveryHours.Add(captureOnline)
-if Events.OnSave then Events.OnSave.Add(captureOnline) end
+if Events.OnSave then Events.OnSave.Add(function() captureOnline(); S.SaveProfiles() end) end
 if Events.OnCharacterDeath then Events.OnCharacterDeath.Add(function(player)
     if D.call(player,"getUsername") then S.Capture(player) end
 end) end
@@ -90,7 +111,7 @@ local function isEmptyTable(t)
     return true
 end
 local function compactStoredProfiles()
-    local root=ModData.getOrCreate(D.DATA_KEY)
+    local root=profileRoot()
     if root.sparsePartsVersion==2 then return 0,0,0,0 end
     local saved=root.profiles
     if type(saved)~="table" or isEmptyTable(saved) then return 0,0,0,0 end

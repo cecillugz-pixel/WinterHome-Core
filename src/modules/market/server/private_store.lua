@@ -175,3 +175,25 @@ function Store.Load()
     end
     error("[YeseMarket] private files missing/corrupt; restore matching world and private storage backup")
 end
+
+-- P0-05: Repeatable read-only PrivateStorage loader for offline backup/migration/audit (never mutates Store.id/slot/generation).
+function Store.ReadOnly()
+    assertServer()
+    local marker = ModData and ModData.get and ModData.get(MARKER) or nil
+    if marker == nil then return nil, nil end
+    local id = marker.storageId
+    if (marker.version ~= 1 and marker.version ~= 2) or type(id) ~= "string" or string.len(id) > 80 or not string.match(id, "^[%w_%-]+$") then
+        return nil, "invalid_private_storage_marker"
+    end
+    local ag = slotHeader(id, "a")
+    local bg = slotHeader(id, "b")
+    local first, second = "a", "b"
+    if bg ~= nil and (ag == nil or bg > ag) then first, second = "b", "a" end
+    for _, slot in ipairs({ first, second }) do
+        local generation, data = readSlot(id, slot)
+        if generation ~= nil and type(data) == "table" then
+            return data, nil
+        end
+    end
+    return nil, "private_files_missing_or_corrupt"
+end

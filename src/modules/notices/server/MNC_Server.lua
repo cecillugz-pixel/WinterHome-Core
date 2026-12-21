@@ -5,14 +5,31 @@ MNC_Server=MNC_Server or {}
 local S=MNC_Server;local K=MNC_Core
 local Assets=require "MewrenAssets/AssetServer"
 local AssetCore=require "MewrenAssets/AssetCore"
+local WH_Storage=require "Core/WH_Storage"
 if S.loaded then return end
 S.loaded=true;S.clients={};S.cursor=0;S.lastPoll=0;S.serial=0
 local finishRefreshes
+local function canonNoticePath(path)
+    return "notices/"..tostring(path or ""):gsub("\\", "/"):gsub("^/+", "")
+end
+local function legacyNoticePaths(path)
+    local rel=tostring(path or ""):gsub("\\", "/"):gsub("^/+", "")
+    return {
+        K.nativePath("MewrenActivityCenter/notices/"..rel),
+        K.nativePath("MewrenNotice/"..rel),
+    }
+end
 local function read(path,limit,bundled)
-    local reader
+    local reader, srcTag
     local ok,value=pcall(function()
-        if bundled then reader=getModFileReader("Mewren_ActivityCenter",K.nativePath("media/MewrenNotice/defaults/"..path),false)
-        else reader=getFileReader(K.nativePath(K.ROOT.."/"..path),false) end
+        if bundled then
+            reader=getModFileReader("Mewren_ActivityCenter",K.nativePath("media/MewrenNotice/defaults/"..path),false)
+        else
+            reader, srcTag = WH_Storage.openTextReader(canonNoticePath(path), legacyNoticePaths(path))
+            if srcTag ~= "modstorage" and srcTag ~= "legacy_lua" and srcTag ~= "missing" then
+                error("Notice storage read error ("..tostring(srcTag).."): "..tostring(path))
+            end
+        end
         if not reader then return nil end
         local lines,size={},0
         while true do
@@ -24,20 +41,11 @@ local function read(path,limit,bundled)
     end)
     if reader then pcall(function()reader:close()end) end
     if not ok then error(value) end
-    return value
+    return value, srcTag
 end
 local function write(path,text)
-    local writer
-    local ok,written=pcall(function()
-        writer=getFileWriter(K.nativePath(K.ROOT.."/"..path),true,false)
-        if not writer then return false end
-        writer:write(text)
-        return true
-    end)
-    local closed=true
-    if writer then closed=pcall(function()writer:close()end) end
-    if not ok or not written or not closed then return false,"File not writable: "..path end
-    if read(path,K.MAX_DOCUMENT)~=text then return false,"File write verification failed: "..path end
+    local ok, err = WH_Storage.writeText(canonNoticePath(path), text)
+    if not ok then return false, "Notice ModStorage write failed ("..tostring(err).."): "..tostring(path) end
     return true
 end
 local function log(message)
@@ -45,17 +53,6 @@ local function log(message)
 end
 function S.bootstrap()
     if S.started then return true end
-    -- Never seed defaults on top of the owner's old announcement collection.
-    -- Moving the whole old directory to MewrenActivityCenter/notices is safe:
-    -- on next restart the new tree takes precedence; old files stay intact.
-    if not read("index.json",65536) then
-        local legacy=getFileReader(K.nativePath("MewrenNotice/index.json"),false)
-        if legacy then
-            pcall(function()legacy:close()end)
-            K.ROOT="MewrenNotice";AssetCore.ROOT.notice=K.ROOT.."/images"
-            print("[MewrenNotice] Using legacy data in MewrenNotice; copy it to MewrenActivityCenter/notices to migrate")
-        end
-    end
     if S.bootstrapAttempt and K.now()-S.bootstrapAttempt<10000 then return false,S.bootstrapError end
     S.bootstrapAttempt=K.now()
     local function seed(name,text)
@@ -66,8 +63,13 @@ function S.bootstrap()
     end
     -- A missing index needs a usable navigation skeleton, but public-facing
     -- announcement articles must be created/managed by the server owner.
-    if not read("index.json",65536) then
+    -- Legacy MewrenActivityCenter/notices and MewrenNotice are read-only imported into ModStorage notices/.
+    local idxContent, idxSrc = read("index.json",65536)
+    if not idxContent then
         if not seed("index.json",read("index.json",65536,true)) then return false,S.bootstrapError end
+    elseif idxSrc == "legacy_lua" then
+        if not seed("index.json", idxContent) then return false, S.bootstrapError end
+        print("[MewrenNotice] Imported legacy index.json into ModStorage notices/index.json")
     end
     local id=read("server_id.txt",100)
     if not id or not id:match("^[%w_%-]+$") then
@@ -96,12 +98,28 @@ local function validate(index)
     index.recent=r;return index
 end
 local function list(folder)
-    local java=listFilesInZomboidLuaDirectory(K.nativePath(K.ROOT.."/"..folder))
-    local files={}
-    if java then for i=0,java:size()-1 do
-        local name=java:get(i)
-        if name~="_directory.txt" and K.validName(name) and (name:lower():match("%.md$") or name:lower():match("%.txt$")) then files[#files+1]=name end
-    end end
+    local files, seen = {}, {}
+    local function addName(name)
+        if type(name)~="string" then return end
+        local base = name:gsub("\\", "/"):match("([^/]+)$")
+        if base and base~="_directory.txt" and K.validName(base) and (base:lower():match("%.md$") or base:lower():match("%.txt$")) and not seen[base] then
+            seen[base] = true
+            files[#files+1] = base
+        end
+    end
+    if WH_Storage and type(WH_Storage.listFiles)=="function" then
+        local msList, listErr = WH_Storage.listFiles("notices/"..folder)
+        if listErr then error("cannot list ModStorage notices/" .. tostring(folder) .. ": " .. tostring(listErr)) end
+        for _, name in ipairs(msList) do addName(name) end
+    end
+    if type(listFilesInZomboidLuaDirectory)=="function" then
+        for _, root in ipairs({ K.ROOT, "MewrenActivityCenter/notices", "MewrenNotice" }) do
+            local java = listFilesInZomboidLuaDirectory(K.nativePath(root.."/"..folder))
+            if java then
+                for i=0,java:size()-1 do addName(java:get(i)) end
+            end
+        end
+    end
     K.sort(files,K.numericLess);return files
 end
 function S.startScan()

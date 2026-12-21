@@ -23,12 +23,37 @@ local attentionSent={}
 local function log(message) print("[MewrenActivity] "..tostring(message)) end
 local function clock() return getTimestamp() end
 local function config() return MAC_Config.get() end
-local function bucket()
+local WH_Storage=require "Core/WH_Storage"
+local function saveBucket()
+    if not db then return true end
+    return WH_Storage.saveDomainTable("activity", "accounts", db)
+end
+S.saveDb = saveBucket
+S.resetCache = function() db = nil end
+local bucket
+function S.getUsernameSteam(lowerName)
+    if type(lowerName) ~= "string" or lowerName == "" then return nil end
+    local okB, data = pcall(bucket)
+    if not okB or type(data) ~= "table" then return nil end
+    local mappings = data.usernameSteam
+    return type(mappings) == "table" and mappings[lowerName] or nil
+end
+bucket = function()
     if not db then
-        db=ModData.getOrCreate(DATA_KEY)
-        if type(db.accounts)~="table" then db.accounts={} end
+        local loaded, srcTag, err = WH_Storage.loadDomainTable("activity", "accounts", DATA_KEY, function()
+            return { accounts = {} }
+        end)
+        if err or type(loaded) ~= "table" then
+            error("activity_storage_load_failed: " .. tostring(err))
+        end
+        db = loaded
+        if type(db.accounts) ~= "table" then db.accounts = {} end
+        if srcTag == "legacy_gmd" then saveBucket() end
     end
     return db
+end
+if Events and Events.OnSave then
+    Events.OnSave.Add(function() saveBucket() end)
 end
 local today
 local legacyConflictLogged={}
@@ -778,6 +803,13 @@ function S.recordServerAction(player,kind,amount)
 end
 local function initialize()
     if S.initialized then return end
+    local okMig, migMod = pcall(require, "Core/WH_StorageMigration")
+    if okMig and type(migMod) == "table" and type(migMod.ensureStartupMigration) == "function" then
+        local okCall, migOk, migErr = pcall(migMod.ensureStartupMigration)
+        if not okCall or not migOk then
+            error("[MAC_Server] startup migration failed; aborting initialization: " .. tostring(okCall and migErr or migOk))
+        end
+    end
     bucket()
     MAC_Journal.init()
     MAC_Config.load(true)

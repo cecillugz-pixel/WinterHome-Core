@@ -6648,6 +6648,14 @@
     {
       "source": "src/integrations/legacy/42/client/WinterHomeItemQuality/InventoryNameTint.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua"
+    },
+    {
+      "source": "src/core/storage/server/WH_StoragePaths.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_StoragePaths.lua"
+    },
+    {
+      "source": "src/core/storage/server/WH_StorageMigration.lua",
+      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_StorageMigration.lua"
     }
   ],
   "shared_source_files": 8

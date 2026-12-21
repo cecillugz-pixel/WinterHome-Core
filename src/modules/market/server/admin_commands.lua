@@ -140,13 +140,12 @@ local function jsonNullableCoins(value, isAuthoritative)
 end
 
 local function writeAccountBalanceLedger(rows, filename, currency)
-    if not getFileWriter then
-        return false, "getFileWriter unavailable"
-    end
+    local WH_Storage = require "Core/WH_Storage"
+    local cleanName = tostring(filename or ACCOUNT_BALANCE_EXPORT_FILE):gsub("^YeseMarket_", ""):gsub("^MewrenMarket_", "")
     local writer = nil
     local closed = false
     local ok, err = pcall(function()
-        writer = getFileWriter(filename or ACCOUNT_BALANCE_EXPORT_FILE, true, false)
+        writer = WH_Storage.openTextWriter("market/tables/" .. cleanName)
         if writer == nil then
             error("could not open export file")
         end
@@ -275,13 +274,14 @@ function YeseMarketServer.ExportAdminAccounts(player, args)
     local filename=isMew and "MewrenMarket_MewCoinAccounts.json" or ACCOUNT_BALANCE_EXPORT_FILE
     if GROWTH_CURRENCY[currency] then filename="YeseMarket_"..currency.."_Accounts.json" end
     local rows = adminAccountRows()
+    local cleanName = tostring(filename or ACCOUNT_BALANCE_EXPORT_FILE):gsub("^YeseMarket_", ""):gsub("^MewrenMarket_", "")
     local ok, err = writeAccountBalanceLedger(rows,filename,currency)
     if not ok then
         print("[YeseMarket] account balance export failed: " .. tostring(err))
-        YeseMarketServer.Reply(player, isMew and "MewExportFailed" or "AdminAccountExportFailed", { filename }, { player = true })
+        YeseMarketServer.Reply(player, isMew and "MewExportFailed" or "AdminAccountExportFailed", { cleanName }, { player = true })
         return
     end
-    YeseMarketServer.Reply(player, isMew and "MewExported" or "AdminAccountExported", { filename, tostring(#rows) }, { player = true })
+    YeseMarketServer.Reply(player, isMew and "MewExported" or "AdminAccountExported", { cleanName, tostring(#rows) }, { player = true })
 end
 
 function YeseMarketServer.RequestAdminAccountFlowPage(player, args)

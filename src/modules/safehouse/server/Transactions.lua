@@ -732,9 +732,13 @@ local function parseRoomTags(lines)
     for _,restricted in pairs(rules) do if restricted then denied=denied+1 end end
     return rules,denied
 end
+local WH_Storage = require "Core/WH_Storage"
 local function readRoomTags()
-    local reader=getFileReader(roomTagsPath,false)
-    if not reader then return nil end
+    local reader, srcTag = WH_Storage.openTextReader(roomTagsPath, { "SafehouseRoomTags.txt", "MewrenSafehouse/SafehouseRoomTags.txt" })
+    if srcTag ~= "modstorage" and srcTag ~= "legacy_lua" and srcTag ~= "missing" then
+        error("room-tag storage read error: "..tostring(srcTag))
+    end
+    if not reader then return nil, srcTag end
     local ok,result=pcall(function()
         local lines,size={},0
         while true do
@@ -749,23 +753,23 @@ local function readRoomTags()
     local closed,err=pcall(function()reader:close()end)
     if not ok then error(result) end
     if not closed then error(err) end
-    return result
+    if srcTag == "legacy_lua" then
+        local okM, mErr = WH_Storage.writeText(roomTagsPath, table.concat(result, "\n"))
+        if not okM then error("cannot migrate legacy room-tag file into ModStorage: "..tostring(mErr)) end
+    end
+    return result, srcTag
 end
 local function seedRoomTags()
-    -- Never overwrite a file whose existence/readability is uncertain.
-    if not fileExists or fileExists(roomTagsPath)~=false then error("cannot confirm missing room-tag file") end
+    local existing, rErr = WH_Storage.readText(roomTagsPath)
+    if rErr and rErr ~= "missing" then error("cannot confirm missing room-tag file: "..tostring(rErr)) end
+    if existing ~= nil then error("cannot confirm missing room-tag file") end
     local tags={}
     for tag in pairs(defaultRoomLabels) do tags[#tags+1]=tag end
     table.sort(tags)
-    -- PZ Lua file writers may not preserve non-ASCII text across platforms.
     local lines={"# true = restricted; false = allowed.","# Keep English room tags. Omitted default tags remain restricted.","# Edit and reload room tags as admin, or restart the server."}
     for _,tag in ipairs(tags) do lines[#lines+1]=tag.." = true" end
-    local writer=getFileWriter(roomTagsPath,true,false)
-    if not writer then error("cannot create room-tag file") end
-    local ok,err=pcall(function()writer:write(table.concat(lines,"\n").."\n")end)
-    local closed,closeErr=pcall(function()writer:close()end)
-    if not ok then error(err) end
-    if not closed then error(closeErr) end
+    local ok, err = WH_Storage.writeText(roomTagsPath, table.concat(lines,"\n"))
+    if not ok then error("cannot create room-tag file: "..tostring(err)) end
 end
 function H.ReloadRoomTags(startup,actor)
     local ok,rules,count=pcall(function()

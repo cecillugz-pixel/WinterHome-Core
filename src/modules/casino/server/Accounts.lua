@@ -2,12 +2,59 @@ if isClient() then return end
 local C = require "MewrenCasino/Config"
 local E = {}; C.Accounts=E
 local ActivityIdentity = require "MewrenActivity/Tasks/MAT_Core"
+local WH_Storage = require "Core/WH_Storage"
 local function fresh() return {r=0,b=0} end
+local _dbCache = {}
+function E.resetCache()
+    _dbCache = {}
+end
 function E.db()
-    local key=C.usesSteamIdentity() and "MewrenCasino_V2" or "MewrenCasino_CharacterTest_V1"
-    local d=ModData.getOrCreate(key)
-    d.accounts=d.accounts or {}; d.seq=d.seq or 0; d.aliases=d.aliases or {}; d.audit=d.audit or {}
+    local isSteam = C.usesSteamIdentity()
+    local legacyKey = isSteam and "MewrenCasino_V2" or "MewrenCasino_CharacterTest_V1"
+    local storeKey = isSteam and "accounts" or "accounts_character_test"
+    local d = _dbCache[storeKey]
+    if not d then
+        -- P0-07: Casino main accounts use A/B dual-slot with fail-closed lock check
+        local row, abErr, abMeta = WH_Storage.loadDualSlot("casino", storeKey)
+        if abErr then
+            error("casino_storage_load_failed: " .. tostring(abErr))
+        end
+        if abMeta and (abMeta.persistedLock or abMeta.recoveredFromOlderSlot) then
+            error("casino_storage_locked: " .. tostring(abMeta.lockReason or "ab_slot_corrupt"))
+        end
+        if type(row) == "table" then
+            d = row
+        else
+            local loaded, srcTag, err = WH_Storage.loadDomainTable("casino", storeKey, legacyKey, function()
+                return { accounts = {}, seq = 0, aliases = {}, audit = {} }
+            end)
+            if err or type(loaded) ~= "table" then
+                error("casino_storage_load_failed: " .. tostring(err))
+            end
+            d = loaded
+            d.accounts = d.accounts or {}; d.seq = d.seq or 0; d.aliases = d.aliases or {}; d.audit = d.audit or {}
+            if srcTag == "legacy_gmd" or srcTag == "modstorage" then
+                local okS, sErr = WH_Storage.saveDualSlot("casino", storeKey, d, true)
+                if not okS then
+                    error("casino_storage_migrate_failed: " .. tostring(sErr))
+                end
+            end
+        end
+        d.accounts = d.accounts or {}; d.seq = d.seq or 0; d.aliases = d.aliases or {}; d.audit = d.audit or {}
+        _dbCache[storeKey] = d
+    end
     return d
+end
+function E.saveDb()
+    local isSteam = C.usesSteamIdentity()
+    local storeKey = isSteam and "accounts" or "accounts_character_test"
+    local d = _dbCache[storeKey]
+    if not d then return true end
+    local initBoth = (tonumber(d._seq) or 0) == 0
+    return WH_Storage.saveDualSlot("casino", storeKey, d, initBoth)
+end
+if Events and Events.OnSave then
+    Events.OnSave.Add(function() E.saveDb() end)
 end
 function E.integer(n,lo,hi) return type(n)=="number" and n==n and n==math.floor(n) and n>=lo and n<=hi end
 -- Match Activity Center MAT_Core.identity: dedicated and hosted servers must
@@ -74,10 +121,21 @@ function E.account(p)
         a={sid=id,r=0,b=0,growth=0,points=0,remainder=0,holds={},stacks={},stats={},requests={},requestOrder={}}
         d.accounts[id]=a
         --  v0.1  SteamID 
-        if C.usesSteamIdentity() then
-            local old=ModData.getOrCreate("MewrenCasino_V1")
-            local rec=old.accounts and old.accounts["steam:"..id]
-            if rec then a.r=math.max(0,tonumber(rec.balance) or 0);a.importedV1=true end
+        if C.usesSteamIdentity() and type(ModData) == "table" and type(ModData.exists) == "function" then
+            local okEx, hasV1 = pcall(ModData.exists, "MewrenCasino_V1")
+            if not okEx then
+                d.accounts[id] = nil
+                error("casino_v1_legacy_exists_error")
+            end
+            if hasV1 == true then
+                local okGet, old = pcall(ModData.get, "MewrenCasino_V1")
+                if not okGet or type(old) ~= "table" then
+                    d.accounts[id] = nil
+                    error("casino_v1_legacy_read_error")
+                end
+                local rec = old.accounts and old.accounts["steam:"..id]
+                if rec then a.r=math.max(0,tonumber(rec.balance) or 0);a.importedV1=true end
+            end
         end
     end
     a.holds=a.holds or {};a.stacks=a.stacks or {};a.stats=a.stats or {}
@@ -381,10 +439,39 @@ end
 function E.recover(p)
     if isAccountLocked(p) then return end
     local a=E.account(p);if not a then return end
-    -- 
-    if a.recoveredBoot==E.boot then return end;a.recoveredBoot=E.boot
-    for key,h in pairs(a.holds) do E.add(a,h);a.holds[key]=nil end
-    for game,st in pairs(a.stacks) do E.add(a,st);a.stacks[game]=nil end
+    local crapsLocked = type(WH_Storage.getPersistentLock) == "function"
+        and WH_Storage.getPersistentLock("casino", "craps") == true
+    if a.recoveredBoot==E.boot then
+        if a.crapsRecoveryDeferredBoot == E.boot and not crapsLocked then
+            for key,h in pairs(a.holds) do
+                if type(key) == "string" and key:sub(1, 6) == "craps:" then
+                    E.add(a,h);a.holds[key]=nil
+                end
+            end
+            if a.stacks and a.stacks["craps"] then
+                E.add(a,a.stacks["craps"]);a.stacks["craps"]=nil
+            end
+            a.crapsRecoveryDeferredBoot = nil
+        end
+        return
+    end
+    a.recoveredBoot=E.boot
+    local skippedCraps = false
+    for key,h in pairs(a.holds) do
+        if crapsLocked and type(key) == "string" and key:sub(1, 6) == "craps:" then
+            skippedCraps = true
+        else
+            E.add(a,h);a.holds[key]=nil
+        end
+    end
+    for game,st in pairs(a.stacks) do
+        if crapsLocked and game == "craps" then
+            skippedCraps = true
+        else
+            E.add(a,st);a.stacks[game]=nil
+        end
+    end
+    a.crapsRecoveryDeferredBoot = skippedCraps and E.boot or nil
 end
 E.boot=tostring(getTimestampMs())..":"..tostring(ZombRand(1000000000))
 function E.mergeHolds(name,game,keep,drop)
@@ -394,7 +481,7 @@ function E.mergeHolds(name,game,keep,drop)
     if dst then E.add(dst,src);dst.eligible=dst.eligible+src.eligible else a.holds[game..":"..keep]=src end
     a.holds[game..":"..drop]=nil
 end
-function E.crapsResult(name,result,point)
+function E.crapsResult(name,result,point,deferPush)
     if result.outcome=="move" then return end
     local a=E.byName(name);if not a then return end
     local bet=result.bet;local flat=bet.mcKey and ("craps:"..bet.mcKey);local odds=bet.mcOdds and ("craps:"..bet.mcOdds)
@@ -414,7 +501,7 @@ function E.crapsResult(name,result,point)
         if oh and refundOdds then local amount=E.total(oh);E.refund(a,odds);back=back-amount end
         E.houseAccount(a,flat,math.max(0,back))
     end
-    local p=E.player(name);if p then E.push(p) end
+    if not deferPush then local p=E.player(name);if p then E.push(p) end end
 end
 
 function E.mahjongStart(t)

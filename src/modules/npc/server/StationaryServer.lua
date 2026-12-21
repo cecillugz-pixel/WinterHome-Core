@@ -17,8 +17,24 @@ end
 S.Send=send
 function S.Init()
     if S.db then return end
-    -- Preserve the complete existing service/story/appearance schema and IDs.
-    S.db=ModData.getOrCreate("MewrenBanditServices_v1")
+    -- Preserve the complete existing service/story/appearance schema and IDs in flat ModStorage.
+    local WH_Storage = require "Core/WH_Storage"
+    local loaded, srcTag, err = WH_Storage.loadDomainTable("character", "npc_services", "MewrenBanditServices_v1", function()
+        return { entries = {}, serial = 0, carriers = {}, worldRemovedPosts = {} }
+    end)
+    if err or type(loaded) ~= "table" then
+        error("npc_services_load_failed: " .. tostring(err))
+    end
+    S.db = loaded
+    if srcTag == "legacy_gmd" then
+        WH_Storage.saveDomainTable("character", "npc_services", S.db)
+    end
+    if not S._saveHooked and Events and Events.OnSave then
+        S._saveHooked = true
+        Events.OnSave.Add(function()
+            if S.db then WH_Storage.saveDomainTable("character", "npc_services", S.db) end
+        end)
+    end
     S.db.entries=S.db.entries or {};S.db.serial=S.db.serial or 0
     S.db.carriers=S.db.carriers or {}
     S.db.worldRemovedPosts=S.db.worldRemovedPosts or {};S.worldRetry={}

@@ -90,11 +90,9 @@ local function strictInteger(value, maximum)
 end
 
 local function readLines(path, missingKey)
-    if not getFileReader then
-        return nil, "ManagedCatalogTransferUnavailable"
-    end
+    local WH_Storage = require "Core/WH_Storage"
     local opened, reader = pcall(function()
-        return getFileReader(path, false)
+        return WH_Storage.openTextReader("market/tables/" .. tostring(path), path)
     end)
     if not opened or reader == nil then
         return nil, missingKey or "ManagedCatalogTransferFileMissing"
@@ -128,11 +126,9 @@ local function readLines(path, missingKey)
 end
 
 local function writeLines(path, lines)
-    if not getFileWriter then
-        return false
-    end
+    local WH_Storage = require "Core/WH_Storage"
     local opened, writer = pcall(function()
-        return getFileWriter(path, true, false)
+        return WH_Storage.openTextWriter("market/tables/" .. tostring(path))
     end)
     if not opened or writer == nil then
         return false

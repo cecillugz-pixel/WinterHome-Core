@@ -92,10 +92,14 @@ end
 function G.validCreateTag(value) return G.validText(value,4) end
 local function offlineRecords()
  if type(isClient)=='function' and isClient() then return nil end
- if not ModData or not ModData.getOrCreate then return nil end
- local registry=ModData.getOrCreate(G.DATA_KEY)
- registry.offlineGuilds=registry.offlineGuilds or {}
- return registry.offlineGuilds
+ if type(G.getRegistry)=='function' then
+  local okR,registry=pcall(G.getRegistry)
+  if okR and type(registry)=='table' then
+   registry.offlineGuilds=type(registry.offlineGuilds)=='table' and registry.offlineGuilds or {}
+   return registry.offlineGuilds
+  end
+ end
+ return nil
 end
 function G.offlineRecords() return offlineRecords() end
 local function offlineFaction(name,record)

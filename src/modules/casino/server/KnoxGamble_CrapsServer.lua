@@ -48,13 +48,79 @@ function CS.has(username) return members[username] ~= nil end
 function CS.tables() return tables end
 function CS.forget() Rooms.reset("cr");riders={} end
 
+local WH_Storage = require "Core/WH_Storage"
+local crapsData = nil
+local function isCrapsLocked(tbl)
+    if tbl and tbl.frozen then
+        return true, tbl.frozenReason or "craps_table_frozen"
+    end
+    if type(WH_Storage.getPersistentLock) == "function" then
+        local locked, reason = WH_Storage.getPersistentLock("casino", "craps")
+        if locked then
+            if tbl then
+                tbl.frozen = true
+                tbl.frozenReason = reason or "craps_persisted_lock"
+            end
+            return true, reason or "craps_persisted_lock"
+        end
+    end
+    return false, nil
+end
+local function persistCraps()
+    if not crapsData then return true end
+    local locked, lockReason = isCrapsLocked(nil)
+    if locked then
+        print("[KnoxGamble] Craps save blocked by recovery lock: " .. tostring(lockReason))
+        return false, "persisted_lock:" .. tostring(lockReason)
+    end
+    local ok, err = WH_Storage.saveDualSlot("casino", "craps", crapsData, false)
+    if not ok then
+        print("[KnoxGamble] Craps CRITICAL save failed: " .. tostring(err))
+        return false, err
+    end
+    return true
+end
 local function store()
-    local data = ModData.getOrCreate("KnoxGamble_Craps")
-    data.held = data.held or {}
-    data.owed = data.owed or {}
-    return data
+    if crapsData then return crapsData end
+    local row, err, meta = WH_Storage.loadDualSlot("casino", "craps")
+    if err then error("[KnoxGamble] Craps ModStorage load failed: " .. tostring(err)) end
+    if meta and (meta.persistedLock or meta.recoveredFromOlderSlot) then
+        error("[KnoxGamble] Craps ModStorage locked: " .. tostring(meta.lockReason or "ab_slot_corrupt"))
+    end
+    if type(row) == "table" then
+        crapsData = row
+    else
+        local loaded, srcTag, dErr = WH_Storage.loadDomainTable("casino", "craps_legacy_probe", "KnoxGamble_Craps", function()
+            return { held = {}, owed = {} }
+        end)
+        if dErr then error("[KnoxGamble] Craps legacy load failed: " .. tostring(dErr)) end
+        crapsData = type(loaded) == "table" and loaded or { held = {}, owed = {} }
+        crapsData.held = crapsData.held or {}
+        crapsData.owed = crapsData.owed or {}
+        if srcTag == "legacy_gmd" then
+            local okS, sErr = WH_Storage.saveDualSlot("casino", "craps", crapsData, true)
+            if not okS then crapsData = nil; error("[KnoxGamble] Craps migrate failed: " .. tostring(sErr)) end
+        end
+    end
+    crapsData.held = crapsData.held or {}
+    crapsData.owed = crapsData.owed or {}
+    return crapsData
 end
 CS.store = store
+CS.persistStore = persistCraps
+CS.isLocked = isCrapsLocked
+function CS.resetStoreForTest()
+    crapsData = nil
+    if type(WH_Storage.invalidatePersistentLockCache) == "function" then
+        WH_Storage.invalidatePersistentLockCache("casino", "craps")
+    end
+end
+if Events and Events.OnSave then
+    Events.OnSave.Add(function()
+        if isCrapsLocked(nil) then return end
+        persistCraps()
+    end)
+end
 
 local function online(username) return E.player(username) end
 
@@ -86,14 +152,50 @@ local function onTable(bets)
     return total
 end
 
--- Saves a person's cash bets (fun chips are never saved).
-local function save(tbl, username, p)
+-- Persists casino accounts + craps held bets under an ALREADY-OPEN M2 business-tx.
+-- Returns: ok (bool), err (string|nil), partialCommit (bool: true when Accounts persisted to disk but Craps failed)
+local function saveWithinTx(tbl, username, p)
+    local okAcc, accErr = E.saveDb()
+    if not okAcc then
+        print("[KnoxGamble] Craps account persist failed for " .. tostring(username) .. ": " .. tostring(accErr))
+        return false, accErr, false
+    end
     local held = store().held
+    local prevHeld = held[username]
     if #p.bets > 0 then
         held[username] = { point = tbl.point, key = tbl.key, bets = copyBets(p.bets) }
     else
         held[username] = nil
     end
+    local okCraps, crapsErr = persistCraps()
+    if not okCraps then
+        held[username] = prevHeld
+        -- P0-03: Accounts already persisted to disk while Craps failed -> persist recovery lock on casino/craps!
+        pcall(WH_Storage.setPersistentLock, "casino", "craps", "craps_partial_commit:" .. tostring(username))
+        return false, crapsErr, true
+    end
+    return true, nil, false
+end
+
+-- Saves a person's cash bets with M2 business-tx coupling using real WH_Storage.finishBusinessTx.
+local function save(tbl, username, p)
+    local txKey = "craps:" .. tostring(username)
+    local txOk, txErr = WH_Storage.beginBusinessTx(txKey, "casino")
+    if not txOk then
+        print("[KnoxGamble] Craps tx lock blocked save for " .. tostring(username) .. ": " .. tostring(txErr))
+        return false, txErr
+    end
+    local okS, sErr = saveWithinTx(tbl, username, p)
+    if not okS then
+        WH_Storage.abortBusinessTx(txKey)
+        return false, sErr
+    end
+    local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+    if not fOk then
+        print("[KnoxGamble] Craps finishBusinessTx failed for " .. tostring(username) .. ": " .. tostring(fErr))
+        return false, fErr
+    end
+    return true, nil
 end
 
 -- Pays what a player is owed, if they're here. Owed is cleared before paying, so an error can't pay twice
@@ -117,12 +219,41 @@ end
 
 -- On "hello" / opening any game: saved bets nobody is playing are finished, and what's owed is paid.
 function CS.refund(player)
+    local locked, lockReason = isCrapsLocked(nil)
+    if locked then
+        print("[KnoxGamble] Craps refund blocked by recovery lock: " .. tostring(lockReason))
+        return
+    end
     local username = S.keyOf(player)
     local data = store()
     local held = data.held[username]
     if held and not members[username] and not riders[username] then
-        data.held[username] = nil
+        local txKey = "craps:" .. tostring(username)
+        local txOk, txErr = WH_Storage.beginBusinessTx(txKey, "casino")
+        if not txOk then
+            print("[KnoxGamble] Craps refund blocked by tx lock for " .. tostring(username) .. ": " .. tostring(txErr))
+            return
+        end
         local back = finishHeld(username, held)
+        local okAcc, accErr = E.saveDb()
+        if not okAcc then
+            WH_Storage.abortBusinessTx(txKey)
+            print("[KnoxGamble] Craps refund account persist failed for " .. tostring(username) .. ": " .. tostring(accErr))
+            return
+        end
+        data.held[username] = nil
+        local okCraps, crapsErr = persistCraps()
+        if not okCraps then
+            data.held[username] = held
+            WH_Storage.abortBusinessTx(txKey)
+            print("[KnoxGamble] Craps refund craps persist failed for " .. tostring(username) .. ": " .. tostring(crapsErr))
+            return
+        end
+        local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+        if not fOk then
+            print("[KnoxGamble] Craps refund finishBusinessTx failed for " .. tostring(username) .. ": " .. tostring(fErr))
+            return
+        end
         if back > 0 then E.push(player) end
         print("[KnoxGamble] Craps: " .. username .. "'s bets from a closed table settled for " .. back)
     end
@@ -255,23 +386,33 @@ end
 
 -- Throws the dice: decided, counted and settled before anything is paid (a snapshot of every bet).
 local function roll(tbl)
-    if tbl.phase ~= "betting" then return end
+    if tbl.phase ~= "betting" or isCrapsLocked(tbl) then return end
     Rooms.begin(tbl,true)
     local d1, d2 = S.random(6), S.random(6)
     local point = tbl.point
-    tbl.phase, tbl.roll, tbl.dice = "results", tbl.roll + 1, { d1, d2 }
-    tbl.resultsUntil, tbl.deadline = now() + CS.RESULTS_MS, nil
+    local prevPhase, prevRoll, prevDice = tbl.phase, tbl.roll, tbl.dice
+    local prevResultsUntil, prevDeadline = tbl.resultsUntil, tbl.deadline
+    local prevPoint, prevLastSevenOut = tbl.point, tbl.lastSevenOut
     local newPoint, sevenOut = CR.nextPoint(point, d1 + d2)
-    tbl.point, tbl.lastSevenOut = newPoint, sevenOut or nil
-    table.insert(tbl.history, 1, { d1, d2 })
-    if #tbl.history > CS.HISTORY then table.remove(tbl.history) end
-    local results, rewards = {}, {}
+    -- Keep tbl.point updated during saveWithinTx snapshot, but only finalize phase/history after commit!
+    tbl.point = newPoint
+    local results, rewards, pushList = {}, {}, {}
+    local hadPartialCommit = false
     -- people and riders: their real bets
     local function settleOne(username, p, isRider)
+        -- P0-04: Acquire M2 business-tx lock BEFORE any asset mutation (E.crapsResult / E.mergeHolds / p.bets).
+        local txKey = "craps:" .. tostring(username)
+        local txOk, txErr = WH_Storage.beginBusinessTx(txKey, "casino")
+        if not txOk then
+            print("[KnoxGamble] Craps settle blocked by tx lock for " .. tostring(username) .. ": " .. tostring(txErr))
+            return false
+        end
+        local prevBets = copyBets(p.bets)
         local up, res = CR.settle(copyBets(p.bets), d1, d2, point)
         local back, net, counted, countedBack = 0, 0, 0, 0
         for _, r in ipairs(res) do
-            E.crapsResult(username,r,point)
+            -- P0-03: Defer client E.push until AFTER both ledgers commit cleanly!
+            E.crapsResult(username, r, point, true)
             if r.outcome == "move" then r.bet.ax, r.bet.ay = nil, nil end      -- moved to its number: the usual place there
             back = back + r.back
             local odds = r.bet.odds or 0
@@ -303,16 +444,64 @@ local function roll(tbl)
             end
         end
         p.bets = merged
-        do
-addOwed(username, back)
-            if not isRider or #merged > 0 then save(tbl, username, p) else store().held[username] = nil end
-            if counted > 0 then table.insert(rewards, { username = username, staked = counted, returned = countedBack }) end
-end
+        addOwed(username, back)
+        local okS, sErr, partialCommit = saveWithinTx(tbl, username, p)
+        if not okS then
+            WH_Storage.abortBusinessTx(txKey)
+            if type(E.resetCache) == "function" then pcall(E.resetCache) end
+            if partialCommit then
+                -- P0-03: Accounts committed on disk while Craps failed -> DO NOT restore bets into live play; freeze table!
+                hadPartialCommit = true
+                tbl.frozen = true
+                tbl.frozenReason = "craps_partial_commit:" .. tostring(username)
+            else
+                p.bets = prevBets
+            end
+            print("[KnoxGamble] Craps settle save failed for " .. tostring(username) .. ": " .. tostring(sErr))
+            return false
+        end
+        local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+        if not fOk then
+            hadPartialCommit = true
+            tbl.frozen = true
+            tbl.frozenReason = "craps_tx_finish_failed:" .. tostring(username)
+            pcall(WH_Storage.setPersistentLock, "casino", "craps", "craps_tx_finish_failed:" .. tostring(username))
+            print("[KnoxGamble] Craps settle finishBusinessTx failed for " .. tostring(username) .. ": " .. tostring(fErr))
+            return false
+        end
+        if counted > 0 then table.insert(rewards, { username = username, staked = counted, returned = countedBack }) end
         results[username] = { net = net, back = back, decided = #res }
+        pushList[#pushList + 1] = username
+        return true
     end
-    for _, username in ipairs(tbl.order) do settleOne(username, tbl.players[username], false) end
-    for rname, r in pairs(tbl.riding) do settleOne(rname, r, true) end
+    for _, username in ipairs(tbl.order) do
+        if hadPartialCommit then break end
+        settleOne(username, tbl.players[username], false)
+    end
+    if not hadPartialCommit then
+        for rname, r in pairs(tbl.riding) do
+            if hadPartialCommit then break end
+            settleOne(rname, r, true)
+        end
+    end
+    if hadPartialCommit then
+        -- P0-03: Freeze table state; do NOT advance phase/dice/history/shooter/rewards on uncertain partial commit!
+        tbl.phase, tbl.roll, tbl.dice = prevPhase, prevRoll, prevDice
+        tbl.resultsUntil, tbl.deadline = prevResultsUntil, prevDeadline
+        tbl.point, tbl.lastSevenOut = prevPoint, prevLastSevenOut
+        tbl.lastResults = results
+        return
+    end
+    tbl.phase, tbl.roll, tbl.dice = "results", prevRoll + 1, { d1, d2 }
+    tbl.resultsUntil, tbl.deadline = now() + CS.RESULTS_MS, nil
+    tbl.lastSevenOut = sevenOut or nil
+    table.insert(tbl.history, 1, { d1, d2 })
+    if #tbl.history > CS.HISTORY then table.remove(tbl.history) end
     tbl.lastResults = results
+    for _, uname in ipairs(pushList) do
+        local pl = online(uname)
+        if pl then E.push(pl) end
+    end
     -- the computer players' pretend chips, after everyone's paid
     safely("bots", function()
         for _, b in ipairs(tbl.bots) do b.bets = CR.settle(b.bets, d1, d2, point) end
@@ -332,55 +521,180 @@ end
 end
 
 local function closeTable(tbl, why, gone)
-    tables[tbl.key] = nil                       -- first, so an error below can't close (and pay) it twice
+    if tbl.closing or isCrapsLocked(tbl) then return end
+    tbl.closing = true
+    local allCommitted = true
     -- people: every bet (a table that's gone finishes bets with a number with server rolls)
     for _, username in ipairs(tbl.order) do
+        if tbl.frozen then allCommitted = false; break end
         local p = tbl.players[username]
         local bets = p.bets
-        p.bets = {}
+        local committed = (#bets == 0)
         if #bets > 0 then
-            store().held[username] = nil
-            if gone then
-                finishHeld(username, { point = tbl.point, bets = bets })
+            local txKey = "craps:" .. tostring(username)
+            local txOk = WH_Storage.beginBusinessTx(txKey, "casino")
+            if txOk then
+                if gone then
+                    finishHeld(username, { point = tbl.point, bets = bets })
+                else
+                    finishHeld(username, { bets = bets })
+                end
+                local okA = E.saveDb()
+                if okA then
+                    local prevH = store().held[username]
+                    store().held[username] = nil
+                    local okC = persistCraps()
+                    if okC then
+                        local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+                        if fOk then
+                            p.bets = {}
+                            committed = true
+                        else
+                            allCommitted = false
+                            tbl.frozen = true
+                            tbl.frozenReason = "craps_close_tx_finish_failed:" .. tostring(username)
+                            pcall(WH_Storage.setPersistentLock, "casino", "craps", tbl.frozenReason)
+                            print("[KnoxGamble] Craps closeTable finishBusinessTx failed for " .. tostring(username) .. ": " .. tostring(fErr))
+                            break
+                        end
+                    else
+                        allCommitted = false
+                        tbl.frozen = true
+                        tbl.frozenReason = "craps_close_partial_commit:" .. tostring(username)
+                        store().held[username] = prevH
+                        WH_Storage.abortBusinessTx(txKey)
+                        pcall(WH_Storage.setPersistentLock, "casino", "craps", tbl.frozenReason)
+                        if type(E.resetCache) == "function" then pcall(E.resetCache) end
+                        break
+                    end
+                else
+                    WH_Storage.abortBusinessTx(txKey)
+                    if type(E.resetCache) == "function" then pcall(E.resetCache) end
+                end
             else
-                finishHeld(username,{bets=bets})
+                print("[KnoxGamble] Craps closeTable skipped locked player " .. tostring(username))
             end
         end
-        members[username] = nil
-        CS.payOwed(username)
-        local player = online(username)
-        if player then if #bets > 0 then E.push(player) end; S.reply(player, "crClosed", { message = why }) end
+        if committed then
+            members[username] = nil
+            CS.payOwed(username)
+            local player = online(username)
+            if player then if #bets > 0 then E.push(player) end; S.reply(player, "crClosed", { message = why }) end
+        end
     end
-    for rname, r in pairs(tbl.riding) do
-        local bets = r.bets
-        r.bets = {}
-        store().held[rname] = nil
-        finishHeld(rname, { point = tbl.point, bets = bets })
-        riders[rname] = nil
-        CS.payOwed(rname)
-        local rplayer = online(rname)
-        if rplayer and #bets > 0 then E.push(rplayer) end
+    if not tbl.frozen then
+        for rname, r in pairs(tbl.riding) do
+            if tbl.frozen then allCommitted = false; break end
+            local bets = r.bets
+            local committed = (#bets == 0)
+            if #bets > 0 then
+                local txKey = "craps:" .. tostring(rname)
+                local txOk = WH_Storage.beginBusinessTx(txKey, "casino")
+                if txOk then
+                    finishHeld(rname, { point = tbl.point, bets = bets })
+                    local okA = E.saveDb()
+                    if okA then
+                        local prevH = store().held[rname]
+                        store().held[rname] = nil
+                        local okC = persistCraps()
+                        if okC then
+                            local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+                            if fOk then
+                                r.bets = {}
+                                committed = true
+                            else
+                                allCommitted = false
+                                tbl.frozen = true
+                                tbl.frozenReason = "craps_close_rider_tx_finish_failed:" .. tostring(rname)
+                                pcall(WH_Storage.setPersistentLock, "casino", "craps", tbl.frozenReason)
+                                print("[KnoxGamble] Craps closeTable finishBusinessTx failed for rider " .. tostring(rname) .. ": " .. tostring(fErr))
+                                break
+                            end
+                        else
+                            allCommitted = false
+                            tbl.frozen = true
+                            tbl.frozenReason = "craps_close_rider_partial_commit:" .. tostring(rname)
+                            store().held[rname] = prevH
+                            WH_Storage.abortBusinessTx(txKey)
+                            pcall(WH_Storage.setPersistentLock, "casino", "craps", tbl.frozenReason)
+                            if type(E.resetCache) == "function" then pcall(E.resetCache) end
+                            break
+                        end
+                    else
+                        WH_Storage.abortBusinessTx(txKey)
+                        if type(E.resetCache) == "function" then pcall(E.resetCache) end
+                    end
+                else
+                    print("[KnoxGamble] Craps closeTable skipped locked rider " .. tostring(rname))
+                end
+            end
+            if committed then
+                riders[rname] = nil
+                CS.payOwed(rname)
+                local rplayer = online(rname)
+                if rplayer and #bets > 0 then E.push(rplayer) end
+            else
+                allCommitted = false
+            end
+        end
+    else
+        allCommitted = false
+    end
+    for _, username in ipairs(tbl.order) do
+        if members[username] ~= nil then allCommitted = false; break end
+    end
+    if allCommitted then
+        tables[tbl.key] = nil
+    else
+        tbl.frozen = true
+        tbl.closing = nil
     end
 end
 
 -- Takes a person off the table: bets that can come down come back; Pass/Come bets with a number ride on.
 local function leave(tbl, username, why, quiet)
+    if isCrapsLocked(tbl) then return false end
     local p = tbl.players[username]
     if not p then return end
+    local txKey = "craps:" .. tostring(username)
+    local txOk, txErr = WH_Storage.beginBusinessTx(txKey, "casino")
+    if not txOk then
+        print("[KnoxGamble] Craps leave blocked by tx lock for " .. tostring(username) .. ": " .. tostring(txErr))
+        return
+    end
+    local prevBets = copyBets(p.bets)
     local stays, back = {}, 0
     for _, b in ipairs(p.bets) do
         if CR.canTakeDown(b, tbl.point) then finishHeld(username,{bets={b}}); back = back + b.amount + (b.odds or 0)
         else table.insert(stays, b) end
     end
-    do
-addOwed(username, back)
-        p.bets = stays
-        save(tbl, username, p)
-        if #stays > 0 then
-            tbl.riding[username] = { name = p.name, colour = p.colour, mode = "cash", bets = stays }
-            riders[username] = tbl.key
+    addOwed(username, back)
+    p.bets = stays
+    local okS, sErr, partialCommit = saveWithinTx(tbl, username, p)
+    if not okS then
+        WH_Storage.abortBusinessTx(txKey)
+        if type(E.resetCache) == "function" then pcall(E.resetCache) end
+        if partialCommit then
+            tbl.frozen = true
+            tbl.frozenReason = "craps_leave_partial_commit:" .. tostring(username)
+        else
+            p.bets = prevBets
         end
-end
+        print("[KnoxGamble] Craps leave save failed for " .. tostring(username) .. ": " .. tostring(sErr))
+        return false
+    end
+    local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+    if not fOk then
+        tbl.frozen = true
+        tbl.frozenReason = "craps_leave_tx_finish_failed:" .. tostring(username)
+        pcall(WH_Storage.setPersistentLock, "casino", "craps", "craps_leave_tx_finish_failed:" .. tostring(username))
+        print("[KnoxGamble] Craps leave finishBusinessTx failed for " .. tostring(username) .. ": " .. tostring(fErr))
+        return false
+    end
+    if #stays > 0 then
+        tbl.riding[username] = { name = p.name, colour = p.colour, mode = "cash", bets = stays }
+        riders[username] = tbl.key
+    end
     tbl.players[username] = nil
     members[username] = nil
     for i, name in ipairs(tbl.order) do if name == username then table.remove(tbl.order, i) break end end
@@ -398,6 +712,8 @@ end
     end
 end
 CS.leave = leave
+CS.rollForTest = roll
+CS.closeTableForTest = closeTable
 
 ---------------------------------------------------------------------------
 -- Commands
@@ -406,6 +722,7 @@ CS.leave = leave
 local ACTIONS = {}
 
 function ACTIONS.open(player, args)
+    if isCrapsLocked(nil) then return S.reply(player, "crClosed", { message = "craps_locked" }) end
     local x, y, z = tonumber(args.x), tonumber(args.y), tonumber(args.z)
     local square = x and y and z and getCell():getGridSquare(x, y, z)
     local t = CR.tableAt(square)
@@ -474,6 +791,8 @@ local function refuse(player, tbl, text) S.reply(player, "crState", viewFor(tbl,
 local function current(tbl, args) return tonumber(args.roll) == tbl.roll and tbl.phase == "betting" end
 
 function ACTIONS.bet(player, args, tbl, p)
+    local locked, lockReason = isCrapsLocked(tbl)
+    if locked then return refuse(player, tbl, "craps_locked:" .. tostring(lockReason)) end
     if not current(tbl, args) then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_DiceMoved")) end
     if not inReach(tbl, player) then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_StandAt")) end
     local bet = CR.clean(args.bet)
@@ -482,25 +801,55 @@ function ACTIONS.bet(player, args, tbl, p)
     if onTable(p.bets) + bet.amount > KG.maxBet then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_Limit", KG.money(KG.maxBet))) end
     local existing = findBet(p, bet.kind, bet.n)
     if not existing and #p.bets >= CS.MAX_BETS then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Roulette_ThatSTooMany")) end
-    do
-local target=existing or bet
-        target.mcKey=target.mcKey or E.uid("crapsflat")
-        target.mcOdds=target.mcOdds or E.uid("crapsodds")
-        if not E.hold(player, bet.amount,"craps",target.mcKey) then return refuse(player, tbl, S.noCash(KG.M("IGUI_KnoxGamble_Roulette_YouDonTHave2"))) end
-end
+    local username = S.keyOf(player)
+    local txKey = "craps:" .. tostring(username)
+    local txOk, txErr = WH_Storage.beginBusinessTx(txKey, "casino")
+    if not txOk then return refuse(player, tbl, "tx_locked:" .. tostring(txErr)) end
+    local target = existing or bet
+    target.mcKey = target.mcKey or E.uid("crapsflat")
+    target.mcOdds = target.mcOdds or E.uid("crapsodds")
+    if not E.hold(player, bet.amount, "craps", target.mcKey) then
+        WH_Storage.finishBusinessTx(txKey, "casino")
+        return refuse(player, tbl, S.noCash(KG.M("IGUI_KnoxGamble_Roulette_YouDonTHave2")))
+    end
     if existing then
         existing.amount = existing.amount + bet.amount
     else
         bet.ax, bet.ay = chipSpot(bet, args.ax, args.ay)
         table.insert(p.bets, bet)
     end
+    local okS, sErr, partialCommit = saveWithinTx(tbl, username, p)
+    if not okS then
+        WH_Storage.abortBusinessTx(txKey)
+        if partialCommit then
+            tbl.frozen = true
+            tbl.frozenReason = "craps_bet_partial_commit:" .. tostring(username)
+            if type(E.resetCache) == "function" then pcall(E.resetCache) end
+        else
+            if existing then
+                existing.amount = existing.amount - bet.amount
+            else
+                table.remove(p.bets)
+            end
+            E.refundPlayer(player, "craps", bet.amount, target.mcKey)
+        end
+        return refuse(player, tbl, "save_failed:" .. tostring(sErr))
+    end
+    local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+    if not fOk then
+        tbl.frozen = true
+        tbl.frozenReason = "craps_bet_tx_finish_failed:" .. tostring(username)
+        pcall(WH_Storage.setPersistentLock, "casino", "craps", tbl.frozenReason)
+        return refuse(player, tbl, "tx_finish_failed:" .. tostring(fErr))
+    end
     Rooms.ready(tbl,p,false)
-    save(tbl, S.keyOf(player), p)
     broadcast(tbl, nil)
 end
 
 -- Sets the odds behind a bet with a number to `amount` (more or less, or 0 to take them off).
 function ACTIONS.odds(player, args, tbl, p)
+    local locked, lockReason = isCrapsLocked(tbl)
+    if locked then return refuse(player, tbl, "craps_locked:" .. tostring(lockReason)) end
     if not current(tbl, args) then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_DiceMoved")) end
     if not inReach(tbl, player) then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_StandAt")) end
     local kind, n = tostring(args.kind or ""), tonumber(args.n)
@@ -518,40 +867,87 @@ function ACTIONS.odds(player, args, tbl, p)
     if amount > limit then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_OddsMax", KG.money(limit))) end
     local change = amount - (bet.odds or 0)
     if onTable(p.bets) + change > KG.maxBet then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_Limit", KG.money(KG.maxBet))) end
+    local username = S.keyOf(player)
+    local txKey = "craps:" .. tostring(username)
+    local txOk, txErr = WH_Storage.beginBusinessTx(txKey, "casino")
+    if not txOk then return refuse(player, tbl, "tx_locked:" .. tostring(txErr)) end
+    local prevOdds = bet.odds
     if change > 0 then
-        do
-bet.mcOdds=bet.mcOdds or E.uid("crapsodds")
-            if not E.hold(player,change,"craps",bet.mcOdds) then return refuse(player, tbl, S.noCash(KG.M("IGUI_KnoxGamble_Roulette_YouDonTHave2"))) end
-end
+        bet.mcOdds = bet.mcOdds or E.uid("crapsodds")
+        if not E.hold(player, change, "craps", bet.mcOdds) then
+            WH_Storage.finishBusinessTx(txKey, "casino")
+            return refuse(player, tbl, S.noCash(KG.M("IGUI_KnoxGamble_Roulette_YouDonTHave2")))
+        end
     end
     bet.odds = amount > 0 and amount or nil
-    if change~=0 then Rooms.ready(tbl,p,false) end
-    if change<0 then E.refundPlayer(player,"craps",-change,bet.mcOdds) end
-    save(tbl, S.keyOf(player), p)
-    if change < 0 and true then CS.payOwed(S.keyOf(player)) end
+    if change < 0 then E.refundPlayer(player, "craps", -change, bet.mcOdds) end
+    local okS, sErr, partialCommit = saveWithinTx(tbl, username, p)
+    if not okS then
+        WH_Storage.abortBusinessTx(txKey)
+        if partialCommit then
+            tbl.frozen = true
+            tbl.frozenReason = "craps_odds_partial_commit:" .. tostring(username)
+            if type(E.resetCache) == "function" then pcall(E.resetCache) end
+        else
+            bet.odds = prevOdds
+            if change > 0 then E.refundPlayer(player, "craps", change, bet.mcOdds) end
+        end
+        return refuse(player, tbl, "save_failed:" .. tostring(sErr))
+    end
+    local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+    if not fOk then
+        tbl.frozen = true
+        tbl.frozenReason = "craps_odds_tx_finish_failed:" .. tostring(username)
+        pcall(WH_Storage.setPersistentLock, "casino", "craps", tbl.frozenReason)
+        return refuse(player, tbl, "tx_finish_failed:" .. tostring(fErr))
+    end
+    if change ~= 0 then Rooms.ready(tbl, p, false) end
+    if change < 0 then CS.payOwed(username) end
     broadcast(tbl, nil)
 end
 
 function ACTIONS.takedown(player, args, tbl, p)
+    local locked, lockReason = isCrapsLocked(tbl)
+    if locked then return refuse(player, tbl, "craps_locked:" .. tostring(lockReason)) end
     if not current(tbl, args) then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_DiceMoved")) end
     local kind, n = tostring(args.kind or ""), tonumber(args.n)
     local bet, index = findBet(p, kind, n)
     if not bet then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_NotABet")) end
     if not CR.canTakeDown(bet, tbl.point) then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_Contract")) end
-    local back = bet.amount + (bet.odds or 0)
-    Rooms.ready(tbl,p,false)
+    local username = S.keyOf(player)
+    local txKey = "craps:" .. tostring(username)
+    local txOk, txErr = WH_Storage.beginBusinessTx(txKey, "casino")
+    if not txOk then return refuse(player, tbl, "tx_locked:" .. tostring(txErr)) end
     table.remove(p.bets, index)
-    do
-E.refundPlayer(player,"craps",nil,bet.mcKey);E.refundPlayer(player,"craps",nil,bet.mcOdds)
-end
-    save(tbl, S.keyOf(player), p)
-    do
-CS.payOwed(S.keyOf(player))
-end
+    E.refundPlayer(player, "craps", nil, bet.mcKey)
+    E.refundPlayer(player, "craps", nil, bet.mcOdds)
+    local okS, sErr, partialCommit = saveWithinTx(tbl, username, p)
+    if not okS then
+        WH_Storage.abortBusinessTx(txKey)
+        if partialCommit then
+            tbl.frozen = true
+            tbl.frozenReason = "craps_takedown_partial_commit:" .. tostring(username)
+            if type(E.resetCache) == "function" then pcall(E.resetCache) end
+        else
+            table.insert(p.bets, index, bet)
+        end
+        return refuse(player, tbl, "save_failed:" .. tostring(sErr))
+    end
+    local fOk, fErr = WH_Storage.finishBusinessTx(txKey, "casino")
+    if not fOk then
+        tbl.frozen = true
+        tbl.frozenReason = "craps_takedown_tx_finish_failed:" .. tostring(username)
+        pcall(WH_Storage.setPersistentLock, "casino", "craps", tbl.frozenReason)
+        return refuse(player, tbl, "tx_finish_failed:" .. tostring(fErr))
+    end
+    Rooms.ready(tbl, p, false)
+    CS.payOwed(username)
     broadcast(tbl, nil)
 end
 
 function ACTIONS.roll(player, args, tbl, p)
+    local locked, lockReason = isCrapsLocked(tbl)
+    if locked then return refuse(player, tbl, "craps_locked:" .. tostring(lockReason)) end
     if not current(tbl, args) then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_DiceMoved")) end
     local s = shooter(tbl)
     if not s or s.username ~= S.keyOf(player) then return refuse(player, tbl, KG.M("IGUI_KnoxGamble_Craps_NotYourDice")) end
@@ -564,6 +960,8 @@ function ACTIONS.roll(player, args, tbl, p)
 end
 
 function ACTIONS.ready(player, args, tbl, p)
+    local locked, lockReason = isCrapsLocked(tbl)
+    if locked then return refuse(player, tbl, "craps_locked:" .. tostring(lockReason)) end
     if not current(tbl, args) then return end
     Rooms.ready(tbl,p,not p.ready)
     if Rooms.allReady(tbl,1) and not tbl.pausedBy then return roll(tbl) end
@@ -597,7 +995,11 @@ function ACTIONS.resume(player, args, tbl, p)
     broadcast(tbl, nil)
 end
 
-function ACTIONS.leave(player, args, tbl) leave(tbl, S.keyOf(player)) end
+function ACTIONS.leave(player, args, tbl)
+    local locked, lockReason = isCrapsLocked(tbl)
+    if locked then return refuse(player, tbl, "craps_locked:" .. tostring(lockReason)) end
+    leave(tbl, S.keyOf(player))
+end
 
 -- Only people with bets down can hold the table up (danger or stepped away), and only with others there.
 function CS.updatePause(tbl)
@@ -618,6 +1020,7 @@ local function everyoneReady(tbl)
 end
 
 function CS.tickTable(tbl, t)
+    if isCrapsLocked(tbl) then return end
     -- the table itself is gone (only a loaded square counts: an unloaded one isn't "gone")
     local square = getCell():getGridSquare(tbl.x, tbl.y, tbl.z)
     if square and not CR.tableAt(square) then return closeTable(tbl, KG.M("IGUI_KnoxGamble_Craps_Gone"), true) end

@@ -2,10 +2,26 @@ local F=require 'MewrenActivity/Tasks/MAT_Config'
 local J=require 'MewrenActivity/Tasks/MAT_JSON'
 local Store=require 'WinterHome/WH_Store'
 local Titles=require 'WinterHome/WH_TitleDefinitions'
-local PACK_FILE='MewrenGuild/WeeklyActivity/config.json'
-local TITLE_FILE='Titles/titles.json'
+local WH_Storage=require 'Core/WH_Storage'
+local CONFIG_FILE='progression/config.json'
+local LEGACY_CONFIG_FILE='WinterHome/config.json'
+local PACK_FILE='guild/weekly_activity_config.json'
+local LEGACY_PACK_FILE='MewrenGuild/WeeklyActivity/config.json'
+local TITLE_FILE='progression/titles.json'
+local LEGACY_TITLE_FILE='Titles/titles.json'
 -- B42 file writer requires a supported final extension; .json.bak is rejected.
-local TITLE_BACKUP='Titles/titles-backup.json'
+local TITLE_BACKUP='progression/titles-backup.json'
+local function readExternalText(canon, legacy)
+ local raw, err = WH_Storage.readText(canon)
+ if err and err ~= 'missing' then error('storage read failed ('..canon..'): '..tostring(err)) end
+ if raw ~= nil then return raw end
+ if legacy then return F.read(legacy, false, true) end
+ return nil
+end
+local function writeExternalText(canon, content)
+ local ok, err = WH_Storage.writeText(canon, content)
+ if not ok then error('storage write failed ('..canon..'): '..tostring(err)) end
+end
 local SPECIAL_LIMIT=64
 local S={current={weeklyRewards={kills={},survival={},guild={}},packs={}}}
 local backup=Store.load('config_valid',{})
@@ -25,10 +41,10 @@ function S.reload(force)
  if not force and at-last<15 then return S.current end
  last=at;initialized=true
  local ok,candidate,signature=pcall(function()
-  local raw=F.read('WinterHome/config.json',false,true)
+  local raw=readExternalText(CONFIG_FILE,LEGACY_CONFIG_FILE)
   if not raw then return nil end
-  local titleRaw=F.read(TITLE_FILE,false,true)
-  local packRaw=F.read(PACK_FILE,false,true)
+  local titleRaw=readExternalText(TITLE_FILE,LEGACY_TITLE_FILE)
+  local packRaw=readExternalText(PACK_FILE,LEGACY_PACK_FILE)
   local signature='separate-weekly-activity-v2\n'..raw..'\n'..(titleRaw or '')..'\n'..(packRaw or '')
   if backup.signature==signature then S.error=nil;return nil end
   local cfg=J.decode(raw)
@@ -128,8 +144,8 @@ function S.saveSpecial(args)
  if old and old.name==name and old.enabled==args.enabled and old.color.r==color.r and old.color.g==color.g and old.color.b==color.b then
   return true,'saved',rank
  end
- local raw=F.read(TITLE_FILE,false,true)
- if not raw or not F.read('WinterHome/config.json',false,true) then return false,'config_error' end
+ local raw=readExternalText(TITLE_FILE,LEGACY_TITLE_FILE)
+ if not raw or not readExternalText(CONFIG_FILE,LEGACY_CONFIG_FILE) then return false,'config_error' end
  local doc=J.decode(raw)
  -- Older external files may not yet have the six bundled special definitions.
  doc.titles.special=doc.titles.special or J.decode(J.encode(rows))
@@ -139,20 +155,20 @@ function S.saveSpecial(args)
  -- against the exact serialized value, rather than the packet's float.
  local expected=J.decode(encoded).titles.special[rank]
  -- Keep an operator-readable previous version before touching the live file.
- local backedUp,backupError=pcall(F.write,TITLE_BACKUP,raw)
+ local backedUp,backupError=pcall(writeExternalText,TITLE_BACKUP,raw)
  if not backedUp then
   print('[WinterHome] special title backup failed: '..tostring(backupError))
   return false,'storage_error'
  end
  local ok,err=pcall(function()
-  F.write(TITLE_FILE,encoded)
+  writeExternalText(TITLE_FILE,encoded)
   local cfg=S.reload(true)
   local saved=cfg.titles and cfg.titles.special and cfg.titles.special[rank]
   assert(not S.error and saved and saved.name==name and saved.enabled==args.enabled and saved.color.r==expected.color.r and saved.color.g==expected.color.g and saved.color.b==expected.color.b,'title reload verification failed')
  end)
  if not ok then
   local restored=pcall(function()
-   F.write(TITLE_FILE,raw)
+   writeExternalText(TITLE_FILE,raw)
    S.reload(true)
    assert(not S.error,'rollback reload failed')
   end)

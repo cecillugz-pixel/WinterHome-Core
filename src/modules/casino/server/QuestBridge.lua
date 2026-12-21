@@ -18,35 +18,25 @@ local function warn(key,err)
 end
 local function copy(v) return JSON.decode(JSON.encode(v)) end
 
--- Collision-free filesystem-safe escaping: keep [A-Za-z0-9-], hex-escape every other byte as _XX.
-local function encodeSeg(s)
-    s=tostring(s or "")
-    if s=="" then return "default" end
-    return (s:gsub("[^A-Za-z0-9%-]",function(c)
-        return string.format("_%02X",string.byte(c))
-    end))
-end
+local Paths = require "Core/WH_StoragePaths"
 local function worldNamespace()
-    local serverName=""
-    if type(getServerName)=="function" then
-        local okS,s=pcall(getServerName)
-        if okS and type(s)=="string" and s~="" then serverName=s end
-    end
-    local worldName=""
-    if type(getWorld)=="function" then
-        local okW,w=pcall(function() local g=getWorld(); return g and g:getWorld() end)
-        if okW and type(w)=="string" and w~="" then worldName=w end
-    end
-    if serverName~="" and worldName~="" and serverName~=worldName then
-        return encodeSeg(serverName).."__"..encodeSeg(worldName)
-    end
-    return encodeSeg(serverName~="" and serverName or (worldName~="" and worldName or "default"))
+    return Paths.legacyNamespace(false)
 end
 local function msSlotPath(storageKey,slot)
-    return "worlds/"..worldNamespace().."/handbook/casino/"..tostring(storageKey).."_"..tostring(slot)..".json"
+    return "casino/quest_"..tostring(storageKey).."_"..tostring(slot)..".json"
 end
 local function msMarkerPath(storageKey)
-    return "worlds/"..worldNamespace().."/handbook/casino/"..tostring(storageKey)..".migrated"
+    return "casino/quest_"..tostring(storageKey)..".migrated"
+end
+local function legacyMsSlotPath(storageKey,slot)
+    local ns = worldNamespace()
+    if not ns then return nil end
+    return "worlds/"..ns.."/handbook/casino/"..tostring(storageKey).."_"..tostring(slot)..".json"
+end
+local function legacyMsMarkerPath(storageKey)
+    local ns = worldNamespace()
+    if not ns then return nil end
+    return "worlds/"..ns.."/handbook/casino/"..tostring(storageKey)..".migrated"
 end
 local function openStorage()
     if type(getModStorage)~="function" then return nil,"modstorage_unavailable" end
@@ -227,7 +217,32 @@ local function bookFor(p)
         books[sid]=false;error(rErr or "invalid_casino_quest_receipts")
     end
 
-    -- First access: one-time lazy read from legacy MewrenActivityCenter/tasks/casino/
+    -- First check pre-normalization ModStorage (worlds/<ns>/handbook/casino/...) BEFORE legacy Lua.
+    local oldMsMarker = legacyMsMarkerPath(storageKey)
+    if oldMsMarker then
+    local oldMsMigrated,oldMsMErr=msExists(storage,oldMsMarker)
+    if oldMsMErr then books[sid]=false;error(oldMsMErr) end
+    local oldBook,oldMissingCount,oldAllMissing,oldDamage,oldErr=readBookSlots(
+        function(path) return msRead(storage,path) end,
+        function(slot) return legacyMsSlotPath(storageKey,slot) end,
+        sid,identity
+    )
+    if oldBook then
+        oldBook.storageKey=storageKey;oldBook.taskAccount=identity
+        if oldDamage or (oldMsMigrated==true and oldMissingCount>0) then
+            oldBook.recoveryLock=true
+        end
+        local mOk,mErr=pcall(save,oldBook,true)
+        if not mOk then books[sid]=false;error(mErr) end
+        books[sid]=oldBook;return oldBook
+    end
+    if oldMsMigrated or not oldAllMissing then
+        books[sid]=false;error(oldErr or "invalid_casino_quest_receipts")
+    end
+
+    end
+
+    -- Fallback: one-time lazy read from legacy MewrenActivityCenter/tasks/casino/
     local legBook,legMissingCount,legMissing,legDamage,legErr=readBookSlots(
         legacyRead,
         function(slot) return LEGACY_DIR..storageKey.."_"..slot..".json" end,

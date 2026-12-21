@@ -2533,6 +2533,11 @@
       "sha256": "8b1501dc64a604d8286bf11bc05eef6bb629a141d78b1fd09c014710d16bbb06"
     },
     {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua",
+      "bytes": 97,
+      "sha256": "65f1e310a6182a3048063ac79acde14377bca4e3507ee828160312347259971f"
+    },
+    {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/Z_MewrenCasino_Integration.lua",
       "bytes": 62,
       "sha256": "01eeea128ec7b0894377fba0cdccb72086eaf499fa9e9641d588269eaadaa988"
@@ -2729,18 +2734,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/000_MAC_DataFolders.lua",
-      "bytes": 2176,
-      "sha256": "09a59fe53edb265ff67808fb3acdfcae649c6ae9a449b7d2b6ac5067570f97d0"
+      "bytes": 816,
+      "sha256": "98f6f68d775ab92a25d1c2f51e898057d29767e1e7b18c81302b33e7ea6013e8"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/00_WinterHome_ConfigDefaults.lua",
-      "bytes": 2595,
-      "sha256": "8d0e15ed7d706f34815e3487b521168b9adea575c6a5b0a86280f60dffc14167"
+      "bytes": 3871,
+      "sha256": "0807b076de0eb5fa060b1e8c3a9a9d3685a561a42295ee4fb38254cbafe4ec12"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_Currency.lua",
-      "bytes": 40665,
-      "sha256": "564d3ff7181266045fc56a908585559ef06b04e1fb5d0c8a984873477670fa5e"
+      "bytes": 44896,
+      "sha256": "4242dc750cc57d617b4373073dad3619fb43f85adf16d0f7bcfdef1addb00c32"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_NotifyServer.lua",
@@ -2754,8 +2759,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_Storage.lua",
-      "bytes": 28207,
-      "sha256": "45c3c7c685ab140e56e449dd5cf2688888eff4e55af4d59e0507d90a2980ba78"
+      "bytes": 52772,
+      "sha256": "01a67dc98fe1476c5bdd22a9b3c19584a5564670a63c177044cd676371fbbe3a"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_StorageMigration.lua",
+      "bytes": 102142,
+      "sha256": "c8bb21f67d7807c167930d388966a665b607f295f09c038a823a58d2cba430fb"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_StoragePaths.lua",
+      "bytes": 11352,
+      "sha256": "9fe9e80991e5125375fc1d66674a3cd93e0892131816d0deb71a2f804bf8806e"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_BoardServer.lua",
@@ -2764,8 +2779,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_CrapsServer.lua",
-      "bytes": 32768,
-      "sha256": "4cd200159cfc68d069d10ff60a899098fdcf6d2c51c15f7336bd3f55cc555f62"
+      "bytes": 52025,
+      "sha256": "3f1706bb83187373013b24707fe1d0b4fd876b5b100f6e65530e87ffa78bab48"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_DartServer.lua",
@@ -2794,8 +2809,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_Server.lua",
-      "bytes": 12019,
-      "sha256": "71a45a1fd3b90ba5d77ab558640a9f1c3ce64e40e0401a8cfc07530b5e56f475"
+      "bytes": 11975,
+      "sha256": "991c1c7004b892605cb9df84f6b9dbc016bbe18cd5ed4275f001e8d2b7ce0b26"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/KnoxGamble_SlotServer.lua",
@@ -2829,8 +2844,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_ConfigFiles.lua",
-      "bytes": 15865,
-      "sha256": "29b9bca3b1f626192b2fdf82ce859b59c3fa0d5cbb79372630c4395661476266"
+      "bytes": 17345,
+      "sha256": "755f48bf298b5739cc41819798e8de0c899a57e633f7c3dca1b1e5d3bcb2685c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Content.lua",
@@ -2854,8 +2869,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Events/MACE_Server.lua",
-      "bytes": 70277,
-      "sha256": "6f7f980bb079dd6a0c1e949536548c2b784729502cef8b9e4f67d87ae2bb42f9"
+      "bytes": 70895,
+      "sha256": "51f2e8cf2049045beff35b7accb2c6328cd0e84847a341fb8dc4bf1c344d79ea"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Integrations/MAC_TradingBridge.lua",
@@ -2869,8 +2884,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_Config.lua",
-      "bytes": 7157,
-      "sha256": "dcc0b2319922cdf8970cbb07f5761ebabd6fb9c4828eab82674d496c6ee49102"
+      "bytes": 7946,
+      "sha256": "0835fb38022e8c82e8ef6c8cd4507c35a67354b93dbf2bb86268d502cb102d05"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_ConfigScan.lua",
@@ -2889,8 +2904,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_Journal.lua",
-      "bytes": 5228,
-      "sha256": "d0c77887a9a5881322d7bc825a82b43ca58c8ea47f052ab5d6d49973cfe03c13"
+      "bytes": 10779,
+      "sha256": "c9a26785d60f1ea90e6ff6f85927418c660ea9955a3505c2fd7170d9a85d0d3b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_KillRouter.lua",
@@ -2909,8 +2924,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/MAC_Server.lua",
-      "bytes": 36087,
-      "sha256": "57b87763fdc27e4df20183293f26e90e92b7c959ce9ccf269932d7ad24d46a08"
+      "bytes": 37497,
+      "sha256": "3e8f01abe5a5cba7ccdb1db66cb4f3bf6d0afd4468541a8af7fa2f5f0361fdb7"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Config.lua",
@@ -2934,8 +2949,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_Store.lua",
-      "bytes": 11287,
-      "sha256": "3b3140160ac51118694b8ca0ee6ab5cf87bca6d90573d6783f4d464f7c1f2346"
+      "bytes": 11676,
+      "sha256": "61d636cac74af863f789fc321b218dc53cc49e5980f8ad4f524ec0c2a78af611"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenActivity/Mainline/MML_VehicleClaim.lua",
@@ -2959,8 +2974,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenAssets/AssetServer.lua",
-      "bytes": 15352,
-      "sha256": "9ff2c02ac912da51ca85d57fd17fed5420c85a97325a5e4e61ae86c820229ac6"
+      "bytes": 15670,
+      "sha256": "c2292b26fae6ca2b7d05bd687b139716b5d7ebe25b552a1fa13b3b76bc6bf44a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/AdminServer.lua",
@@ -2984,8 +2999,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/StationaryServer.lua",
-      "bytes": 19742,
-      "sha256": "c6b2ea5f018cdc49d1dc07a7051e6f1f47c423da58f35603d2b88747f107742c"
+      "bytes": 20452,
+      "sha256": "bc234e21eac79aa6571acf8accaf4aa5a13984928010854d066d35c9fe01fa87"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenBandit/StoryLibrary.lua",
@@ -3004,8 +3019,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Accounts.lua",
-      "bytes": 20792,
-      "sha256": "ee47787233c67ab42cfd5d2fddcb1e767e30f01fd64cdc5df70e61ae4addc279"
+      "bytes": 24362,
+      "sha256": "d8fd74d778c805953ad1a7896a38afaf5d669826322e5230ee7c320ea2a5c6d8"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Gifts.lua",
@@ -3024,8 +3039,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/QuestBridge.lua",
-      "bytes": 20109,
-      "sha256": "1f574d504852dca87d09ecba9f2d5ea41d99d9a3ed1f6478e051bce3de65b5bf"
+      "bytes": 20619,
+      "sha256": "18455d8bc5b23615bd9b45c831d719eb5773352180d4e31fbe0ff8f5283cef1f"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Rooms.lua",
@@ -3034,8 +3049,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino/Services.lua",
-      "bytes": 39011,
-      "sha256": "7094795dcad41d2bb4ba46055d0d3bcf8dea9a8a012dc2a88c3f324e4f4df63a"
+      "bytes": 43153,
+      "sha256": "c61dd9bc6a9f89c6b7dd69387020c6444ff32a848fe0561a2f11d016df2dd341"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCasino_Runtime.lua",
@@ -3054,18 +3069,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenCharacterPanel/MCP_ProfileServer.lua",
-      "bytes": 5232,
-      "sha256": "150407119d3cdce1176ff51ebfeee83a3ae294413dcb4993f25470f32376add5"
+      "bytes": 6042,
+      "sha256": "b7c2447b6fa53bb4aa709a60419ece772e0d1e6f3993c75a5e79dbf64763b33e"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua",
-      "bytes": 59635,
-      "sha256": "55cb33ec4eef0da4e00b8a29ffb876a5d1d9f7c5c674cbb3ce0f73cdeaf6de9a"
+      "bytes": 60868,
+      "sha256": "a91356d94a2542754037f01a182b180f75bb6a366ae69f724859f7edfe4348ae"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua",
-      "bytes": 5893,
-      "sha256": "c044d673ffd88d8c0a174a1739ac4994c48dba0b0c9df6de50aade32dbdb8789"
+      "bytes": 7013,
+      "sha256": "28fd6975f37755032ccb0e47914bda2ffaaf353332535468c3fb8c6ab4aad7e1"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Contributions.lua",
@@ -3079,8 +3094,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Guild.lua",
-      "bytes": 5981,
-      "sha256": "f9f1f74914e6bbc4563a3b23c456376163d20d7b121e8197b1fde789517fdc06"
+      "bytes": 6332,
+      "sha256": "6e8eb2a08fb8d3d1444c42a2aca03144f479b303cf964daba660735526c5e332"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_KillTracker.lua",
@@ -3089,8 +3104,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard/MewrenLeaderboard_Server.lua",
-      "bytes": 56644,
-      "sha256": "8ec10a60229b1b3b5bb270224a6aae2c640192803a822feeded3d820c19e520d"
+      "bytes": 57660,
+      "sha256": "953dfa0f526852b9a770ef273dd325557c0ba05774d5ad87483640ce8885e195"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenLeaderboard_Guild.lua",
@@ -3104,8 +3119,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenNotice/MNC_Server.lua",
-      "bytes": 16766,
-      "sha256": "27ecc4e8990d66ef85df57c6bc866a36207a0e093a3737ada06c692a67efe309"
+      "bytes": 17608,
+      "sha256": "392c45e3249e5395fe2585e40c1595b544800fd551e698c040cf32b2db1f3b81"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Audit.lua",
@@ -3129,18 +3144,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Transactions.lua",
-      "bytes": 56931,
-      "sha256": "c93119a7bfd975e3150169d6e27228cd8e5e1848614c9eb2c3f7a1718e812116"
+      "bytes": 57279,
+      "sha256": "4ce2f7c7c6390b44c27295ecc10c8117c157a09d1ff7736ed17bb0b8a19c51fa"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/admin_commands.lua",
-      "bytes": 24087,
-      "sha256": "05e5749940df1dab8d34b2cfad289b4bad87eb911bc51a810eafdfd266aa5ae2"
+      "bytes": 24287,
+      "sha256": "c79be84ddbe7ee6097b0d767f49518338d52c1021ddb7820daa446c2984a0643"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_catalog_transfer.lua",
-      "bytes": 16226,
-      "sha256": "58a2e71e77f42af71f2d39c0cdeef272f7b898ed878307cd8e8007f2303d5f41"
+      "bytes": 16231,
+      "sha256": "4b5a855414bb987b6d66edd662a8b435190e99b48bbd1a5aa2b0937a7dcee6f5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_service.lua",
@@ -3159,18 +3174,18 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/catalog_transfer.lua",
-      "bytes": 24967,
-      "sha256": "98d0d6d2842b3b34cc97764d5e5adf5a1b92e94a50dd56f31fd4a72f026963f5"
+      "bytes": 24982,
+      "sha256": "fc2f7e36115bd2ae6287bca2ab306328084f0cc1baee97ca01814219c7e3b3fe"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/command_router.lua",
-      "bytes": 18567,
-      "sha256": "96f5e81b340cc63f8513df840583b9723ade1a38960e7673652f9ce8e5c3c06d"
+      "bytes": 20905,
+      "sha256": "b1a8aa38652fc5a500ef57b0dc3b6dec929e4f4329fe6cf564e8e72e50363ba4"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/economy_service.lua",
-      "bytes": 27143,
-      "sha256": "75b978f0895945933c8d5e5365beeea1a21d37bd2115458611cc041ed27769f2"
+      "bytes": 27246,
+      "sha256": "649f60eb748bd884e490a802ca746dfe851cf96e3f0f5de697ac7c20aacacca2"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/extra_life_service.lua",
@@ -3184,8 +3199,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/furniture_service.lua",
-      "bytes": 20176,
-      "sha256": "de8d1ec76866fd42a9d7d7b4e148b520ef2871f2ca1455ca5c2442390a72b780"
+      "bytes": 20087,
+      "sha256": "20361476df0da3f1b35cc64672799977fdff6cf3b445cd703b83a3595f33efea"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/market_rotation.lua",
@@ -3209,8 +3224,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/private_store.lua",
-      "bytes": 7197,
-      "sha256": "0032b0418a06ef458447069633050de384dfe925b719d4b294a6fd505cc2ea07"
+      "bytes": 8176,
+      "sha256": "98aa27ec8db824b78f8c3ea41162aa47787182fa7f81b786a1f49247b67cab39"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/redeem_code_service.lua",
@@ -3224,8 +3239,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_runtime.lua",
-      "bytes": 108950,
-      "sha256": "19f79f2d13c960dfc9e50420b2548d96badaff57c2250d9fdd4ac76d871da546"
+      "bytes": 120338,
+      "sha256": "5f3847ddf9f178b61964e02deecc8ab69ae669192b2d71be6968fc87ac896ddb"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_settings.lua",
@@ -3269,8 +3284,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Config.lua",
-      "bytes": 8940,
-      "sha256": "23eaba4979a5491a59fe9fd250f43d0b8616ea091b183283867f32c54fb5cba3"
+      "bytes": 9765,
+      "sha256": "46bc651eee22add1afdaf12fa225c615b383ec730ef61af57e712c2fc4a7967b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Effects.lua",
@@ -3294,8 +3309,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHome/WH_Store.lua",
-      "bytes": 1304,
-      "sha256": "986464e14bb5d37e490f730d2d70735968313453460d4998666546e169b9d8dc"
+      "bytes": 3967,
+      "sha256": "b1acf4130122bc615e927109d7bb148ef2d5fa81c670fdf4ca0004ea8d5d2b47"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Applier.lua",
@@ -3309,8 +3324,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Config.lua",
-      "bytes": 3299,
-      "sha256": "10fbeb3555b0fc2d09fd753934c202f559f2c10385cd22e2ea85a78faa6d9546"
+      "bytes": 4464,
+      "sha256": "cd82c7e69155c9844e62fc6cb517f2d210e7d5fce5eb60b617b28bf6acdb12b9"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/WinterHomeAppearance/Server.lua",
@@ -3474,8 +3489,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/MAC_Transport.lua",
-      "bytes": 5120,
-      "sha256": "0d06e9470e9dbdc9e74e31177050f6f3631ca297812bcd98cff5ee26c2c7cf34"
+      "bytes": 5582,
+      "sha256": "6ecaab1d5b93fa28d3b6b3c9a54daaeb1a08bcd8cafc3ee977607934195ce5fb"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenActivity/Mainline/MML_Core.lua",
@@ -3499,8 +3514,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenAssets/AssetCore.lua",
-      "bytes": 1198,
-      "sha256": "f34f5b248bee947f3024e6c539da9c12763007dbfaa4c877876ba1410639bc6d"
+      "bytes": 1480,
+      "sha256": "ffc08aed7dae76f89addf2e08528468b6dde82a0b6122a6d08f594826d64632e"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenBandit/API.lua",
@@ -3594,8 +3609,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild/MewrenGuild_Shared.lua",
-      "bytes": 7941,
-      "sha256": "8dff17e6fdbe54c62ce5013753584ed57c8e98e3cbd94e75355ce5ea143694cd"
+      "bytes": 8024,
+      "sha256": "b51f7780e8e1623953ca683fca218b4849a6dbfa388506e7378aabed71a8b761"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenGuild_Backend.lua",
@@ -3639,8 +3654,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenNotice/MNC_Core.lua",
-      "bytes": 3726,
-      "sha256": "baec22e93869f977d3c521cf082213f638c826592a328b104b2b9fd75bc875f2"
+      "bytes": 3705,
+      "sha256": "6513ebfae5fe2837bc0d995feb68b3f7fa0ba5c1b1f3deb0c4648f2fe12be2a5"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/MewrenNotice/MNC_JSON.lua",
@@ -3774,8 +3789,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 313402,
-      "sha256": "7a226cc24dbd214f8f0cf021b025b82b52cdb8f93dbc4185d6417e676fb077b3"
+      "bytes": 313545,
+      "sha256": "ac9f0ba48681324ddecc19a4645d10ca9902fb6be48cc6422c40a614652c8e3c"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3809,8 +3824,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 294944,
-      "sha256": "35f8f32bee1fa0b02888d8cada73f1b376247572413016145ddb830d66e68d37"
+      "bytes": 295059,
+      "sha256": "fc390e04d19e2457fbcf501991aad3ffd755ce685bff2c0e067c33423b6cc7e8"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
@@ -3851,6 +3866,11 @@
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeAppearance/Localization.lua",
       "bytes": 9370,
       "sha256": "d4eb421f3dbe6d2a45d385bbc63ff070d6fff7f4c2b48023eacdc1ae0ac01131"
+    },
+    {
+      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeItemQuality/ItemQuality.lua",
+      "bytes": 97,
+      "sha256": "0c979505f363a2bde6f255d5ca4d9b373a0d84cad26775bdffcdb1e22281489a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/models_X/KnoxGamble/CrapsTable_E_0_0.glb",
@@ -8296,16 +8316,6 @@
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/workshop.txt",
       "bytes": 161,
       "sha256": "58d5960bbd2c3828c60d12c25dc3e35e58d0b4bce111e122f2cecb275e7bc4bf"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/WinterHomeItemQuality/ItemQuality.lua",
-      "bytes": 97,
-      "sha256": "0c979505f363a2bde6f255d5ca4d9b373a0d84cad26775bdffcdb1e22281489a"
-    },
-    {
-      "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/WinterHomeItemQuality/InventoryNameTint.lua",
-      "bytes": 97,
-      "sha256": "65f1e310a6182a3048063ac79acde14377bca4e3507ee828160312347259971f"
     }
   ]
 }

@@ -9,8 +9,28 @@ require 'WinterHome/WH_Rewards'
 local Store=require 'WinterHome/WH_Store'
 local Contributions=require 'MewrenGuild/MewrenGuild_Contributions'
 local function isAdmin(player)return player and player.getAccessLevel and tostring(player:getAccessLevel()):lower()=='admin' or false end
+local WH_Storage=require 'Core/WH_Storage'
+local _guildDb=nil
+local _guildDirty=false
+local function saveGuildDb()
+ if not _guildDb then return true end
+ local ok,err=WH_Storage.saveDomainTable('guild','registry',_guildDb)
+ if ok then _guildDirty=false end
+ return ok,err
+end
+S.saveDb=saveGuildDb
+S.resetCache=function() _guildDb=nil; _guildDirty=false end
 local function db()
- local t=ModData.getOrCreate(G.DATA_KEY)
+ if not _guildDb then
+  local loaded,srcTag,err=WH_Storage.loadDomainTable('guild','registry',G.DATA_KEY,function() return {} end)
+  if err or type(loaded)~='table' then error('guild_storage_load_failed: '..tostring(err)) end
+  _guildDb=loaded
+  if srcTag=='legacy_gmd' then
+   local okS,sErr=saveGuildDb()
+   if not okS then _guildDb=nil; error('guild_storage_migrate_failed: '..tostring(sErr)) end
+  end
+ end
+ local t=_guildDb
  t.guilds=type(t.guilds)=='table' and t.guilds or {}
  t.requests=type(t.requests)=='table' and t.requests or {}
  t.dailyAccounts=type(t.dailyAccounts)=='table' and t.dailyAccounts or {}
@@ -22,8 +42,13 @@ local function db()
  return t
 end
 local function touch()
- -- ModData.getOrCreate tables persist with world saves. Never broadcast
- -- the raw server-owned registry (it contains private per-player balances).
+ _guildDirty=true
+ saveGuildDb()
+end
+G.getRegistry=db
+G.saveRegistry=touch
+if Events and Events.OnSave then
+ Events.OnSave.Add(function() if _guildDirty or _guildDb then saveGuildDb() end end)
 end
 -- Keep writable configuration under one mod-owned Lua-cache subdirectory.
 -- B42 accepts .txt for generated files; the contents remain tab-separated.
@@ -73,6 +98,25 @@ function S.currencyShopTotals(user)
  local row=currencyJournal(user)
  return row.totals
 end
+-- Pure read-only counterpart for dry_run / reconciliation (ZERO Store.save() side-effects).
+function S.currencyShopTotalsReadOnly(user)
+ if type(user)~='string' or user=='' then return nil,'invalid_user' end
+ local okKey,ck=pcall(Store.characterKey,user)
+ if not okKey or not ck then return nil,'invalid_user' end
+ local key='guild_currency_shop_'..ck
+ local row,rErr=Store.loadReadOnly(key,{username=user,totals={recipePages=0,researchData=0},items={}})
+ if rErr or type(row)~='table' then return nil,tostring(rErr or 'ledger_read_failed') end
+ if row.broken or row.username~=user or type(row.totals)~='table' then
+  return nil,'currency_shop_ledger_corrupt'
+ end
+ for _,spec in pairs(G.SHOP_CURRENCIES) do
+  if not shopInteger(row.totals[spec.field]) then return nil,'invalid_currency_total' end
+ end
+ if row.pending~=nil then
+  return nil,'currency_shop_pending_unresolved'
+ end
+ return { recipePages = row.totals.recipePages or 0, researchData = row.totals.researchData or 0 }, nil
+end
 local function readShopLines(reader)
  local lines={}
  local ok=pcall(function()
@@ -87,31 +131,25 @@ local function readShopLines(reader)
  if not ok then print('[MewrenGuild] shop file read failed; keeping last valid catalog');return nil end
  return lines
 end
+local CANON_SHOP_FILE='guild/shop.txt'
 local function openShopFile()
- if type(getFileReader)~='function' then return nil end
- local ok,reader=pcall(getFileReader,SHOP_FILE,false)
- if not ok then print('[MewrenGuild] cannot read '..SHOP_FILE..'; keeping last valid catalog');return nil end
- if reader then return reader end
- if type(getFileWriter)~='function' then
-  print('[MewrenGuild] cannot create '..SHOP_FILE..': file writer unavailable');return nil
+ local reader,srcTag=WH_Storage.openTextReader(CANON_SHOP_FILE,{SHOP_FILE,LEGACY_SHOP_FILE})
+ if srcTag~='modstorage' and srcTag~='legacy_lua' and srcTag~='missing' then
+  print('[MewrenGuild] cannot read '..CANON_SHOP_FILE..' ('..tostring(srcTag)..'); keeping last valid catalog');return nil
  end
- -- Import an existing root-level catalog once, without deleting its source.
- local legacyOK,legacyReader=pcall(getFileReader,LEGACY_SHOP_FILE,false)
- if not legacyOK then print('[MewrenGuild] legacy shop read failed; initialization deferred');return nil end
- local legacyLines=legacyReader and readShopLines(legacyReader) or nil
- if legacyReader and not legacyLines then return nil end
- local content=legacyLines and (#legacyLines>0 and table.concat(legacyLines,'\n')..'\n' or '') or SHOP_HEADER
- -- Append mode avoids truncating a file created between the read and write.
- local writeOK,writer=pcall(getFileWriter,SHOP_FILE,true,true)
- if not writeOK or not writer then
-  print('[MewrenGuild] cannot create '..SHOP_FILE..'; check server Lua-directory write permissions');return nil
+ if reader and srcTag=='modstorage' then return reader end
+ local legacyLines=reader and readShopLines(reader) or nil
+ if reader and not legacyLines then return nil end
+ local content=legacyLines and (#legacyLines>0 and table.concat(legacyLines,'\n') or '') or SHOP_HEADER:gsub('\n$','')
+ local okW,wErr=WH_Storage.writeText(CANON_SHOP_FILE,content)
+ if not okW then
+  print('[MewrenGuild] shop initialization write failed: '..CANON_SHOP_FILE..' ('..tostring(wErr)..')');return nil
  end
- local saved=pcall(function()writer:write(content)end)
- local closed=pcall(function()writer:close()end)
- if not saved or not closed then print('[MewrenGuild] shop initialization write failed: '..SHOP_FILE);return nil end
- local reopenOK,newReader=pcall(getFileReader,SHOP_FILE,false)
- if not reopenOK or not newReader then print('[MewrenGuild] shop initialization could not be verified: '..SHOP_FILE);return nil end
- print('[MewrenGuild] '..(legacyLines and 'imported legacy shop into ' or 'created empty shop configuration: ')..SHOP_FILE)
+ local newReader,newTag=WH_Storage.openTextReader(CANON_SHOP_FILE,nil)
+ if not newReader or newTag~='modstorage' then
+  print('[MewrenGuild] shop initialization could not be verified: '..CANON_SHOP_FILE);return nil
+ end
+ print('[MewrenGuild] '..(legacyLines and 'imported legacy shop into ' or 'created empty shop configuration: ')..CANON_SHOP_FILE)
  return newReader
 end
 -- Reload on state synchronization at most every 15 seconds, and before buys.

@@ -9,9 +9,11 @@ local LB = MewrenLeaderboard
 LB.Server = LB.Server or {}
 local Server = LB.Server
 
-local FILE_DIR = "Mewren_ServerLeaderboard"
+local FILE_DIR = "leaderboard"
 local FILE_NAME = "stats.txt"
 local FILE = FILE_DIR .. "/" .. FILE_NAME
+local LEGACY_FILE_DIR = "Mewren_ServerLeaderboard"
+local LEGACY_FILE = LEGACY_FILE_DIR .. "/stats.txt"
 local DELETE_BACKUP_FILE = FILE_DIR .. "/stats.before-admin-delete.txt"
 local MAX_LINES = 50000
 local REQUEST_INTERVAL = 2
@@ -355,10 +357,20 @@ local function load()
             if storageHasFile(storage, FILE_DIR, FILE_NAME) then
                 incomplete = true
                 failReason = "file exists in ModStorage but reader returned nil"
-            else
-                ledgerSchema = 3
+                return
             end
-            return
+            -- One-time read-only fallback from pre-normalization Mewren_ServerLeaderboard/stats.txt
+            reader = storage:reader(LEGACY_FILE)
+            if not reader then
+                if storageHasFile(storage, "Mewren_ServerLeaderboard", "stats.txt") then
+                    incomplete = true
+                    failReason = "legacy leaderboard file exists in ModStorage but reader returned nil"
+                    return
+                end
+                ledgerSchema = 3
+                return
+            end
+            dirty = true
         end
         local count = 0
         local validRecords = 0
@@ -695,7 +707,6 @@ end
 -- Sampling reads all loaded player balances, including offline accounts;
 -- no market or leaderboard command is invoked as a side effect.
 local function sampleMarketBalances()
-    if not ModData or not ModData.get then return end
     local prefix = "YeseMarketPlayer_"
     local keys = {}
     local authoritative = YeseMarketServer and YeseMarketServer.AuthoritativeBuckets or nil
@@ -704,22 +715,29 @@ local function sampleMarketBalances()
             if type(key) == "string" and key:sub(1, #prefix) == prefix then keys[key] = true end
         end
     end
-    local ok, names = pcall(function()
-        return ModData.getTableNames and ModData.getTableNames() or nil
-    end)
-    if ok and names and names.size and names.get then
-        for i = 0, names:size() - 1 do
-            local key = tostring(names:get(i) or "")
-            if key:sub(1, #prefix) == prefix then keys[key] = true end
-        end
-    elseif ok and type(names) == "table" then
-        for _, value in pairs(names) do
-            local key = tostring(value or "")
-            if key:sub(1, #prefix) == prefix then keys[key] = true end
+    if ModData and ModData.getTableNames then
+        local ok, names = pcall(ModData.getTableNames)
+        if ok and names and names.size and names.get then
+            for i = 0, names:size() - 1 do
+                local key = tostring(names:get(i) or "")
+                if key:sub(1, #prefix) == prefix then keys[key] = true end
+            end
+        elseif ok and type(names) == "table" then
+            for _, value in pairs(names) do
+                local key = tostring(value or "")
+                if key:sub(1, #prefix) == prefix then keys[key] = true end
+            end
         end
     end
-    -- Legacy rankData identifies accounts only; currency balances are authoritative.
-    local stats = ModData.get("YeseMarketStats")
+    -- Read YeseMarketStats from authoritative ModStorage bucket first (zero GMD dependency).
+    local stats = (type(authoritative) == "table" and authoritative["YeseMarketStats"]) or nil
+    if type(stats) ~= "table" and YeseMarketServer and type(YeseMarketServer.DataBucket) == "function" then
+        local okS, bucket = pcall(YeseMarketServer.DataBucket, "YeseMarketStats")
+        if okS and type(bucket) == "table" then stats = bucket end
+    end
+    if type(stats) ~= "table" and ModData and ModData.get then
+        stats = ModData.get("YeseMarketStats")
+    end
     local rankData = type(stats) == "table" and stats.rankData or nil
     if type(rankData) == "table" then
         for name in pairs(rankData) do

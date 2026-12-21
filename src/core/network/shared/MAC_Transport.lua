@@ -56,9 +56,18 @@ function T.rewardAccountFromUsername(username)
         end
     end
     if T.isLocal() then return nil end
-    local db=ModData and ModData.get and ModData.get("MewrenActivityCenter_v1")
-    local mappings=db and db.usernameSteam
-    return type(mappings)=="table" and mappings[username:lower()] or nil
+    local lower = username:lower()
+    if MAC_Server and type(MAC_Server.getUsernameSteam) == "function" then
+        local mapped = MAC_Server.getUsernameSteam(lower)
+        if mapped ~= nil then return mapped end
+    end
+    local okS, WH_Storage = pcall(require, "Core/WH_Storage")
+    if okS and type(WH_Storage) == "table" and type(WH_Storage.loadDomainTable) == "function" then
+        local data = WH_Storage.loadDomainTable("activity", "accounts", "MewrenActivityCenter_v1", nil)
+        local mappings = type(data) == "table" and data.usernameSteam or nil
+        if type(mappings) == "table" then return mappings[lower] end
+    end
+    return nil
 end
 function T.players()
     if not T.isLocal() then return getOnlinePlayers and getOnlinePlayers() end

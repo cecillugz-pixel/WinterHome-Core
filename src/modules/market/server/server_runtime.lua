@@ -162,46 +162,138 @@ local function modDataBucket(key)
     return {}
 end
 
+local function marketStorage()
+    return require "Core/WH_Storage"
+end
+
+local function loadBucketIndex(storage)
+    local idx, err = storage.loadSingle("market", "_bucket_index")
+    if err then error("[YeseMarket] corrupt market/_bucket_index.json: " .. tostring(err)) end
+    if type(idx) ~= "table" then return { keys = {} } end
+    if type(idx.keys) ~= "table" then idx.keys = {} end
+    return idx
+end
+
+local function saveBucketIndex(storage, idx)
+    local ok, err = storage.saveSingle("market", "_bucket_index", idx)
+    if not ok then error("[YeseMarket] failed saving market/_bucket_index.json: " .. tostring(err)) end
+end
+
+function YeseMarketServer.ResetAuthoritativeCache()
+    YeseMarketServer.AuthoritativeBuckets = {}
+    YeseMarketServer.AuthoritativeBucketIndex = nil
+    YeseMarketServer.AuthoritativePreloadDone = false
+end
+
 function YeseMarketServer.PreloadAuthoritativeBuckets()
     if isClient and isClient() then return end
     if YeseMarketServer.AuthoritativePreloadDone then return end
-    if not ModData or not ModData.get or not ModData.add or not ModData.getTableNames or not ModData.remove then
-        error("[YeseMarket] native storage API unavailable")
-    end
-    local names = ModData.getTableNames()
+    local storage = marketStorage()
+    local idx = loadBucketIndex(storage)
     local buckets = {}
-    for i = 0, names:size() - 1 do
-        local key = names:get(i)
-        if YeseMarketServer.IsAuthoritativeDataKey(key) then
-            local data = ModData.get(key)
-            if type(data) ~= "table" then error("[YeseMarket] cannot read native bucket") end
-            buckets[key] = data
-        end
-    end
-    if ModData.get("YeseMarketPrivateStorage") ~= nil then
-        -- Read-only compatibility for worlds that already used the short-lived sidecar format.
-        require "MewrenTrading/private_store"
-        local restored = YeseMarketServer.PrivateMigrationBuckets
-        if restored == nil then
-            restored = YeseMarketServer.PrivateStore.Load()
-            if type(restored) ~= "table" then error("[YeseMarket] private migration data unavailable") end
-            YeseMarketServer.PrivateMigrationBuckets = restored
-        end
-        for key, data in pairs(restored) do
-            if not YeseMarketServer.IsAuthoritativeDataKey(key) or type(data) ~= "table" then
-                error("[YeseMarket] invalid private migration bucket")
+    local idxDirty = false
+
+    -- 1. Load all authoritative buckets already persisted in flat ModStorage market/ (A/B dual-slot)
+    for key, active in pairs(idx.keys) do
+        if active == true and YeseMarketServer.IsAuthoritativeDataKey(key) then
+            local data, err, meta = storage.loadDualSlot("market", key)
+            if err then error("[YeseMarket] corrupt ModStorage bucket " .. tostring(key) .. ": " .. tostring(err)) end
+            if meta and (meta.persistedLock or meta.recoveredFromOlderSlot) then
+                error("[YeseMarket] locked ModStorage bucket " .. tostring(key) .. ": " .. tostring(meta.lockReason or "ab_slot_corrupt"))
+            end
+            if type(data) == "table" then
+                buckets[key] = data
             end
         end
-        for key, data in pairs(restored) do
-            ModData.add(key, data)
-            if ModData.get(key) ~= data then error("[YeseMarket] native migration registration failed") end
-            buckets[key] = data
-        end
-        -- The next native world save stores assets and marker removal together.
-        ModData.remove("YeseMarketPrivateStorage")
-        YeseMarketServer.PrivateMigrationBuckets = nil
     end
+
+    -- 2. P0-04: Preserve baseline legacy authority precedence:
+    --    YeseMarketPrivateStorage (when present) takes precedence over legacy GlobalModData.
+    if type(ModData) == "table" and type(ModData.exists) == "function" then
+        local okPrivEx, hasPriv = pcall(ModData.exists, "YeseMarketPrivateStorage")
+        if not okPrivEx then
+            error("[YeseMarket] failed checking YeseMarketPrivateStorage marker")
+        end
+        if hasPriv == true then
+            require "MewrenTrading/private_store"
+            local restored = YeseMarketServer.PrivateMigrationBuckets
+            if restored == nil then
+                restored = YeseMarketServer.PrivateStore.Load()
+                if type(restored) ~= "table" then error("[YeseMarket] private migration data unavailable") end
+                YeseMarketServer.PrivateMigrationBuckets = restored
+            end
+            for key, data in pairs(restored) do
+                if not YeseMarketServer.IsAuthoritativeDataKey(key) or type(data) ~= "table" then
+                    error("[YeseMarket] invalid private migration bucket: " .. tostring(key))
+                end
+                if buckets[key] == nil then
+                    -- P0-05: Check canonical A/B dual-slot FIRST even if _bucket_index missed this key.
+                    local abRow, abErr, abMeta = storage.loadDualSlot("market", key)
+                    if abErr then error("[YeseMarket] corrupt ModStorage bucket " .. tostring(key) .. ": " .. tostring(abErr)) end
+                    if abMeta and (abMeta.persistedLock or abMeta.recoveredFromOlderSlot) then
+                        error("[YeseMarket] locked ModStorage bucket " .. tostring(key) .. ": " .. tostring(abMeta.lockReason or "ab_slot_corrupt"))
+                    end
+                    if type(abRow) == "table" and abMeta and abMeta.source == "modstorage" then
+                        buckets[key] = abRow
+                        idx.keys[key] = true
+                        idxDirty = true
+                    else
+                        buckets[key] = data
+                        idx.keys[key] = true
+                        idxDirty = true
+                        local okS, sErr = storage.saveDualSlot("market", key, data, true)
+                        if not okS then error("[YeseMarket] failed migrating private bucket " .. tostring(key) .. ": " .. tostring(sErr)) end
+                    end
+                end
+            end
+            YeseMarketServer.PrivateMigrationBuckets = nil
+        end
+    end
+
+    -- 3. One-time read-only extraction of remaining unmigrated authoritative buckets from GlobalModData
+    --    P0-04: Always check canonical A/B dual-slot FIRST even if _bucket_index missed this key.
+    if type(ModData) == "table" and type(ModData.getTableNames) == "function" and type(ModData.get) == "function" then
+        local okNames, names = pcall(ModData.getTableNames)
+        if not okNames then
+            error("[YeseMarket] failed enumerating GlobalModData table names")
+        end
+        if names and type(names.size) == "function" then
+            for i = 0, names:size() - 1 do
+                local key = names:get(i)
+                if YeseMarketServer.IsAuthoritativeDataKey(key) and buckets[key] == nil then
+                    local abRow, abErr, abMeta = storage.loadDualSlot("market", key)
+                    if abErr then error("[YeseMarket] corrupt ModStorage bucket " .. tostring(key) .. ": " .. tostring(abErr)) end
+                    if abMeta and (abMeta.persistedLock or abMeta.recoveredFromOlderSlot) then
+                        error("[YeseMarket] locked ModStorage bucket " .. tostring(key) .. ": " .. tostring(abMeta.lockReason or "ab_slot_corrupt"))
+                    end
+                    if type(abRow) == "table" then
+                        buckets[key] = abRow
+                        idx.keys[key] = true
+                        idxDirty = true
+                    else
+                        local loaded, srcTag, err = storage.loadDomainTable("market", key, key, nil)
+                        if err then error("[YeseMarket] failed loading bucket " .. tostring(key) .. ": " .. tostring(err)) end
+                        if type(loaded) == "table" then
+                            buckets[key] = loaded
+                            idx.keys[key] = true
+                            idxDirty = true
+                            if srcTag == "legacy_gmd" or srcTag == "modstorage" then
+                                local okS, sErr = storage.saveDualSlot("market", key, loaded, true)
+                                if not okS then error("[YeseMarket] failed migrating bucket " .. tostring(key) .. ": " .. tostring(sErr)) end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if idxDirty then saveBucketIndex(storage, idx) end
+    YeseMarketServer.AuthoritativeBucketIndex = idx
     YeseMarketServer.AuthoritativeBuckets = buckets
+    YeseMarketServer.DirtyBuckets = YeseMarketServer.DirtyBuckets or {}
+    YeseMarketServer.PersistFailures = {}
+    YeseMarketServer.PersistFailure = nil
     YeseMarketServer.AuthoritativePreloadDone = true
 end
 
@@ -261,47 +353,197 @@ function YeseMarketServer.DataBucket(key)
             YeseMarketServer.PreloadAuthoritativeBuckets()
         end
         if not YeseMarketServer.AuthoritativeBuckets[key] then
-            local data = ModData.getOrCreate(key)
-            if type(data) ~= "table" then error("[YeseMarket] cannot create native bucket") end
-            YeseMarketServer.AuthoritativeBuckets[key] = data
+            local storage = marketStorage()
+            -- P0-04: Always check canonical A/B dual-slot FIRST; missing index entry must never mean data is absent.
+            local abRow, abErr, abMeta = storage.loadDualSlot("market", key)
+            if abErr then
+                error("[YeseMarket] cannot load dual-slot bucket " .. tostring(key) .. ": " .. tostring(abErr))
+            end
+            if abMeta and (abMeta.persistedLock or abMeta.recoveredFromOlderSlot) then
+                error("[YeseMarket] locked dual-slot bucket " .. tostring(key) .. ": " .. tostring(abMeta.lockReason or "ab_slot_corrupt"))
+            end
+            local loaded, srcTag, err
+            if type(abRow) == "table" then
+                loaded, srcTag, err = abRow, "dual_slot", nil
+            else
+                loaded, srcTag, err = storage.loadDomainTable("market", key, key, function() return {} end)
+                if err or type(loaded) ~= "table" then
+                    error("[YeseMarket] cannot load bucket " .. tostring(key) .. ": " .. tostring(err))
+                end
+            end
+            YeseMarketServer.AuthoritativeBuckets[key] = loaded
+            local idx = YeseMarketServer.AuthoritativeBucketIndex or loadBucketIndex(storage)
+            YeseMarketServer.AuthoritativeBucketIndex = idx
+            if srcTag == "legacy_gmd" or srcTag == "modstorage" then
+                local okS, sErr = storage.saveDualSlot("market", key, loaded, true)
+                if not okS then
+                    YeseMarketServer.AuthoritativeBuckets[key] = nil
+                    error("[YeseMarket] cannot upgrade bucket " .. tostring(key) .. " to dual-slot: " .. tostring(sErr))
+                end
+            end
+            if not idx.keys[key] then
+                idx.keys[key] = true
+                saveBucketIndex(storage, idx)
+            end
         end
         return YeseMarketServer.AuthoritativeBuckets[key]
     end
     return modDataBucket(key)
 end
 
+YeseMarketServer.DirtyBuckets = YeseMarketServer.DirtyBuckets or {}
+
+function YeseMarketServer.MarkBucketDirty(key)
+    key = tostring(key or "")
+    if key ~= "" and YeseMarketServer.IsAuthoritativeDataKey(key) then
+        YeseMarketServer.DirtyBuckets[key] = true
+    end
+end
+
+YeseMarketServer.PersistFailures = YeseMarketServer.PersistFailures or {}
+
+local function syncPersistFailureHead()
+    local firstKey, firstErr = nil, nil
+    for k, e in pairs(YeseMarketServer.PersistFailures or {}) do
+        firstKey, firstErr = k, e
+        break
+    end
+    if firstKey then
+        YeseMarketServer.PersistFailure = { key = firstKey, err = tostring(firstErr) }
+    else
+        YeseMarketServer.PersistFailure = nil
+    end
+end
+
+function YeseMarketServer.HasPersistFailure()
+    syncPersistFailureHead()
+    return YeseMarketServer.PersistFailure ~= nil
+end
+
+function YeseMarketServer.RecordPersistFailure(key, err)
+    YeseMarketServer.PersistFailures = YeseMarketServer.PersistFailures or {}
+    YeseMarketServer.PersistFailures[tostring(key or "unknown")] = tostring(err or "storage_io_error")
+    syncPersistFailureHead()
+end
+
+function YeseMarketServer.ClearPersistFailure(key)
+    if key ~= nil then
+        if YeseMarketServer.PersistFailures then
+            YeseMarketServer.PersistFailures[tostring(key)] = nil
+        end
+    else
+        YeseMarketServer.PersistFailures = {}
+    end
+    syncPersistFailureHead()
+end
+
+function YeseMarketServer.RegisterAuthoritativeBucketKey(storage, key)
+    if not key or key == "" then return false, "empty_key" end
+    storage = storage or marketStorage()
+    local idx = YeseMarketServer.AuthoritativeBucketIndex or loadBucketIndex(storage)
+    YeseMarketServer.AuthoritativeBucketIndex = idx
+    if not idx.keys[key] then
+        idx.keys[key] = true
+        local okIdx, idxErr = pcall(saveBucketIndex, storage, idx)
+        if not okIdx then
+            idx.keys[key] = nil
+            return false, tostring(idxErr or "bucket_index_save_failed")
+        end
+    end
+    return true, nil
+end
+
 function YeseMarketServer.PersistBucket(key)
-    if isClient and isClient() then return end
+    if isClient and isClient() then return true, nil end
     key = tostring(key or "")
     if key == "" or not YeseMarketServer.IsAuthoritativeDataKey(key) then
-        return
+        return true, nil
     end
     if not YeseMarketServer.AuthoritativePreloadDone then
         YeseMarketServer.PreloadAuthoritativeBuckets()
     end
-    -- Bind the same table: do not copy every item snapshot after each command.
     local data = YeseMarketServer.AuthoritativeBuckets[key]
-    if type(data) == "table" and ModData.get(key) ~= data then ModData.add(key, data) end
+    if type(data) ~= "table" then
+        return true, nil
+    end
+    local storage = marketStorage()
+    local idx = YeseMarketServer.AuthoritativeBucketIndex or loadBucketIndex(storage)
+    YeseMarketServer.AuthoritativeBucketIndex = idx
+    local initBoth = (tonumber(data._seq) or 0) == 0
+    local ok, err = storage.saveDualSlot("market", key, data, initBoth)
+    if not ok then
+        YeseMarketServer.DirtyBuckets[key] = true
+        YeseMarketServer.RecordPersistFailure(key, err or "storage_io_error")
+        print("[YeseMarket] CRITICAL: PersistBucket failed for " .. key .. ": " .. tostring(err))
+        return false, err or "storage_io_error"
+    end
+    if not idx.keys[key] then
+        idx.keys[key] = true
+        local okIdx, idxErr = pcall(saveBucketIndex, storage, idx)
+        if not okIdx then
+            idx.keys[key] = nil
+            YeseMarketServer.DirtyBuckets[key] = true
+            YeseMarketServer.RecordPersistFailure(key, idxErr or "bucket_index_save_failed")
+            print("[YeseMarket] CRITICAL: saveBucketIndex failed for " .. key .. ": " .. tostring(idxErr))
+            return false, tostring(idxErr or "bucket_index_save_failed")
+        end
+    end
+    YeseMarketServer.DirtyBuckets[key] = nil
+    YeseMarketServer.ClearPersistFailure(key)
+    return true, nil
 end
 
-function YeseMarketServer.PersistAllBuckets()
-    if isClient and isClient() then return end
-    if not YeseMarketServer.AuthoritativePreloadDone then return end
-    for key in pairs(YeseMarketServer.AuthoritativeBuckets) do YeseMarketServer.PersistBucket(key) end
+function YeseMarketServer.PersistDirtyBuckets()
+    if isClient and isClient() then return true, nil end
+    if not YeseMarketServer.AuthoritativePreloadDone then return true, nil end
+    local dirtyKeys = {}
+    for key, dirty in pairs(YeseMarketServer.DirtyBuckets or {}) do
+        if dirty then dirtyKeys[#dirtyKeys + 1] = key end
+    end
+    local allOk, firstErr = true, nil
+    for i = 1, #dirtyKeys do
+        local ok, err = YeseMarketServer.PersistBucket(dirtyKeys[i])
+        if not ok and allOk then
+            allOk = false
+            firstErr = err
+        end
+    end
+    return allOk, firstErr
+end
+
+function YeseMarketServer.PersistAllBuckets(forceAll)
+    if isClient and isClient() then return true, nil end
+    if not YeseMarketServer.AuthoritativePreloadDone then return true, nil end
+    if not forceAll then
+        return YeseMarketServer.PersistDirtyBuckets()
+    end
+    local allOk, firstErr = true, nil
+    for key in pairs(YeseMarketServer.AuthoritativeBuckets) do
+        local ok, err = YeseMarketServer.PersistBucket(key)
+        if not ok and allOk then
+            allOk = false
+            firstErr = err
+        end
+    end
+    return allOk, firstErr
 end
 
 function YeseMarketServer.Transmit(key)
     if not key or key == "" then
-        return
+        return true, nil
+    end
+    if YeseMarketServer.IsAuthoritativeDataKey(key) then
+        YeseMarketServer.DirtyBuckets[key] = true
     end
     if (YeseMarketServer.TransmitBatchDepth or 0) > 0 then
         YeseMarketServer.PendingTransmitKeys[key] = true
-        return
+        return true, nil
     end
-    YeseMarketServer.PersistBucket(key)
+    local ok, err = YeseMarketServer.PersistBucket(key)
     if ModData and ModData.transmit and not YeseMarketServer.IsAuthoritativeDataKey(key) then
         pcall(function() ModData.transmit(key) end)
     end
+    return ok, err
 end
 
 function YeseMarketServer.BeginTransmitBatch()
@@ -309,29 +551,31 @@ function YeseMarketServer.BeginTransmitBatch()
 end
 
 function YeseMarketServer.FlushPendingTransmitKeys()
-    if not ModData then
-        YeseMarketServer.PendingTransmitKeys = {}
-        YeseMarketServer.PersistAllBuckets()
-        return
-    end
     local pending = YeseMarketServer.PendingTransmitKeys or {}
     YeseMarketServer.PendingTransmitKeys = {}
+    local allOk, firstErr = true, nil
     for key, dirty in pairs(pending) do
         if dirty and key and key ~= "" then
-            YeseMarketServer.PersistBucket(key)
-            if ModData.transmit and not YeseMarketServer.IsAuthoritativeDataKey(key) then
+            local ok, err = YeseMarketServer.PersistBucket(key)
+            if not ok and allOk then
+                allOk = false
+                firstErr = err
+            end
+            if ModData and ModData.transmit and not YeseMarketServer.IsAuthoritativeDataKey(key) then
                 pcall(function() ModData.transmit(key) end)
             end
         end
     end
+    return allOk, firstErr
 end
 
 function YeseMarketServer.EndTransmitBatch()
     local depth = math.max(0, math.floor(tonumber(YeseMarketServer.TransmitBatchDepth) or 0) - 1)
     YeseMarketServer.TransmitBatchDepth = depth
     if depth == 0 then
-        YeseMarketServer.FlushPendingTransmitKeys()
+        return YeseMarketServer.FlushPendingTransmitKeys()
     end
+    return true, nil
 end
 
 local function compactArray(list)
@@ -1358,10 +1602,9 @@ local function isIgnoredImportLine(line)
 end
 
 local function writeLinesToFile(fileName, lines)
-    if not getFileWriter then
-        return false
-    end
-    local writer = getFileWriter(fileName, true, false)
+    local WH_Storage = require "Core/WH_Storage"
+    local cleanName = tostring(fileName or ""):gsub("^YeseMarket_", "")
+    local writer = WH_Storage.openTextWriter("market/tables/" .. cleanName)
     if not writer then
         return false
     end
@@ -1375,10 +1618,9 @@ local function writeLinesToFile(fileName, lines)
 end
 
 local function readLinesFromFile(fileName)
-    if not getFileReader then
-        return nil
-    end
-    local reader = getFileReader(fileName, false)
+    local WH_Storage = require "Core/WH_Storage"
+    local cleanName = tostring(fileName or ""):gsub("^YeseMarket_", "")
+    local reader = WH_Storage.openTextReader("market/tables/" .. cleanName, fileName)
     if not reader then
         return nil
     end
@@ -1426,11 +1668,12 @@ local function exportPoolFile(player, spec)
 
     spec.sync()
     local lines = spec.buildLines()
+    local cleanName = tostring(spec.fileName or ""):gsub("^YeseMarket_", "")
     if not writeLinesToFile(spec.fileName, lines) then
-        YeseMarketServer.Reply(player, "PoolExportFailed", { spec.fileName }, { player = true })
+        YeseMarketServer.Reply(player, "PoolExportFailed", { cleanName }, { player = true })
         return
     end
-    YeseMarketServer.Reply(player, "PoolExported", { spec.fileName, #lines }, { player = true })
+    YeseMarketServer.Reply(player, "PoolExported", { cleanName, #lines }, { player = true })
 end
 
 local function importPoolFile(player, args, spec)

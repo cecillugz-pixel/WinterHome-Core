@@ -16,12 +16,21 @@ end
 local function str(s, limit)
     return type(s)=="string" and #s>0 and #s<=limit and not s:find("[%c]")
 end
+local WH_Storage = require "Core/WH_Storage"
+local function canonPath(file) return "activity/" .. tostring(file) end
 local function read(file, internal)
     if not internal and C.snapshot then return C.snapshot[file] or nil end
     local reader
     local ok, result=pcall(function()
-        if internal then reader=getModFileReader("Mewren_ActivityCenter", bundled..file, false)
-        else reader=getFileReader(dir..file, false) end
+        if internal then
+            reader=getModFileReader("Mewren_ActivityCenter", bundled..file, false)
+        else
+            local srcTag
+            reader, srcTag = WH_Storage.openTextReader(canonPath(file), { dir..file })
+            if srcTag ~= "modstorage" and srcTag ~= "legacy_lua" and srcTag ~= "missing" then
+                error("cannot open "..canonPath(file)..": "..tostring(srcTag))
+            end
+        end
         if not reader then return nil end
         local data, size={},0
         while true do
@@ -38,17 +47,22 @@ local function read(file, internal)
     return result
 end
 local function seed(file)
-    if read(file,false)~=nil then return end
+    local existing = read(file, false)
+    if existing ~= nil then
+        -- If loaded from legacy Lua on first boot, mirror once into flat ModStorage activity/<file>.
+        local rawMs, rErr = WH_Storage.readText(canonPath(file))
+        if rErr == "missing" then
+            local okM, mErr = WH_Storage.writeText(canonPath(file), existing)
+            if not okM then error("cannot migrate "..canonPath(file)..": "..tostring(mErr)) end
+        elseif rErr ~= nil then
+            error("cannot verify "..canonPath(file)..": "..tostring(rErr))
+        end
+        return
+    end
     local contents=read(file,true)
     check(type(contents)=="string", "missing bundled "..file)
-    local writer
-    local ok,err=pcall(function()
-        writer=getFileWriter(dir..file,true,false)
-        if not writer then error("cannot write "..dir..file) end
-        writer:write(contents)
-    end)
-    if writer then pcall(function() writer:close() end) end
-    if not ok then error(err) end
+    local ok, err = WH_Storage.writeText(canonPath(file), contents)
+    if not ok then error("cannot write "..canonPath(file)..": "..tostring(err)) end
     check(read(file,false)==contents, "cannot verify seeded "..file)
 end
 local function reward(rew, path)

@@ -74,11 +74,9 @@ local function splitTsv(line)
 end
 
 local function readLines()
-    if not getFileReader then
-        return nil, "AnimalCatalogTransferUnavailable"
-    end
+    local WH_Storage = require "Core/WH_Storage"
     local opened, reader = pcall(function()
-        return getFileReader(TEMPLATE_FILE, false)
+        return WH_Storage.openTextReader("market/tables/" .. TEMPLATE_FILE, TEMPLATE_FILE)
     end)
     if not opened or reader == nil then
         return nil, "AnimalCatalogTransferFileMissing"
@@ -110,11 +108,9 @@ local function readLines()
 end
 
 local function writeLines(lines)
-    if not getFileWriter then
-        return false
-    end
+    local WH_Storage = require "Core/WH_Storage"
     local opened, writer = pcall(function()
-        return getFileWriter(TEMPLATE_FILE, true, false)
+        return WH_Storage.openTextWriter("market/tables/" .. TEMPLATE_FILE)
     end)
     if not opened or writer == nil then
         return false

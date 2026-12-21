@@ -12,14 +12,21 @@ local function api()
     local g = MewrenGuild
     if type(g) ~= "table" or type(g.DATA_KEY) ~= "string"
             or type(g.level) ~= "function" or type(g.factionName) ~= "function"
-            or type(g.owner) ~= "function"
-            or not ModData or not ModData.get then return nil end
+            or type(g.owner) ~= "function" then return nil end
     return g
 end
 
 local function registry(g)
-    local data = ModData.get(g.DATA_KEY)
-    return type(data) == "table" and data or {}
+    if type(g.getRegistry) == "function" then
+        local okR, data = pcall(g.getRegistry)
+        if okR and type(data) == "table" then return data end
+    end
+    local okS, WH_Storage = pcall(require, "Core/WH_Storage")
+    if okS and type(WH_Storage) == "table" and type(WH_Storage.loadDomainTable) == "function" then
+        local data = WH_Storage.loadDomainTable("guild", "registry", g.DATA_KEY, nil)
+        if type(data) == "table" then return data end
+    end
+    return {}
 end
 
 local function reputationOf(data, name, owner)

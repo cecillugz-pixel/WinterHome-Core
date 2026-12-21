@@ -391,10 +391,8 @@ function YeseMarketServer.ExportFurnitureCatalog(player, args)
     if not requireFurnitureAdmin(player) then
         return
     end
-    if not getFileWriter then
-        YeseMarketServer.Reply(player, "FurnitureCatalogExportFailed", { FURNITURE_CATALOG_FILE }, { player = true })
-        return
-    end
+    local WH_Storage = require "Core/WH_Storage"
+    local _canonFurniturePath = "market/tables/FurnitureCatalog.txt"
     local ids = {}
     local _, selected = YeseMarketServer.FurnitureMarketRows()
     local items = YeseMarketServer.FurnitureCatalogData().items
@@ -405,7 +403,7 @@ function YeseMarketServer.ExportFurnitureCatalog(player, args)
         return fullType
     end)
     local ok, err = pcall(function()
-        local writer = getFileWriter(FURNITURE_CATALOG_FILE, true, false)
+        local writer = WH_Storage.openTextWriter(_canonFurniturePath)
         writer:write(FURNITURE_CATALOG_HEADER .. "\r\n")
         for _, fullType in ipairs(ids) do
             local record = items[fullType]
@@ -430,15 +428,13 @@ function YeseMarketServer.ImportFurnitureCatalog(player, args)
     if not requireFurnitureAdmin(player) then
         return
     end
-    if not getFileReader then
-        YeseMarketServer.Reply(player, "FurnitureCatalogImportFileMissing", { FURNITURE_CATALOG_FILE }, { player = true })
-        return
-    end
+    local WH_Storage = require "Core/WH_Storage"
+    local _canonFurniturePath = "market/tables/FurnitureCatalog.txt"
     args = YeseMarketServer.CommandArgs(args)
     local mode = YeseMarketServer.SafeTrimmedString(args.mode, 16) == "replace" and "replace" or "merge"
 
     local okRead, lines = pcall(function()
-        local reader = getFileReader(FURNITURE_CATALOG_FILE, false)
+        local reader = WH_Storage.openTextReader(_canonFurniturePath, FURNITURE_CATALOG_FILE)
         if reader == nil then
             return nil
         end

@@ -2,9 +2,11 @@ require "MewrenActivity/Events/MACE_JSON"
 require "MewrenNotice/MNC_Core"
 MACE_ConfigFiles = MACE_ConfigFiles or {}
 local F = MACE_ConfigFiles
-local sep = getFileSeparator()
--- A single texts/ folder is authoritative for all activities. JSON is optional.
--- Do not delete or overwrite legacy data while moving from events/.
+local WH_Storage = require "Core/WH_Storage"
+local sep = getFileSeparator and getFileSeparator() or "/"
+-- Canonical activity event configs live in flat ModStorage under activity/events/.
+-- Legacy Zomboid/Lua/MewrenActivityCenter/(activities|events) paths are read-only fallbacks; never written.
+local canonBase = "activity/events/"
 local newBase = "MewrenActivityCenter" .. sep .. "activities" .. sep
 local legacyBase = "MewrenActivityCenter" .. sep .. "events" .. sep
 local resources = "media" .. sep .. "MewrenActivity" .. sep .. "events" .. sep
@@ -16,14 +18,30 @@ local function layout(new)
 end
 layout(true)
 
+local function toCanonEventPath(path)
+    local norm = tostring(path or ""):gsub("\\", "/")
+    local rel = norm:match("^MewrenActivityCenter/activities/(.+)$")
+        or norm:match("^MewrenActivityCenter/events/(.+)$")
+        or norm:match("^activity/events/(.+)$")
+        or norm
+    return canonBase .. rel
+end
+
 local function read(path, bundled)
     -- Directory scans use forward slashes, while legacy readers use the OS separator.
     -- Both spellings refer to the same captured file; never reread live disk here.
     if not bundled and F.snapshot then return F.snapshot[path] or F.snapshot[(path:gsub("\\", "/"))] or nil end
-    local reader
+    local reader, srcTag
     local ok, result = pcall(function()
-        reader = bundled and getModFileReader("Mewren_ActivityCenter", path, false)
-            or (not bundled and getFileReader(path, false))
+        if bundled then
+            reader = getModFileReader("Mewren_ActivityCenter", path, false)
+        else
+            local cPath = toCanonEventPath(path)
+            reader, srcTag = WH_Storage.openTextReader(cPath, { path })
+            if srcTag ~= "modstorage" and srcTag ~= "legacy_lua" and srcTag ~= "missing" then
+                error(cPath .. ": storage read error (" .. tostring(srcTag) .. ")")
+            end
+        end
         if not reader then return nil end
         local lines, size = {}, 0
         while true do
@@ -37,7 +55,7 @@ local function read(path, bundled)
     end)
     if reader then pcall(function() reader:close() end) end
     if not ok then error(result) end
-    return result
+    return result, srcTag
 end
 
 local function chooseLayout()
@@ -50,15 +68,26 @@ local function chooseLayout()
 end
 local function listNames(path,suffix)
     local dir=path:gsub("\\", "/"):gsub("/$", "")
-    local entries=listFilesInZomboidLuaDirectory(dir)
-    if not entries then return {} end
-    if entries:size()>4096 then error("too many files: "..path) end
+    local canonDir=toCanonEventPath(path):gsub("\\", "/"):gsub("/$", "")
     local result,seen={},{}
-    for i=0,entries:size()-1 do
-        local name=tostring(entries:get(i)):gsub("\\", "/"):match("([^/]+)$")
+    local function addEntry(rawName)
+        local name=tostring(rawName or ""):gsub("\\", "/"):match("([^/]+)$")
         if name and name~="_directory.txt" and #name<=180 and not name:find("[%c/\\]")
                 and not name:find("..",1,true) and name:lower():sub(-#suffix)==suffix then
             if not seen[name] then result[#result+1]=name;seen[name]=true end
+        end
+    end
+    if WH_Storage and type(WH_Storage.listFiles)=="function" then
+        local msList, listErr = WH_Storage.listFiles(canonDir)
+        if listErr then error("cannot list ModStorage directory " .. canonDir .. ": " .. tostring(listErr)) end
+        if #msList > 4096 then error("too many files: "..canonDir) end
+        for i=1,#msList do addEntry(msList[i]) end
+    end
+    if type(listFilesInZomboidLuaDirectory)=="function" then
+        local entries=listFilesInZomboidLuaDirectory(dir)
+        if entries then
+            if entries:size()>4096 then error("too many files: "..path) end
+            for i=0,entries:size()-1 do addEntry(entries:get(i)) end
         end
     end
     table.sort(result)
@@ -66,20 +95,20 @@ local function listNames(path,suffix)
 end
 
 local function seed(path, resource)
-    if read(path, false) ~= nil then return end
+    local cPath = toCanonEventPath(path)
+    local existing, srcTag = read(path, false)
+    if existing ~= nil then
+        if srcTag == "legacy_lua" then
+            local okM, mErr = WH_Storage.writeText(cPath, existing)
+            if not okM then error("cannot migrate " .. cPath .. ": " .. tostring(mErr)) end
+        end
+        return
+    end
     local content = read(resources .. resource, true)
     if not content then error("missing bundled resource: " .. resource) end
-    local writer
-    local ok, err = pcall(function()
-        writer = getFileWriter(path, true, false)
-        if not writer then error("cannot create " .. path) end
-        writer:write(content)
-        writer:close()
-        writer = nil
-    end)
-    if writer then pcall(function() writer:close() end) end
-    if not ok then error(err) end
-    if read(path, false) ~= content then error("cannot verify " .. path) end
+    local okW, wErr = WH_Storage.writeText(cPath, content)
+    if not okW then error("cannot create " .. cPath .. ": " .. tostring(wErr)) end
+    if read(path, false) ~= content then error("cannot verify " .. cPath) end
 end
 
 -- Runtime descriptions use the writable .txt extension. Keep old .md JSON

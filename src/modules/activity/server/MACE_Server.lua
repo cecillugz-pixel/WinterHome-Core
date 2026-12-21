@@ -542,9 +542,25 @@ local function refreshConfig(bootstrap, force)
     return true, "updated"
 end
 
+local WH_Storage = require "Core/WH_Storage"
+local function saveEventData()
+    if not data then return true end
+    return WH_Storage.saveDomainTable("activity", "events", data)
+end
 local function ensureLoaded()
     if data then return end
-    data = ModData.getOrCreate(C.DATA_KEY)
+    local loaded, srcTag, err = WH_Storage.loadDomainTable("activity", "events", C.DATA_KEY, function()
+        return {}
+    end)
+    if err or type(loaded) ~= "table" then
+        error("mace_storage_load_failed: " .. tostring(err))
+    end
+    data = loaded
+    if srcTag == "legacy_gmd" then saveEventData() end
+    if not S._maceSaveHooked and Events and Events.OnSave then
+        S._maceSaveHooked = true
+        Events.OnSave.Add(function() saveEventData() end)
+    end
     if type(data.claims) ~= "table" then data.claims = {} end
     if type(data.manual) ~= "table" then data.manual = {} end
     if type(data.killWindows) ~= "table" then data.killWindows = {} end

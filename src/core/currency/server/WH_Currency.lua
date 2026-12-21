@@ -187,11 +187,27 @@ local function makeFreshAccount(key)
     }
 end
 
-local function extractLegacyAccount(key, playerObj)
-    local data, mErr = readLegacyMarketData(key, playerObj)
+local function extractLegacyAccount(key, playerObj, overrideMarketData, allowMissingGuild)
+    local data, mErr
+    if type(overrideMarketData) == "table" then
+        data, mErr = overrideMarketData, nil
+    else
+        data, mErr = readLegacyMarketData(key, playerObj)
+    end
     if not data then return nil, mErr end
     local totals, gErr = readGuildShopTotals(key)
-    if not totals then return nil, gErr or "guild_unavailable_for_migration" end
+    if not totals then
+        if allowMissingGuild and gErr == "guild_unavailable" then
+            local leg = type(data.winterHomeGunsmith) == "table" and data.winterHomeGunsmith or nil
+            local gsg = (leg and type(leg.guildShopGranted) == "table") and leg.guildShopGranted or nil
+            totals = {
+                recipePages = safeNonNegInt(gsg and gsg.recipePages, MAX_BALANCE),
+                researchData = safeNonNegInt(gsg and gsg.researchData, MAX_BALANCE),
+            }
+        else
+            return nil, gErr or "guild_unavailable_for_migration"
+        end
+    end
 
     local row = makeFreshAccount(key)
     local legacy = data.winterHomeGunsmith
@@ -394,7 +410,8 @@ local function commitDraft(key, draft, opts)
             and safeNonNegInt(activeBatch.coins, MAX_COIN_BALANCE) > 0 then
         recordDirtyReceipt(draft, activeBatch.id, protectedDirtyIds)
     end
-    local ok, err, meta = Storage.saveDualSlot(DOMAIN, key, draft, false)
+    local saveOpts = (type(opts) == "table" and opts.allowLockedOverride == true) and { allowLockedOverride = true } or nil
+    local ok, err, meta = Storage.saveDualSlot(DOMAIN, key, draft, false, saveOpts)
     if not ok then
         local status = (meta and (meta.status == "review" or meta.uncertain)) and "review" or "failed"
         if status == "review" then
@@ -436,14 +453,19 @@ local function appendLedger(draft, kind, currencyId, amount, balanceAfter, reaso
     }
 end
 
-local function upgradeSchemaToV4(key, row, playerObj)
+local function upgradeSchemaToV4(key, row, playerObj, overrideMarketData)
     if row.coinsMigrated and (row.schema or 0) >= 4 then
         return row, nil
     end
     if row.recoveryLock or runtimeLocks[key] then
         return row, nil
     end
-    local data, mErr = readLegacyMarketData(key, playerObj)
+    local data, mErr
+    if type(overrideMarketData) == "table" then
+        data, mErr = overrideMarketData, nil
+    else
+        data, mErr = readLegacyMarketData(key, playerObj)
+    end
     if not data then
         return nil, mErr or "bank_unavailable_for_migration"
     end
@@ -733,7 +755,7 @@ function C.clearRecoveryLock(playerOrKey)
     if hasDiskBatches then
         draft.sidecarCleanupPending = true
     end
-    local ok, sErr = commitDraft(key, draft, { protectedDirtyIds = mergedBatches, skipPendingFold = true, deferSidecarClear = true })
+    local ok, sErr = commitDraft(key, draft, { protectedDirtyIds = mergedBatches, skipPendingFold = true, deferSidecarClear = true, allowLockedOverride = true })
     if not ok then return false, sErr end
     if hasDiskBatches then
         -- R4 P2: Clear sidecar on disk directly without a redundant second account write.
@@ -744,7 +766,7 @@ function C.clearRecoveryLock(playerOrKey)
         end
     end
 
-    local bizOk, bizErr = Storage.clearBusinessTx(key)
+    local bizOk, bizErr = Storage.clearBusinessTx(key, DOMAIN)
     if not bizOk then
         runtimeLocks[key] = "biztx_clear_failed"
         cache[key].recoveryLock = true
@@ -1027,6 +1049,83 @@ if Events and not C._m2EventsAttached then
     if Events.EveryOneMinute then
         Events.EveryOneMinute.Add(C.flushAllDirty)
     end
+end
+
+-- P0-01: Single authoritative offline currency migration entry reusing WH_Currency's
+-- own dual-slot priority (canonical modstorage > legacy_modstorage > canonical market bucket)
+-- and M1->M2 upgrade / guild-shop reconciliation logic.
+function C.migrateOfflineAccount(keyOrPlayer, canonicalMarketBucket)
+    local key = playerKey(keyOrPlayer)
+    if not key then return false, "invalid_account" end
+    local row, err, meta = Storage.loadDualSlot(DOMAIN, key)
+    if err then
+        return false, "currency_load_err:" .. key .. ":" .. tostring(err)
+    end
+    if meta and (meta.persistedLock or meta.recoveredFromOlderSlot) then
+        return false, "currency_locked:" .. key .. ":" .. tostring(meta.lockReason or "ab_slot_corrupt")
+    end
+    if type(row) == "table" then
+        normalizeAccount(row, key)
+        if row.recoveryLock then
+            return false, "currency_locked:" .. key .. ":" .. tostring(row.recoveryReason or "recovery_lock")
+        end
+        -- Promote pre-normalization legacy_modstorage authoritative account directly to canonical flat path!
+        if meta and meta.source == "legacy_modstorage" then
+            local okP, pErr = Storage.saveDualSlot(DOMAIN, key, row, true)
+            if not okP then
+                return false, "currency_promote_err:" .. key .. ":" .. tostring(pErr)
+            end
+        end
+        if not row.coinsMigrated or (row.schema or 0) < 4 then
+            if type(canonicalMarketBucket) == "table" or tradingBank() then
+                local upgraded, upErr = upgradeSchemaToV4(key, row, nil, canonicalMarketBucket)
+                if not upgraded then
+                    return false, "currency_upgrade_err:" .. key .. ":" .. tostring(upErr)
+                end
+                row = upgraded
+            end
+        end
+        if MewrenGuildServer and type(MewrenGuildServer.currencyShopTotals) == "function" then
+            local recRow, recErr = reconcileGuildShopInternal(key, row)
+            if recErr then
+                return false, "currency_guild_reconcile_err:" .. key .. ":" .. tostring(recErr)
+            end
+            row = recRow
+        end
+        cache[key] = row
+        return true, nil
+    end
+    if type(canonicalMarketBucket) ~= "table" then
+        return true, nil
+    end
+    local extRow, extErr = extractLegacyAccount(key, nil, canonicalMarketBucket, true)
+    if not extRow then
+        return false, "currency_extract_err:" .. key .. ":" .. tostring(extErr)
+    end
+    local hasReceipts = false
+    for _ in pairs(extRow.receipts or {}) do hasReceipts = true; break end
+    if (extRow.balances.coins or 0) == 0
+        and (extRow.balances.mew_coins or 0) == 0
+        and (extRow.balances.recipe_pages or 0) == 0
+        and (extRow.balances.research_data or 0) == 0
+        and not hasReceipts then
+        return true, nil
+    end
+    extRow.revision = 1
+    local okS, sErr = Storage.saveDualSlot(DOMAIN, key, extRow, true)
+    if not okS then
+        return false, "currency_save_err:" .. key .. ":" .. tostring(sErr)
+    end
+    cache[key] = extRow
+    return true, nil
+end
+
+function C.resetCache()
+    cache = {}
+    dirtyAccounts = {}
+    dirtyCount = 0
+    dirtyBatches = {}
+    runtimeLocks = {}
 end
 
 return C

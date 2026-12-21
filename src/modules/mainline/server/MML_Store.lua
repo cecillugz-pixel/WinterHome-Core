@@ -7,6 +7,7 @@ if isClient and isClient() then return {} end
 
 local F = require "MewrenActivity/Tasks/MAT_Config"
 local J = require "MewrenActivity/Tasks/MAT_JSON"
+local Paths = require "Core/WH_StoragePaths"
 
 MML_Store = MML_Store or {}
 local D = MML_Store
@@ -14,42 +15,28 @@ local D = MML_Store
 D.legacyStateDir = "MewrenActivityCenter/tasks/mainline/state/"
 local MAX_FILE_SIZE = 1048576
 
--- Collision-free bijective filesystem-safe escaping: keep [A-Za-z0-9-], hex-escape every other byte
--- (including "_" -> "_5F", "." -> "_2E", etc.) as _XX so "__" is an unambiguous separator.
-local function encodeSeg(s)
-    s = tostring(s or "")
-    if s == "" then return "default" end
-    return (s:gsub("[^A-Za-z0-9%-]", function(c)
-        return string.format("_%02X", string.byte(c))
-    end))
-end
-
 function D.namespace()
-    local serverName = ""
-    if type(getServerName) == "function" then
-        local okS, s = pcall(getServerName)
-        if okS and type(s) == "string" and s ~= "" then serverName = s end
-    end
-    local worldName = ""
-    if type(getWorld) == "function" then
-        local okW, w = pcall(function()
-            local g = getWorld()
-            return g and g:getWorld()
-        end)
-        if okW and type(w) == "string" and w ~= "" then worldName = w end
-    end
-    if serverName ~= "" and worldName ~= "" and serverName ~= worldName then
-        return encodeSeg(serverName) .. "__" .. encodeSeg(worldName)
-    end
-    return encodeSeg(serverName ~= "" and serverName or (worldName ~= "" and worldName or "default"))
+    return Paths.legacyNamespace(false)
 end
 
 function D.slotPath(account, slot)
-    return "worlds/" .. D.namespace() .. "/handbook/state/" .. tostring(account) .. "_" .. tostring(slot) .. ".json"
+    return "handbook/state_" .. tostring(account) .. "_" .. tostring(slot) .. ".json"
 end
 
 function D.markerPath(account)
-    return "worlds/" .. D.namespace() .. "/handbook/state/" .. tostring(account) .. ".migrated"
+    return "handbook/state_" .. tostring(account) .. ".migrated"
+end
+
+function D.legacyModStorageSlotPath(account, slot)
+    local ns = D.namespace()
+    if not ns then return nil end
+    return "worlds/" .. ns .. "/handbook/state/" .. tostring(account) .. "_" .. tostring(slot) .. ".json"
+end
+
+function D.legacyModStorageMarkerPath(account)
+    local ns = D.namespace()
+    if not ns then return nil end
+    return "worlds/" .. ns .. "/handbook/state/" .. tostring(account) .. ".migrated"
 end
 
 function D.legacySlotPath(account, slot)
@@ -231,7 +218,30 @@ function D.load(account)
         }
     end
 
-    -- 3. First access (not migrated, both ModStorage slots missing): check legacy filesystem read-only.
+    -- 3a. Check pre-normalization ModStorage (worlds/<ns>/handbook/state/...) BEFORE legacy Lua.
+    local oldMsMarker = D.legacyModStorageMarkerPath(account)
+    if oldMsMarker then
+    local oldMsMigrated, oldMsMErr = msExists(storage, oldMsMarker)
+    if oldMsMErr then return nil, nil, oldMsMErr, nil end
+    local oldMsRes = readDualSlots(function(p) return msRead(storage, p) end, D.legacyModStorageSlotPath, account, true)
+    if oldMsRes.best then
+        local missingEstablished = (oldMsMigrated == true and oldMsRes.missingCount > 0)
+        local recFlag = oldMsRes.hadOtherDamage or missingEstablished or (oldMsRes.best.recoveryLock == true)
+        return oldMsRes.best, oldMsRes.bestRaw, nil, {
+            source = "legacy_modstorage",
+            needsMigration = true,
+            recoveredFromOlderSlot = recFlag,
+        }
+    end
+    if oldMsMigrated or not oldMsRes.allMissing then
+        return nil, nil, oldMsRes.err or "corrupt_save", {
+            source = "legacy_modstorage",
+            migrated = oldMsMigrated,
+        }
+    end
+
+    end
+    -- 3b. First access (neither flat nor pre-normalization ModStorage exists): check legacy Lua read-only.
     local legRes = readDualSlots(legacyRead, D.legacySlotPath, account, false)
     if legRes.best then
         return legRes.best, legRes.bestRaw, nil, {

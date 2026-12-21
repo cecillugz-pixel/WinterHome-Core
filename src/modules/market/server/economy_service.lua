@@ -394,6 +394,7 @@ function YeseMarketServer.SweepStaleAccountFlowLedgers()
                 if removed > 0 or (today > 0 and recDay ~= today) then
                     data.accountFlowLedger = kept
                     if today > 0 then data.accountFlowLedgerDay = today end
+                    if YeseMarketServer.MarkBucketDirty then YeseMarketServer.MarkBucketDirty(key) end
                     if removed > 0 then
                         bucketsCleaned = bucketsCleaned + 1
                         rowsRemoved = rowsRemoved + removed

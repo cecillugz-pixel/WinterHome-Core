@@ -15,11 +15,7 @@ local S = KG.Server
 
 
 
-local function store()
-    local data = ModData.getOrCreate("KnoxGamble")
-    data.escrow = data.escrow or {}
-    return data
-end
+-- Legacy GlobalModData 'KnoxGamble' retired; casino accounts persist via ModStorage.
 
 local function keyOf(player) return tostring(player:getUsername()) end
 

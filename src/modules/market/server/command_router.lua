@@ -32,14 +32,19 @@ local P = (YeseMarket and YeseMarket.Protocol) or { Module = "YeseMarket", C2S =
 local C2S = P.C2S or {}
 
 local function persistAuthoritativeBuckets()
-    if YeseMarketServer.PersistAllBuckets then
-        local ok, err = pcall(function()
-            YeseMarketServer.PersistAllBuckets()
-        end)
+    local fn = YeseMarketServer.PersistDirtyBuckets or YeseMarketServer.PersistAllBuckets
+    if fn then
+        local ok, pOk, pErr = pcall(fn)
         if not ok then
-            print(string.format("[YeseMarket] authoritative state persist failed: %s", tostring(err)))
+            print(string.format("[YeseMarket] authoritative state persist crashed: %s", tostring(pOk)))
+            return false, tostring(pOk)
+        end
+        if pOk == false then
+            print(string.format("[YeseMarket] authoritative state persist failed: %s", tostring(pErr)))
+            return false, tostring(pErr)
         end
     end
+    return true, nil
 end
 
 local function expireTradeListings()
@@ -204,7 +209,24 @@ local function onClientCommand(module, command, player, args)
         lastCommandAt[bucketKey] = nowMs
     end
 
+    -- P0-02: Fail closed on mutating commands if a previous authoritative bucket persist failed.
+    local isReadOnlyCmd = (command == C2S.RequestState or command == C2S.RequestMewLedgerPage
+        or command == C2S.RequestAdminAccounts or command == C2S.RequestTradePage
+        or command == C2S.RequestManagedCatalogPage or command == C2S.RequestVehicleCatalogPage
+        or command == C2S.RequestRedeemAdmin)
+    local hasLock = (YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure()) or (YeseMarketServer.PersistFailure ~= nil)
+    if hasLock and not isReadOnlyCmd then
+        local pf = YeseMarketServer.PersistFailure or {}
+        print(string.format("[YeseMarket] blocked command '%s' due to storage persist lock (%s: %s)",
+            tostring(command), tostring(pf.key), tostring(pf.err)))
+        if YeseMarketServer.SendNotice then
+            pcall(YeseMarketServer.SendNotice, player, "IGUI_YeseMarket_StorageLocked", true)
+        end
+        return
+    end
+
     YeseMarketServer.BeginTransmitBatch()
+    local needScopedState = false
     local ok, err = pcall(function()
         YeseMarketServer.RollEconomy(false)
 
@@ -222,7 +244,7 @@ local function onClientCommand(module, command, player, args)
                 print(string.format("[YeseMarket] command '%s' failed: %s", tostring(command), tostring(handledErr)))
             end
             if not YeseMarketServer.StateSentInCommand then
-                YeseMarketServer.SendScopedState(player)
+                needScopedState = true
             end
             YeseMarketServer.StateSentInCommand = false
         else
@@ -230,7 +252,18 @@ local function onClientCommand(module, command, player, args)
         end
     end)
     YeseMarketServer.CommandEconomyRolled = false
-    YeseMarketServer.EndTransmitBatch()
+    local flushOk, flushErr = YeseMarketServer.EndTransmitBatch()
+    if flushOk == false then
+        if YeseMarketServer.RecordPersistFailure and not YeseMarketServer.HasPersistFailure() then
+            YeseMarketServer.RecordPersistFailure("command:" .. tostring(command), flushErr or "batch_flush_failed")
+        end
+        print(string.format("[YeseMarket] CRITICAL: command '%s' persist failed: %s", tostring(command), tostring(flushErr)))
+        if YeseMarketServer.SendNotice then
+            pcall(YeseMarketServer.SendNotice, player, "IGUI_YeseMarket_StorageLocked", true)
+        end
+    elseif needScopedState then
+        pcall(YeseMarketServer.SendScopedState, player)
+    end
     if not ok then
         print(string.format("[YeseMarket] command dispatch crashed: %s", tostring(err)))
     end
@@ -311,6 +344,13 @@ local function onServerStart()
 end
 
 local function onInitGlobalModData(isNewGame)
+    local okMig, migMod = pcall(require, "Core/WH_StorageMigration")
+    if okMig and type(migMod) == "table" and type(migMod.ensureStartupMigration) == "function" then
+        local okCall, migOk, migErr = pcall(migMod.ensureStartupMigration)
+        if not okCall or not migOk then
+            error("[YeseMarket] startup migration failed; aborting preload: " .. tostring(okCall and migErr or migOk))
+        end
+    end
     if YeseMarketServer.PreloadAuthoritativeBuckets then
         YeseMarketServer.PreloadAuthoritativeBuckets()
     end
