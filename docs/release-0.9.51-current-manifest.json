@@ -3159,8 +3159,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/animal_service.lua",
-      "bytes": 24466,
-      "sha256": "38fbce64e7151835392c2ba415eab6e85aa5389206839adf5269730e42fadd6d"
+      "bytes": 27730,
+      "sha256": "a1c2cc96228aec943dc64015de6386eade629d99ca36c61c4dd201bc794489f1"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/auction_service.lua",

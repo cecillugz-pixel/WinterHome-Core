@@ -12,6 +12,7 @@ local C = YeseMarketServer.Const
 local P = (YeseMarket and YeseMarket.Protocol) or { S2C = {} }
 local S2C = P.S2C or {}
 local CATALOG_SCHEMA_VERSION = 1
+local PURCHASE_GRACE_MS = 10 * 60 * 1000 -- 10 minutes restart-persistent grace on entity modData (buy -> manual claim)
 
 local function animalShopEnabled()
     return C.ANIMAL_SHOP_ENABLED ~= false
@@ -557,22 +558,79 @@ function YeseMarketServer.BuyAnimal(player, args)
         return
     end
 
+    -- Step 3 (P2-1 & P1-5): Verify spawned species/breed BEFORE adding to world, and stamp
+    -- restart-persistent 10-minute purchase grace on native entity modData (gameplay remains buy -> manual claim).
     local okWorld, worldErr = pcall(function()
         spawned:setFemale(animal.sex == "female")
         makeAnimalAdult(spawned, animal.animalType)
+
+        local actualType = spawned.getAnimalType and spawned:getAnimalType() or nil
+        if type(actualType) ~= "string" or string.lower(actualType) ~= string.lower(tostring(animal.animalType or "")) then
+            error("spawned animalType mismatch: got=" .. tostring(actualType) .. " expected=" .. tostring(animal.animalType))
+        end
+        local actualBreedObj = spawned.getBreed and spawned:getBreed() or nil
+        local actualBreed = actualBreedObj and actualBreedObj.getName and actualBreedObj:getName() or nil
+        if type(actualBreed) ~= "string" or string.lower(actualBreed) ~= string.lower(tostring(animal.breed or "")) then
+            error("spawned breed mismatch: got=" .. tostring(actualBreed) .. " expected=" .. tostring(animal.breed))
+        end
+
+        if not spawned.getModData then
+            error("spawned getModData unavailable for purchase grace")
+        end
+        local md = spawned:getModData()
+        local nowMs = (MewrenAH and MewrenAH.nowMs and MewrenAH.nowMs())
+            or (getTimestampMs and getTimestampMs()) or nil
+        if type(md) ~= "table" or type(nowMs) ~= "number" or nowMs ~= nowMs or nowMs <= 0 or nowMs == math.huge then
+            error("invalid purchase grace metadata or timestamp")
+        end
+        md.MewrenAH_PurchaseGrace = {
+            untilMs = nowMs + PURCHASE_GRACE_MS,
+            boughtAtMs = nowMs,
+            buyer = player and player.getUsername and player:getUsername() or nil,
+            itemId = animal.id,
+        }
+
         spawned:addToWorld()
+        if spawned.transmitModData then
+            pcall(spawned.transmitModData, spawned)
+        end
     end)
     if not okWorld then
         local removed = false
-        if spawned.removeFromWorld then
-            removed = pcall(function()
-                spawned:removeFromWorld()
-            end) or removed
+        if MewrenAH and MewrenAH.AnimalCleanup and MewrenAH.AnimalCleanup.removeAnimalVerified then
+            local okV, resV = pcall(MewrenAH.AnimalCleanup.removeAnimalVerified, spawned, nil)
+            if okV and resV == true then removed = true end
         end
-        if spawned.removeFromSquare then
-            removed = pcall(function()
-                spawned:removeFromSquare()
-            end) or removed
+        if not removed then
+            local okId, onlineID = true, nil
+            if spawned.getOnlineID then
+                okId, onlineID = pcall(spawned.getOnlineID, spawned)
+            end
+            local attemptedRem = false
+            if spawned.remove then
+                attemptedRem = pcall(function() spawned:remove() end) or attemptedRem
+            end
+            if spawned.removeFromWorld then
+                attemptedRem = pcall(function() spawned:removeFromWorld() end) or attemptedRem
+            end
+            if spawned.removeFromSquare then
+                attemptedRem = pcall(function() spawned:removeFromSquare() end) or attemptedRem
+            end
+            if attemptedRem and okId and spawned.getCurrentSquare then
+                local okSq, sqLeft = pcall(spawned.getCurrentSquare, spawned)
+                local idLeft = false
+                if onlineID ~= nil and onlineID ~= -1 then
+                    if getAnimal == nil then
+                        idLeft = true
+                    else
+                        local okG, reg = pcall(getAnimal, onlineID)
+                        if not okG or reg == spawned then idLeft = true end
+                    end
+                end
+                if okSq and sqLeft == nil and not idLeft then
+                    removed = true
+                end
+            end
         end
         print(string.format("[YeseMarket][Animal] initialization failed type=%s breed=%s removed=%s err=%s", tostring(animal.animalType), tostring(animal.breed), tostring(removed), tostring(worldErr)))
         if removed then
