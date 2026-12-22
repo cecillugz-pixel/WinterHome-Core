@@ -1,0 +1,15 @@
+balance 马走日 - 0 OK coins=55
+money 马走日 coins -55 OK 55 -> 0
+money 马走日 coins -1 FAIL insufficient
+money 马走日 coins 70 OK 0 -> 70
+money 马走日 mew_coins 12 OK 10 -> 22
+money 马走日 mew_coins -5 OK 22 -> 17
+money 马走日 coins 2147483647 FAIL balance_full
+money 马走日 coins 777 REVIEW
+car 马走日 Base.78lamboCountachLP400 1 OK server granted ticket
+car 马走日 WrongMod.78lamboCountachLP400 1 FAIL vehicle mismatch
+car 马走日 Base.Missing 1 FAIL unknown
+balance 小晨 - 0 FAIL player
+money 马走日 mew_coins 82 OK 17 -> 99
+money 马走日 coins 10 FAIL account
+car 马走日 Base.78lamboCountachLP400 1 FAIL account
