@@ -222,6 +222,24 @@ end
 -- Writes the snapshot onto a freshly spawned vehicle in the same tick (before its first full update).
 -- Part containers are emptied (spawn loot, random glovebox key); never clone cargo.
 -- opts.transmit: also flag every transmit* afterwards (test knob; the first full update already carries all).
+local function isDamnManagedVehicle(vehicle, md)
+    if not (DAMN and DAMN.Parts) then return false end
+    if md and md["damnlib_migrated"] then return true end
+    local script = vehicle and vehicle:getScript()
+    if not script then return false end
+    local fullName = script:getFullName()
+    if fullName and DAMN.vehicleIsManaged and DAMN:vehicleIsManaged(fullName) then
+        return true
+    end
+    local loaded = DAMN.Parts.loadedByVehicleScript
+    if loaded then
+        if fullName and loaded[fullName] ~= nil then return true end
+        local shortName = script:getName()
+        if shortName and loaded[shortName] ~= nil then return true end
+    end
+    return false
+end
+
 function Snapshot.restore(vehicle, snap, opts)
     vehicle:setKeyId(snap.keyId)
     if snap.skin and snap.skin >= 0 then vehicle:setSkinIndex(snap.skin) end
@@ -248,7 +266,7 @@ function Snapshot.restore(vehicle, snap, opts)
     -- before the parts so install.complete sees the original data, again after to undo what it wrote
     -- (damnlib migrates/saves vehicle modData from its part hooks)
     replaceModData(vehicle:getModData(), snap.modData)
-    local emptySlots = {}
+    local itemSlots = {}
     for i = 0, vehicle:getPartCount() - 1 do
         local part = vehicle:getPartByIndex(i)
         local ps = snap.parts[part:getId()]
@@ -262,8 +280,8 @@ function Snapshot.restore(vehicle, snap, opts)
                 callPartLua(vehicle, part, "uninstall", generated)
             end
         end
-        if types and not types:isEmpty() and not part:getInventoryItem() then
-            emptySlots[#emptySlots + 1] = part:getId()
+        if types and not types:isEmpty() then
+            itemSlots[#itemSlots + 1] = part:getId()
         end
         local inv = part:getItemContainer()
         if inv then inv:removeAllItems() end
@@ -275,10 +293,11 @@ function Snapshot.restore(vehicle, snap, opts)
     end
     local md = vehicle:getModData()
     replaceModData(md, snap.modData)
-    -- damnlib's client Init puts a random default into an empty slot unless defaultPartSet_<part> is set
-    -- (damnlib DAMN_Parts.lua:345-408); an empty slot in the snapshot is the owner's choice, keep it empty.
-    if DAMN and DAMN.Parts then
-        for _, id in ipairs(emptySlots) do md["defaultPartSet_" .. id] = "true" end
+    -- damnlib's client Init installs a random default into any empty slot missing defaultPartSet_<part>
+    -- (damnlib DAMN_Parts.lua:345-415). Stamp every item-bearing slot on DAMN-managed vehicles so both
+    -- snapshot-empty slots and parts uninstalled later stay empty, without polluting vanilla vehicles.
+    if isDamnManagedVehicle(vehicle, md) then
+        for _, id in ipairs(itemSlots) do md["defaultPartSet_" .. id] = "true" end
     end
     vehicle:setHeadlightsOn(snap.headlights == true)
     vehicle:updatePartStats()
