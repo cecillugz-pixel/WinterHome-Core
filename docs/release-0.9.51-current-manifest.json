@@ -3239,8 +3239,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_runtime.lua",
-      "bytes": 120338,
-      "sha256": "5f3847ddf9f178b61964e02deecc8ab69ae669192b2d71be6968fc87ac896ddb"
+      "bytes": 118294,
+      "sha256": "d2bf7b964621035467c01447f80b9d5e8579d56f35d987a1e8fec758ea12095a"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenTrading/server_settings.lua",
