@@ -2541,8 +2541,6 @@ local function percentRoll(chance)
     return math.random(0, 99) < chance
 end
 
-YeseMarketServer.RewardedZombieKeys = YeseMarketServer.RewardedZombieKeys or {}
-YeseMarketServer.RewardedZombieKeyOrder = YeseMarketServer.RewardedZombieKeyOrder or {}
 local ZOMBIE_REWARD_FLOW_WINDOW_MS = 60 * 1000
 local ZOMBIE_REWARD_FLOW_MAX_COUNT = 20
 local ZOMBIE_REWARD_FLOW_COUNT_LIMIT = 2000
@@ -2664,57 +2662,6 @@ function YeseMarketServer.QueueZombieKillRewardFlow(player, amount, rewardedKill
     end
 end
 
-local function safeMethodValue(object, method)
-    if not object or not object[method] then
-        return nil
-    end
-    local ok, value = pcall(function()
-        return object[method](object)
-    end)
-    if ok and value ~= nil then
-        return value
-    end
-    return nil
-end
-
-local function validZombieRewardId(value)
-    if value == nil then
-        return nil
-    end
-    local id = tonumber(value)
-    if not id or id < 0 then
-        return nil
-    end
-    return tostring(math.floor(id))
-end
-
-local function zombieRewardKey(zombie)
-    local onlineId = validZombieRewardId(safeMethodValue(zombie, "getOnlineID"))
-    if onlineId then
-        return "online:" .. onlineId
-    end
-
-    local objectId = validZombieRewardId(safeMethodValue(zombie, "getObjectID"))
-    if objectId then
-        return "object:" .. objectId
-    end
-
-    local id = validZombieRewardId(safeMethodValue(zombie, "getID"))
-    if id then
-        return "id:" .. id
-    end
-
-    local hash = safeMethodValue(zombie, "hashCode")
-    if hash ~= nil then
-        return "hash:" .. tostring(hash)
-    end
-
-    local x = tonumber(safeMethodValue(zombie, "getX")) or 0
-    local y = tonumber(safeMethodValue(zombie, "getY")) or 0
-    local z = tonumber(safeMethodValue(zombie, "getZ")) or 0
-    return string.format("pos:%d:%d:%d", math.floor(x * 10), math.floor(y * 10), math.floor(z))
-end
-
 local function zombieRewardModData(zombie)
     if not zombie or not zombie.getModData then
         return nil
@@ -2774,28 +2721,10 @@ function YeseMarketServer.MarkZombieKillRewardAttacker(zombie, attacker)
     end
 end
 
-local function zombieRewardKeyAlreadyPaid(zombie)
-    local key = zombieRewardKey(zombie)
-    if YeseMarketServer.RewardedZombieKeys[key] then
-        return true
-    end
-
-    YeseMarketServer.RewardedZombieKeys[key] = true
-    table.insert(YeseMarketServer.RewardedZombieKeyOrder, key)
-    while #YeseMarketServer.RewardedZombieKeyOrder > 512 do
-        local oldKey = table.remove(YeseMarketServer.RewardedZombieKeyOrder, 1)
-        YeseMarketServer.RewardedZombieKeys[oldKey] = nil
-    end
-    return false
-end
-
 local function zombieRewardAlreadyPaid(zombie)
-    if zombieRewardKeyAlreadyPaid(zombie) then
-        return true
-    end
     local modData = zombieRewardModData(zombie)
     if not modData then
-        return false
+        return true
     end
     if modData.YeseMarketKillRewarded then
         return true
@@ -2818,6 +2747,7 @@ function YeseMarketServer.RewardZombieKill(zombie)
 
     local killer = YeseMarketServer.GetOnlinePlayerByKey(killerKey)
     if not YeseMarketServer.IsPlayerObject(killer)
+            and YeseMarket and YeseMarket.IsSinglePlayer and YeseMarket.IsSinglePlayer()
             and fallbackKiller
             and YeseMarketServer.PlayerKey(fallbackKiller) == killerKey then
         killer = fallbackKiller
