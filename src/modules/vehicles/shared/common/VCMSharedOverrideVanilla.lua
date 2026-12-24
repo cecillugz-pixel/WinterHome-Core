@@ -175,7 +175,40 @@ end
 -- standard authoritative actions that can change fuel or overall condition.
 -- The guard keeps this harmless if a class is absent or another optional mod
 -- does not load that action.  It never scans vehicles or trusts client values.
-local function wrapVehicleStateRefresh(actionClass, originalKey, recordPart, transfersAssets)
+local function isDamnManagedVehicle(vehicle, md)
+    if not (DAMN and DAMN.Parts) then return false end
+    if md and md["damnlib_migrated"] then return true end
+    local script = vehicle and vehicle:getScript()
+    if not script then return false end
+    local fullName = script:getFullName()
+    if fullName and DAMN.vehicleIsManaged and DAMN:vehicleIsManaged(fullName) then
+        return true
+    end
+    local loaded = DAMN.Parts.loadedByVehicleScript
+    if loaded then
+        if fullName and loaded[fullName] ~= nil then return true end
+        local shortName = script:getName()
+        if shortName and loaded[shortName] ~= nil then return true end
+    end
+    return false
+end
+
+local function stampDamnUninstalledSlot(vehicle, part)
+    if not (vehicle and part and DAMN and DAMN.Parts) then return end
+    if part:getInventoryItem() then return end
+    local md = vehicle:getModData()
+    if not (md and isDamnManagedVehicle(vehicle, md)) then return end
+    local partId = part:getId()
+    if not partId then return end
+    local key = "defaultPartSet_" .. partId
+    if md[key] then return end
+    md[key] = "true"
+    if vehicle.transmitModData then
+        vehicle:transmitModData()
+    end
+end
+
+local function wrapVehicleStateRefresh(actionClass, originalKey, recordPart, transfersAssets, stampDamnUninstall)
 	if not actionClass or type(actionClass.complete) ~= "function" or VCM[originalKey] then
 		return
 	end
@@ -189,6 +222,9 @@ local function wrapVehicleStateRefresh(actionClass, originalKey, recordPart, tra
             if transfersAssets and not play.beginMutation(vehicle) then return false end
         end
         local result = VCM[originalKey](self, ...)
+        if stampDamnUninstall and not isClient() and result ~= false and vehicle and self.part then
+            stampDamnUninstalledSlot(vehicle, self.part)
+        end
         if (result ~= false or transfersAssets) and vehicle and type(VCM.refreshVehicleState) == "function" then
             VCM.refreshVehicleState(vehicle, true, recordPart and self.part or nil)
         end
@@ -199,7 +235,7 @@ end
 wrapVehicleStateRefresh(ISAddGasolineToVehicle, "oISAddGasolineToVehicleComplete")
 wrapVehicleStateRefresh(ISTakeGasolineFromVehicle, "oISTakeGasolineFromVehicleComplete", false, true)
 wrapVehicleStateRefresh(ISInstallVehiclePart, "oISInstallVehiclePartComplete", true)
-wrapVehicleStateRefresh(ISUninstallVehiclePart, "oISUninstallVehiclePartComplete", true, true)
+wrapVehicleStateRefresh(ISUninstallVehiclePart, "oISUninstallVehiclePartComplete", true, true, true)
 wrapVehicleStateRefresh(ISRepairEngine, "oISRepairEngineComplete")
 wrapVehicleStateRefresh(ISRepairLightbar, "oISRepairLightbarComplete")
 wrapVehicleStateRefresh(ISTakeEngineParts, "oISTakeEnginePartsComplete", true, true)
