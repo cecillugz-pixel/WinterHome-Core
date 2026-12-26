@@ -55,7 +55,28 @@ def parse_json_safe(path: Path) -> Tuple[Any | None, str | None]:
     if raw.strip() == "":
         return None, "empty_file"
     try:
-        return json.loads(raw), None
+        obj = json.loads(raw)
+        if not isinstance(obj, dict) or "__WH_split_v1" not in obj:
+            return obj, None
+        meta = obj["__WH_split_v1"]
+        if not isinstance(meta, dict) or meta.get("bank") not in ("a", "b"):
+            return None, "invalid_split_descriptor"
+        count = meta.get("count")
+        if type(count) is not int or not 1 <= count <= 512 or meta.get("path") != "/".join(path.parts[-2:]):
+            return None, "invalid_split_identity"
+        pieces = []
+        for i in range(1, count + 1):
+            part = path.with_name(f"{path.name}.wh{meta['bank']}_{i}.txt")
+            piece = read_bytes_safe(part)
+            if not piece or len(piece) >= 1048576:
+                return None, f"invalid_split_part:{i}"
+            pieces.append(piece)
+        joined = b"".join(pieces)
+        if wh_fingerprint_bytes(joined) != f"{meta.get('sum')}_{meta.get('size')}":
+            return None, "split_checksum_mismatch"
+        return json.loads(joined.decode("utf-8")), None
+    except UnicodeDecodeError:
+        return None, "invalid_split_utf8"
     except json.JSONDecodeError as exc:
         return None, f"json_decode_error:{exc.msg}"
 
@@ -280,6 +301,18 @@ def audit_modstorage(root: Path) -> Dict[str, Any]:
         elif name.endswith("_0.json") or name.endswith("_1.json"):
             slot = 0 if name.endswith("_0.json") else 1
             get_group(parent_rel, name[:-7])["slots"][slot] = fpath
+
+        elif name.endswith(".json") and parent_rel in ("character", "guild", "activity", "progression", "market", "casino"):
+            try:
+                with fpath.open("rb") as stream:
+                    split = stream.read(32).startswith(b'{"__WH_split_v1":')
+            except OSError:
+                add_finding("record_read_error", rel, "Unreadable JSON file")
+                continue
+            if split:
+                _, err = parse_json_safe(fpath)
+                if err:
+                    add_finding("split_record_corrupt", rel, err)
 
     # Validate every dual-slot group using the rules matching its real storage engine
     for (parent_rel, stem), grp in sorted(dual_groups.items()):

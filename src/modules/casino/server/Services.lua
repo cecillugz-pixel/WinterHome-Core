@@ -590,23 +590,49 @@ function V.issue(p,kind,quest)
     V.ticketDB()[id]=rec
     V.sync(p,item);return item
 end
-function V.ticket(p,item)
+function V.ticket(p,item,deferSave)
     if not item then return nil end
     local md=item:getModData();local id=md.mcTicket or md.kgTicket
     Quest.restore(p)
     local rec=id and V.ticketDB()[id]
+    local importedLegacy = false
     if rec and rec.questOwner and rec.questOwner~=E.id(p) then return nil end
     -- Original server registry is trusted only for its recorded winners; fake item moddata is not imported.
-    if not rec and id and C.usesSteamIdentity() then
-        local old=ModData.getOrCreate("KnoxGamble_Tickets");local v=old.open and old.open[id]
-        if v and TK.INFO[v.type] then
-            rec={kind=v.type,prize=v.prize,grid=md.kgGrid,top=TK.topPrize(v.type),status="scratched",legacy=true}
-            V.ticketDB()[id]=rec;old.open[id]=nil
+    if not rec and id and C.usesSteamIdentity() and type(ModData)=="table" and type(ModData.exists)=="function" then
+        local d = E.db()
+        d.migratedLegacyTickets = d.migratedLegacyTickets or {}
+        if not d.migratedLegacyTickets[id] then
+            local okEx, hasOld = pcall(ModData.exists, "KnoxGamble_Tickets")
+            if okEx and hasOld == true then
+                local okGet, old = pcall(ModData.get, "KnoxGamble_Tickets")
+                local v = okGet and type(old)=="table" and old.open and old.open[id]
+                if v and TK.INFO[v.type] then
+                    rec={kind=v.type,prize=v.prize,grid=md.kgGrid,top=TK.topPrize(v.type),status="scratched",legacy=true}
+                    V.ticketDB()[id]=rec
+                    d.migratedLegacyTickets[id]=true
+                    importedLegacy = true
+                    if not deferSave then
+                        local okSave = E.saveDb()
+                        if not okSave then
+                            V.ticketDB()[id]=nil
+                            d.migratedLegacyTickets[id]=nil
+                            return nil
+                        end
+                    end
+                end
+            end
         end
     end
     local info=rec and TK.INFO[rec.kind]
-    if not info or (item:getFullType()~=info.item and item:getFullType()~=info.scratched) then return nil end
-    return rec,id
+    if not info or (item:getFullType()~=info.item and item:getFullType()~=info.scratched) then
+        if importedLegacy then
+            V.ticketDB()[id]=nil
+            local d = E.db()
+            if d.migratedLegacyTickets then d.migratedLegacyTickets[id]=nil end
+        end
+        return nil
+    end
+    return rec,id,importedLegacy
 end
 function V.redeemPoints(p,kind)
     if isCasinoAccountLocked(p) then return false,C.text("IGUI_MewrenCasino_Local_0060") end
@@ -621,26 +647,89 @@ end
 function V.cashTickets(p)
     if isCasinoAccountLocked(p) then return false,C.text("IGUI_MewrenCasino_Local_0060") end
     if not E.card(p) then return false,C.text("IGUI_MewrenCasino_Local_0045") end
-    local a=E.account(p);local total=0;local settled={}
+    local a=E.account(p);local total=0;local settled={};local importedLegacyIds={};local candidates={}
+    local d = E.db()
+    -- P0-07 (R4): Pass 1 completes ALL ticket reads & legacy imports in memory (deferSave=true)
+    -- with strict unique ticket-ID deduplication so duplicate items can never double-pay or break rollback.
+    local seenTicketIds = {}
     for _,item in ipairs(E.scan(p:getInventory(),function(i) return TK.kindOf(i:getFullType())~=nil end)) do
-        local rec,id=V.ticket(p,item)
-        if rec and rec.status=="scratched" and rec.prize>0 then
-            rec.status="paid";rec.paidTo=a.sid;total=total+rec.prize;V.remove(item);Quest.ticketChanged(p,id,rec)
-            settled[#settled+1]={id=id,rec=rec}
+        local rec,id,imported=V.ticket(p,item,true)
+        if imported and id then importedLegacyIds[#importedLegacyIds+1]=id end
+        if rec and id and not seenTicketIds[id] and rec.status=="scratched" and rec.prize>0 then
+            seenTicketIds[id] = true
+            candidates[#candidates+1]={id=id,rec=rec,item=item}
         end
     end
-    -- Old legal delayed records are paid immediately once on migration, with no new waiting/receipt command.
-    if C.usesSteamIdentity() then
-        local old=ModData.getOrCreate("KnoxGamble_Claims");local list=old[p:getUsername()]
-        if list then for _,claim in ipairs(list) do
-            if type(claim.amount)=="number" and claim.amount>0 and not claim.mcMigrated then
-                total=total+claim.amount;claim.mcMigrated=a.sid
-            end
-        end;old[p:getUsername()]=nil end
+    -- Pass 2: Stage all ticket state transitions in memory.
+    for i=1,#candidates do
+        local c = candidates[i]
+        settled[#settled+1]={id=c.id,rec=c.rec,item=c.item,prevStatus=c.rec.status,prevPaidTo=c.rec.paidTo}
+        c.rec.status="paid";c.rec.paidTo=a.sid;total=total+c.rec.prize
     end
+    -- P0-01 (R3): Pay out offline-migrated pendingLegacyClaims first, or read-only KnoxGamble_Claims if not yet migrated.
+    local migratedClaimUser = nil
+    local prevPendingClaim = nil
+    d.migratedLegacyClaims = d.migratedLegacyClaims or {}
+    if C.usesSteamIdentity() then
+        local uname = p:getUsername()
+        if uname and not d.migratedLegacyClaims[uname] then
+            if type(d.pendingLegacyClaims)=="table" and d.pendingLegacyClaims[uname] ~= nil then
+                local pend = d.pendingLegacyClaims[uname]
+                local pendAmt = type(pend)=="number" and pend or (type(pend)=="table" and tonumber(pend.amount) or 0)
+                if pendAmt > 0 then
+                    total = total + pendAmt
+                end
+                prevPendingClaim = pend
+                d.pendingLegacyClaims[uname] = nil
+                migratedClaimUser = uname
+            elseif type(ModData)=="table" and type(ModData.exists)=="function" then
+                local okEx, hasOld = pcall(ModData.exists, "KnoxGamble_Claims")
+                if okEx and hasOld == true then
+                    local okGet, old = pcall(ModData.get, "KnoxGamble_Claims")
+                    local list = okGet and type(old)=="table" and old[uname]
+                    if type(list)=="table" then
+                        for _,claim in ipairs(list) do
+                            if type(claim)=="table" and type(claim.amount)=="number" and claim.amount>0 and not claim.mcMigrated then
+                                total=total+claim.amount
+                            end
+                        end
+                        migratedClaimUser = uname
+                    end
+                end
+            end
+        end
+    end
+    local prevR = a.r
     a.r=a.r+total
+    if migratedClaimUser then d.migratedLegacyClaims[migratedClaimUser] = a.sid end
+    -- Pass 3: Single atomic A/B dual-slot commit; full rollback on failure.
+    local okSave, saveErr = E.saveDb()
+    if not okSave then
+        a.r = prevR
+        if migratedClaimUser then
+            d.migratedLegacyClaims[migratedClaimUser] = nil
+            if prevPendingClaim ~= nil and type(d.pendingLegacyClaims)=="table" then
+                d.pendingLegacyClaims[migratedClaimUser] = prevPendingClaim
+            end
+        end
+        for i=1,#settled do
+            settled[i].rec.status = settled[i].prevStatus
+            settled[i].rec.paidTo = settled[i].prevPaidTo
+        end
+        local tdb = V.ticketDB()
+        for i=1,#importedLegacyIds do
+            local tid = importedLegacyIds[i]
+            tdb[tid] = nil
+            if d.migratedLegacyTickets then d.migratedLegacyTickets[tid] = nil end
+        end
+        return false, "casino_save_failed:" .. tostring(saveErr)
+    end
     local tdb=V.ticketDB()
-    for i=1,#settled do finalizeTerminalTicket(tdb,settled[i].id,settled[i].rec) end
+    for i=1,#settled do
+        V.remove(settled[i].item)
+        Quest.ticketChanged(p,settled[i].id,settled[i].rec)
+        finalizeTerminalTicket(tdb,settled[i].id,settled[i].rec)
+    end
     local redemption=E.uid("redeem")
     E.log(a,"ticket_prize",total,0,redemption)
     if total>0 then Banner.reward(p,{{currency="CasinoChips",amount=total}},"casino:ticket:"..a.sid..":"..redemption) end

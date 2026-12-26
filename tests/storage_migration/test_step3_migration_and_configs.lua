@@ -1970,6 +1970,50 @@ runTest("Sparse ledger rows survive backup, verification and readback", function
     assert(J.decode(raw)[ctrl] == ctrl)
 end)
 
+runTest("Large single: alternate banks, retain last pointer on torn part, reject corruption", function()
+    local S = WH_Storage
+    local path = S.singlePath("character","profiles")
+    local body = string.rep("abcd",300000)
+    assert(S.saveSingle("character","profiles",{body=body}))
+    local header = msFiles[path]
+    assert(#header < 1024)
+    for _,bytes in pairs(msFiles) do assert(#bytes < 1048576) end
+    msFailWritePath = path .. ".whb_2.txt"
+    assert(not S.saveSingle("character","profiles",{body=body.."changed"}))
+    assertEq(header, msFiles[path])
+    assertEq(S.loadSingle("character","profiles").body,body)
+    msFailWritePath=nil
+    assert(S.saveSingle("character","profiles",{body=body.."changed"}))
+    assertEq(S.loadSingleCanonicalReadOnly("character","profiles").body,body.."changed")
+    local part=path..".whb_2.txt"
+    msFiles[part]="x"..msFiles[part]:sub(2)
+    local v,err=S.loadSingle("character","profiles")
+    assert(not v and err)
+    msFiles[part]=nil
+    assert(not S.loadSingleCanonicalReadOnly("character","profiles"))
+end)
+
+runTest("Large dual: staged failure rolls back tx and slot, damaged current generation blocks writes",function()
+    local S=WH_Storage
+    local data={body=string.rep("1234",300000)}
+    assert(S.saveDualSlot("market","huge",data,true))
+    local seq=data._seq
+    local p=S.slotPath("market","huge",(seq+1)%2)
+    msFailWritePath=p..".whb_3.txt"
+    data.body=data.body.."new"
+    assert(not S.saveDualSlot("market","huge",data,false))
+    assertEq(data._seq,seq)
+    assertEq(msFiles[S.txPath("market","huge")],"OK:"..tostring(seq))
+    assertEq(S.loadDualSlotReadOnly("market","huge").body,string.rep("1234",300000))
+    msFailWritePath=nil
+    assert(S.saveDualSlot("market","huge",data,false))
+    assertEq(S.loadDualSlotReadOnly("market","huge").body,data.body)
+    msFiles[p..".whb_1.txt"]=nil
+    local _,err,meta=S.loadDualSlot("market","huge")
+    assert(err or (meta and meta.persistedLock and meta.recoveredFromOlderSlot))
+    assert(not S.saveDualSlot("market","huge",data,false))
+end)
+
 runTest("HOTFIX-01: wide-map DRY_RUN and cold BACKUP do not use native recursive sort", function()
     local accounts = {}
     for i = 2048, 1, -1 do

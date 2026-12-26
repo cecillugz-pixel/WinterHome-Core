@@ -77,7 +77,7 @@ local function msExists(storage, path)
     return res == true, nil
 end
 
-local function msRead(storage, path)
+local function physicalRead(storage, path)
     local ex, exErr = msExists(storage, path)
     if exErr then return nil, "io_error" end
     if not ex then return nil, "missing" end
@@ -103,7 +103,7 @@ end
 
 -- Returns: ok (bool), err (string|nil), uncertain (bool)
 -- uncertain=true means the target file MAY contain the new payload on disk because write/readback failed ambiguously.
-local function msWriteVerified(storage, path, payload)
+local function physicalWrite(storage, path, payload)
     if #payload + 1 > MAX_FILE_SIZE then return false, "file_too_large", false end
     if #payload >= WARN_FILE_SIZE then
         print("[WH_Storage] WARN: payload approaching 1MB limit (" .. tostring(#payload) .. " bytes): " .. tostring(path))
@@ -127,12 +127,92 @@ local function msWriteVerified(storage, path, payload)
         return false, "uncertain_write", true
     end
 
-    local readBack, readErr = msRead(storage, path)
+    local readBack, readErr = physicalRead(storage, path)
     if readErr or readBack ~= payload then
         print("[WH_Storage] CRITICAL: read-back verification failed (" .. tostring(path) .. "): " .. tostring(readErr or "mismatch"))
         return false, "uncertain_write", true
     end
     return true, nil, false
+end
+
+-- Large canonical JSON records only. Each slot owns two independent banks.
+-- The small descriptor is published last, after every part has been read back.
+local PREFIX = '{"__WH_split_v1":'
+local PART_SIZE = 220000
+local MAX_PARTS = 512
+local function partPath(path, bank, i)
+    return path .. ".wh" .. bank .. "_" .. tostring(i) .. ".txt"
+end
+
+local function checksum(s)
+    local a,b = 5381,216613626
+    for i=1,#s do
+        local n=string.byte(s,i)
+        a=(a*131+n+1)%2147483647
+        b=(b*65599+n+i)%2147483629
+    end
+    return string.format("%08x%08x",a,b)
+end
+
+local function descriptor(raw,path)
+    local ok,d=pcall(J.decode,raw)
+    if not ok or type(d)~="table" then return nil end
+    local m=d.__WH_split_v1
+    if type(m)~="table" or m.path~=path or (m.bank~="a" and m.bank~="b")
+        or type(m.count)~="number" or m.count<1 or m.count>MAX_PARTS or m.count%1~=0
+        or type(m.size)~="number" or m.size<1 or m.size>PART_SIZE*m.count
+        or type(m.sum)~="string" then return nil end
+    return m
+end
+
+local function msRead(storage,path)
+    local raw,state=physicalRead(storage,path)
+    if not raw or raw:sub(1,#PREFIX)~=PREFIX then return raw,state end
+    local m=descriptor(raw,path)
+    if not m then return nil,"io_error" end
+    local parts={}
+    for i=1,m.count do
+        local piece=physicalRead(storage,partPath(path,m.bank,i))
+        if not piece or #piece>PART_SIZE then return nil,"io_error" end
+        parts[i]=piece
+    end
+    local joined=table.concat(parts)
+    if #joined~=m.size or checksum(joined)~=m.sum then return nil,"io_error" end
+    return joined,nil
+end
+
+local function msWriteVerified(storage,path,payload,record)
+    if not record or #payload<=PART_SIZE then
+        return physicalWrite(storage,path,payload)
+    end
+    if #payload>PART_SIZE*MAX_PARTS then return false,"record_too_large",false end
+    local previous,state=physicalRead(storage,path)
+    if state and state~="missing" then return false,"record_read_error",false end
+    local bank="a"
+    if previous and previous:sub(1,#PREFIX)==PREFIX then
+        local prev=descriptor(previous,path)
+        if not prev then return false,"record_descriptor_corrupt",false end
+        bank=prev.bank=="a" and "b" or "a"
+    end
+    local first,count=1,0
+    while first<=#payload do
+        local last=math.min(first+PART_SIZE-1,#payload)
+        if last<#payload then
+            -- Do not split UTF-8 bytes or a Java surrogate pair.
+            while last>=first and not payload:sub(last,last):match("^[ -~]$") do last=last-1 end
+            if last<first then return false,"record_no_safe_boundary",false end
+        end
+        count=count+1
+        if count>MAX_PARTS then return false,"record_too_large",false end
+        local ok,err=physicalWrite(storage,partPath(path,bank,count),payload:sub(first,last))
+        if not ok then return false,"record_part_failed:"..tostring(err),false end
+        first=last+1
+    end
+    local header=J.encode({__WH_split_v1={path=path,bank=bank,count=count,size=#payload,sum=checksum(payload)}})
+    local ok,err,uncertain=physicalWrite(storage,path,header)
+    if not ok then return false,err,uncertain end
+    if msRead(storage,path)~=payload then return false,"record_verify_failed",true end
+    return true,nil,false
 end
 
 local function parseTxState(raw)
@@ -704,7 +784,7 @@ local function loadDualSlotAt(storage, paths, key, readOnly, sourceTag)
                     best._seq = nextSeq - 1
                     return nil, "encode_error", { source = sourceTag, migrated = false }
                 end
-                local pOk, pErr = msWriteVerified(storage, paths.slots[nextSeq % 2], enc)
+                local pOk, pErr = msWriteVerified(storage, paths.slots[nextSeq % 2], enc, true)
                 if not pOk then
                     best._seq = nextSeq - 1
                     return nil, pErr or "migration_incomplete", { source = sourceTag, migrated = false }
@@ -835,6 +915,9 @@ function S.loadDualSlot(domain, key, opts)
         bizTx = S.businessTxPath(key),
     }
     local row, err, meta = loadDualSlotAt(storage, canonPaths, key, forceReadOnly or (legLocked == true), "modstorage")
+    if not forceReadOnly and meta and meta.recoveredFromOlderSlot and meta.persistedLock then
+        updatePersistentLockCache(domain,key,true,meta.lockReason or "slot_damage",true)
+    end
     if err then
         return nil, err, meta
     end
@@ -949,7 +1032,7 @@ function S.saveDualSlot(domain, key, row, initBoth, opts)
         end
 
         -- Phase 2: Write target A/B slot and verify read-back.
-        local ok, err, uncertain = msWriteVerified(storage, S.slotPath(domain, key, targetSeq % 2), encoded)
+        local ok, err, uncertain = msWriteVerified(storage, S.slotPath(domain, key, targetSeq % 2), encoded, true)
         if not ok then
             row._seq = prevSeq
             if not uncertain then
@@ -1003,7 +1086,7 @@ function S.saveDualSlot(domain, key, row, initBoth, opts)
         return false, "uncertain_write", { status = "review", uncertain = true }
     end
 
-    local ok1, err1, unc1 = msWriteVerified(storage, S.slotPath(domain, key, seq1 % 2), encoded1)
+    local ok1, err1, unc1 = msWriteVerified(storage, S.slotPath(domain, key, seq1 % 2), encoded1, true)
     if not ok1 then
         row._seq = prevSeq
         if not unc1 then
@@ -1015,7 +1098,7 @@ function S.saveDualSlot(domain, key, row, initBoth, opts)
         return false, "uncertain_write", { status = "review", uncertain = true }
     end
 
-    local ok2 = msWriteVerified(storage, S.slotPath(domain, key, seq2 % 2), encoded2)
+    local ok2 = msWriteVerified(storage, S.slotPath(domain, key, seq2 % 2), encoded2, true)
     if not ok2 then
         row._seq = prevSeq
         return false, "uncertain_write", { status = "review", uncertain = true }
@@ -1085,7 +1168,7 @@ function S.saveSingle(domain, key, data)
     end
     local okEnc, encoded = pcall(J.encode, data)
     if not okEnc then return false, "encode_error", { status = "failed", uncertain = false } end
-    local ok, err, unc = msWriteVerified(storage, S.singlePath(domain, key), encoded)
+    local ok, err, unc = msWriteVerified(storage, S.singlePath(domain, key), encoded, true)
     if ok then
         return true, nil, { status = "ok", uncertain = false }
     end
