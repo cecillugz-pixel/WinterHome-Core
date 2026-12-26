@@ -2200,5 +2200,92 @@ runTest("HOTFIX-06: genuine guild shop pending/corrupt ledger still blocks recon
     MewrenGuildServer = prevGuild
 end)
 
+
+runTest("HOTFIX-07: operational configs use Zomboid/Lua paths and ignore ModStorage list_files_unsupported", function()
+    local AssetCore = dofile(REPO .. "/src/core/resources/shared/AssetCore.lua")
+    assertEq(AssetCore.ROOT.activity, "MewrenActivityCenter/activities/images", "activity image root restored")
+    assertEq(AssetCore.ROOT.notice, "MewrenActivityCenter/notices/images", "notice image root restored")
+    assertEq(AssetCore.CACHE, "MewrenActivityCenter/cache/images", "image cache root restored")
+    assertEq(AssetCore.path("notice/poster.png"), "MewrenActivityCenter/notices/images/poster.png", "notice image path restored")
+
+    -- Simulate B42.23.0 ModStorage without listFiles API
+    local prevGetModStorage = _G.getModStorage
+    _G.getModStorage = function() return { exists = function() return false end } end
+    local l1, e1 = WH_Storage.listFiles("notices/10_settings")
+    assertEq(e1, "list_files_unsupported", "B42 ModStorage listFiles remains unsupported")
+
+    -- Verify operational config modules no longer call WH_Storage.listFiles or WH_Storage.openTextReader
+    local opsFiles = {
+        "src/modules/notices/server/MNC_Server.lua",
+        "src/modules/activity/server/MACE_ConfigFiles.lua",
+        "src/modules/activity/server/MAC_Config.lua",
+        "src/modules/progression/server/00_WinterHome_ConfigDefaults.lua",
+        "src/modules/progression/server/WH_Config.lua",
+        "src/modules/safehouse/server/Transactions.lua",
+    }
+    for _, rel in ipairs(opsFiles) do
+        local f = assert(io.open(REPO .. "/" .. rel, "r"))
+        local body = f:read("*a")
+        f:close()
+        assert(not body:find("WH_Storage%.listFiles"), rel .. " must not call WH_Storage.listFiles")
+        assert(not body:find("WH_Storage%.openTextReader"), rel .. " must not call WH_Storage.openTextReader")
+        assert(not body:find("WH_Storage%.readText"), rel .. " must not call WH_Storage.readText")
+    end
+
+    local fCore = assert(io.open(REPO .. "/src/modules/notices/shared/MNC_Core.lua", "r"))
+    local coreBody = fCore:read("*a")
+    fCore:close()
+    assert(coreBody:find('K%.ROOT="MewrenActivityCenter/notices"'), "MNC_Core.ROOT restored to MewrenActivityCenter/notices")
+    _G.getModStorage = prevGetModStorage
+end)
+
+runTest("HOTFIX-08: WH_Storage dual-source coexistence logs at most once without per-account spam", function()
+    -- Fresh WH_Storage module instance to test once-per-boot coexistence log
+    package.loaded["Core/WH_Storage"] = nil
+    local FreshStorage = dofile(REPO .. "/src/core/storage/server/WH_Storage.lua")
+    local captured = {}
+    local origPrint = _G.print
+    _G.print = function(...)
+        local parts = {}
+        for i = 1, select("#", ...) do parts[i] = tostring(select(i, ...)) end
+        captured[#captured + 1] = table.concat(parts, "	")
+    end
+
+    local okRun, runErr = pcall(function()
+        local users = { "CoexistA", "CoexistB", "CoexistC" }
+        for _, u in ipairs(users) do
+            local okS, sErr = FreshStorage.saveDualSlot("currency", u, {
+                balances = { coins = 500, mew_coins = 0, recipe_pages = 0, research_data = 0 },
+                guildShopGranted = { recipePages = 0, researchData = 0 },
+            }, true)
+            assert(okS and not sErr, "canonical save failed: " .. tostring(sErr))
+            local P = require("Core/WH_StoragePaths")
+            local legA = P.legacySlotPath("currency", u, 0, false)
+            assert(legA, "legacy slotA path resolved")
+            msFiles[legA] = J.encode({
+                _seq = 1,
+                balances = { coins = 100 },
+            })
+        end
+        for _, u in ipairs(users) do
+            local row, err = FreshStorage.loadDualSlot("currency", u)
+            assert(row and not err, "loadDualSlot failed: " .. tostring(err))
+            assertEq(row.balances.coins, 500, "canonical authority preserved for " .. u)
+        end
+    end)
+    _G.print = origPrint
+    package.loaded["Core/WH_Storage"] = WH_Storage
+    assert(okRun, tostring(runErr))
+
+    local coexistCount = 0
+    for _, line in ipairs(captured) do
+        if line:find("using canonical authority", 1, true) then
+            coexistCount = coexistCount + 1
+            assert(not line:find("CoexistA", 1, true) and not line:find("CoexistB", 1, true), "must not log per-account names")
+        end
+    end
+    assertEq(coexistCount, 1, "coexistence INFO logged exactly once across multiple accounts")
+end)
+
 print(string.format("\n=== STEP 3+4 STORAGE SUITE SUMMARY: passed=%d failed=%d ===", passed, failed))
 if failed > 0 then os.exit(1) end

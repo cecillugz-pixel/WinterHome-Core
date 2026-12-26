@@ -175,15 +175,6 @@ end
 local function open(key)
     local path=A.path(key)
     local input=path and getFileInput(path)
-    if not input then
-        local legPath = A.legacyPath and A.legacyPath(key)
-        if legPath then
-            input = getFileInput(legPath)
-            if input then
-                print("[WinterHomeAssets] legacy PNG fallback: "..tostring(legPath).." -> "..tostring(path))
-            end
-        end
-    end
     if not input then failJob(key,"missing file "..tostring(path));return end
     local size=input:available()
     if not A.integer(size,24,A.MAX_IMAGE) then input:close();failJob(key,"invalid file size");return end

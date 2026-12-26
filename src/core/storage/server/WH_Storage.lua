@@ -834,7 +834,7 @@ local function loadDualSlotAt(storage, paths, key, readOnly, sourceTag)
     }
 end
 
-local dualSourceNotified = {}
+local dualSourceCoexistenceLogged = false
 
 local function buildLegacyPaths(domain, key)
     local s0 = Paths.legacySlotPath(domain, key, 0, false)
@@ -926,12 +926,9 @@ function S.loadDualSlot(domain, key, opts)
             meta.persistedLock = true
             meta.lockReason = legReason
         end
-        if legHasData then
-            local noticeKey = tostring(domain) .. ":" .. tostring(key)
-            if not dualSourceNotified[noticeKey] then
-                dualSourceNotified[noticeKey] = true
-                print("[WH_Storage][INFO] Both canonical and legacy ModStorage exist for " .. noticeKey .. "; using canonical authority.")
-            end
+        if legHasData and not dualSourceCoexistenceLogged then
+            dualSourceCoexistenceLogged = true
+            print("[WH_Storage][INFO] Canonical and legacy ModStorage coexist; using canonical authority.")
         end
         return row, nil, meta
     end
@@ -1139,16 +1136,12 @@ function S.loadSingle(domain, key)
     if rState then return nil, rState end
     local ok, data = pcall(J.decode, raw)
     if not ok or type(data) ~= "table" then return nil, "corrupt_save" end
-    -- P2-03: One-time dual-source warning when both canonical and legacy single exist
-    local legPath = Paths.legacySinglePath(domain, key, false)
-    if legPath then
-        local legEx = msExists(storage, legPath)
-        if legEx then
-            local noticeKey = "single:" .. tostring(domain) .. ":" .. tostring(key)
-            if not dualSourceNotified[noticeKey] then
-                dualSourceNotified[noticeKey] = true
-                print("[WH_Storage][INFO] Both canonical and legacy single ModStorage exist for " .. tostring(domain) .. ":" .. tostring(key) .. "; using canonical authority.")
-            end
+    -- Coexistence summary notice (logged once per boot, no per-key cache)
+    if not dualSourceCoexistenceLogged then
+        local legPath = Paths.legacySinglePath(domain, key, false)
+        if legPath and msExists(storage, legPath) then
+            dualSourceCoexistenceLogged = true
+            print("[WH_Storage][INFO] Canonical and legacy ModStorage coexist; using canonical authority.")
         end
     end
     return data, nil
