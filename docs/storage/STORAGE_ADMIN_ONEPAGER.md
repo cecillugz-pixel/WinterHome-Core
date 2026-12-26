@@ -38,7 +38,8 @@
 - **处理步骤**：
   1. 用离线审计脚本检查原因：`python3 tools/storage_migration_audit.py <ModStorage路径>`。
   2. 查看 `backup/migration_report.json` 与服务器日志定位失败项。
-  3. 修复问题后提交新的 `MIGRATE <backupId> JOB=<新ID>`；迁移并核验通过后会自动解锁。
+  3. 修复问题后，可在锁定的副本上使用新 `JOB` 重跑 `DRY_RUN`；成功只代表预检完成，不代表维护锁解除。现有维护锁会使新的 `MIGRATE` 返回 `maintenance_already_locked`，不要直接重试迁移或手工删除锁。
+  4. 保留失败现场和命令锁；在隔离环境中恢复迁移前的完整冷备，部署经验证的修复版本，重新从 `DRY_RUN` 开始。确认冷备一致性和预检结果后，才可按标准流程重新迁移。
 
 ### 3.2 骰宝持久化恢复锁（`casino/craps.tx`）
 - 若双账本部分提交失败，骰宝牌桌会自动冻结并在 `casino/craps.tx` 写入 `LOCKED:craps_partial_commit:<玩家>`。

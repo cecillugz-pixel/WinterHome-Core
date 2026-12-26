@@ -106,7 +106,7 @@ local function sortedKeys(tbl)
     local out = {}
     if type(tbl) ~= "table" then return out end
     for k in pairs(tbl) do out[#out + 1] = k end
-    table.sort(out, function(a, b) return tostring(a) < tostring(b) end)
+    J.sortInPlace(out, function(a, b) return tostring(a) < tostring(b) end)
     return out
 end
 
@@ -292,11 +292,11 @@ local function discoverLegacyGmdKeys()
             end
         end
     end
-    table.sort(matched, function(a, b)
+    J.sortInPlace(matched, function(a, b)
         if a.priority ~= b.priority then return a.priority < b.priority end
         return a.gmdKey < b.gmdKey
     end)
-    table.sort(unknown)
+    J.sortInPlace(unknown)
     return matched, nil, unknown
 end
 

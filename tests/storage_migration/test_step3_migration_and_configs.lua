@@ -1937,5 +1937,71 @@ runTest("S4R2-03 (P1-04): runRetentionCleanup uses real PersistDirtyBuckets and 
     _G.MewrenCasino = prevCas
 end)
 
+-- Incident regression: live Kahlua recursive quicksort stack exhaustion on a wide nested map.
+runTest("HOTFIX-01: wide-map DRY_RUN and cold BACKUP do not use native recursive sort", function()
+    local accounts = {}
+    for i = 2048, 1, -1 do
+        local sid = "steam_" .. tostring(i)
+        accounts[sid] = { sid = sid, r = i, note = string.rep("X", 180) }
+    end
+    gmdTables["MewrenCasino_V2"] = { accounts = accounts, seq = 1 }
+    local nativeSort = table.sort
+    table.sort = function(a, cmp)
+        if #a > 128 then error("simulated_kahlua_recursive_sort_limit") end
+        return nativeSort(a, cmp)
+    end
+    local ok, err = pcall(function()
+        local report, rErr = Mig.dryRun({ writeReport = true })
+        assert(report and not rErr, tostring(rErr))
+        assert(msFiles["backup/migration_report.json"], "report missing")
+        local backup, bErr = Mig.createColdBackup({ backupId = "wide_sort" })
+        assert(backup and not bErr, tostring(bErr))
+        assert(backup.shardCount > 1, "expected sharded backup")
+        assertEq(backup.overallSourceFingerprint, report.sourceFingerprint, "same source fingerprint")
+        local verified, vErr = Mig.verifyColdBackup("wide_sort")
+        assert(verified and not vErr, tostring(vErr))
+        assertEq(accounts.steam_2048.r, 2048, "source unchanged")
+    end)
+    table.sort = nativeSort
+    assert(ok, tostring(err))
+end)
+
+runTest("HOTFIX-02: canonical sort order and JSON bytes match native sort for unique keys", function()
+    local values = { "2", "10", "a", "A", "", "01", "1", "Z" }
+    local expected = {}
+    for i = 1, #values do expected[i] = values[i] end
+    table.sort(expected)
+    J.sortInPlace(values)
+    assertEq(table.concat(values, "|"), table.concat(expected, "|"), "string ordering")
+    local mixed = { 2, "10", 1, "z", "A" }
+    local ref = {}
+    for i = 1, #mixed do ref[i] = mixed[i] end
+    local cmp = function(a, b) return tostring(a) < tostring(b) end
+    table.sort(ref, cmp)
+    J.sortInPlace(mixed, cmp)
+    for i = 1, #ref do assertEq(mixed[i], ref[i], "canonical key order") end
+    assertEq(J.encode({ z = 5, a = 1, b = 2 }), '{"a":1,"b":2,"z":5}', "JSON bytes")
+end)
+
+runTest("HOTFIX-03: retry of failed DRY_RUN cannot clear maintenance lock", function()
+    local marker = "FAILED:DRY_RUN:old_fingerprint:ERR:sort_error:1700000001"
+    msFiles["backup/migration_command.txt"] = marker
+    msFiles["backup/migration_command_lock.txt"] = marker
+    msFiles["backup/migration_maintenance.lock"] = "LOCKED:startup_migration_failed:1700000002"
+    Mig.resetStartupGuardForTest()
+    assertEq(Mig.ensureStartupMigration(), false, "old failed command blocked")
+    msFiles["backup/migration_command.txt"] = "DRY_RUN JOB=retry_02"
+    Mig.resetStartupGuardForTest()
+    assertEq(Mig.ensureStartupMigration(), false, "successful retry still blocks business")
+    assert(msFiles["backup/migration_command.txt"]:find("DONE:DRY_RUN:", 1, true) == 1)
+    assert(msFiles["backup/migration_report.json"])
+    assertEq(WH_Storage.isMaintenanceLocked(true), true, "maintenance lock remains")
+    local b, bErr = Mig.createColdBackup({ backupId = "retry_backup" })
+    assert(b and not bErr, tostring(bErr))
+    local result, err = Mig.runOfflineMigration({ backupId = "retry_backup" })
+    assert(not result and tostring(err):find("maintenance_already_locked:", 1, true), tostring(err))
+    assertEq(WH_Storage.isMaintenanceLocked(true), true, "MIGRATE does not bypass lock")
+end)
+
 print(string.format("\n=== STEP 3+4 STORAGE SUITE SUMMARY: passed=%d failed=%d ===", passed, failed))
 if failed > 0 then os.exit(1) end

@@ -150,6 +150,40 @@ local function isArrayTable(t)
     return count == maxIdx, maxIdx
 end
 
+-- Dense-array iterative merge sort: Kahlua's recursive table.sort can exhaust
+-- the Lua stack on large/adversarial historical maps. Keep the caller's ordering.
+function J.sortInPlace(values, less)
+    local n = #values
+    if n < 2 then return end
+    less = less or function(a, b) return a < b end
+    local scratch = {}
+    local source, target = values, scratch
+    local width = 1
+    while width < n do
+        local first = 1
+        while first <= n do
+            local mid = math.min(first + width, n + 1)
+            local last = math.min(first + 2 * width, n + 1)
+            local left, right = first, mid
+            for dest = first, last - 1 do
+                if left < mid and (right >= last or not less(source[right], source[left])) then
+                    target[dest] = source[left]
+                    left = left + 1
+                else
+                    target[dest] = source[right]
+                    right = right + 1
+                end
+            end
+            first = last
+        end
+        source, target = target, source
+        width = width * 2
+    end
+    if source ~= values then
+        for i = 1, n do values[i] = source[i] end
+    end
+end
+
 local function encodeInto(v, depth, buf)
     if depth > MAX_DEPTH then error("WH_Json: nesting too deep") end
     local t = type(v)
@@ -186,7 +220,7 @@ local function encodeInto(v, depth, buf)
         if type(k) ~= "string" then error("WH_Json: object keys must be strings") end
         keys[#keys + 1] = k
     end
-    table.sort(keys)
+    J.sortInPlace(keys)
     buf[#buf + 1] = "{"
     for i = 1, #keys do
         if i > 1 then buf[#buf + 1] = "," end
