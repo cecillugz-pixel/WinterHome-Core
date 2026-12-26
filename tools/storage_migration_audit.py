@@ -572,10 +572,12 @@ def audit_modstorage(root: Path) -> Dict[str, Any]:
             rec = rep_obj.get("currencyReconciliation") or {}
             rec_status = rec.get("status")
             summary = rep_obj.get("summary") or {}
+            rec_warnings = rec.get("warningCount") or 0
             report_summary = {
                 "mode": rep_obj.get("mode"),
                 "overallStatus": overall,
                 "currencyReconciliationStatus": rec_status,
+                "currencyWarnings": rec_warnings,
                 "unmigratedKeys": summary.get("unmigratedKeys"),
                 "errorKeys": summary.get("errorKeys"),
             }
@@ -587,6 +589,12 @@ def audit_modstorage(root: Path) -> Dict[str, Any]:
                 add_finding("migration_keys_incomplete", "backup/migration_report.json", f"unmigratedKeys={summary['unmigratedKeys']}")
             if rec_status != "verified":
                 add_finding("reconciliation_not_verified", "backup/migration_report.json", f"currencyReconciliation.status={rec_status!r}")
+            rec_currencies = rec.get("currencies")
+            if isinstance(rec_currencies, dict):
+                for cid, bucket in sorted(rec_currencies.items()):
+                    if isinstance(bucket, dict) and isinstance(bucket.get("warnings"), list):
+                        for w in bucket["warnings"]:
+                            add_warning("historical_ledger_discrepancy", "backup/migration_report.json", f"{cid}: {w}")
 
     status = "ok" if not findings else "failed"
     return {

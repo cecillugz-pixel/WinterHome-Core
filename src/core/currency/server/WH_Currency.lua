@@ -239,10 +239,12 @@ local function extractLegacyAccount(key, playerObj, overrideMarketData, allowMis
     end
 
     if totals.recipePages < markP or totals.researchData < markR then
-        return nil, "guild_watermark_mismatch"
+        print("[WH_Currency][WARN] historical guild shop ledger behind watermark during extract for " .. tostring(key)
+            .. " (shop=" .. tostring(totals.recipePages) .. "/" .. tostring(totals.researchData)
+            .. ", mark=" .. tostring(markP) .. "/" .. tostring(markR) .. "); keeping authoritative balance and watermark")
     end
-    local deltaP = totals.recipePages - markP
-    local deltaR = totals.researchData - markR
+    local deltaP = math.max(0, totals.recipePages - markP)
+    local deltaR = math.max(0, totals.researchData - markR)
     if pages + deltaP > MAX_BALANCE or research + deltaR > MAX_BALANCE then
         return nil, "balance_overflow"
     end
@@ -251,8 +253,8 @@ local function extractLegacyAccount(key, playerObj, overrideMarketData, allowMis
     row.balances.research_data = research + deltaR
     row.balances.coins = safeNonNegInt(data.coins, MAX_COIN_BALANCE)
     row.balances.mew_coins = safeNonNegInt(data.mewCoins, MAX_COIN_BALANCE)
-    row.guildShopGranted.recipePages = totals.recipePages
-    row.guildShopGranted.researchData = totals.researchData
+    row.guildShopGranted.recipePages = math.max(markP, totals.recipePages)
+    row.guildShopGranted.researchData = math.max(markR, totals.researchData)
 
     print("[WH_Currency] extracted legacy balances for " .. tostring(key)
         .. " (coins=" .. tostring(row.balances.coins)
@@ -1087,10 +1089,14 @@ function C.migrateOfflineAccount(keyOrPlayer, canonicalMarketBucket)
         end
         if MewrenGuildServer and type(MewrenGuildServer.currencyShopTotals) == "function" then
             local recRow, recErr = reconcileGuildShopInternal(key, row)
-            if recErr then
+            if recErr == "guild_totals_regressed" then
+                print("[WH_Currency][WARN] historical guild shop ledger behind authoritative currency during offline migration for "
+                    .. tostring(key) .. "; preserving authoritative balances and watermark")
+            elseif recErr then
                 return false, "currency_guild_reconcile_err:" .. key .. ":" .. tostring(recErr)
+            else
+                row = recRow
             end
-            row = recRow
         end
         cache[key] = row
         return true, nil

@@ -292,6 +292,26 @@ def main() -> None:
         passed += 1
         print("[PASS] 12. Cold backup index missing with orphan shard -> exit 1 (backup_index_missing)")
 
+        # 13. Verified report with historical guild ledger warnings -> OK (exit 0) with non-blocking WARN
+        c13 = clone_case("historical_ledger_warning")
+        rep_path = c13 / "backup" / "migration_report.json"
+        rep_obj = json.loads(rep_path.read_text(encoding="utf-8"))
+        rec = rep_obj.setdefault("currencyReconciliation", {"status": "verified"})
+        rec["warningCount"] = 2
+        cur_map = rec.setdefault("currencies", {})
+        cur_map.setdefault("recipe_pages", {})["warnings"] = [
+            "JLent:guild_totals_regressed(shop=0,canonical_mark=1)"
+        ]
+        cur_map.setdefault("research_data", {})["warnings"] = [
+            "ling:guild_totals_regressed(shop=0,canonical_mark=5)"
+        ]
+        rep_path.write_text(json.dumps(rep_obj), encoding="utf-8")
+        code, rep = run_audit(c13)
+        warn_codes = {w["code"] for w in rep["warnings"]}
+        assert code == 0 and rep["blocking_count"] == 0 and "historical_ledger_discrepancy" in warn_codes, f"Case 13 failed: {rep}"
+        passed += 1
+        print("[PASS] 13. Verified report with historical guild ledger warnings -> exit 0 (non-blocking WARN)")
+
     print(f"ALL {passed}/{passed} Step 4 real-Lua offline audit tool tests PASSED.")
 
 

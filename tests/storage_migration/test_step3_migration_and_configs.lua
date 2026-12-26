@@ -2079,5 +2079,126 @@ runTest("HOTFIX-03: retry of failed DRY_RUN cannot clear maintenance lock", func
     assertEq(WH_Storage.isMaintenanceLocked(true), true, "MIGRATE does not bypass lock")
 end)
 
+runTest("HOTFIX-04: regressed guild shop ledger warns without blocking migration or mutating authoritative currency", function()
+    local WH_Paths = require "Core/WH_StoragePaths"
+    local cur = require "Core/WH_Currency"
+    cur.resetCache()
+    -- Seed authoritative currency in pre-normalization legacy ModStorage path (simulating live worlds/<w>/currency)
+    local authAcc = {
+        _key = "RegressedHero",
+        _seq = 2,
+        schema = 4,
+        coinsMigrated = true,
+        balances = { coins = 1234, mew_coins = 56, recipe_pages = 7, research_data = 19 },
+        guildShopGranted = { recipePages = 3, researchData = 5 },
+        ledger = { { dir = "in", currency = "coins", amount = 1234, balance = 1234, reason = "seed" } },
+        ledgerHead = 1,
+        ledgerCount = 1,
+        receipts = {},
+        dirtyReceiptOrder = {},
+        sidecarCleanupPending = false,
+        recoveryLock = false,
+        recoveryReason = "",
+        revision = 4,
+    }
+    msFiles[WH_Paths.legacySlotPath("currency", "RegressedHero", 0, false)] = J.encode(authAcc)
+    msFiles[WH_Paths.legacySlotPath("currency", "RegressedHero", 1, false)] = J.encode({ _key = "RegressedHero", _seq = 1, schema = 4, coinsMigrated = true, balances = authAcc.balances, guildShopGranted = authAcc.guildShopGranted, ledger = {}, ledgerHead = 0, ledgerCount = 0, receipts = {}, revision = 3 })
+    msFiles[WH_Paths.legacyTxPath("currency", "RegressedHero", false)] = "OK:2"
+    msFiles[WH_Paths.legacyMarkerPath("currency", "RegressedHero", false)] = "1"
+
+    -- Legacy GMD has older/different market bucket + older watermark
+    gmdTables["YeseMarketPlayer_RegressedHero"] = {
+        coins = 500,
+        mewCoins = 10,
+        winterHomeGunsmith = {
+            recipePages = 2,
+            researchData = 4,
+            guildShopGranted = { recipePages = 3, researchData = 5 },
+        },
+    }
+
+    -- Old guild shop ledger is behind authoritative guildShopGranted (0/2 < 3/5)
+    local prevGuild = MewrenGuildServer
+    MewrenGuildServer = {
+        currencyShopTotals = function(u) return { recipePages = 0, researchData = 2 } end,
+        currencyShopTotalsReadOnly = function(u) return { recipePages = 0, researchData = 2 }, nil end,
+    }
+
+    local bDoc, bErr = Mig.createColdBackup({ backupId = "hotfix04_bak" })
+    assert(bDoc and not bErr, "backup failed: " .. tostring(bErr))
+    local manifest, mErr = Mig.runOfflineMigration({ backupId = "hotfix04_bak" })
+    assert(manifest and not mErr, "migration should succeed with warning: " .. tostring(mErr))
+    assertEq(manifest.status, "verified", "manifest verified despite historical guild ledger lag")
+    assertEq(manifest.currencyReconciliation.status, "verified", "currencyReconciliation verified")
+    assertEq(manifest.currencyReconciliation.mismatchCount, 0, "zero blocking mismatches")
+    assert((manifest.currencyReconciliation.warningCount or 0) >= 2, "regressed guild totals recorded as warnings")
+    assertEq(WH_Storage.isMaintenanceLocked(true), false, "maintenance lock released after verified migration")
+
+    -- Verify all 6 fields preserved with ZERO mutation and ZERO fake ledger entries
+    local canon, cErr, cMeta = WH_Storage.loadDualSlotReadOnly("currency", "RegressedHero")
+    assert(canon and not cErr and cMeta and cMeta.source == "modstorage", "canonical currency promoted")
+    assertEq(canon.balances.coins, 1234, "coins unchanged")
+    assertEq(canon.balances.mew_coins, 56, "mew_coins unchanged")
+    assertEq(canon.balances.recipe_pages, 7, "recipe_pages unchanged")
+    assertEq(canon.balances.research_data, 19, "research_data unchanged")
+    assertEq(canon.guildShopGranted.recipePages, 3, "guildShopGranted.recipePages preserved")
+    assertEq(canon.guildShopGranted.researchData, 5, "guildShopGranted.researchData preserved")
+    assertEq(canon.ledgerCount, 1, "no fake ledger entries created")
+
+    -- Live purchase guard MUST still fail closed on regressed guild shop ledger
+    local liveState, liveErr = cur.reconcileGuildShop("RegressedHero")
+    assertEq(liveState, nil, "live guild shop purchase reconciliation still fails closed")
+    assertEq(liveErr, "guild_totals_regressed", "live error remains guild_totals_regressed")
+
+    MewrenGuildServer = prevGuild
+end)
+
+runTest("HOTFIX-05: fresh legacy extraction with regressed guild shop ledger preserves balance and watermark", function()
+    local cur = require "Core/WH_Currency"
+    cur.resetCache()
+    local prevGuild = MewrenGuildServer
+    MewrenGuildServer = {
+        currencyShopTotals = function(u) return { recipePages = 1, researchData = 6 } end,
+        currencyShopTotalsReadOnly = function(u) return { recipePages = 1, researchData = 6 }, nil end,
+    }
+    local marketBucket = {
+        coins = 888,
+        mewCoins = 22,
+        winterHomeGunsmith = {
+            recipePages = 10,
+            researchData = 20,
+            guildShopGranted = { recipePages = 4, researchData = 6 },
+        },
+    }
+    local ok, err = cur.migrateOfflineAccount("FreshRegressed", marketBucket)
+    assert(ok and not err, "fresh extract should not fail on regressed guild shop ledger: " .. tostring(err))
+    local canon, cErr = WH_Storage.loadDualSlotReadOnly("currency", "FreshRegressed")
+    assert(canon and not cErr, "canonical currency written")
+    assertEq(canon.balances.coins, 888, "coins exact")
+    assertEq(canon.balances.mew_coins, 22, "mew_coins exact")
+    assertEq(canon.balances.recipe_pages, 10, "recipe_pages not deducted")
+    assertEq(canon.balances.research_data, 20, "research_data not deducted")
+    assertEq(canon.guildShopGranted.recipePages, 4, "watermark kept at authoritative max(4, 1)")
+    assertEq(canon.guildShopGranted.researchData, 6, "watermark kept at 6")
+    MewrenGuildServer = prevGuild
+end)
+
+runTest("HOTFIX-06: genuine guild shop pending/corrupt ledger still blocks reconciliation", function()
+    gmdTables["YeseMarketPlayer_PendingShopUser"] = {
+        coins = 100,
+        mewCoins = 0,
+        winterHomeGunsmith = { recipePages = 5, researchData = 5, guildShopGranted = { recipePages = 2, researchData = 2 } },
+    }
+    local prevGuild = MewrenGuildServer
+    MewrenGuildServer = {
+        currencyShopTotalsReadOnly = function(u) return nil, "currency_shop_pending_unresolved" end,
+    }
+    local rep, err = Mig.dryRun({ writeReport = false })
+    assert(rep and not err, tostring(err))
+    assertEq(rep.currencyReconciliation.status, "blocked", "pending shop ledger MUST still block")
+    assertEq(rep.status, "pending", "overall dryRun status stays pending on real shop error")
+    MewrenGuildServer = prevGuild
+end)
+
 print(string.format("\n=== STEP 3+4 STORAGE SUITE SUMMARY: passed=%d failed=%d ===", passed, failed))
 if failed > 0 then os.exit(1) end

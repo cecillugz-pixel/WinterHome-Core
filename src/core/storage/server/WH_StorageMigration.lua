@@ -1387,12 +1387,12 @@ end
 function M.reconcileCurrencies(snapshot)
     -- Exact WH_CurrencyMeta.ORDER keys: coins, mew_coins, guild_contrib, casino_chips, recipe_pages, research_data
     local currencies = {
-        coins          = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {} },
-        mew_coins      = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {} },
-        guild_contrib  = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {} },
-        casino_chips   = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {} },
-        recipe_pages   = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {} },
-        research_data  = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {} },
+        coins          = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {}, warnings = {} },
+        mew_coins      = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {}, warnings = {} },
+        guild_contrib  = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {}, warnings = {} },
+        casino_chips   = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {}, warnings = {} },
+        recipe_pages   = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {}, warnings = {} },
+        research_data  = { legacyTotal = 0, canonicalTotal = 0, migrated = 0, unmigrated = 0, unverifiable = 0, issues = {}, warnings = {} },
     }
 
     local playerLegacy = {}
@@ -1401,6 +1401,8 @@ function M.reconcileCurrencies(snapshot)
         return playerLegacy[u]
     end
     local guildShopErrors = {}
+    local guildShopTotalsByUser = {}
+    local guildShopWarnings = {}
     local function ingestMarketPlayerBucket(uname, data)
         if type(data) ~= "table" then return end
         local p = ensurePlayer(uname)
@@ -1431,11 +1433,18 @@ function M.reconcileCurrencies(snapshot)
                 if type(tp) ~= "number" or tp < 0 or tp ~= math.floor(tp)
                     or type(tr) ~= "number" or tr < 0 or tr ~= math.floor(tr) then
                     guildShopErrors[uname] = "guild_shop_totals_invalid_number"
-                elseif tp < markP or tr < markR then
-                    guildShopErrors[uname] = "guild_shop_watermark_mismatch"
                 else
-                    pages = pages + (tp - markP)
-                    research = research + (tr - markR)
+                    guildShopTotalsByUser[uname] = { recipePages = tp, researchData = tr }
+                    if tp < markP then
+                        guildShopWarnings[uname] = guildShopWarnings[uname] or {}
+                        guildShopWarnings[uname].recipe_pages = "guild_totals_regressed(shop=" .. tostring(tp) .. ",legacy_mark=" .. tostring(markP) .. ")"
+                    end
+                    if tr < markR then
+                        guildShopWarnings[uname] = guildShopWarnings[uname] or {}
+                        guildShopWarnings[uname].research_data = "guild_totals_regressed(shop=" .. tostring(tr) .. ",legacy_mark=" .. tostring(markR) .. ")"
+                    end
+                    pages = pages + math.max(0, tp - markP)
+                    research = research + math.max(0, tr - markR)
                 end
             end
         end
@@ -1482,6 +1491,17 @@ function M.reconcileCurrencies(snapshot)
             else
                 local cVal = safeNum(cRow.balances[field])
                 bucket.canonicalTotal = bucket.canonicalTotal + cVal
+                if field == "recipe_pages" or field == "research_data" then
+                    local shopTotals = guildShopTotalsByUser[uname]
+                    local gsg = type(cRow.guildShopGranted) == "table" and cRow.guildShopGranted or nil
+                    local cMark = gsg and safeNum(field == "recipe_pages" and gsg.recipePages or gsg.researchData) or 0
+                    local shopVal = shopTotals and (field == "recipe_pages" and shopTotals.recipePages or shopTotals.researchData) or nil
+                    if shopVal ~= nil and shopVal < cMark then
+                        bucket.warnings[#bucket.warnings + 1] = uname .. ":guild_totals_regressed(shop=" .. tostring(shopVal) .. ",canonical_mark=" .. tostring(cMark) .. ")"
+                    elseif guildShopWarnings[uname] and guildShopWarnings[uname][field] then
+                        bucket.warnings[#bucket.warnings + 1] = uname .. ":" .. tostring(guildShopWarnings[uname][field])
+                    end
+                end
                 if lVal > 0 and cVal == 0 and (isFreshEmptyShell or (safeNum(cRow.revision) == 0 and safeNum(cRow.ledgerCount) == 0)) then
                     bucket.unverifiable = bucket.unverifiable + 1
                     bucket.issues[#bucket.issues + 1] = uname .. ":zero_balance_without_ledger_activity(legacy=" .. tostring(lVal) .. ")"
@@ -1672,8 +1692,17 @@ function M.reconcileCurrencies(snapshot)
     end
 
     local totalIssues = 0
-    for _, b in pairs(currencies) do totalIssues = totalIssues + b.unmigrated + b.unverifiable end
-    return { status = (totalIssues == 0) and "verified" or "blocked", mismatchCount = totalIssues, currencies = currencies }
+    local totalWarnings = 0
+    for _, b in pairs(currencies) do
+        totalIssues = totalIssues + b.unmigrated + b.unverifiable
+        totalWarnings = totalWarnings + #(b.warnings or {})
+    end
+    return {
+        status = (totalIssues == 0) and "verified" or "blocked",
+        mismatchCount = totalIssues,
+        warningCount = totalWarnings,
+        currencies = currencies,
+    }
 end
 
 local function computeManifestHash(manifest)
@@ -1724,6 +1753,7 @@ function M.dryRun(opts)
             errorKeys = errorCount,
             unknownKeysCount = #(unknownKeys or {}),
             currencyMismatches = currencyRec.mismatchCount,
+            currencyWarnings = currencyRec.warningCount or 0,
         },
         keys = keyResults,
         unknownKeys = unknownKeys or {},

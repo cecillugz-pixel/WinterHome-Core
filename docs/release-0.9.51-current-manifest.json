@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Handbook direct reward claim hotfix: remove administrator review gate, retain turn-in protection and authoritative currency receipts, persist partial results and retry failed saves. Source-level syntax and local reward tests passed; full Workshop build and B42.23 native acceptance pending. Core compatibility hotfix: retain original item-quality paths and bind the trade startup cleanup to YeseMarketServer.Const. Currency integration compatibility: authoritative balance reads and explicit status handling for existing rewards, vehicle quota, admin growth and timed effects. Targeted offline Lua checks; full Workshop build and native B42.23 acceptance pending. Guild shop hotfix: reconcile proved entitlements for warm cached accounts; propagate reconciliation failure to prevent further debits until resolved. Original regression reproduced with live provider in offline Lua; native acceptance and complete Workshop build pending. Currency follow-up inventory: remove stale balance reads from shared bus adapter, guild, appearance, campaign readiness and leaderboard fallback. Preserve legacy account discovery and explicit mutation status. Targeted offline syntax and entry-point checks passed; full Workshop/native acceptance pending. Service hotfix v3: cache-only admin balance listing and explicit partial snapshot export; preserve authoritative currency reconciliation and recovery locks; quiet missing native safehouse packet and isolate casino post-commit metadata sync. Three-round source audit and offline fault injection passed; two known client UI follow-ups and full Workshop/native acceptance pending.",
+  "source_delivery": "Downgrade historical guild_totals_regressed ledger lag to non-blocking warning while preserving authoritative currency balances and watermarks",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2744,8 +2744,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_Currency.lua",
-      "bytes": 44896,
-      "sha256": "4242dc750cc57d617b4373073dad3619fb43f85adf16d0f7bcfdef1addb00c32"
+      "bytes": 45554,
+      "sha256": "01452bf5514d8fc9d736e49fad0701feb5152c132ef0f87e608c493037b0e953"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_NotifyServer.lua",
@@ -2764,8 +2764,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_StorageMigration.lua",
-      "bytes": 105468,
-      "sha256": "7058472a4f26ba41a3f9e6766853bd0b6851850925d522216a79c2549ee55ff5"
+      "bytes": 107445,
+      "sha256": "91579a000c9c41194a7d7e6636d117b6ffa5b1c359f4fdcde46c829e36971166"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/server/Core/WH_StoragePaths.lua",
