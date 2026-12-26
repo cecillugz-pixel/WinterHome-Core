@@ -275,7 +275,7 @@ function S.RedeemCode(player,args)
     data.redeemReceipts=type(data.redeemReceipts)=="table" and data.redeemReceipts or {}
     local WH_Currency = require "Core/WH_Currency"
     local WH_Storage = require "Core/WH_Storage"
-    local needTx = (reward.mewPlan ~= nil) or (reward.coins > 0)
+    local needTx = true
     local accKey = S.PlayerName(player)
     local txTag = "redeem_" .. tostring(key)
     local baseReceipt = "redeem_" .. tostring(accKey) .. "_" .. tostring(key) .. "_" .. tostring(used + 1)
@@ -299,7 +299,9 @@ function S.RedeemCode(player,args)
         return
     end
     if needTx then
-        local txOk = WH_Storage.runBusinessTx(accKey, txTag, function()
+        -- P0-05 (R9): Lock both player account AND code key in .biztx so a REDEEM_CODE_KEY persist
+        -- failure in review keeps the code locked across restarts and prevents other players exceeding maxUses.
+        local txOk = WH_Storage.runBusinessTx({ accKey, "resource:redeem_code:" .. tostring(key) }, txTag, function()
             if reward.mewPlan then
                 reward.mewPlan.receiptId = baseReceipt .. ":mew"
                 local okMew, _, mewStatus = S.CommitMewCoinChange(reward.mewPlan)
@@ -328,6 +330,14 @@ function S.RedeemCode(player,args)
                 account = accKey, code = key, used = used + 1, coins = reward.coins, mew = reward.mew,
             })
             if not okSettle then return "review" end
+            if #reward.queues > 0 and S.PersistBucket then
+                local okP = S.PersistBucket(playerKey)
+                if not okP then return "review" end
+            end
+            if S.PersistBucket then
+                local okDb = S.PersistBucket(C.REDEEM_CODE_KEY)
+                if not okDb then return "review" end
+            end
             return "ok"
         end)
         if not txOk then
@@ -336,6 +346,12 @@ function S.RedeemCode(player,args)
             return
         end
     else
+        local prevRetCount = #data.returns
+        local prevUsedPlayer = redeemed[playerKey]
+        local prevUsedSteam = (c.identityPolicy~="account" and steam~="") and redeemed[steam] or nil
+        local prevCodeUsed = c.used
+        local prevHistCount = #d.history
+        local prevRecCount = #data.redeemReceipts
         for _,row in ipairs(reward.queues) do data.returns[#data.returns+1]=row end
         c.redeemedBy=redeemed;redeemed[playerKey]=used+1
         if c.identityPolicy~="account" and steam~="" then redeemed[steam]=used+1 end
@@ -343,6 +359,20 @@ function S.RedeemCode(player,args)
         d.history[#d.history+1]=history;if #d.history>MAX_HISTORY then table.remove(d.history,1) end
         data.redeemReceipts[#data.redeemReceipts+1]=receipt
         if #data.redeemReceipts>32 then table.remove(data.redeemReceipts,1) end
+        if #reward.queues > 0 and S.PersistBucket then
+            local okP = S.PersistBucket(playerKey)
+            if not okP then
+                while #data.returns > prevRetCount do table.remove(data.returns) end
+                redeemed[playerKey] = prevUsedPlayer
+                if c.identityPolicy~="account" and steam~="" then redeemed[steam] = prevUsedSteam end
+                c.used = prevCodeUsed
+                while #d.history > prevHistCount do table.remove(d.history) end
+                while #data.redeemReceipts > prevRecCount do table.remove(data.redeemReceipts) end
+                busy[playerKey] = nil
+                notify(player, args.token, false, "RedeemDeliveryFailed")
+                return
+            end
+        end
     end
     busy[playerKey]=nil
     safePublish(S.Transmit,playerKey);safePublish(S.Transmit,C.REDEEM_CODE_KEY)

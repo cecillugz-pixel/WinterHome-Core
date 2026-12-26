@@ -44,6 +44,18 @@ local function persistAuthoritativeBuckets()
             return false, tostring(pErr)
         end
     end
+    if YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure()
+            and YeseMarketServer.RecoverFailedShardedMeta then
+        local okM, mOk, mErr = pcall(YeseMarketServer.RecoverFailedShardedMeta)
+        if not okM then
+            print(string.format("[YeseMarket] sharded meta recovery crashed: %s", tostring(mOk)))
+            return false, tostring(mOk)
+        end
+        if mOk == false then
+            print(string.format("[YeseMarket] sharded meta recovery failed: %s", tostring(mErr)))
+            return false, tostring(mErr)
+        end
+    end
     return true, nil
 end
 
@@ -59,6 +71,9 @@ local function expireTradeListings()
 end
 
 local function onTradeExpiryTick()
+    if YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure() then
+        return
+    end
     expireTradeListings()
 end
 
@@ -282,9 +297,15 @@ local function clearRetiredListingAutomationState()
         if type(listing) == "table" then
             if listing.lowPriceRecycleVersion ~= nil or listing.lowPriceRecycleDueAt ~= nil then
                 changed = true
+                listing.lowPriceRecycleVersion = nil
+                listing.lowPriceRecycleDueAt = nil
+                if YeseMarketServer.SaveListingRecord then
+                    local okS, sErr = YeseMarketServer.SaveListingRecord(listing, trades)
+                    if not okS then
+                        print(string.format("[YeseMarket][CRITICAL] failed saving retired listing cleanup L-%s: %s", tostring(listing.id), tostring(sErr)))
+                    end
+                end
             end
-            listing.lowPriceRecycleVersion = nil
-            listing.lowPriceRecycleDueAt = nil
         end
     end
     if changed then
@@ -378,6 +399,11 @@ local function onReceiveGlobalModData(key, data)
 end
 
 local function onMarketMaintenanceTimer()
+    if YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure() then
+        print("[YeseMarket] market maintenance paused due to global storage persist failure; retrying dirty bucket persist")
+        persistAuthoritativeBuckets()
+        return
+    end
     local ok, err = pcall(function()
         local drew = false -- lottery retired; only market maintenance remains
         expireTradeListings()
@@ -402,6 +428,7 @@ local function onMarketMaintenanceTimer()
     if not ok then
         print(string.format("[YeseMarket] market maintenance failed: %s", tostring(err)))
     end
+    persistAuthoritativeBuckets()
 end
 
 if Events.OnServerStarted then
@@ -432,6 +459,11 @@ elseif Events.OnTick then
 end
 if Events.EveryDays then
     Events.EveryDays.Add(function()
+        if YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure() then
+            print("[YeseMarket] daily maintenance paused due to global storage persist failure; retrying dirty bucket persist")
+            persistAuthoritativeBuckets()
+            return
+        end
         local ok, err = pcall(function()
             YeseMarketServer.RollEconomy(true)
 

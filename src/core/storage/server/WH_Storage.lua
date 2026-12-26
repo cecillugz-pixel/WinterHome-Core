@@ -338,7 +338,7 @@ function S.beginBusinessTx(key, tag)
         end
     end
 
-    local legBizPath = Paths.legacyBusinessTxPath(k, false)
+    local legBizPath = (k:sub(1, 9) ~= "resource:") and Paths.legacyBusinessTxPath(k, false) or nil
     if legBizPath then
         local legRaw, legState = msRead(storage, legBizPath)
         if legState == "io_error" then
@@ -493,16 +493,22 @@ function S.runBusinessTx(keys, tag, fn)
     end
     table.sort(list)
 
+    local function isResourceKey(k)
+        return type(k) == "string" and k:sub(1, 9) == "resource:"
+    end
+
     local function lockAccount(k, reason)
+        if isResourceKey(k) then return end
         local curMod = S._resolveCurrencyMod()
         if curMod and type(curMod.lockForRecovery) == "function" then
             pcall(curMod.lockForRecovery, k, reason)
         end
     end
 
-    -- P1-01 (R9): Fail-closed unified recovery-lock pre-check across ALL business transactions.
+    -- P1-01 (R9) + P1-03 (R10): Fail-closed unified recovery-lock pre-check for player accounts only;
+    -- resource: keys use their own disjoint tx/resource/*.biztx lock and never touch player wallets.
     for i = 1, #list do
-        if S.isAccountRecoveryLocked(list[i]) then
+        if (not isResourceKey(list[i])) and S.isAccountRecoveryLocked(list[i]) then
             return false, "recovery_locked", { status = "review", uncertain = false }
         end
     end
@@ -572,7 +578,7 @@ function S.clearBusinessTx(key, domain)
         local ok, err = msWriteVerified(storage, S.businessTxPath(k), "CLOSED:admin_cleared")
         if not ok then return false, err or "storage_io_error" end
     end
-    local legBizPath = Paths.legacyBusinessTxPath(k, false)
+    local legBizPath = (k:sub(1, 9) ~= "resource:") and Paths.legacyBusinessTxPath(k, false) or nil
     if legBizPath then
         local legEx, legExErr = msExists(storage, legBizPath)
         if legExErr then return false, legExErr end
@@ -953,6 +959,40 @@ function S.loadDualSlotReadOnly(domain, key)
     return S.loadDualSlot(domain, key, { readOnly = true })
 end
 
+-- Read canonical dual-slot record only (never probes legacy_modstorage paths).
+function S.loadDualSlotCanonicalReadOnly(domain, key)
+    local storage, sErr = openStorage()
+    if not storage then return nil, sErr, nil end
+    local canonPaths = {
+        slots = { [0] = S.slotPath(domain, key, 0), [1] = S.slotPath(domain, key, 1) },
+        marker = S.markerPath(domain, key),
+        tx = S.txPath(domain, key),
+        bizTx = S.businessTxPath(key),
+    }
+    return loadDualSlotAt(storage, canonPaths, key, true, "modstorage")
+end
+
+-- Check whether any canonical dual-slot or single-file artifact exists for (domain, key)
+-- without relying on directory enumeration. Returns (existsBool, err).
+function S.hasDualSlotOrSingle(domain, key)
+    local storage, sErr = openStorage()
+    if not storage then return false, sErr end
+    local encKey, encErr = Paths.encodeKey(key)
+    if not encKey then return false, encErr or "invalid_key" end
+    local checkPaths = {
+        S.markerPath(domain, key),
+        S.slotPath(domain, key, 0),
+        S.slotPath(domain, key, 1),
+        S.singlePath(domain, key),
+    }
+    for i = 1, #checkPaths do
+        local ex, exErr = msExists(storage, checkPaths[i])
+        if exErr then return false, exErr end
+        if ex then return true, nil end
+    end
+    return false, nil
+end
+
 -- Atomically write to alternating A/B slot with Write-Ahead Intent (<key>.tx) and read-back verification.
 -- Unified tri-state return: ok (bool), err (string|nil), meta ({ status = "ok"|"failed"|"review", uncertain = bool })
 function S.saveDualSlot(domain, key, row, initBoth, opts)
@@ -1155,6 +1195,68 @@ function S.saveSingle(domain, key, data)
         return true, nil, { status = "ok", uncertain = false }
     end
     return false, err, { status = unc and "review" or "failed", uncertain = unc == true }
+end
+
+
+local function deleteOrTombstonePath(storage, path, tombstoneText)
+    if type(storage.delete) == "function" then
+        local okDel, resDel = pcall(function() return storage:delete(path) end)
+        if okDel and resDel ~= false then return true, nil end
+        local ex, exErr = msExists(storage, path)
+        if not exErr and not ex then return true, nil end
+    elseif type(storage.remove) == "function" then
+        local okRem, resRem = pcall(function() return storage:remove(path) end)
+        if okRem and resRem ~= false then return true, nil end
+        local ex, exErr = msExists(storage, path)
+        if not exErr and not ex then return true, nil end
+    end
+    local ex, exErr = msExists(storage, path)
+    if exErr then return false, exErr end
+    if not ex then return true, nil end
+    if tombstoneText == nil then
+        return true, nil
+    end
+    local ok, err = msWriteVerified(storage, path, tombstoneText, true)
+    if ok then return true, nil end
+    return false, err or "storage_io_error"
+end
+
+-- Delete a canonical single-file record when supported by ModStorage; otherwise write a tiny tombstone.
+function S.deleteSingle(domain, key)
+    local mOk, mErr = checkMaintenanceGate()
+    if not mOk then return false, mErr end
+    local storage, sErr = openStorage()
+    if not storage then return false, sErr end
+    local encKey, encErr = Paths.encodeKey(key)
+    if not encKey then return false, encErr or "invalid_key" end
+    return deleteOrTombstonePath(storage, S.singlePath(domain, key), '{"_deleted":true}')
+end
+
+-- Delete (or tombstone) both dual-slot and legacy single-file artifacts for a sharded record.
+function S.deleteDualSlotOrSingle(domain, key)
+    local mOk, mErr = checkMaintenanceGate()
+    if not mOk then return false, mErr end
+    local storage, sErr = openStorage()
+    if not storage then return false, sErr end
+    local encKey, encErr = Paths.encodeKey(key)
+    if not encKey then return false, encErr or "invalid_key" end
+    local allOk, firstErr = true, nil
+    local targets = {
+        { path = S.slotPath(domain, key, 0), tomb = '{"_deleted":true}' },
+        { path = S.slotPath(domain, key, 1), tomb = '{"_deleted":true}' },
+        { path = S.markerPath(domain, key),  tomb = nil },
+        { path = S.txPath(domain, key),      tomb = "RETIRED:deleted" },
+        { path = S.singlePath(domain, key),  tomb = '{"_deleted":true}' },
+    }
+    for i = 1, #targets do
+        local ok, err = deleteOrTombstonePath(storage, targets[i].path, targets[i].tomb)
+        if not ok and allOk then
+            allOk = false
+            firstErr = err
+        end
+    end
+    S.invalidatePersistentLockCache(domain, key, false)
+    return allOk, firstErr
 end
 
 local function deepCopyPlain(val, seen)

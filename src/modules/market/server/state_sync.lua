@@ -1310,8 +1310,22 @@ function YeseMarketServer.QueueReturnedItems(targetKey, itemType, amount, snapsh
     row.snapshots = snapshots
     row.amount = math.min(#snapshots, maxPendingClaimAmount())
     table.insert(data.returns, row)
+    if YeseMarketServer.PersistBucket then
+        local okP, pErr, pMeta = YeseMarketServer.PersistBucket(targetKey)
+        if not okP then
+            local uncertain = type(pMeta) == "table" and (pMeta.uncertain == true or pMeta.status == "review")
+            if uncertain then
+                -- Disk A/B slot may already hold this queued row; NEVER pop memory or report clean failure.
+                print(string.format("[YeseMarket] CRITICAL: QueueReturnedItems persist uncertain for %s: %s", tostring(targetKey), tostring(pErr)))
+                return false, "review", pMeta
+            end
+            table.remove(data.returns)
+            print(string.format("[YeseMarket] QueueReturnedItems persist failed for %s: %s", tostring(targetKey), tostring(pErr)))
+            return false, pErr, pMeta or { status = "failed", uncertain = false }
+        end
+    end
     YeseMarketServer.Transmit(targetKey)
-    return true
+    return true, nil, { status = "ok", uncertain = false }
 end
 
 local function tryAddPendingItem(player, fullType, snapshot)
@@ -1333,7 +1347,13 @@ end
 local function claimReturnedItems(player, requestedIndex, requestedAmount, requestedGroup)
     local data = YeseMarketServer.PlayerData(player)
     if not data.returns or #data.returns <= 0 then
-        return 0
+        return 0, nil
+    end
+    local pKey = YeseMarketServer.PlayerKey(player)
+    local accKey = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(pKey) or ""
+    local okSt, WH_Storage = pcall(require, "Core/WH_Storage")
+    if accKey == "" or not okSt or type(WH_Storage) ~= "table" or type(WH_Storage.runBusinessTx) ~= "function" then
+        return 0, "storage_unavailable"
     end
     requestedIndex = YeseMarketServer.SafeInt(requestedIndex, 0, 0, maxPendingClaimAmount())
     requestedAmount = YeseMarketServer.SafeInt(requestedAmount, 1, 1, maxPendingClaimAmount())
@@ -1341,72 +1361,282 @@ local function claimReturnedItems(player, requestedIndex, requestedAmount, reque
     if requestedGroup ~= "listing" and requestedGroup ~= "buy_order" then
         requestedGroup = ""
     end
-    local remaining = {}
     local claimed = 0
-    for rowIndex, row in ipairs(data.returns) do
-        local item = YeseMarketServer.SafeTrimmedString(row and row.item, 128)
-        if item == "" or not YeseMarketServer.GetScriptItem or not YeseMarketServer.GetScriptItem(item) then
-            -- Missing scripts must not destroy the only copy of a player's item.
-            table.insert(remaining, row)
-        else
-            local groupMatches = requestedGroup == "" or pendingSourceGroup(row) == requestedGroup
-            local shouldClaim = groupMatches and (requestedIndex <= 0 or requestedIndex == rowIndex)
-            local snapshots = type(row.snapshots) == "table" and row.snapshots or nil
-            local count = snapshots and #snapshots or YeseMarketServer.SafeInt(row.amount, 1, 1, maxPendingClaimAmount())
-            local claimCount = shouldClaim and math.min(count, requestedAmount - claimed) or 0
-            local delivered = true
-            local added = {}
-            for i = 1, claimCount do
-                local addedItem = tryAddPendingItem(player, item, snapshots and snapshots[i] or nil)
-                if not addedItem then
-                    delivered = false
-                    break
-                end
-                table.insert(added, addedItem)
-            end
-            if not delivered then
-                for _, addedItem in ipairs(added) do
-                    if YeseMarketServer.RemoveInventoryItem then
-                        YeseMarketServer.RemoveInventoryItem(player, addedItem)
-                    end
-                end
-            end
-            if claimCount <= 0 or not delivered then
+    local claimErr = nil
+    -- P0-03 (R9): Wrap return claiming in durable WH_Storage.runBusinessTx so any partial reclaim
+    -- failure, uncertain persist, or mid-claim crash leaves .biztx OPEN on disk across restarts
+    -- (independent of WH_Currency.lockForRecovery write success).
+    local txOk = WH_Storage.runBusinessTx(accKey, "claim_returns_" .. accKey, function()
+        local prevReturns = data.returns
+        local prevReceipts = data.pendingClaimReceipts
+        local remaining = {}
+        local allAddedItems = {}
+        local claimedEntries = {}
+        for rowIndex, row in ipairs(data.returns) do
+            local item = YeseMarketServer.SafeTrimmedString(row and row.item, 128)
+            if item == "" or not YeseMarketServer.GetScriptItem or not YeseMarketServer.GetScriptItem(item) then
+                -- Missing scripts must not destroy the only copy of a player's item.
                 table.insert(remaining, row)
             else
-                claimed = claimed + claimCount
-                local left = count - claimCount
-                if left > 0 then
-                    local nextRow = {}
-                    for key, value in pairs(row) do nextRow[key] = value end
-                    nextRow.amount = left
-                    if snapshots then
-                        nextRow.snapshots = {}
-                        for i = claimCount + 1, count do
-                            table.insert(nextRow.snapshots, snapshots[i])
-                        end
-                        nextRow.amount = #nextRow.snapshots
+                local groupMatches = requestedGroup == "" or pendingSourceGroup(row) == requestedGroup
+                local shouldClaim = groupMatches and (requestedIndex <= 0 or requestedIndex == rowIndex)
+                local snapshots = type(row.snapshots) == "table" and row.snapshots or nil
+                local count = snapshots and #snapshots or YeseMarketServer.SafeInt(row.amount, 1, 1, maxPendingClaimAmount())
+                local claimCount = shouldClaim and math.min(count, requestedAmount - claimed) or 0
+                local delivered = true
+                local added = {}
+                for i = 1, claimCount do
+                    local addedItem = tryAddPendingItem(player, item, snapshots and snapshots[i] or nil)
+                    if not addedItem then
+                        delivered = false
+                        break
                     end
-                    table.insert(remaining, nextRow)
+                    table.insert(added, addedItem)
                 end
-            end
-            if requestedIndex > 0 and shouldClaim then
-                for i = rowIndex + 1, #data.returns do
-                    table.insert(remaining, data.returns[i])
+                if not delivered then
+                    local partialReclaimFailed = false
+                    for _, addedItem in ipairs(added) do
+                        if not YeseMarketServer.RemoveInventoryItem or not YeseMarketServer.RemoveInventoryItem(player, addedItem) then
+                            partialReclaimFailed = true
+                        end
+                    end
+                    if partialReclaimFailed then
+                        print(string.format("[YeseMarket] CRITICAL: claimReturnedItems partial reclaim failed for %s; leaving .biztx open for review", tostring(pKey)))
+                        claimErr = "reclaim_review"
+                        return "review"
+                    end
                 end
-                break
-            end
-            if requestedIndex <= 0 and claimed >= requestedAmount then
-                for i = rowIndex + 1, #data.returns do
-                    table.insert(remaining, data.returns[i])
+                if claimCount <= 0 or not delivered then
+                    table.insert(remaining, row)
+                else
+                    for _, addedItem in ipairs(added) do
+                        allAddedItems[#allAddedItems + 1] = addedItem
+                    end
+                    local claimedSnaps = nil
+                    if snapshots then
+                        claimedSnaps = {}
+                        for i = 1, claimCount do
+                            claimedSnaps[#claimedSnaps + 1] = snapshots[i]
+                        end
+                    end
+                    claimedEntries[#claimedEntries + 1] = {
+                        item = item,
+                        amount = claimCount,
+                        source = row.source,
+                        snapshots = claimedSnaps,
+                    }
+                    claimed = claimed + claimCount
+                    local left = count - claimCount
+                    if left > 0 then
+                        local nextRow = {}
+                        for key, value in pairs(row) do nextRow[key] = value end
+                        nextRow.amount = left
+                        if snapshots then
+                            nextRow.snapshots = {}
+                            for i = claimCount + 1, count do
+                                table.insert(nextRow.snapshots, snapshots[i])
+                            end
+                            nextRow.amount = #nextRow.snapshots
+                        end
+                        table.insert(remaining, nextRow)
+                    end
                 end
-                break
+                if requestedIndex > 0 and shouldClaim then
+                    for i = rowIndex + 1, #data.returns do
+                        table.insert(remaining, data.returns[i])
+                    end
+                    break
+                end
+                if requestedIndex <= 0 and claimed >= requestedAmount then
+                    for i = rowIndex + 1, #data.returns do
+                        table.insert(remaining, data.returns[i])
+                    end
+                    break
+                end
             end
         end
+        if claimed <= 0 then
+            return "ok"
+        end
+        -- P0-02 (R11): NEVER FIFO-evict unconfirmed_vanilla_save receipts!
+        -- Retain ALL unconfirmed receipts intact (only prune already confirmed/audited entries beyond 8).
+        -- If unconfirmed count reaches 32, durably archive the older half to market/claim_archive_<accKey>
+        -- BEFORE trimming from the active player bucket; if archive write fails, keep all in active bucket.
+        local unconfirmed = {}
+        local confirmed = {}
+        if type(prevReceipts) == "table" then
+            for i = 1, #prevReceipts do
+                local r = prevReceipts[i]
+                if type(r) == "table" then
+                    if r.status == "confirmed" or r.status == "audited" then
+                        confirmed[#confirmed + 1] = r
+                    else
+                        unconfirmed[#unconfirmed + 1] = r
+                    end
+                end
+            end
+        end
+        -- P0-01 (R13): Exact recursive comparator with ZERO ignored nested fields
+        -- (item snapshots / modData._key / modData._seq are strictly compared).
+        local function deepExactEqual(a, b, depth)
+            if a == b then return true end
+            local ta, tb = type(a), type(b)
+            if ta ~= tb or ta ~= "table" then return false end
+            depth = (depth or 0) + 1
+            if depth > 32 then return false end
+            for k, va in pairs(a) do
+                if not deepExactEqual(va, b[k], depth) then return false end
+            end
+            for k, vb in pairs(b) do
+                if a[k] == nil and vb ~= nil then return false end
+            end
+            return true
+        end
+        -- Compare full archive document: ignore ONLY top-level WH_Storage metadata (_seq, _key).
+        local function archiveRootMatches(exRow, expectedDraft)
+            if type(exRow) ~= "table" or type(expectedDraft) ~= "table" then return false end
+            for k, ve in pairs(expectedDraft) do
+                if not deepExactEqual(exRow[k], ve, 0) then return false end
+            end
+            for k, vx in pairs(exRow) do
+                if k ~= "_seq" and k ~= "_key" then
+                    if expectedDraft[k] == nil and vx ~= nil then return false end
+                end
+            end
+            return true
+        end
+        -- P1-01 (R13): IEEE-754 double-safe dual 24-bit polynomial hash for bounded ASCII archive keys.
+        local function claimArchiveHashHex(s)
+            local h1, h2 = 5381, 216613
+            for i = 1, #s do
+                local b = string.byte(s, i)
+                h1 = (h1 * 131 + b) % 16777213
+                h2 = (h2 * 257 + b + i) % 16777207
+            end
+            return string.format("%06x%06x", h1, h2)
+        end
+        local claimTs = type(getTimestampMs) == "function" and getTimestampMs() or (type(getTimestamp) == "function" and (getTimestamp() * 1000) or 0)
+        YeseMarketServer._claimReceiptSeq = (tonumber(YeseMarketServer._claimReceiptSeq) or 0) + 1
+        local claimId = tostring(accKey) .. ":" .. tostring(claimTs) .. ":" .. tostring(YeseMarketServer._claimReceiptSeq)
+        unconfirmed[#unconfirmed + 1] = {
+            claimId = claimId,
+            claimedAt = claimTs,
+            count = claimed,
+            status = "unconfirmed_vanilla_save",
+            entries = claimedEntries,
+        }
+        -- P0-01 + P1-01 (R13): Fixed-size (16-receipt) immutable sharded archive with bounded ASCII key (<= 96B).
+        -- True O(1) write per batch (never triggers truncated key_index rewrite); strict full-document verification.
+        if #unconfirmed >= 32 and type(WH_Storage.loadDualSlotCanonicalReadOnly) == "function"
+                and type(WH_Storage.saveDualSlot) == "function" then
+            local batchSize = 16
+            local batch = {}
+            local batchIds = {}
+            local batchValid = true
+            for i = 1, batchSize do
+                local rec = unconfirmed[i]
+                local cid = type(rec) == "table" and tostring(rec.claimId or "") or ""
+                if cid == "" or batchIds[cid] == true then
+                    batchValid = false
+                    break
+                end
+                batchIds[cid] = true
+                batch[i] = rec
+            end
+            if batchValid then
+                local accStr = tostring(accKey)
+                local firstCid = tostring(batch[1].claimId)
+                local batchKey = "ca-" .. claimArchiveHashHex(accStr) .. "-" .. claimArchiveHashHex(firstCid)
+                    .. "-" .. tostring(#accStr) .. "-" .. tostring(#firstCid)
+                local draftBatch = {
+                    version = 1,
+                    account = accKey,
+                    batchKey = batchKey,
+                    firstClaimId = firstCid,
+                    count = batchSize,
+                    receipts = batch,
+                }
+                local exBatch, exErr, exInfo = WH_Storage.loadDualSlotCanonicalReadOnly("market", batchKey)
+                local archivedOk = false
+                if exErr or (exInfo and (exInfo.persistedLock or exInfo.recoveredFromOlderSlot)) then
+                    print(string.format("[YeseMarket][CRITICAL] claim archive shard locked/corrupt (%s); keeping active receipts intact", tostring(batchKey)))
+                elseif exBatch == nil then
+                    -- Confirmed absent on disk: write fresh fixed-size immutable archive shard.
+                    local okArch, archWriteErr = WH_Storage.saveDualSlot("market", batchKey, draftBatch, true)
+                    if okArch then
+                        archivedOk = true
+                    else
+                        print(string.format("[YeseMarket][WARN] claim archive shard write failed (%s): %s; keeping active receipts intact",
+                            tostring(batchKey), tostring(archWriteErr)))
+                    end
+                elseif type(exBatch) == "table" and type(exBatch.receipts) == "table" and #exBatch.receipts == batchSize then
+                    -- Already exists on disk: allow idempotent re-entry ONLY if the entire archive document matches verbatim.
+                    if archiveRootMatches(exBatch, draftBatch) then
+                        archivedOk = true
+                    else
+                        print(string.format("[YeseMarket][CRITICAL] claim archive content conflict (%s); refusing overwrite & keeping active receipts", tostring(batchKey)))
+                    end
+                else
+                    -- Existing archive has corrupt/non-table receipts -> NEVER overwrite!
+                    print(string.format("[YeseMarket][CRITICAL] claim archive corrupt structure (%s); refusing overwrite & keeping active receipts", tostring(batchKey)))
+                end
+                if archivedOk then
+                    local keptUnconf = {}
+                    for i = batchSize + 1, #unconfirmed do
+                        keptUnconf[#keptUnconf + 1] = unconfirmed[i]
+                    end
+                    unconfirmed = keptUnconf
+                end
+            end
+        end
+        local nextReceipts = {}
+        local confStart = math.max(1, #confirmed - 7)
+        for i = confStart, #confirmed do
+            nextReceipts[#nextReceipts + 1] = confirmed[i]
+        end
+        for i = 1, #unconfirmed do
+            nextReceipts[#nextReceipts + 1] = unconfirmed[i]
+        end
+        data.returns = remaining
+        data.pendingClaimReceipts = nextReceipts
+        if YeseMarketServer.PersistBucket then
+            local okP, pErr, pMeta = YeseMarketServer.PersistBucket(pKey)
+            if not okP then
+                local uncertain = type(pMeta) == "table" and (pMeta.uncertain == true or pMeta.status == "review")
+                if uncertain then
+                    print(string.format("[YeseMarket] CRITICAL: claimReturnedItems persist uncertain for %s; leaving .biztx open: %s", tostring(pKey), tostring(pErr)))
+                    claimErr = "persist_review"
+                    return "review"
+                end
+                local reclaimFailed = false
+                for _, addedItem in ipairs(allAddedItems) do
+                    if not YeseMarketServer.RemoveInventoryItem or not YeseMarketServer.RemoveInventoryItem(player, addedItem) then
+                        reclaimFailed = true
+                    end
+                end
+                if not reclaimFailed then
+                    data.returns = prevReturns
+                    data.pendingClaimReceipts = prevReceipts
+                    claimed = 0
+                    print(string.format("[YeseMarket] claimReturnedItems persist failed for %s; items reclaimed cleanly: %s", tostring(pKey), tostring(pErr)))
+                    claimErr = "persist_failed"
+                    return "failed"
+                end
+                print(string.format("[YeseMarket] CRITICAL: claimReturnedItems persist & reclaim failed for %s; leaving .biztx open: %s", tostring(pKey), tostring(pErr)))
+                claimErr = "persist_review"
+                return "review"
+            end
+        end
+        return "ok"
+    end)
+    if not txOk then
+        return 0, claimErr or "tx_failed"
     end
-    data.returns = remaining
-    YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
-    return claimed
+    if claimed <= 0 then
+        return 0, nil
+    end
+    YeseMarketServer.Transmit(pKey)
+    return claimed, nil
 end
 
 local function isClaimAccountLocked(player)
@@ -1425,8 +1655,8 @@ function YeseMarketServer.ClaimPendingItems(player, args)
         YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
         return
     end
-    local claimed = claimReturnedItems(player, args.id, args.amount, nil)
-    if claimed <= 0 then
+    local claimed, claimErr = claimReturnedItems(player, args.id, args.amount, nil)
+    if claimErr or claimed <= 0 then
         YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
         return
     end
@@ -1439,8 +1669,8 @@ function YeseMarketServer.ClaimAllPendingItems(player, args)
         YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
         return
     end
-    local claimed = claimReturnedItems(player, 0, 2147483647, args.group)
-    if claimed <= 0 then
+    local claimed, claimErr = claimReturnedItems(player, 0, 2147483647, args.group)
+    if claimErr or claimed <= 0 then
         YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
         return
     end

@@ -12,8 +12,10 @@ P.MAX_ENCODED_LEN = 96
 
 -- Approved 1-module-1-folder flat layout directly under ModStorage root.
 P.DOMAINS = {
-    currency    = "currency",
-    market      = "market",
+    currency         = "currency",
+    market           = "market",
+    market_listings  = "market_listings",
+    market_buyorders = "market_buyorders",
     guild       = "guild",
     casino      = "casino",
     handbook    = "handbook",
@@ -219,7 +221,13 @@ function P.txPath(domain, key)
 end
 
 function P.businessTxPath(key)
-    local enc, kErr = P.encodeKey(key)
+    local raw = tostring(key or "")
+    if raw:sub(1, 9) == "resource:" then
+        local enc, kErr = P.encodeKey(raw:sub(10))
+        if not enc then return nil, kErr end
+        return "tx/resource/" .. enc .. ".biztx", nil
+    end
+    local enc, kErr = P.encodeKey(raw)
     if not enc then return nil, kErr end
     return "tx/" .. enc .. ".biztx", nil
 end

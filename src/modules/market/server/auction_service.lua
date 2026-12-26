@@ -257,16 +257,31 @@ local function queueAuctionWinnings(bidderKey, snapshots, fallbackType)
     data.returns = data.returns or {}
     local startCount = #data.returns
     for _, group in ipairs(order) do
-        local queued = YeseMarketServer.QueueReturnedItems(bidderKey, group.item, #group.snapshots, group.snapshots, nil, "auction_won")
-        if not queued then
-            while #data.returns > startCount do
-                table.remove(data.returns, #data.returns)
-            end
-            YeseMarketServer.Transmit(bidderKey)
+        if not YeseMarketServer.GetScriptItem or not YeseMarketServer.GetScriptItem(group.item) or #group.snapshots <= 0 then
+            while #data.returns > startCount do table.remove(data.returns, #data.returns) end
             return false
         end
+        table.insert(data.returns, {
+            item = group.item,
+            amount = #group.snapshots,
+            snapshots = group.snapshots,
+            source = "auction_won",
+        })
     end
-    return true
+    if YeseMarketServer.PersistBucket then
+        local okP, pErr, pMeta = YeseMarketServer.PersistBucket(bidderKey)
+        if not okP then
+            if type(pMeta) == "table" and (pMeta.uncertain == true or pMeta.status == "review") then
+                print(string.format("[YeseMarket] CRITICAL: queueAuctionWinnings persist uncertain for %s: %s", tostring(bidderKey), tostring(pErr)))
+                return false, pErr, pMeta
+            end
+            while #data.returns > startCount do table.remove(data.returns, #data.returns) end
+            print(string.format("[YeseMarket] queueAuctionWinnings persist failed for %s: %s", tostring(bidderKey), tostring(pErr)))
+            return false, pErr, pMeta or { status = "failed", uncertain = false }
+        end
+    end
+    YeseMarketServer.Transmit(bidderKey)
+    return true, nil, { status = "ok", uncertain = false }
 end
 
 YeseMarketServer.AuctionMinBid = minBidFor
@@ -411,7 +426,12 @@ function YeseMarketServer.SettleAuctions()
                 local winnerAccKey = YeseMarketServer.AccountNameFromKey(bidderKey)
                 local queued = false
                 local txOk = WH_Storage.runBusinessTx(winnerAccKey, "auction_settle_" .. auctionId, function()
-                    if not queueAuctionWinnings(bidderKey, snapshots, fullType) then
+                    local qOk, _, qMeta = queueAuctionWinnings(bidderKey, snapshots, fullType)
+                    if not qOk then
+                        if type(qMeta) == "table" and (qMeta.uncertain == true or qMeta.status == "review") then
+                            row.auditLocked = true
+                            return "review"
+                        end
                         return "failed"
                     end
                     local okSettle = WH_Storage.recordBusinessSettlement("auction_state", auctionId, {

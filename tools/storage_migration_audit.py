@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Set, Tuple
 CANONICAL_DIRS = {
     "currency",
     "market",
+    "market_listings",
+    "market_buyorders",
     "guild",
     "casino",
     "handbook",
@@ -377,6 +379,21 @@ def audit_modstorage(root: Path) -> Dict[str, Any]:
             continue
 
         # Case B: Generic WH_Storage dual-slot (_seq + .tx + optional .migrated)
+        # P1-05: Check RETIRED: tombstone state BEFORE slot _seq validation so legitimate deleted shards pass cleanly.
+        if tx_path is not None:
+            raw_tx_pre = read_text_safe(tx_path)
+            if raw_tx_pre is not None and raw_tx_pre.strip().startswith("RETIRED:"):
+                all_tomb_or_absent = True
+                for slot in sorted(slots.keys()):
+                    obj_pre, jerr_pre = parse_json_safe(slots[slot])
+                    if jerr_pre is not None or not isinstance(obj_pre, dict) or obj_pre.get("_deleted") is not True:
+                        all_tomb_or_absent = False
+                        break
+                if all_tomb_or_absent:
+                    if slots:
+                        dual_slot_groups_checked += 1
+                    continue
+
         slot_seqs = {}
         for slot in sorted(slots.keys()):
             fpath = slots[slot]
@@ -604,6 +621,128 @@ def audit_modstorage(root: Path) -> Dict[str, Any]:
                         for w in bucket["warnings"]:
                             add_warning("historical_ledger_discrepancy", "backup/migration_report.json", f"{cid}: {w}")
 
+
+    # 6. Read-only sharded market collections audit (market_listings / market_buyorders)
+    sharded_summary: Dict[str, Any] = {}
+    for domain, prefix, legacy_key in (
+        ("market_listings", "L-", "YeseMarketTrades"),
+        ("market_buyorders", "B-", "YeseMarketBuyOrders"),
+    ):
+        dom_dir = root / domain
+        legacy_a = root / "market" / f"{legacy_key}_0.json"
+        legacy_b = root / "market" / f"{legacy_key}_1.json"
+        has_legacy = legacy_a.exists() or legacy_b.exists()
+        if not dom_dir.exists():
+            sharded_summary[domain] = {"present": False, "legacyMonolithicPresent": has_legacy}
+            continue
+        meta_obj = None
+        best_seq = -1
+        for slot in (0, 1):
+            mp = dom_dir / f"meta_{slot}.json"
+            if mp.exists():
+                obj, jerr = parse_json_safe(mp)
+                if jerr or not isinstance(obj, dict):
+                    add_finding("sharded_meta_corrupt", f"{domain}/meta.{slot}.json", jerr or "not_json_object")
+                else:
+                    seq = obj.get("_seq", 0)
+                    if isinstance(seq, int) and seq >= best_seq:
+                        best_seq = seq
+                        meta_obj = obj
+        if meta_obj is None:
+            add_finding("sharded_meta_missing", f"{domain}/meta", "No valid meta_0.json or meta_1.json found")
+            sharded_summary[domain] = {"present": True, "metaValid": False, "legacyMonolithicPresent": has_legacy}
+            continue
+        ids_map = meta_obj.get("ids") if isinstance(meta_obj.get("ids"), dict) else {}
+        active_ids = {str(k) for k, v in ids_map.items() if v is True}
+        next_id = meta_obj.get("nextId", 1)
+        max_num_id = 0
+        ok_records = 0
+        corrupt_records = 0
+        missing_records = 0
+        audit_locked_records = 0
+        for id_str in sorted(active_ids):
+            if id_str.isdigit():
+                max_num_id = max(max_num_id, int(id_str))
+            rec_obj = None
+            rec_best_seq = -1
+            rec_corrupt = False
+            for slot in (0, 1):
+                sp = dom_dir / f"{prefix}{id_str}_{slot}.json"
+                if sp.exists():
+                    obj, jerr = parse_json_safe(sp)
+                    if jerr or not isinstance(obj, dict):
+                        rec_corrupt = True
+                    else:
+                        seq = obj.get("_seq", 0)
+                        if isinstance(seq, int) and seq >= rec_best_seq:
+                            rec_best_seq = seq
+                            rec_obj = obj
+            if rec_obj is None:
+                single_p = dom_dir / f"{prefix}{id_str}.json"
+                if single_p.exists():
+                    obj, jerr = parse_json_safe(single_p)
+                    if jerr or not isinstance(obj, dict):
+                        rec_corrupt = True
+                    else:
+                        rec_obj = obj
+            if rec_obj is None:
+                if rec_corrupt:
+                    corrupt_records += 1
+                    add_finding("sharded_record_corrupt", f"{domain}/{prefix}{id_str}", "Active meta ID points to corrupt shard")
+                else:
+                    missing_records += 1
+                    add_finding("sharded_record_missing", f"{domain}/{prefix}{id_str}", "Active meta ID has no shard file on disk")
+            elif rec_obj.get("_deleted") is True:
+                corrupt_records += 1
+                add_finding("sharded_record_tombstoned", f"{domain}/{prefix}{id_str}", "Active meta ID points to deleted tombstone")
+            else:
+                ok_records += 1
+                if rec_obj.get("auditLocked") is True:
+                    audit_locked_records += 1
+                    add_warning("sharded_record_audit_locked", f"{domain}/{prefix}{id_str}", "Record has auditLocked=true")
+        if isinstance(next_id, int) and max_num_id >= next_id:
+            add_finding("sharded_next_id_invalid", f"{domain}/meta", f"nextId={next_id} <= maxActiveId={max_num_id}")
+        # Detect orphan shards on disk not registered in meta.ids
+        disk_ids: Set[str] = set()
+        for fpath in dom_dir.iterdir():
+            if not fpath.is_file():
+                continue
+            fname = fpath.name
+            if not fname.startswith(prefix):
+                continue
+            rest = fname[len(prefix):]
+            for suf in ("_0.json", "_1.json", ".json"):
+                if rest.endswith(suf):
+                    cand = rest[:-len(suf)]
+                    if cand:
+                        disk_ids.add(cand)
+                    break
+        orphan_ids = sorted(disk_ids - active_ids)
+        for oid in orphan_ids:
+            # Check if tombstone-only
+            tomb_only = True
+            for suf in ("_0.json", "_1.json", ".json"):
+                fp = dom_dir / f"{prefix}{oid}{suf}"
+                if fp.exists():
+                    obj, jerr = parse_json_safe(fp)
+                    if jerr or not isinstance(obj, dict) or obj.get("_deleted") is not True:
+                        tomb_only = False
+                        break
+            if not tomb_only:
+                add_warning("sharded_orphan_record", f"{domain}/{prefix}{oid}", "Non-tombstone shard on disk absent from meta.ids")
+        sharded_summary[domain] = {
+            "present": True,
+            "metaValid": True,
+            "activeMetaIds": len(active_ids),
+            "okRecords": ok_records,
+            "corruptRecords": corrupt_records,
+            "missingRecords": missing_records,
+            "auditLockedRecords": audit_locked_records,
+            "orphanRecords": len(orphan_ids),
+            "nextId": next_id,
+            "legacyMonolithicPresent": has_legacy,
+        }
+
     status = "ok" if not findings else "failed"
     return {
         "root": str(root),
@@ -624,6 +763,7 @@ def audit_modstorage(root: Path) -> Dict[str, Any]:
             "cold_backup_shards_checked": backup_shards_checked,
             "vcm_redline_violations": vcm_violations,
             "migration_report": report_summary,
+            "sharded_market": sharded_summary,
         },
         "findings": findings,
         "warnings": warnings,
