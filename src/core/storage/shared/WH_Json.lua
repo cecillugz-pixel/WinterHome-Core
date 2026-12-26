@@ -24,6 +24,15 @@ local ENCODE_ESCAPES = {
     ["\t"] = "\\t",
 }
 
+-- Keep raw UTF-8, but escape every JSON control code (including legacy keys).
+local CTRL = {}
+for i = 0, 31 do
+    local c = string.char(i)
+    local hex = string.format("%04x", i)
+    CTRL[hex] = c
+    ENCODE_ESCAPES[c] = ENCODE_ESCAPES[c] or ("\\u" .. hex)
+end
+
 function J.decode(source, nullAsFalse)
     if type(source) ~= "string" then error("WH_Json: input must be string") end
     local index, length = 1, string.len(source)
@@ -53,8 +62,12 @@ function J.decode(source, nullAsFalse)
             elseif c == "\\" then
                 parts[#parts + 1] = string.sub(source, start, index - 1)
                 local esc = string.sub(source, index + 1, index + 1)
-                if esc == "u" then fail("use raw UTF-8 instead of unicode escape") end
                 local mapped = DECODE_ESCAPES[esc]
+                if esc == "u" then
+                    mapped = CTRL[string.lower(string.sub(source, index + 2, index + 5))]
+                    if not mapped then fail("use raw UTF-8 instead of unicode escape") end
+                    index = index + 4
+                end
                 if not mapped then fail("invalid escape") end
                 parts[#parts + 1] = mapped
                 index = index + 2
@@ -85,6 +98,7 @@ function J.decode(source, nullAsFalse)
                 index = index + 1
                 return out
             end
+            local position = 0
             while true do
                 local key
                 if isObj then
@@ -93,7 +107,8 @@ function J.decode(source, nullAsFalse)
                     if string.sub(source, index, index) ~= ":" then fail("expected colon") end
                     index = index + 1
                 else
-                    key = #out + 1
+                    position = position + 1
+                    key = position
                 end
                 out[key] = parseValue(depth + 1)
                 skipWs()
@@ -107,7 +122,8 @@ function J.decode(source, nullAsFalse)
                 skipWs()
             end
         end
-        local rest = string.sub(source, index)
+        -- Avoid copying the entire remaining shard for every scalar.
+        local rest = string.sub(source, index, index + 63)
         if string.sub(rest, 1, 4) == "null" then
             index = index + 4
             if nullAsFalse then return false end
@@ -116,6 +132,9 @@ function J.decode(source, nullAsFalse)
         if string.sub(rest, 1, 4) == "true" then index = index + 4; return true end
         if string.sub(rest, 1, 5) == "false" then index = index + 5; return false end
         local token = string.match(rest, "^-?%d+%.?%d*[eE]?[+%-]?%d*")
+        if token and #token == 64 then
+            token = string.match(string.sub(source, index), "^-?%d+%.?%d*[eE]?[+%-]?%d*")
+        end
         if token and token ~= "" then
             local num = tonumber(token)
             if num then
@@ -133,7 +152,7 @@ function J.decode(source, nullAsFalse)
 end
 
 local function quote(s)
-    return '"' .. string.gsub(s, '[\\"\r\n\t]', ENCODE_ESCAPES) .. '"'
+    return '"' .. string.gsub(s, '[\\"%z\1-\31]', ENCODE_ESCAPES) .. '"'
 end
 
 local function isArrayTable(t)
@@ -147,7 +166,8 @@ local function isArrayTable(t)
         if k > maxIdx then maxIdx = k end
     end
     if count == 0 then return false, 0 end
-    return count == maxIdx, maxIdx
+    -- Ledger buckets use up to 100 slots. Bound null padding for sparse keys.
+    return count == maxIdx or maxIdx <= 100, maxIdx
 end
 
 -- Dense-array iterative merge sort: Kahlua's recursive table.sort can exhaust
@@ -195,7 +215,12 @@ local function encodeInto(v, depth, buf)
         return
     elseif t == "number" then
         if v ~= v or math.abs(v) == math.huge then error("WH_Json: invalid number") end
-        buf[#buf + 1] = tostring(v)
+        local token = tostring(v)
+        if tonumber(token) ~= v then
+            token = string.format("%.17g", v)
+            if tonumber(token) ~= v then error("WH_Json: numeric precision loss") end
+        end
+        buf[#buf + 1] = token
         return
     elseif t == "boolean" then
         buf[#buf + 1] = v and "true" or "false"

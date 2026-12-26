@@ -436,11 +436,9 @@ function M.createColdBackup(opts)
     local curBytes = 2
     local shardIdx = 0
 
-    local function writeRawShard(tbl, metaKeys, splitKey, splitField, partNum)
+    local function persist(encoded, metaKeys, splitKey, splitField, partNum, fragment, lastFragment)
         shardIdx = shardIdx + 1
         local relPath = string.format("backup/%s_part_%03d.json", backupId, shardIdx)
-        local okEnc, encoded = pcall(J.encode, tbl)
-        if not okEnc or type(encoded) ~= "string" then return false, "backup_encode_failed" end
         local okW, wErr = writeStorageText(relPath, encoded)
         if not okW then return false, "backup_shard_write_failed:" .. tostring(wErr) end
         shards[#shards + 1] = {
@@ -451,7 +449,48 @@ function M.createColdBackup(opts)
             splitKey = splitKey,
             splitField = splitField,
             part = partNum,
+            fragment = fragment,
+            lastFragment = lastFragment,
         }
+        return true, nil
+    end
+
+    local function writeRawShard(tbl, metaKeys, splitKey, splitField, partNum)
+        -- A slice of a large array is usually sparse. Store its original
+        -- numeric positions separately so a shard never needs leading padding.
+        if splitKey ~= nil and type(tbl.entries) == "table" then
+            local keys = sortedKeys(tbl.entries)
+            if type(keys[1]) == "number" then
+                local values = {}
+                for i = 1, #keys do
+                    if type(keys[i]) ~= "number" then return false, "backup_mixed_indices" end
+                    values[i] = tbl.entries[keys[i]]
+                end
+                tbl._positions = keys
+                tbl.entries = values
+            end
+        end
+        local okEnc, encoded = pcall(J.encode, tbl)
+        if not okEnc or type(encoded) ~= "string" then return false, "backup_encode_failed" end
+        if #encoded <= COLD_SHARD_MAX_BYTES then
+            return persist(encoded, metaKeys, splitKey, splitField, partNum)
+        end
+        -- One indivisible trade can exceed the file limit. Split the encoded
+        -- text at ASCII boundaries and verify all pieces before decoding.
+        local first, fragment = 1, 1
+        while first <= #encoded do
+            local last = math.min(first + 59999, #encoded)
+            if last < #encoded then
+                while last >= first and not string.sub(encoded, last, last):match("^[ -~]$") do
+                    last = last - 1
+                end
+                if last < first then return false, "backup_no_safe_fragment_boundary" end
+            end
+            local raw = J.encode({ text = string.sub(encoded, first, last) })
+            local ok, err = persist(raw, metaKeys, splitKey, splitField, partNum, fragment, last == #encoded)
+            if not ok then return false, err end
+            first, fragment = last + 1, fragment + 1
+        end
         return true, nil
     end
 
@@ -592,7 +631,7 @@ function M.verifyColdBackup(backupId)
     })
     if idx.indexFingerprint ~= expectedFp then return false, "backup_index_tampered" end
     if #idx.shards ~= idx.shardCount then return false, "backup_shard_count_mismatch" end
-    local reassembled = {}
+    local reassembled, fragments = {}, {}
     for i = 1, #idx.shards do
         local sh = idx.shards[i]
         local raw, sErr = readStorageText(sh.path)
@@ -602,10 +641,39 @@ function M.verifyColdBackup(backupId)
         end
         local okDec, dec = pcall(J.decode, raw)
         if not okDec or type(dec) ~= "table" then return false, "backup_shard_json_corrupt:" .. tostring(sh.path) end
-        if sh.splitKey ~= nil then
+        if sh.fragment ~= nil then
+            if sh.fragment ~= #fragments + 1 or type(dec.text) ~= "string" then
+                return false, "backup_fragment_order_invalid"
+            end
+            fragments[sh.fragment] = dec.text
+            if sh.lastFragment then
+                okDec, dec = pcall(J.decode, table.concat(fragments))
+                if not okDec or type(dec) ~= "table" then return false, "backup_fragment_decode_failed" end
+                fragments = {}
+            end
+        elseif #fragments > 0 then
+            return false, "backup_fragment_interrupted"
+        end
+        if #fragments > 0 then
+            -- Wait for the last verified fragment.
+        elseif sh.splitKey ~= nil then
             local pk = sh.splitKey
             reassembled[pk] = type(reassembled[pk]) == "table" and reassembled[pk] or {}
             local entries = type(dec.entries) == "table" and dec.entries or {}
+            if dec._positions ~= nil then
+                local pos, restored = dec._positions, {}
+                if type(pos) ~= "table" or #pos ~= #entries or #pos == 0 then
+                    return false, "backup_invalid_positions"
+                end
+                for j = 1, #pos do
+                    local k = pos[j]
+                    if type(k) ~= "number" or k < 1 or math.floor(k) ~= k or restored[k] ~= nil or entries[j] == nil then
+                        return false, "backup_invalid_position"
+                    end
+                    restored[k] = entries[j]
+                end
+                entries = restored
+            end
             if sh.splitField ~= nil then
                 local sf = sh.splitField
                 reassembled[pk][sf] = type(reassembled[pk][sf]) == "table" and reassembled[pk][sf] or {}
@@ -617,6 +685,7 @@ function M.verifyColdBackup(backupId)
             for dk, dv in pairs(dec) do reassembled[dk] = dv end
         end
     end
+    if #fragments > 0 then return false, "backup_fragment_incomplete" end
     -- P1-04: Verify reassembled snapshot matches per-key and overall source fingerprints!
     local reFps = {}
     for _, rk in ipairs(sortedKeys(reassembled)) do

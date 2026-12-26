@@ -1938,6 +1938,38 @@ runTest("S4R2-03 (P1-04): runRetentionCleanup uses real PersistDirtyBuckets and 
 end)
 
 -- Incident regression: live Kahlua recursive quicksort stack exhaustion on a wide nested map.
+runTest("Sparse ledger rows survive backup, verification and readback", function()
+    local a, b = "MewrenMarketMewFlow_account1_1", "MewrenMarketMewFlow_account2_1"
+    gmdTables[a] = { rows = { [3] = { id = 7 } } }
+    gmdTables[b] = { rows = {} }
+    for i = 2, 18 do gmdTables[b].rows[i] = { id = i + 100 } end
+    local list = {}
+    for i = 1, 206 do list[i] = { id = i, note = string.rep("a", 2300) } end
+    list[134].note = string.rep("ledger-data-", 100000)
+    gmdTables.YeseMarketTrades = { list = list }
+    local idx, err = Mig.createColdBackup({ backupId = "sparse" })
+    assert(idx, tostring(err))
+    local ok, why, _, data = Mig.verifyColdBackup("sparse")
+    assert(ok, tostring(why))
+    assert(idx.shardCount > 1)
+    for i = 1, 206 do assert(data.YeseMarketTrades.list[i].id == i) end
+    assert(data.YeseMarketTrades.list[134].note == list[134].note)
+    for _, sh in ipairs(idx.shards) do assert(sh.bytes <= 262144) end
+    assert(data[a].rows[1] == nil and data[a].rows[2] == nil and data[a].rows[3].id == 7)
+    assert(data[b].rows[1] == nil)
+    for i = 2, 18 do assert(data[b].rows[i].id == i + 100) end
+    assert(not pcall(J.encode, { [99999999] = 1 }))
+    assert(not pcall(J.encode, { [1] = true, name = "mixed" }))
+    assert(J.encode({ [3] = 1 }) == "[null,null,1]")
+    local exact = 450.00000000000006
+    assert(J.decode(J.encode(exact)) == exact)
+    local ctrl = ""
+    for i = 0, 31 do ctrl = ctrl .. string.char(i) end
+    local raw = J.encode({ [ctrl] = ctrl })
+    for i = 0, 31 do assert(not raw:find(string.char(i), 1, true)) end
+    assert(J.decode(raw)[ctrl] == ctrl)
+end)
+
 runTest("HOTFIX-01: wide-map DRY_RUN and cold BACKUP do not use native recursive sort", function()
     local accounts = {}
     for i = 2048, 1, -1 do
