@@ -16,6 +16,9 @@ local S = KG.Server
 
 
 -- Legacy GlobalModData 'KnoxGamble' retired; casino accounts persist via ModStorage.
+-- Table session scratchpad (escrow/boardGames/mahjong/poker) lives in memory only (R16).
+local runtimeStore = { escrow = {}, boardGames = {}, mahjong = {}, poker = {} }
+local function store() return runtimeStore end
 
 local function keyOf(player) return tostring(player:getUsername()) end
 

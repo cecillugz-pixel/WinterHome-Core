@@ -19,9 +19,7 @@ function E.db()
         if abErr then
             error("casino_storage_load_failed: " .. tostring(abErr))
         end
-        if abMeta and (abMeta.persistedLock or abMeta.recoveredFromOlderSlot) then
-            error("casino_storage_locked: " .. tostring(abMeta.lockReason or "ab_slot_corrupt"))
-        end
+        -- R16: A/B dual-slot self-recovers cleanly without locking casino accounts.
         if type(row) == "table" then
             d = row
         else
@@ -239,31 +237,7 @@ function E.state(p)
         points=a.points/C.Config.pointScale,tier=tier.id,tierName=C.text("IGUI_MewrenCasino_Local_0051")..tier.name..C.text("IGUI_MewrenCasino_Local_0052"),
         hasCard=E.card(p)~=nil,losersNeed=tier.second,zones=C.Config.zones,servicePoints=C.Config.servicePoints}
 end
--- P1-02 (R10): Fail-closed recovery lock gate for new casino wagers, buy-ins, and crash recovery.
--- Legal settlements of already-active games (refund/house/groupFinish/cashOut/poker/mahjong/craps)
--- remain unblocked so in-flight staked chips are never lost.
-local function isAccountLocked(p)
-    local okSt, WH_Storage = pcall(require, "Core/WH_Storage")
-    if not okSt or type(WH_Storage) ~= "table" or type(WH_Storage.isAccountRecoveryLocked) ~= "function" then
-        return true
-    end
-    local accKey = nil
-    if p and YeseMarketServer and type(YeseMarketServer.PlayerKey) == "function"
-            and type(YeseMarketServer.AccountNameFromKey) == "function" then
-        local okK, mk = pcall(YeseMarketServer.PlayerKey, p)
-        if okK and mk then
-            local okA, ak = pcall(YeseMarketServer.AccountNameFromKey, mk)
-            if okA and ak and ak ~= "" then accKey = ak end
-        end
-    end
-    if (not accKey or accKey == "") and p and type(p.getUsername) == "function" then
-        accKey = tostring(p:getUsername() or "")
-    end
-    if not accKey or accKey == "" then return true end
-    return WH_Storage.isAccountRecoveryLocked(accKey) == true
-end
 function E.hold(p,n,game,key)
-    if isAccountLocked(p) then return false end
     local a=E.account(p)
     if not a or not E.integer(n,1,C.Config.maxTransaction) or E.total(a)<n then return false end
     local hkey=game..":"..(key or "main")
@@ -329,7 +303,6 @@ function E.groupFinish(m,winner,game,draw)
 end
 -- 
 function E.buyIn(p,n,game)
-    if isAccountLocked(p) then return nil end
     local a=E.account(p);if not a or E.total(a)<n or not E.integer(n,1,C.Config.maxTransaction) then return nil end
     if game=="poker" and a.holds["poker:hand"] then return nil end
     local stack=a.stacks[game] or {r=0,b=0,eligible=0};E.add(stack,E.split(a,n));a.stacks[game]=stack
@@ -437,7 +410,6 @@ function E.mahjongPayments(t,winner,payments)
 
 end
 function E.recover(p)
-    if isAccountLocked(p) then return end
     local a=E.account(p);if not a then return end
     local crapsLocked = type(WH_Storage.getPersistentLock) == "function"
         and WH_Storage.getPersistentLock("casino", "craps") == true

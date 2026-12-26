@@ -574,12 +574,10 @@ local function commitShardedMetaDraft(storage, spec, key, baseMeta, nextIdsMap, 
     local initBoth = (draftMeta._seq == 0)
     local ok, err, metaRes = storage.saveDualSlot(spec.domain, "meta", draftMeta, initBoth)
     if not ok then
-        YeseMarketServer.RecordPersistFailure(key .. ":meta", err or "sharded_meta_save_failed")
         print(string.format("[YeseMarket] CRITICAL: commitShardedMetaDraft failed for %s/meta: %s", spec.domain, tostring(err)))
         return false, err or "sharded_meta_save_failed", metaRes
     end
     YeseMarketServer.ShardedMeta[key] = draftMeta
-    YeseMarketServer.ClearPersistFailure(key .. ":meta")
     return true, nil, metaRes
 end
 
@@ -720,256 +718,6 @@ function YeseMarketServer.SyncShardedMeta(key, bucket)
         end
     end
     return true, nil
-end
-
--- P1-01 (R10): Independent meta failure recovery entry.
--- Verifies disk meta health first (refuses to overwrite corrupt/locked A/B meta);
--- only when disk meta is healthy/unlocked does it reconcile and clear PersistFailure.
-function YeseMarketServer.RecoverFailedShardedMeta()
-    if isClient and isClient() then return true, nil end
-    local failures = YeseMarketServer.PersistFailures
-    if type(failures) ~= "table" then return true, nil end
-    local storage = marketStorage()
-    local allOk = true
-    local firstErr = nil
-    local keys = { C.TRADE_KEY, C.BUY_ORDER_KEY }
-    for i = 1, #keys do
-        local key = keys[i]
-        local failKey = key .. ":meta"
-        if failures[failKey] ~= nil then
-            local spec = shardedSpec(key)
-            local metaRow, metaErr, metaInfo = storage.loadDualSlotCanonicalReadOnly(spec.domain, "meta")
-            local refuseReason = nil
-            if metaErr or (metaInfo and (metaInfo.persistedLock == true or metaInfo.recoveredFromOlderSlot == true)) then
-                refuseReason = tostring(metaErr or (metaInfo and metaInfo.lockReason) or "sharded_meta_locked")
-            elseif type(metaRow) ~= "table" then
-                -- P1-02 (R11): Enforce same fail-closed standard as loadExistingShardedBucket:
-                -- if migrated.flag exists (or cannot be read), NEVER silently rebuild missing meta!
-                local migFlag, migErr = storage.readText(spec.domain .. "/migrated.flag")
-                if migErr and migErr ~= "missing" then
-                    refuseReason = "migrated_flag_read_error:" .. tostring(migErr)
-                elseif migFlag and migFlag ~= "" then
-                    refuseReason = "sharded_meta_missing_after_migration"
-                end
-            else
-                -- P0-02 (R12): Enforce identical strict meta structure check as startup.
-                local metaValid, metaValidErr = validateShardedMeta(spec, metaRow)
-                if not metaValid then
-                    refuseReason = "corrupt_sharded_meta_structure:" .. tostring(metaValidErr)
-                end
-            end
-            if refuseReason then
-                allOk = false
-                firstErr = firstErr or refuseReason
-                print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta refused for %s/meta: %s",
-                    spec.domain, tostring(refuseReason)))
-            else
-                local bucket = YeseMarketServer.AuthoritativeBuckets and YeseMarketServer.AuthoritativeBuckets[key]
-                local baseMeta = ensureShardedMeta(storage, key, bucket)
-                if type(metaRow) == "table" and tonumber(metaRow._seq) and tonumber(metaRow._seq) > (tonumber(baseMeta._seq) or 0) then
-                    baseMeta._seq = tonumber(metaRow._seq)
-                end
-                local nextIds = {}
-                local nextId = math.max(
-                    tonumber(baseMeta.nextId) or 1,
-                    type(metaRow) == "table" and (tonumber(metaRow.nextId) or 1) or 1,
-                    type(bucket) == "table" and math.floor(tonumber(bucket.nextId) or 1) or 1
-                )
-                local inMemoryIds = {}
-                if type(bucket) == "table" and type(bucket.list) == "table" then
-                    for _, rec in ipairs(bucket.list) do
-                        local idStr = type(rec) == "table" and shardedRecordIdString(rec.id) or nil
-                        if idStr then
-                            nextIds[idStr] = true
-                            inMemoryIds[idStr] = true
-                            local n = tonumber(idStr)
-                            if n and n >= nextId then nextId = math.floor(n) + 1 end
-                        end
-                    end
-                end
-                local quarantined = getQuarantinedMap(key)
-                for qId, _ in pairs(quarantined) do
-                    nextIds[qId] = true
-                    local n = tonumber(qId)
-                    if n and n >= nextId then nextId = math.floor(n) + 1 end
-                end
-                -- P0-02 (R12) + P1-02 (R13): Reconcile against authoritative disk metaRow.ids AND
-                -- verify shard availability/integrity even for records still present in memory.
-                -- Low-frequency recovery-only path (never executed on normal trade hot path).
-                local probeFailed = false
-                local checkedIds = {}
-                if type(metaRow) == "table" and type(metaRow.ids) == "table" then
-                    for diskId, active in pairs(metaRow.ids) do
-                        if active == true then
-                            local dId = tostring(diskId)
-                            checkedIds[dId] = true
-                            if not inMemoryIds[dId] then
-                                local hasDisk, pErr = storage.hasDualSlotOrSingle(spec.domain, spec.prefix .. dId)
-                                if pErr then
-                                    probeFailed = true
-                                    allOk = false
-                                    firstErr = firstErr or tostring(pErr)
-                                    print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta shard probe failed for %s/%s%s: %s",
-                                        spec.domain, spec.prefix, dId, tostring(pErr)))
-                                    break
-                                else
-                                    nextIds[dId] = true
-                                    quarantined[dId] = hasDisk and "recovered_disk_only_shard" or "recovered_missing_disk_shard"
-                                    local n = tonumber(dId)
-                                    if n and n >= nextId then nextId = math.floor(n) + 1 end
-                                    print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta quarantined disputed shard %s/%s%s (hasDisk=%s)",
-                                        spec.domain, spec.prefix, dId, tostring(hasDisk)))
-                                end
-                            elseif not quarantined[dId] then
-                                local _, recErr, recState = loadSingleShardRecord(storage, spec, dId)
-                                if recErr == "storage_io_error" then
-                                    probeFailed = true
-                                    allOk = false
-                                    firstErr = firstErr or tostring(recErr)
-                                    print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta shard read IO error for %s/%s%s: %s",
-                                        spec.domain, spec.prefix, dId, tostring(recErr)))
-                                    break
-                                elseif recState ~= "ok" then
-                                    nextIds[dId] = true
-                                    quarantined[dId] = "recovered_in_memory_" .. tostring(recState or "corrupt")
-                                    print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta quarantined in-memory shard with %s disk state: %s/%s%s (%s)",
-                                        tostring(recState), spec.domain, spec.prefix, dId, tostring(recErr)))
-                                end
-                            end
-                        end
-                    end
-                end
-                if not probeFailed then
-                    for memId, _ in pairs(inMemoryIds) do
-                        if not checkedIds[memId] and not quarantined[memId] then
-                            local _, recErr, recState = loadSingleShardRecord(storage, spec, memId)
-                            if recErr == "storage_io_error" then
-                                probeFailed = true
-                                allOk = false
-                                firstErr = firstErr or tostring(recErr)
-                                print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta shard read IO error for %s/%s%s: %s",
-                                    spec.domain, spec.prefix, memId, tostring(recErr)))
-                                break
-                            elseif recState ~= "ok" then
-                                nextIds[memId] = true
-                                quarantined[memId] = "recovered_in_memory_" .. tostring(recState or "corrupt")
-                                print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta quarantined in-memory shard with %s disk state: %s/%s%s (%s)",
-                                    tostring(recState), spec.domain, spec.prefix, memId, tostring(recErr)))
-                            end
-                        end
-                    end
-                end
-                -- P0 + P1 (R14): Before removing ANY quarantined record from active bucket.list
-                -- (covering the COMPLETE quarantined map, not just newly quarantined IDs),
-                -- durably persist the complete in-memory record snapshot(s) to an independent
-                -- quarantine evidence record in "backup" without touching original shards.
-                local function deepExactSnapEqual(a, b, depth)
-                    if a == b then return true end
-                    local ta, tb = type(a), type(b)
-                    if ta ~= tb or ta ~= "table" then return false end
-                    depth = (depth or 0) + 1
-                    if depth > 32 then return false end
-                    for k, va in pairs(a) do
-                        if not deepExactSnapEqual(va, b[k], depth) then return false end
-                    end
-                    for k, vb in pairs(b) do
-                        if a[k] == nil and vb ~= nil then return false end
-                    end
-                    return true
-                end
-                local function quarantineEvidenceMatches(exRow, expectedDraft)
-                    if type(exRow) ~= "table" or type(expectedDraft) ~= "table" then return false end
-                    for k, ve in pairs(expectedDraft) do
-                        if not deepExactSnapEqual(exRow[k], ve, 0) then return false end
-                    end
-                    for k, vx in pairs(exRow) do
-                        if k ~= "_seq" and k ~= "_key" then
-                            if expectedDraft[k] == nil and vx ~= nil then return false end
-                        end
-                    end
-                    return true
-                end
-                local pendingCleanList = nil
-                if not probeFailed and type(bucket) == "table" and type(bucket.list) == "table" then
-                    local quarantinedRecsById = {}
-                    local quarantinedIdOrder = {}
-                    local cleanList = {}
-                    for _, rec in ipairs(bucket.list) do
-                        local idStr = type(rec) == "table" and shardedRecordIdString(rec.id) or nil
-                        if idStr and quarantined[idStr] ~= nil then
-                            if not quarantinedRecsById[idStr] then
-                                quarantinedRecsById[idStr] = {}
-                                quarantinedIdOrder[#quarantinedIdOrder + 1] = idStr
-                            end
-                            local qList = quarantinedRecsById[idStr]
-                            qList[#qList + 1] = rec
-                        else
-                            cleanList[#cleanList + 1] = rec
-                        end
-                    end
-                    if #quarantinedIdOrder > 0 then
-                        for i = 1, #quarantinedIdOrder do
-                            local qId = quarantinedIdOrder[i]
-                            local qRecs = quarantinedRecsById[qId]
-                            local qKey = "qsnap-" .. spec.prefix .. qId
-                            local evidenceDraft = {
-                                version = 1,
-                                bucketKey = key,
-                                domain = spec.domain,
-                                prefix = spec.prefix,
-                                id = qId,
-                                reason = tostring(quarantined[qId]),
-                                record = qRecs[1],
-                                records = qRecs,
-                            }
-                            local exQ, exQErr, exQInfo = storage.loadDualSlotCanonicalReadOnly("backup", qKey)
-                            if exQErr or (exQInfo and (exQInfo.persistedLock or exQInfo.recoveredFromOlderSlot)) then
-                                probeFailed = true
-                                allOk = false
-                                firstErr = firstErr or tostring(exQErr or "quarantine_evidence_read_failed")
-                                print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta quarantine evidence unreadable for backup/%s (%s); keeping in-memory record & lock",
-                                    qKey, tostring(firstErr)))
-                                break
-                            elseif exQ == nil then
-                                local okEv, evErr = storage.saveDualSlot("backup", qKey, evidenceDraft, true)
-                                if not okEv then
-                                    probeFailed = true
-                                    allOk = false
-                                    firstErr = firstErr or tostring(evErr or "quarantine_evidence_save_failed")
-                                    print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta failed persisting quarantine snapshot backup/%s (%s); keeping in-memory record & lock",
-                                        qKey, tostring(firstErr)))
-                                    break
-                                end
-                            elseif not quarantineEvidenceMatches(exQ, evidenceDraft) then
-                                probeFailed = true
-                                allOk = false
-                                firstErr = firstErr or "quarantine_evidence_conflict"
-                                print(string.format("[YeseMarket][CRITICAL] RecoverFailedShardedMeta quarantine evidence conflict for backup/%s; refusing overwrite & keeping in-memory record & lock",
-                                    qKey))
-                                break
-                            end
-                        end
-                        if not probeFailed then
-                            pendingCleanList = cleanList
-                        end
-                    end
-                end
-                if not probeFailed then
-                    local okCommit, cErr = commitShardedMetaDraft(storage, spec, key, baseMeta, nextIds, nextId)
-                    if not okCommit then
-                        allOk = false
-                        firstErr = firstErr or tostring(cErr or "sharded_meta_recover_failed")
-                    else
-                        if pendingCleanList ~= nil and type(bucket) == "table" then
-                            bucket.list = pendingCleanList
-                        end
-                        print(string.format("[YeseMarket] RecoverFailedShardedMeta succeeded for %s/meta (nextId=%d)", spec.domain, nextId))
-                    end
-                end
-            end
-        end
-    end
-    return allOk, firstErr
 end
 
 function YeseMarketServer.SaveListingRecord(listing, trades)
@@ -1151,8 +899,6 @@ function YeseMarketServer.PreloadAuthoritativeBuckets()
     for sKey, _ in pairs(SHARDED_COLLECTION_SPECS) do
         YeseMarketServer.DirtyBuckets[sKey] = nil
     end
-    YeseMarketServer.PersistFailures = {}
-    YeseMarketServer.PersistFailure = nil
     YeseMarketServer.AuthoritativePreloadDone = true
 end
 
@@ -1273,43 +1019,6 @@ function YeseMarketServer.MarkBucketDirty(key)
     end
 end
 
-YeseMarketServer.PersistFailures = YeseMarketServer.PersistFailures or {}
-
-local function syncPersistFailureHead()
-    local firstKey, firstErr = nil, nil
-    for k, e in pairs(YeseMarketServer.PersistFailures or {}) do
-        firstKey, firstErr = k, e
-        break
-    end
-    if firstKey then
-        YeseMarketServer.PersistFailure = { key = firstKey, err = tostring(firstErr) }
-    else
-        YeseMarketServer.PersistFailure = nil
-    end
-end
-
-function YeseMarketServer.HasPersistFailure()
-    syncPersistFailureHead()
-    return YeseMarketServer.PersistFailure ~= nil
-end
-
-function YeseMarketServer.RecordPersistFailure(key, err)
-    YeseMarketServer.PersistFailures = YeseMarketServer.PersistFailures or {}
-    YeseMarketServer.PersistFailures[tostring(key or "unknown")] = tostring(err or "storage_io_error")
-    syncPersistFailureHead()
-end
-
-function YeseMarketServer.ClearPersistFailure(key)
-    if key ~= nil then
-        if YeseMarketServer.PersistFailures then
-            YeseMarketServer.PersistFailures[tostring(key)] = nil
-        end
-    else
-        YeseMarketServer.PersistFailures = {}
-    end
-    syncPersistFailureHead()
-end
-
 function YeseMarketServer.RegisterAuthoritativeBucketKey(storage, key)
     if not key or key == "" then return false, "empty_key" end
     storage = storage or marketStorage()
@@ -1347,10 +1056,9 @@ function YeseMarketServer.PersistBucket(key)
     local idx = YeseMarketServer.AuthoritativeBucketIndex or loadBucketIndex(storage)
     YeseMarketServer.AuthoritativeBucketIndex = idx
     local initBoth = (tonumber(data._seq) or 0) == 0
-    local ok, err, saveMeta = storage.saveDualSlot("market", key, data, initBoth)
+    local ok, err, saveMeta = storage.saveDualSlot("market", key, data, initBoth, { skipReadBack = true })
     if not ok then
         YeseMarketServer.DirtyBuckets[key] = true
-        YeseMarketServer.RecordPersistFailure(key, err or "storage_io_error")
         print("[YeseMarket] CRITICAL: PersistBucket failed for " .. key .. ": " .. tostring(err))
         return false, err or "storage_io_error", saveMeta or { status = "failed", uncertain = false }
     end
@@ -1360,14 +1068,12 @@ function YeseMarketServer.PersistBucket(key)
         if not okIdx then
             idx.keys[key] = nil
             YeseMarketServer.DirtyBuckets[key] = true
-            YeseMarketServer.RecordPersistFailure(key, idxErr or "bucket_index_save_failed")
             print("[YeseMarket] CRITICAL: saveBucketIndex failed for " .. key .. ": " .. tostring(idxErr))
             -- Data A/B slot is ALREADY written on disk; return uncertain/review so callers NEVER blindly roll back!
             return false, tostring(idxErr or "bucket_index_save_failed"), { status = "review", uncertain = true }
         end
     end
     YeseMarketServer.DirtyBuckets[key] = nil
-    YeseMarketServer.ClearPersistFailure(key)
     return true, nil, { status = "ok", uncertain = false }
 end
 
@@ -1376,14 +1082,13 @@ local function persistBucketSafe(key)
     if not callOk then
         local errMsg = "persist_exception:" .. tostring(pOk)
         YeseMarketServer.DirtyBuckets[key] = true
-        YeseMarketServer.RecordPersistFailure(key, errMsg)
         print("[YeseMarket] CRITICAL: PersistBucket threw for " .. tostring(key) .. ": " .. tostring(pOk))
         return false, errMsg
     end
     return pOk == true, pErr
 end
 
-function YeseMarketServer.PersistDirtyBuckets()
+function YeseMarketServer.PersistDirtyBuckets(opts)
     if isClient and isClient() then return true, nil end
     if not YeseMarketServer.AuthoritativePreloadDone then return true, nil end
     local dirtyKeys = {}
@@ -1393,14 +1098,20 @@ function YeseMarketServer.PersistDirtyBuckets()
     if #dirtyKeys == 0 then
         return true, nil
     end
+    local budgetMs = (type(opts) == "table" and tonumber(opts.maxMs)) or 0
     local nowMs = type(getTimestampMs) == "function" and getTimestampMs or nil
     local totalStart = nowMs and nowMs() or 0
     local maxKey, maxMs = "", -1
+    local persisted = 0
     local allOk, firstErr = true, nil
     for i = 1, #dirtyKeys do
+        if budgetMs > 0 and persisted > 0 and nowMs and (nowMs() - totalStart) >= budgetMs then
+            break
+        end
         local key = dirtyKeys[i]
         local bStart = nowMs and nowMs() or 0
         local ok, err = persistBucketSafe(key)
+        persisted = persisted + 1
         if nowMs then
             local bElapsed = math.max(0, nowMs() - bStart)
             if bElapsed > maxMs then
@@ -1415,8 +1126,9 @@ function YeseMarketServer.PersistDirtyBuckets()
     end
     if nowMs then
         local totalMs = math.max(0, nowMs() - totalStart)
-        print(string.format("[YeseMarket] PersistDirtyBuckets: count=%d totalMs=%d maxBucket=%s maxMs=%d ok=%s",
-            #dirtyKeys, totalMs, tostring(maxKey), maxMs, tostring(allOk)))
+        local deferred = #dirtyKeys - persisted
+        print(string.format("[YeseMarket] PersistDirtyBuckets: count=%d/%d deferred=%d totalMs=%d maxBucket=%s maxMs=%d ok=%s",
+            persisted, #dirtyKeys, deferred, totalMs, tostring(maxKey), maxMs, tostring(allOk)))
     end
     return allOk, firstErr
 end
@@ -2439,11 +2151,15 @@ end
 
 function YeseMarketServer.SyncInventoryAdd(player, item)
     if not player or not item or not sendAddItemToContainer then
-        return
+        return true, nil
     end
-    pcall(function()
+    local ok, err = pcall(function()
         sendAddItemToContainer(player:getInventory(), item)
     end)
+    if not ok then
+        return false, err
+    end
+    return true, nil
 end
 
 local function containerForItem(player, item)
@@ -3996,10 +3712,7 @@ function YeseMarketServer.TransferCoins(player, args)
 
     local senderAccKey = YeseMarketServer.PlayerName(player)
     local targetAccKey = YeseMarketServer.AccountNameFromKey(targetKey)
-    if WH_Currency.isRecoveryLocked(senderAccKey) or WH_Currency.isRecoveryLocked(targetAccKey) then
-        YeseMarketServer.Reply(player, "TransferInvalid")
-        return
-    end
+    -- R15-Lean: Do not block transfers with automatic recovery locks.
     if YeseMarketServer.GetCoins(player) < totalDebit then
         YeseMarketServer.Reply(player, "NoMoney")
         return

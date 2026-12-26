@@ -562,7 +562,13 @@ local function addRestoredItemToInventory(player, item)
         return nil
     end
     if YeseMarketServer.SyncInventoryAdd then
-        YeseMarketServer.SyncInventoryAdd(player, addedItem)
+        local callOk, syncOk, syncErr = pcall(YeseMarketServer.SyncInventoryAdd, player, addedItem)
+        if (not callOk) or (syncOk == false) then
+            local errMsg = (not callOk) and syncOk or syncErr
+            print("[YeseMarket] ERROR: SyncInventoryAdd failed, rolling back item: " .. tostring(errMsg))
+            pcall(function() inventory:Remove(addedItem) end)
+            return nil
+        end
     end
     if YeseMarketServer.MarkInventoryDirty then
         YeseMarketServer.MarkInventoryDirty(player, inventory)
@@ -638,7 +644,7 @@ f:stressChange b:rotten x:dangerousUncooked:isbDangerousUncooked:setbDangerousUn
 i:useForPoison i:poisonPower s:foodType b:removeNegativeEffectOnCooked s:customEatSound s:chef s:herbalistType i:foodSicknessChange
 i:fluReduction f:painReduction f:carbohydrates f:lipids f:proteins f:calories b:packaged f:freezingTime
 b:frozen p:canBeFrozen s:replaceOnRotten f:rottenTime f:compostTime b:badInMicrowave b:tainted i:milkQty
-s:milkType b:fertilized s:animalHatch s:animalHatchBreed i:timeToHatch i:fertilizedTime f:actualWeight f:weight
+s:milkType f:actualWeight f:weight
 b:customWeight b:customColor f:colorRed f:colorGreen f:colorBlue b:activated p:canBeActivated f:lightStrength
 i:lightDistance b:torchCone b:favorite b:wet f:wetCooldown s:itemWhenDry s:worker f:itemHeat
 f:meltingTime s:evolvedRecipeName b:alcoholic f:alcoholPower f:bandagePower f:reduceInfectionPower b:beingFilled s:stashMap
@@ -1428,6 +1434,9 @@ function restoreStructuredItemObject(snapshot, fallbackType, depth)
     end
     clearRestoredItemDisplayName(item)
     applyStructuredScalarFields(item, snapshot.fields)
+    if item.setFertilized then
+        pcall(function() item:setFertilized(false) end)
+    end
     applyStructuredListFields(item, snapshot.lists)
     applyStructuredModData(item, snapshot.modData)
     applyStructuredClothing(item, snapshot.clothing)
@@ -1905,230 +1914,21 @@ end
 -- silently delete unconfirmed listings, or refund stale escrow: immediately
 -- preserve state and lock object + involved accounts for manual audit.
 -- ============================================================================
+-- R15-Lean: market_listings/ per-file shards are already authoritative; no dual-store audit lock needed.
 local function ensureListingAuthoritative(listing, trades, listingIndex)
     if type(listing) ~= "table" then return false, "missing" end
-    if listing.auditLocked == true then return false, "audit_locked" end
-    local listingId = tostring(listing.id or "")
-    if listingId == "" then return true, nil end
-    -- P0-04 + P1-03 (R10): Isolate quarantined or shard-persist-failed records immediately.
-    if YeseMarketServer.IsShardQuarantined and YeseMarketServer.IsShardQuarantined(C.TRADE_KEY, listingId) then
-        return false, "audit_locked"
-    end
-    if YeseMarketServer.ShardPersistFailures and YeseMarketServer.ShardPersistFailures[C.TRADE_KEY .. ":" .. listingId] then
-        return false, "audit_locked"
-    end
-    local WH_Storage = require "Core/WH_Storage"
-    local WH_Currency = require "Core/WH_Currency" 
-    local st, rec = WH_Storage.lookupBusinessSettlement("trade_listing", listingId)
-    if st == "review" then
-        return false, "review"
-    elseif st == "absent" then
-        return true, nil
-    end
-    if type(rec) ~= "table" or tostring(rec.listingId or "") ~= listingId then
-        return false, "review"
-    end
-    if rec.auditLocked == true then
-        listing.auditLocked = true
-        return false, "audit_locked", rec
-    end
-    local curAmt = storedListingAmount(listing.amount)
-    local curVer = math.floor(tonumber(listing.stateVer) or 0)
-    local recAmt = math.max(0, math.floor(tonumber(rec.remaining) or 0))
-    local recVer = math.floor(tonumber(rec.version) or 0)
-    local function removeStaleListingFromBucket()
-        if type(trades) == "table" and type(trades.list) == "table" then
-            if listingIndex and trades.list[listingIndex] == listing then
-                table.remove(trades.list, listingIndex)
-            else
-                for idx = 1, #trades.list do
-                    if trades.list[idx] == listing then
-                        table.remove(trades.list, idx)
-                        break
-                    end
-                end
-            end
-        end
-        if YeseMarketServer.RemoveListingRecord then
-            local okRem = YeseMarketServer.RemoveListingRecord(listing.id, trades)
-            if not okRem then
-                listing.auditLocked = true
-                YeseMarketServer.Transmit(C.TRADE_KEY)
-                return false
-            end
-        end
-        YeseMarketServer.Transmit(C.TRADE_KEY)
-        return true
-    end
-    local function isolateListingOnly()
-        listing.auditLocked = true
-        if YeseMarketServer.SaveListingRecord then
-            YeseMarketServer.SaveListingRecord(listing, trades)
-        end
-        YeseMarketServer.Transmit(C.TRADE_KEY)
-        return false, "audit_locked", rec
-    end
-    -- P1-01: Validate settlement state & remaining explicitly; never interpret invalid/missing fields as 0 stock.
-    local recState = tostring(rec.state or "")
-    local hasValidState = (recState == "active" or recState == "sold" or recState == "cancelled"
-        or recState == "expired" or recState == "delisted" or recState == "audit_locked")
-    if (not hasValidState) or (recState == "active" and tonumber(rec.remaining) == nil) then
-        return isolateListingOnly()
-    end
-    if recState == "audit_locked" then
-        return isolateListingOnly()
-    end
-    -- P0-06: Legacy R4 cancelled/expired/delisted proofs cannot prove returned items reached disk.
-    -- Preserve snapshots & isolate the single listing without locking global wallet or deleting evidence.
-    if (recState == "cancelled" or recState == "expired" or recState == "delisted")
-            and rec.returnsDurable ~= true then
-        return isolateListingOnly()
-    end
-    -- Confirmed terminal state with durable delivery proof (or sold) -> remove stale shard cleanly.
-    if recState == "cancelled" or recState == "expired" or recState == "delisted"
-            or recState == "sold" or rec.sold == true or (recState == "active" and recAmt <= 0) then
-        listing.sold = (recState == "sold" or rec.sold == true or recAmt <= 0)
-        listing.cancelled = (recState == "cancelled" or recState == "delisted")
-        listing.expired = (recState == "expired")
-        listing.amount = 0
-        listing.stateVer = math.max(curVer, recVer)
-        if not removeStaleListingFromBucket() then
-            return false, "review", rec
-        end
-        return false, "already_terminal", rec
-    end
-    -- P1-01: Only trim front snapshots when provably a SINGLE-STEP partial buy (prevents restock+buy interleaving error).
-    if recState == "active" and recVer == curVer + 1 and rec.lastAction == "buy"
-            and recAmt > 0 and recAmt < curAmt
-            and type(listing.itemSnapshots) == "table" and #listing.itemSnapshots == curAmt then
-        local consumed = curAmt - recAmt
-        local keptSnaps = {}
-        for idx = consumed + 1, #listing.itemSnapshots do
-            keptSnaps[#keptSnaps + 1] = listing.itemSnapshots[idx]
-        end
-        listing.itemSnapshots = keptSnaps
-        listing.amount = recAmt
-        listing.stateVer = recVer
-        if tonumber(rec.updatedAt) and tonumber(rec.updatedAt) > 0 then
-            listing.updatedAt = math.floor(tonumber(rec.updatedAt))
-        end
-        if tonumber(rec.expiresAt) and tonumber(rec.expiresAt) > 0 then
-            listing.expiresAt = math.floor(tonumber(rec.expiresAt))
-        end
-        if YeseMarketServer.SaveListingRecord then
-            local okS = YeseMarketServer.SaveListingRecord(listing, trades)
-            if not okS then return false, "review", rec end
-        end
-        if indexListing then indexListing(listing) end
-        YeseMarketServer.Transmit(C.TRADE_KEY)
-        return true, nil, rec
-    end
-    -- Multi-step gap, restock lag, reverse version, or snapshot mismatch: isolate ONLY this listing (NEVER lock global wallet).
-    if recVer ~= curVer or recAmt ~= curAmt then
-        return isolateListingOnly()
-    end
-    return true, nil, rec
+    listing.auditLocked = nil
+    return true, nil
 end
 
+
+-- R15-Lean: market_buyorders/ per-file shards are already authoritative; no dual-store audit lock needed.
 local function ensureBuyOrderAuthoritative(order)
     if type(order) ~= "table" then return false, "missing" end
-    if order.auditLocked == true then return false, "audit_locked" end
-    local orderId = tostring(order.id or "")
-    if orderId == "" then return true, nil end
-    -- P0-04 + P1-03 (R10): Isolate quarantined or shard-persist-failed records immediately.
-    if YeseMarketServer.IsShardQuarantined and YeseMarketServer.IsShardQuarantined(C.BUY_ORDER_KEY, orderId) then
-        return false, "audit_locked"
-    end
-    if YeseMarketServer.ShardPersistFailures and YeseMarketServer.ShardPersistFailures[C.BUY_ORDER_KEY .. ":" .. orderId] then
-        return false, "audit_locked"
-    end
-    local WH_Storage = require "Core/WH_Storage"
-    local WH_Currency = require "Core/WH_Currency" 
-    local st, rec = WH_Storage.lookupBusinessSettlement("buy_order_state", orderId)
-    if st == "review" then
-        return false, "review"
-    elseif st == "absent" then
-        return true, nil
-    end
-    if type(rec) ~= "table" or tostring(rec.orderId or "") ~= orderId then
-        return false, "review"
-    end
-    if rec.auditLocked == true then
-        order.auditLocked = true
-        return false, "audit_locked", rec
-    end
-    -- Terminal refund/delist already settled before crash -> idempotent state reconciliation (zero double refund).
-    local ordersBucket = YeseMarketServer.DataBucket(C.BUY_ORDER_KEY)
-    if rec.state == "cancelled" or rec.state == "expired" or rec.state == "delisted" then
-        if rec.state == "cancelled" or rec.state == "delisted" then order.cancelled = true end
-        if rec.state == "delisted" then order.adminDelisted = true end
-        if rec.state == "expired" then order.expired = true end
-        order.escrow = 0
-        order.remaining = 0
-        order.refundPending = false
-        order.refunded = tonumber(rec.refund) or order.refunded or 0
-        if rec.forfeited ~= nil then order.forfeited = tonumber(rec.forfeited) or 0 end
-        if YeseMarketServer.SaveBuyOrderRecord then
-            local okS = YeseMarketServer.SaveBuyOrderRecord(order, ordersBucket)
-            if not okS then
-                order.auditLocked = true
-                YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
-                return false, "review", rec
-            end
-        end
-        YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
-        return false, "already_terminal", rec
-    end
-    local curRem = YeseMarketServer.SafeInt(order.remaining, 0, 0, maxTradeAmount())
-    local curEsc = YeseMarketServer.SafeInt(order.escrow, 0, 0, MAX_COMMAND_NUMBER)
-    local rawRecRem = tonumber(rec.remaining)
-    local rawRecEsc = tonumber(rec.escrow)
-    local function isolateOrderOnly()
-        order.auditLocked = true
-        if YeseMarketServer.SaveBuyOrderRecord then
-            YeseMarketServer.SaveBuyOrderRecord(order, ordersBucket)
-        end
-        YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
-        return false, "audit_locked", rec
-    end
-    if rawRecRem == nil or rawRecEsc == nil or rawRecRem < 0 or rawRecEsc < 0 then
-        return isolateOrderOnly()
-    end
-    local recRem = math.floor(rawRecRem)
-    local recEsc = math.floor(rawRecEsc)
-    -- P1-02: Never restore remaining or escrow upward from settlement!
-    if recRem > curRem or recEsc > curEsc then
-        return isolateOrderOnly()
-    end
-    local recUpdatedAt = math.floor(tonumber(rec.updatedAt) or 0)
-    local recExpiresAt = math.floor(tonumber(rec.expiresAt) or 0)
-    local curExpiresAt = math.floor(tonumber(order.expiresAt) or 0)
-    local expiryChanged = (recExpiresAt > 0 and recExpiresAt ~= curExpiresAt)
-    -- P1-03: Monotonic forward reconciliation + updatedAt/expiresAt sync (no global wallet lock).
-    if recRem < curRem or recEsc < curEsc or expiryChanged or (rec.state == "completed" and order.completed ~= true) then
-        order.remaining = recRem
-        order.escrow = recEsc
-        if recUpdatedAt > 0 then order.updatedAt = recUpdatedAt end
-        if recExpiresAt > 0 then order.expiresAt = recExpiresAt end
-        if rec.state == "completed" or recRem <= 0 then
-            order.completed = true
-            if YeseMarketServer.SaveBuyOrderRecord then
-                local okS = YeseMarketServer.SaveBuyOrderRecord(order, ordersBucket)
-                if not okS then return false, "review", rec end
-            end
-            YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
-            return false, "already_terminal", rec
-        end
-        if indexBuyOrder then indexBuyOrder(order) end
-        if YeseMarketServer.SaveBuyOrderRecord then
-            local okS = YeseMarketServer.SaveBuyOrderRecord(order, ordersBucket)
-            if not okS then return false, "review", rec end
-        end
-        YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
-        return true, nil, rec
-    end
-    return true, nil, rec
+    order.auditLocked = nil
+    return true, nil
 end
+
 
 function YeseMarketServer.ListItem(player, args)
     args = YeseMarketServer.CommandArgs(args)
@@ -2288,10 +2088,7 @@ function YeseMarketServer.ListItem(player, args)
         local WH_Storage = require "Core/WH_Storage"
         local WH_Currency = require "Core/WH_Currency"
         local sellerAccKey = YeseMarketServer.AccountNameFromKey(sellerKey)
-        if WH_Currency.isRecoveryLocked(sellerAccKey) then
-            tradeReply(player, action, "TradeCancelFailed")
-            return
-        end
+    -- R15-Lean: Do not block restock with recovery lock.
         local listingId = tostring(listing.id or "l")
         local txReason = nil
         local txOk = WH_Storage.runBusinessTx(sellerAccKey, "trade_restock_" .. listingId, function()
@@ -2334,15 +2131,6 @@ function YeseMarketServer.ListItem(player, args)
             listing.fee = YeseMarketServer.SafeInt((tonumber(prevFee) or 0) + fee, 0, 0, MAX_COMMAND_NUMBER)
             listing.day = day
             resetListingExpiry(listing)
-            local okSettle = WH_Storage.recordBusinessSettlement("trade_listing", listingId, {
-                listingId = listing.id, seller = sellerAccKey, remaining = listing.amount,
-                version = listing.stateVer, sold = false, state = "active", lastAction = "restock",
-            })
-            if not okSettle then
-                listing.auditLocked = true
-                txReason = "TradeCancelFailed"
-                return "review"
-            end
             local okShard = true
             if YeseMarketServer.SaveListingRecord then
                 okShard = YeseMarketServer.SaveListingRecord(listing, trades)
@@ -2445,16 +2233,6 @@ function YeseMarketServer.ListItem(player, args)
                 end
                 return rollbackFailed and "review" or "failed"
             end
-            local okSettle = WH_Storage.recordBusinessSettlement("trade_listing", tostring(listing.id), {
-                listingId = listing.id, seller = sellerAccKey,
-                remaining = listing.amount, version = 0, sold = false, state = "active",
-                lastAction = "create", updatedAt = listing.updatedAt, expiresAt = listing.expiresAt,
-            })
-            if not okSettle then
-                listing.auditLocked = true
-                failReason = "TradeCancelFailed"
-                return "review"
-            end
             return "ok"
         end)
         if not txOk then
@@ -2485,9 +2263,7 @@ function YeseMarketServer.BuyTrade(player, args)
     local WH_Storage = require "Core/WH_Storage"
     local buyerAccKey = YeseMarketServer.PlayerName(player)
     local sellerAccKey = YeseMarketServer.AccountNameFromKey(listing.sellerKey)
-    if WH_Currency.isRecoveryLocked(buyerAccKey) or WH_Currency.isRecoveryLocked(sellerAccKey) then
-        tradeReply(player, action, "NoMoney"); return
-    end
+    -- R15-Lean: Do not mask lock states as NoMoney.
     -- P0-01: Reconcile listing against durable settlement BEFORE computing stock, amount, snapshots, or total.
     local listingStateId = tostring(listing.id or "l")
     local okAuth, authReason = ensureListingAuthoritative(listing, trades, listingIndex)
@@ -2582,13 +2358,6 @@ function YeseMarketServer.BuyTrade(player, args)
         end
 
         listing.stateVer = math.floor(tonumber(listing.stateVer) or 0) + 1
-        local okSettle = WH_Storage.recordBusinessSettlement("trade_listing", listingStateId, {
-            listingId = listing.id, seller = sellerAccKey, lastBuyer = buyerAccKey,
-            remaining = listing.amount, version = listing.stateVer, sold = (listing.amount <= 0),
-            state = listing.amount <= 0 and "sold" or "active", lastAction = "buy",
-            updatedAt = listing.updatedAt, expiresAt = listing.expiresAt,
-        })
-        if not okSettle then return "review" end
         local okShard = true
         if listing.amount <= 0 or listing.sold == true or listing.cancelled == true then
             if YeseMarketServer.RemoveListingRecord then
@@ -2603,6 +2372,8 @@ function YeseMarketServer.BuyTrade(player, args)
         return "ok"
     end)
     if not txOk then
+        print(string.format("[YeseMarket] BuyTrade failed: buyer=%s seller=%s listing=%s item=%s failKind=%s reason=%s",
+            tostring(buyerAccKey), tostring(sellerAccKey), tostring(listingStateId), tostring(listing.item), tostring(failKind), tostring(failReason or "")))
         if failKind == "delivery" then
             replyDeliveryFailed(player, "buy_trade.settlement", listing.item, failReason, action)
         else
@@ -2665,15 +2436,6 @@ function YeseMarketServer.CancelTrade(player, args)
             return "failed"
         end
 
-        local okSettle = WH_Storage.recordBusinessSettlement("trade_listing", listingId, {
-            listingId = listing.id, seller = sellerAccKey,
-            remaining = 0, version = math.floor(tonumber(listing.stateVer) or 0) + 1, state = "cancelled", returnsDurable = true,
-        })
-        if not okSettle then
-            -- Settlement proof failed after delivering/queueing items: preserve listing & lock for audit!
-            listing.auditLocked = true
-            return "review"
-        end
         if listingIndex and trades.list[listingIndex] == listing then
             listing.cancelled = true
             table.remove(trades.list, listingIndex)
@@ -2756,15 +2518,6 @@ function YeseMarketServer.AdminDelistTrade(player, args)
             end
             return "failed"
         end
-        local okSettle = WH_Storage.recordBusinessSettlement("trade_listing", listingId, {
-            listingId = listing.id, seller = sellerAccKey,
-            remaining = 0, version = math.floor(tonumber(listing.stateVer) or 0) + 1,
-            state = "delisted", adminDelisted = true, returnsDurable = true,
-        })
-        if not okSettle then
-            listing.auditLocked = true
-            return "review"
-        end
         listing.cancelled = true
         if trades.list[listingIndex] == listing then
             table.remove(trades.list, listingIndex)
@@ -2840,14 +2593,6 @@ function YeseMarketServer.ProcessTradeExpiryIndex(now, maxSettlements)
                             local qOk, _, qMeta = YeseMarketServer.QueueReturnedItems(record.sellerKey, record.item, amount, snapshots, nil, "expired_listing")
                             if not qOk then
                                 return (type(qMeta) == "table" and (qMeta.uncertain == true or qMeta.status == "review")) and "review" or "failed"
-                            end
-                            local okSettle = WH_Storage.recordBusinessSettlement("trade_listing", listingId, {
-                                listingId = record.id, seller = sellerAccKey,
-                                remaining = 0, version = math.floor(tonumber(record.stateVer) or 0) + 1, state = "expired", returnsDurable = true,
-                            })
-                            if not okSettle then
-                                record.auditLocked = true
-                                return "review"
                             end
                             record.expired = true
                             if trades.list[index] == record then
@@ -2959,10 +2704,6 @@ function YeseMarketServer.ProcessTradeExpiryIndex(now, maxSettlements)
                             kind = "expire", orderId = record.id, buyer = buyerAccKey, refund = refund,
                         })
                         if not okSettle then return "review" end
-                        local okState = WH_Storage.recordBusinessSettlement("buy_order_state", refundSettleId, {
-                            state = "expired", orderId = record.id, buyer = buyerAccKey, remaining = 0, escrow = 0, refund = refund,
-                        })
-                        if not okState then return "review" end
                         if YeseMarketServer.SaveBuyOrderRecord then
                             local okShard = YeseMarketServer.SaveBuyOrderRecord(record, orders)
                             if not okShard then return "review" end
@@ -3316,11 +3057,6 @@ function YeseMarketServer.CreateBuyOrder(player, args)
         orders.nextId = math.max(orders.nextId, orderId + 1)
         resetBuyOrderExpiry(order)
         table.insert(orders.list, order)
-        local okSettle = WH_Storage.recordBusinessSettlement("buy_order_state", orderStateId, {
-            state = "active", orderId = orderId, buyer = buyerAccKey, remaining = amount, escrow = prepay,
-            updatedAt = order.updatedAt, expiresAt = order.expiresAt, order = order,
-        })
-        if not okSettle then return "review" end
         if YeseMarketServer.SaveBuyOrderRecord then
             local okShard = YeseMarketServer.SaveBuyOrderRecord(order, orders)
             if not okShard then return "review" end
@@ -3412,10 +3148,6 @@ function YeseMarketServer.CancelBuyOrder(player, args)
             kind = "cancel", orderId = order.id, buyer = buyerAccKey, refund = refund,
         })
         if not okSettle then return "review" end
-        local okState = WH_Storage.recordBusinessSettlement("buy_order_state", refundSettleId, {
-            state = "cancelled", orderId = order.id, buyer = buyerAccKey, remaining = 0, escrow = 0, refund = refund,
-        })
-        if not okState then return "review" end
         if YeseMarketServer.SaveBuyOrderRecord then
             local okShard = YeseMarketServer.SaveBuyOrderRecord(order, orders)
             if not okShard then return "review" end
@@ -3469,14 +3201,6 @@ function YeseMarketServer.AdminDelistBuyOrder(player, args)
     local escrow = YeseMarketServer.SafeInt(order.escrow, 0, 0, MAX_COMMAND_NUMBER)
     local forfeited = escrow
     local txOk = WH_Storage.runBusinessTx(buyerAccKey, "admin_delist_buy_order_" .. orderId, function()
-        local okSettle = WH_Storage.recordBusinessSettlement("buy_order_state", orderId, {
-            state = "delisted", orderId = order.id, buyer = buyerAccKey,
-            remaining = 0, escrow = 0, refund = 0, forfeited = forfeited, adminDelisted = true,
-        })
-        if not okSettle then
-            order.auditLocked = true
-            return "review"
-        end
         order.cancelled = true
         order.adminDelisted = true
         order.adminDelistedBy = YeseMarketServer.PlayerName(player)
@@ -3667,13 +3391,6 @@ function YeseMarketServer.FulfillBuyOrder(player, args)
             resetBuyOrderExpiry(order)
         end
 
-        local okSettle = WH_Storage.recordBusinessSettlement("buy_order_state", orderStateId, {
-            state = (order.remaining <= 0) and "completed" or "active", orderId = order.id, buyer = buyerAccKey,
-            lastSeller = sellerAccKey, remaining = order.remaining, escrow = order.escrow,
-            updatedAt = order.updatedAt, expiresAt = order.expiresAt,
-            order = (type(prevOrderRec) == "table" and prevOrderRec.order) or order,
-        })
-        if not okSettle then return "review" end
         if YeseMarketServer.SaveBuyOrderRecord then
             local okShard = YeseMarketServer.SaveBuyOrderRecord(order, orders)
             if not okShard then return "review" end

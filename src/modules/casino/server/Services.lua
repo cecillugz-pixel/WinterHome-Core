@@ -259,7 +259,6 @@ local function recoverPendingCasinoSettlements(p, a, m, marketKey, accKey, allow
     local idx, idxErr = WH_Storage.loadSingle(CASINO_IDX_DOMAIN, accKey)
     if idxErr then
         a.exchangeConflict = "idx_read_error"
-        pcall(WH_Currency.lockForRecovery, accKey, "casino_idx_read_error")
         return false, "review"
     end
     if idx == nil then
@@ -267,7 +266,6 @@ local function recoverPendingCasinoSettlements(p, a, m, marketKey, accKey, allow
     end
     if type(idx) ~= "table" or type(idx.refs) ~= "table" then
         a.exchangeConflict = "corrupt_idx"
-        pcall(WH_Currency.lockForRecovery, accKey, "casino_corrupt_index")
         return false, "review"
     end
     a.exchangeJournal = a.exchangeJournal or {}
@@ -278,19 +276,16 @@ local function recoverPendingCasinoSettlements(p, a, m, marketKey, accKey, allow
     for r in pairs(idx.refs) do
         if type(r) ~= "string" or r == "" then
             a.exchangeConflict = "invalid_idx_ref"
-            pcall(WH_Currency.lockForRecovery, accKey, "casino_invalid_idx_ref")
             return false, "review"
         end
         if not isRefCommittedInModData(a, m, r) then
             local st, sRec = WH_Storage.lookupBusinessSettlement("casino_ex", r)
             if st ~= "settled" or type(sRec) ~= "table" then
                 a.exchangeConflict = r
-                pcall(WH_Currency.lockForRecovery, accKey, "casino_missing_or_corrupt_settlement:" .. r)
                 return false, "review"
             end
             if not isValidTransferRow(sRec, a.sid, marketKey, r) then
                 a.exchangeConflict = r
-                pcall(WH_Currency.lockForRecovery, accKey, "casino_settlement_mismatch:" .. r)
                 return false, "review"
             end
             local jRow = a.exchangeJournal[r]
@@ -298,7 +293,6 @@ local function recoverPendingCasinoSettlements(p, a, m, marketKey, accKey, allow
             if (jRow ~= nil and (type(jRow) ~= "table" or jRow.reviewPending == true or not isConsistentTransferPair(jRow, sRec, a.sid, marketKey, r)))
                     or (mRow ~= nil and (type(mRow) ~= "table" or mRow.reviewPending == true or not isConsistentTransferPair(mRow, sRec, a.sid, marketKey, r))) then
                 a.exchangeConflict = r
-                pcall(WH_Currency.lockForRecovery, accKey, "casino_journal_settlement_conflict:" .. r)
                 return false, "review"
             end
             local needChips = (type(jRow) ~= "table" or jRow.committed ~= true)
@@ -308,7 +302,6 @@ local function recoverPendingCasinoSettlements(p, a, m, marketKey, accKey, allow
             pending[#pending + 1] = { ref = r, rec = sRec }
         elseif not isConsistentTransferPair(a.exchangeJournal[r], m.mcCasinoTransfers[r], a.sid, marketKey, r) then
             a.exchangeConflict = r
-            pcall(WH_Currency.lockForRecovery, accKey, "casino_committed_journal_conflict:" .. r)
             return false, "review"
         end
     end
@@ -319,7 +312,6 @@ local function recoverPendingCasinoSettlements(p, a, m, marketKey, accKey, allow
         local finalChips = (a.r or 0) + totalDelta
         if finalChips < 0 or (E.total(a) + totalDelta) > C.Config.maxBalance then
             a.exchangeConflict = pending[1].ref
-            pcall(WH_Currency.lockForRecovery, accKey, "casino_balance_bounds_conflict:" .. tostring(pending[1].ref))
             return false, "review"
         end
         a.r = finalChips
@@ -859,7 +851,7 @@ function V.reconcile(p)
             local WH_Storage = require "Core/WH_Storage"
             local accKey = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(marketKey) or p:getUsername()
             local stSettle, sRec = WH_Storage.lookupBusinessSettlement("casino_ex", ref)
-            if stSettle == "review" or row.reviewPending == true or WH_Currency.isRecoveryLocked(accKey) then
+            if stSettle == "review" or row.reviewPending == true then
                 conflict = ref
             elseif stSettle == "settled" and type(sRec) == "table" then
                 if not isValidTransferRow(sRec, a.sid, marketKey, ref)

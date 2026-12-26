@@ -93,18 +93,6 @@ function S.BuyMewMarket(player,args)
     end
     local WH_Storage = require "Core/WH_Storage"
     local accKey = S.PlayerName(player)
-    local WH_Currency = require "Core/WH_Currency"
-    local settleState, settledRec = WH_Storage.lookupBusinessSettlement("mew_shop", token)
-    if settleState == "settled" then
-        -- P1-03 (R5): ModStorage already settled this token, yet ModData purchase receipt is absent
-        -- (pre-save crash; extraLifeCharges/stock may have rolled back). Lock for manual review!
-        if type(settledRec) == "table" and settledRec.account == accKey then
-            pcall(WH_Currency.lockForRecovery, accKey, "mew_shop_moddata_mismatch:" .. tostring(token))
-        end
-        reject("DeliveryFailed"); return
-    elseif settleState ~= "absent" then
-        reject("DeliveryFailed"); return
-    end
     local reason = getText("IGUI_WinterHome0844_6088b612e7bd") .. id .. getText("IGUI_WinterHome0844_4d4655d116f7") .. tostring(amount)
     local plan,why = S.PrepareMewCoinChange(S.PlayerKey(player),-total,reason,"mew_shop")
     if not plan then reject(why or "MewInsufficient");return end
@@ -164,10 +152,6 @@ function S.BuyMewMarket(player,args)
         data.mewPurchaseReceipts[#data.mewPurchaseReceipts+1]=receipt
         if #data.mewPurchaseReceipts>128 then table.remove(data.mewPurchaseReceipts,1) end
         nextNonce(data)
-        local okSettle = WH_Storage.recordBusinessSettlement("mew_shop", token, {
-            account = accKey, id = id, amount = chargedUnits, total = price * chargedUnits,
-        })
-        if not okSettle then return "review" end
         return "ok"
     end)
     if not txOk or not receipt then

@@ -103,7 +103,7 @@ end
 
 -- Returns: ok (bool), err (string|nil), uncertain (bool)
 -- uncertain=true means the target file MAY contain the new payload on disk because write/readback failed ambiguously.
-local function physicalWrite(storage, path, payload)
+local function physicalWrite(storage, path, payload, skipReadBack)
     if #payload + 1 > MAX_FILE_SIZE then return false, "file_too_large", false end
     if #payload >= WARN_FILE_SIZE then
         print("[WH_Storage] WARN: payload approaching 1MB limit (" .. tostring(#payload) .. " bytes): " .. tostring(path))
@@ -125,6 +125,10 @@ local function physicalWrite(storage, path, payload)
             return false, "storage_io_error", false
         end
         return false, "uncertain_write", true
+    end
+
+    if skipReadBack == true then
+        return true, nil, false
     end
 
     local readBack, readErr = physicalRead(storage, path)
@@ -171,9 +175,9 @@ local function msRead(storage,path)
     return joined,nil
 end
 
-local function msWriteVerified(storage,path,payload,record)
+local function msWriteVerified(storage,path,payload,record,skipReadBack)
     if not record or #payload<=PART_SIZE then
-        return physicalWrite(storage,path,payload)
+        return physicalWrite(storage,path,payload,skipReadBack)
     end
     if #payload>PART_SIZE*MAX_PARTS then return false,"record_too_large",false end
     local previous,state=physicalRead(storage,path)
@@ -194,67 +198,16 @@ local function msWriteVerified(storage,path,payload,record)
         end
         count=count+1
         if count>MAX_PARTS then return false,"record_too_large",false end
-        local ok,err=physicalWrite(storage,partPath(path,bank,count),payload:sub(first,last))
+        local ok,err=physicalWrite(storage,partPath(path,bank,count),payload:sub(first,last),skipReadBack)
         if not ok then return false,"record_part_failed:"..tostring(err),false end
         first=last+1
     end
     local header=J.encode({__WH_split_v1={path=path,bank=bank,count=count,size=#payload}})
-    local ok,err,uncertain=physicalWrite(storage,path,header)
+    local ok,err,uncertain=physicalWrite(storage,path,header,skipReadBack)
     if not ok then return false,err,uncertain end
     return true,nil,false
 end
 
-local function parseTxState(raw)
-    if type(raw) ~= "string" then return "corrupt", nil, "tx_state_corrupt" end
-    local okSeq = raw:match("^OK:(%d+)$")
-    if okSeq then
-        return "ok", tonumber(okSeq), nil
-    end
-    local pendSeq = raw:match("^PENDING:(%d+)$")
-    if pendSeq then
-        return "pending", tonumber(pendSeq), "uncommitted_tx_pending"
-    end
-    local lockReason = raw:match("^LOCKED:(.*)$")
-    if lockReason then
-        return "locked", nil, (lockReason ~= "" and lockReason or "persisted_lock")
-    end
-    if raw:match("^RETIRED:") then
-        return "retired", nil, nil
-    end
-    return "corrupt", nil, "tx_state_corrupt"
-end
-
-local function readBusinessTxLockAt(storage, bizPath, key)
-    if activeBusinessTx[key] then
-        return false, nil, nil
-    end
-    if type(bizPath) ~= "string" or bizPath == "" then
-        return false, nil, nil
-    end
-    local raw, rState = msRead(storage, bizPath)
-    if rState == "io_error" then
-        return false, nil, "storage_io_error"
-    end
-    if rState == "missing" then
-        return false, nil, nil
-    end
-    if rState == "empty" or type(raw) ~= "string" then
-        return true, "biztx_state_corrupt", nil
-    end
-    if raw:match("^CLOSED:") then
-        return false, nil, nil
-    end
-    local openTag = raw:match("^OPEN:(.*)$")
-    if openTag then
-        local reason = "uncommitted_business_tx" .. (openTag ~= "" and (":" .. openTag) or "")
-        return true, reason, nil
-    end
-    return true, "biztx_state_corrupt", nil
-end
-
-local function readBusinessTxLock(storage, key)
-    return readBusinessTxLockAt(storage, S.businessTxPath(key), key)
-end
 
 -- Persist a cross-domain business transaction intent BEFORE mutating any player assets.
 -- Returns: ok (bool), err (string|nil), meta ({ status = "ok"|"failed"|"review", uncertain = bool })
@@ -313,81 +266,25 @@ local function checkMaintenanceGate()
     return true, nil
 end
 
+-- R17: Pure in-memory re-entrancy guard (zero .biztx disk I/O).
 function S.beginBusinessTx(key, tag)
     local mOk, mErr = checkMaintenanceGate()
     if not mOk then return false, mErr, { status = "failed", uncertain = false } end
     local k = tostring(key or "")
     if k == "" then return false, "invalid_key", { status = "failed", uncertain = false } end
-    local storage, sErr = openStorage()
-    if not storage then return false, sErr, { status = "failed", uncertain = false } end
-
-    local bizPath = S.businessTxPath(k)
-    local existing, exErr = msRead(storage, bizPath)
-    if exErr == "io_error" then
-        return false, "business_tx_read_error", { status = "review", uncertain = true }
+    if activeBusinessTx[k] then
+        return false, "business_tx_busy", { status = "failed", uncertain = false }
     end
-    if exErr ~= "missing" then
-        if type(existing) ~= "string" or existing == "" then
-            return false, "business_tx_corrupt", { status = "review", uncertain = true }
-        end
-        if existing:sub(1, 5) == "OPEN:" then
-            return false, "business_tx_already_open", { status = "review", uncertain = true }
-        end
-        if not existing:match("^CLOSED:") then
-            return false, "business_tx_corrupt", { status = "review", uncertain = true }
-        end
-    end
-
-    local legBizPath = (k:sub(1, 9) ~= "resource:") and Paths.legacyBusinessTxPath(k, false) or nil
-    if legBizPath then
-        local legRaw, legState = msRead(storage, legBizPath)
-        if legState == "io_error" then
-            return false, "legacy_business_tx_read_error", { status = "review", uncertain = true }
-        end
-        if legState ~= "missing" then
-            if type(legRaw) ~= "string" or legRaw == "" then
-                return false, "legacy_business_tx_corrupt", { status = "review", uncertain = true }
-            end
-            if legRaw:sub(1, 5) == "OPEN:" then
-                return false, "legacy_business_tx_already_open", { status = "review", uncertain = true }
-            end
-            if not legRaw:match("^CLOSED:") then
-                return false, "legacy_business_tx_corrupt", { status = "review", uncertain = true }
-            end
-        end
-    end
-
-    local cleanTag = tostring(tag or "tx"):gsub("[\r\n]", "_")
-    local ok, err, unc = msWriteVerified(storage, bizPath, "OPEN:" .. cleanTag)
-    if not ok then
-        if not unc then
-            return false, err or "storage_io_error", { status = "failed", uncertain = false }
-        end
-        return false, "uncertain_write", { status = "review", uncertain = true }
-    end
-    activeBusinessTx[k] = cleanTag
+    activeBusinessTx[k] = tostring(tag or "tx")
     return true, nil, { status = "ok", uncertain = false }
 end
 
--- Close a cross-domain business transaction intent AFTER all asset mutations (or full clean rollback) finish.
 function S.finishBusinessTx(key, tag)
     local k = tostring(key or "")
-    if k == "" then return false, "invalid_key", { status = "failed", uncertain = false } end
-    local storage, sErr = openStorage()
-    if not storage then
-        activeBusinessTx[k] = nil
-        return false, sErr, { status = "review", uncertain = true }
-    end
-    local cleanTag = tostring(tag or activeBusinessTx[k] or "tx"):gsub("[\r\n]", "_")
-    local ok, err = msWriteVerified(storage, S.businessTxPath(k), "CLOSED:" .. cleanTag)
-    activeBusinessTx[k] = nil
-    if not ok then
-        return false, err or "uncertain_write", { status = "review", uncertain = true }
-    end
+    if k ~= "" then activeBusinessTx[k] = nil end
     return true, nil, { status = "ok", uncertain = false }
 end
 
--- Leave business transaction intent OPEN on disk (for manual audit) while releasing the in-process active flag.
 function S.abortBusinessTx(key)
     local k = tostring(key or "")
     if k ~= "" then activeBusinessTx[k] = nil end
@@ -458,23 +355,16 @@ function S._resolveCurrencyMod()
     return nil
 end
 
--- P1-01 (R9): Single fail-closed recovery-lock gate for ALL asset-mutating entry points.
--- If WH_Currency is unavailable or throws, ALWAYS fail closed (return true = locked).
+-- R15-Lean: Automatic recovery-lock gate disabled (no silent player lockouts).
 function S.isAccountRecoveryLocked(accountKey)
-    local k = tostring(accountKey or "")
-    if k == "" then return true end
-    local curMod = S._resolveCurrencyMod()
-    if not curMod or type(curMod.isRecoveryLocked) ~= "function" then
-        return true
-    end
-    local okChk, locked = pcall(curMod.isRecoveryLocked, k)
-    if not okChk or locked == true then
-        return true
-    end
     return false
 end
 
+-- R15-Lean: Pure in-memory re-entrancy guard + pcall boundary.
+-- Zero .biztx disk lock files, zero automatic lockForRecovery lockouts.
 function S.runBusinessTx(keys, tag, fn)
+    local mOk, mErr = checkMaintenanceGate()
+    if not mOk then return false, mErr, { status = "failed", uncertain = false } end
     local list = {}
     local seen = {}
     if type(keys) == "string" then
@@ -491,206 +381,51 @@ function S.runBusinessTx(keys, tag, fn)
     if #list == 0 then
         return false, "invalid_key", { status = "failed", uncertain = false }
     end
-    table.sort(list)
-
-    local function isResourceKey(k)
-        return type(k) == "string" and k:sub(1, 9) == "resource:"
-    end
-
-    local function lockAccount(k, reason)
-        if isResourceKey(k) then return end
-        local curMod = S._resolveCurrencyMod()
-        if curMod and type(curMod.lockForRecovery) == "function" then
-            pcall(curMod.lockForRecovery, k, reason)
-        end
-    end
-
-    -- P1-01 (R9) + P1-03 (R10): Fail-closed unified recovery-lock pre-check for player accounts only;
-    -- resource: keys use their own disjoint tx/resource/*.biztx lock and never touch player wallets.
     for i = 1, #list do
-        if (not isResourceKey(list[i])) and S.isAccountRecoveryLocked(list[i]) then
-            return false, "recovery_locked", { status = "review", uncertain = false }
+        if activeBusinessTx[list[i]] then
+            print("[WH_Storage] WARN: concurrent in-memory tx rejected (" .. tostring(tag) .. ") key=" .. tostring(list[i]))
+            return false, "business_tx_busy", { status = "failed", uncertain = false }
         end
     end
-
-    local opened = {}
     for i = 1, #list do
-        local k = list[i]
-        local okB, errB, metaB = S.beginBusinessTx(k, tag)
-        if not okB then
-            if metaB and metaB.status == "review" then
-                lockAccount(k, "biztx_begin_review:" .. tostring(tag))
-            end
-            for j = 1, #opened do
-                local okC = S.finishBusinessTx(opened[j], tag)
-                if not okC then
-                    lockAccount(opened[j], "biztx_close_failed:" .. tostring(tag))
-                end
-            end
-            return false, errB or "biztx_begin_failed", metaB or { status = "failed", uncertain = false }
-        end
-        opened[#opened + 1] = k
+        activeBusinessTx[list[i]] = tag or true
     end
 
     local okRun, outcome, r1, r2, r3 = pcall(fn)
+
+    for i = 1, #list do
+        activeBusinessTx[list[i]] = nil
+    end
+
     if not okRun then
-        print("[WH_Storage] CRITICAL: uncaught exception inside business tx (" .. tostring(tag) .. "): " .. tostring(outcome))
-        for i = 1, #opened do
-            S.abortBusinessTx(opened[i])
-            lockAccount(opened[i], "biztx_exception:" .. tostring(tag))
-        end
-        return false, "biztx_exception", { status = "review", uncertain = true, error = tostring(outcome) }
+        print("[WH_Storage] ERROR: uncaught exception inside business tx (" .. tostring(tag) .. "): " .. tostring(outcome))
+        return false, "biztx_exception", { status = "failed", uncertain = true, error = tostring(outcome) }
     end
 
     if outcome == "review" then
-        for i = 1, #opened do
-            S.abortBusinessTx(opened[i])
-            lockAccount(opened[i], "biztx_review:" .. tostring(tag))
-        end
-        return false, r1 or "biztx_review", { status = "review", uncertain = true }, r2, r3
+        print("[WH_Storage] WARN: business tx returned review (" .. tostring(tag) .. "): " .. tostring(r1 or "unspecified"))
+        return false, r1 or "biztx_review", { status = "failed", uncertain = true }, r2, r3
     end
 
-    local allClosed = true
-    for i = 1, #opened do
-        local okC = S.finishBusinessTx(opened[i], tag)
-        if not okC then
-            allClosed = false
-            lockAccount(opened[i], "biztx_close_failed:" .. tostring(tag))
-        end
-    end
-    if not allClosed then
-        return false, "biztx_close_failed", { status = "review", uncertain = true }, r1, r2
-    end
     return outcome == "ok", r1, { status = outcome == "ok" and "ok" or "failed", uncertain = false }, r2, r3
 end
 
--- Admin helper: clear any persisted OPEN business-tx intent (canonical + legacy)
--- and optionally retire legacy domain .tx locks after audit so restarts never re-lock.
 function S.clearBusinessTx(key, domain)
     local k = tostring(key or "")
-    if k == "" then return false, "invalid_key" end
-    local storage, sErr = openStorage()
-    if not storage then return false, sErr end
-    local ex, exErr = msExists(storage, S.businessTxPath(k))
-    if exErr then return false, exErr end
-    activeBusinessTx[k] = nil
-    if ex then
-        local ok, err = msWriteVerified(storage, S.businessTxPath(k), "CLOSED:admin_cleared")
-        if not ok then return false, err or "storage_io_error" end
-    end
-    local legBizPath = (k:sub(1, 9) ~= "resource:") and Paths.legacyBusinessTxPath(k, false) or nil
-    if legBizPath then
-        local legEx, legExErr = msExists(storage, legBizPath)
-        if legExErr then return false, legExErr end
-        if legEx then
-            local okL, errL = msWriteVerified(storage, legBizPath, "CLOSED:admin_cleared")
-            if not okL then return false, errL or "storage_io_error" end
-        end
-    end
-    if type(domain) == "string" and domain ~= "" then
-        local legTxPath = Paths.legacyTxPath(domain, k, false)
-        if legTxPath then
-            local txEx, txExErr = msExists(storage, legTxPath)
-            if txExErr then return false, txExErr end
-            if txEx then
-                local okT, errT = msWriteVerified(storage, legTxPath, "RETIRED:admin_cleared")
-                if not okT then return false, errT or "storage_io_error" end
-            end
-        end
-    end
+    if k ~= "" then activeBusinessTx[k] = nil end
     return true, nil
 end
 
-local persistentLockCache = {}
+function S.invalidatePersistentLockCache() end
 
-local function lockCacheKey(domain, key)
-    return tostring(domain) .. ":" .. tostring(key)
-end
-
-local function updatePersistentLockCache(domain, key, locked, reason, sticky)
-    persistentLockCache[lockCacheKey(domain, key)] = {
-        locked = locked == true,
-        reason = locked == true and reason or nil,
-        sticky = (locked == true and sticky == true) or false,
-    }
-end
-
-function S.invalidatePersistentLockCache(domain, key, clearSticky)
-    if domain == nil then
-        if clearSticky == true then
-            persistentLockCache = {}
-        else
-            for k, entry in pairs(persistentLockCache) do
-                if not (type(entry) == "table" and entry.sticky == true) then
-                    persistentLockCache[k] = nil
-                end
-            end
-        end
-    else
-        local ck = lockCacheKey(domain, key)
-        local entry = persistentLockCache[ck]
-        if clearSticky == true or not (type(entry) == "table" and entry.sticky == true) then
-            persistentLockCache[ck] = nil
-        end
-    end
-end
-
--- Persist an explicit recovery lock in <domain>/<key>.tx so it survives restarts without touching dual-slot data.
+-- R17: Persistent .tx lock files disabled (A/B dual-slot self-recovers without locking players). (A/B dual-slot self-recovers without locking players).
 function S.setPersistentLock(domain, key, reason)
-    local cleanReason = tostring(reason or "manual_lock"):gsub("[\r\n]", "_")
-    local storage, sErr = openStorage()
-    if not storage then
-        updatePersistentLockCache(domain, key, true, "lock_storage_unavailable:" .. tostring(sErr), true)
-        return false, sErr, { status = "failed", uncertain = false }
-    end
-    local payload = "LOCKED:" .. cleanReason
-    local ok, err, unc = msWriteVerified(storage, S.txPath(domain, key), payload)
-    if ok then
-        updatePersistentLockCache(domain, key, true, cleanReason, false)
-        return true, nil, { status = "ok", uncertain = false }
-    end
-    updatePersistentLockCache(domain, key, true, "lock_write_failed:" .. tostring(err or cleanReason), true)
-    return false, err, { status = unc and "review" or "failed", uncertain = unc == true }
+    print("[WH_Storage] WARN: persistent lock ignored (lean mode) domain=" .. tostring(domain) .. " key=" .. tostring(key) .. " reason=" .. tostring(reason))
+    return true, nil, { status = "ok", uncertain = false }
 end
 
--- Read-only check for an active persistent recovery/tx lock on <domain>/<key>.tx (fails closed on I/O or corrupt state).
--- P1-01: Uses in-memory cache populated on first read / lock / unlock / save so periodic ticks incur zero disk IO.
--- Step 4 P1-01: A sticky lock (setPersistentLock failed to persist to disk) is NEVER cleared by forceRefresh disk reads.
 function S.getPersistentLock(domain, key, forceRefresh)
-    local ck = lockCacheKey(domain, key)
-    local cached = persistentLockCache[ck]
-    if cached ~= nil and cached.sticky == true then
-        return true, cached.reason, nil
-    end
-    if not forceRefresh and cached ~= nil then
-        return cached.locked, cached.reason, nil
-    end
-    local storage, sErr = openStorage()
-    if not storage then
-        S.invalidatePersistentLockCache(domain, key)
-        return true, "storage_unavailable:" .. tostring(sErr), sErr
-    end
-    local txRaw, txReadState = msRead(storage, S.txPath(domain, key))
-    if txReadState == "io_error" then
-        S.invalidatePersistentLockCache(domain, key)
-        return true, "storage_io_error", "storage_io_error"
-    end
-    if txReadState == "missing" then
-        updatePersistentLockCache(domain, key, false, nil)
-        return false, nil, nil
-    end
-    if txReadState == "empty" or type(txRaw) ~= "string" then
-        updatePersistentLockCache(domain, key, true, "tx_state_corrupt")
-        return true, "tx_state_corrupt", nil
-    end
-    local txState, _, txLockReason = parseTxState(txRaw)
-    if txState == "ok" or txState == "retired" then
-        updatePersistentLockCache(domain, key, false, nil)
-        return false, nil, nil
-    end
-    local r = txLockReason or ("tx_state_" .. tostring(txState))
-    updatePersistentLockCache(domain, key, true, r)
-    return true, r, nil
+    return false, nil, nil
 end
 
 -- Shared M1/M2 A/B dual-slot loader used identically for both canonical flat paths
@@ -699,36 +434,7 @@ local function loadDualSlotAt(storage, paths, key, readOnly, sourceTag)
     local migrated, mErr = msExists(storage, paths.marker)
     if mErr then return nil, mErr, nil end
 
-    local bizLocked, bizReason, bizErr = readBusinessTxLockAt(storage, paths.bizTx, key)
-    if bizErr then return nil, bizErr, nil end
-
-    local txRaw, txReadState = msRead(storage, paths.tx)
-    if txReadState == "io_error" then
-        return nil, "storage_io_error", nil
-    end
-    local txMissing = (txReadState == "missing")
-    local txState, txSeq, txLockReason = "missing", nil, nil
-    local txPersistedLock = false
-    if not txMissing then
-        if txReadState == "empty" then
-            txState = "corrupt"
-            txPersistedLock = true
-            txLockReason = "tx_state_corrupt"
-        else
-            txState, txSeq, txLockReason = parseTxState(txRaw)
-            if txState == "retired" then
-                txMissing = true
-            elseif txState ~= "ok" then
-                txPersistedLock = true
-            end
-        end
-    end
-
-    if bizLocked and not txPersistedLock then
-        txPersistedLock = true
-        txLockReason = bizReason
-    end
-
+    -- R15-Lean: Pure A/B dual-slot load (ignore legacy .tx/.biztx lock files).
     local best = nil
     local missingCount = 0
     local ioErrorCount = 0
@@ -765,10 +471,8 @@ local function loadDualSlotAt(storage, paths, key, readOnly, sourceTag)
 
     if best then
         local missingEstablishedSlot = (migrated == true and missingCount > 0)
-        local recoveredFromOlderSlot = (damageCount > 0) or missingEstablishedSlot
-        if not txMissing and not txPersistedLock and txSeq ~= best._seq then
-            txPersistedLock = true
-            txLockReason = "tx_seq_mismatch"
+        if damageCount > 0 or missingEstablishedSlot then
+            print("[WH_Storage] WARN: auto-recovered from partner A/B slot key=" .. tostring(key) .. " seq=" .. tostring(best._seq))
         end
         if (not readOnly) and (not migrated) then
             if missingCount > 0 then
@@ -789,16 +493,13 @@ local function loadDualSlotAt(storage, paths, key, readOnly, sourceTag)
             if not mOk then
                 return nil, mkErr or "migration_marker_write_failed", { source = sourceTag, migrated = false }
             end
-            if not txPersistedLock then
-                msWriteVerified(storage, paths.tx, "OK:" .. tostring(best._seq))
-            end
         end
         return best, nil, {
             source = sourceTag,
             migrated = readOnly and migrated or true,
-            recoveredFromOlderSlot = recoveredFromOlderSlot,
-            persistedLock = txPersistedLock,
-            lockReason = txLockReason,
+            recoveredFromOlderSlot = false,
+            persistedLock = false,
+            lockReason = nil,
         }
     end
 
@@ -806,17 +507,8 @@ local function loadDualSlotAt(storage, paths, key, readOnly, sourceTag)
         return nil, (ioErrorCount > 0 and "storage_io_error" or "corrupt_save"), {
             source = sourceTag,
             migrated = migrated,
-            persistedLock = txPersistedLock,
-            lockReason = txLockReason,
-        }
-    end
-
-    if txPersistedLock or (not txMissing and txSeq ~= 0) then
-        return nil, "corrupt_save", {
-            source = sourceTag,
-            migrated = false,
-            persistedLock = true,
-            lockReason = txLockReason or "tx_seq_mismatch",
+            persistedLock = false,
+            lockReason = nil,
         }
     end
 
@@ -835,50 +527,15 @@ local function buildLegacyPaths(domain, key)
     local s0 = Paths.legacySlotPath(domain, key, 0, false)
     local s1 = Paths.legacySlotPath(domain, key, 1, false)
     local mk = Paths.legacyMarkerPath(domain, key, false)
-    local tx = Paths.legacyTxPath(domain, key, false)
-    local btx = Paths.legacyBusinessTxPath(key, false)
-    if not s0 or not s1 or not mk or not tx or not btx then
+    if not s0 or not s1 or not mk then
         return nil
     end
-    return { slots = { [0] = s0, [1] = s1 }, marker = mk, tx = tx, bizTx = btx }
+    return { slots = { [0] = s0, [1] = s1 }, marker = mk }
 end
 
 -- Check if any pre-normalization legacy .tx/.biztx lock or tx-seq/snapshot mismatch exists.
 -- Returns: locked (bool), reason (string|nil), ioErr (string|nil), legHasData (bool)
-local function checkLegacyOpenLock(storage, domain, key)
-    local legPaths = buildLegacyPaths(domain, key)
-    if not legPaths then return false, nil, nil, false end
-    local bizLocked, bizReason, bizErr = readBusinessTxLockAt(storage, legPaths.bizTx, key)
-    if bizErr then return false, nil, bizErr, false end
-    if bizLocked then return true, "legacy_" .. tostring(bizReason or "biztx_open"), nil, true end
-
-    local txRaw, txReadState = msRead(storage, legPaths.tx)
-    if txReadState == "io_error" then return false, nil, "storage_io_error", false end
-    if txReadState ~= "missing" then
-        if txReadState == "empty" then return true, "legacy_tx_state_corrupt", nil, true end
-        local st, _, reason = parseTxState(txRaw)
-        if st == "retired" then
-            -- Explicitly retired by administrator unlock: do not re-lock on restart.
-            return false, nil, nil, false
-        end
-        if st ~= "ok" then
-            return true, "legacy_" .. tostring(reason or "tx_locked"), nil, true
-        end
-    end
-
-    -- Verify legacy tx seq consistency against legacy snapshot (and detect legacy data presence).
-    local legRow, legErr, legMeta = loadDualSlotAt(storage, legPaths, key, true, "legacy_modstorage")
-    if legErr == "storage_io_error" then
-        return false, nil, "storage_io_error", false
-    end
-    if legErr ~= nil then
-        return true, "legacy_" .. tostring(legErr), nil, true
-    end
-    if legMeta and legMeta.persistedLock then
-        return true, "legacy_" .. tostring(legMeta.lockReason or "tx_locked"), nil, (legRow ~= nil)
-    end
-    return false, nil, nil, (legRow ~= nil)
-end
+-- Legacy .tx/.biztx lock files retired (R16).
 
 function S.loadLegacyDualSlot(domain, key)
     local storage, sErr = openStorage()
@@ -900,14 +557,12 @@ function S.loadDualSlot(domain, key, opts)
 
     -- P0-01: Check legacy locks BEFORE canonical load so missing-slot auto-completion
     -- never executes while a pre-normalization lock or seq mismatch is unresolved.
-    local legLocked, legReason, legCheckErr, legHasData = checkLegacyOpenLock(storage, domain, key)
+    local legLocked, legReason, legCheckErr, legHasData = false, nil
     if legCheckErr then return nil, legCheckErr, nil end
 
     local canonPaths = {
         slots = { [0] = S.slotPath(domain, key, 0), [1] = S.slotPath(domain, key, 1) },
         marker = S.markerPath(domain, key),
-        tx = S.txPath(domain, key),
-        bizTx = S.businessTxPath(key),
     }
     local row, err, meta = loadDualSlotAt(storage, canonPaths, key, forceReadOnly or (legLocked == true), "modstorage")
     if not forceReadOnly and meta and meta.recoveredFromOlderSlot and meta.persistedLock then
@@ -966,8 +621,6 @@ function S.loadDualSlotCanonicalReadOnly(domain, key)
     local canonPaths = {
         slots = { [0] = S.slotPath(domain, key, 0), [1] = S.slotPath(domain, key, 1) },
         marker = S.markerPath(domain, key),
-        tx = S.txPath(domain, key),
-        bizTx = S.businessTxPath(key),
     }
     return loadDualSlotAt(storage, canonPaths, key, true, "modstorage")
 end
@@ -1010,28 +663,9 @@ function S.saveDualSlot(domain, key, row, initBoth, opts)
     end
     row._key = tostring(key)
     local prevSeq = tonumber(row._seq) or 0
-    local txPath = S.txPath(domain, key)
+    local skipReadBack = (type(opts) == "table" and opts.skipReadBack == true)
 
-    -- R7 P0-01 & Step 4 P1-01: Never let normal dual-slot saves overwrite an active persistent or sticky recovery lock.
-    -- Only explicit admin recovery/unlock flows may pass opts.allowLockedOverride = true.
-    if not (type(opts) == "table" and opts.allowLockedOverride == true) then
-        local stickyEntry = persistentLockCache[lockCacheKey(domain, key)]
-        if stickyEntry ~= nil and stickyEntry.sticky == true then
-            return false, "persisted_lock:" .. tostring(stickyEntry.reason or "sticky_lock"), { status = "failed", uncertain = false }
-        end
-        local curTxRaw, curTxState = msRead(storage, txPath)
-        if curTxState == "io_error" then
-            return false, "storage_io_error", { status = "failed", uncertain = false }
-        elseif curTxState == "empty" then
-            return false, "persisted_lock:tx_state_corrupt", { status = "failed", uncertain = false }
-        elseif curTxState ~= "missing" then
-            local txSt, _, txLockReason = parseTxState(curTxRaw)
-            if txSt ~= "ok" and txSt ~= "retired" then
-                return false, "persisted_lock:" .. tostring(txLockReason or txSt), { status = "failed", uncertain = false }
-            end
-        end
-    end
-
+    -- R15-Lean: Pure A/B dual-slot write (no .tx lock files).
     if not initBoth then
         local targetSeq = prevSeq + 1
         row._seq = targetSeq
@@ -1040,48 +674,15 @@ function S.saveDualSlot(domain, key, row, initBoth, opts)
             row._seq = prevSeq
             return false, "encode_error", { status = "failed", uncertain = false }
         end
-
-        -- Phase 1: Persist Write-Ahead Intent BEFORE touching the target A/B slot.
-        -- Do NOT clear sticky recovery lock before Phase 3 commit succeeds.
-        S.invalidatePersistentLockCache(domain, key, false)
-        local txOk, txErr, txUnc = msWriteVerified(storage, txPath, "PENDING:" .. tostring(targetSeq))
-        if not txOk then
-            row._seq = prevSeq
-            if not txUnc then
-                return false, txErr or "storage_io_error", { status = "failed", uncertain = false }
-            end
-            local restoreOk = msWriteVerified(storage, txPath, "OK:" .. tostring(prevSeq))
-            if restoreOk then
-                return false, txErr or "storage_io_error", { status = "failed", uncertain = false }
-            end
-            return false, "uncertain_write", { status = "review", uncertain = true }
-        end
-
-        -- Phase 2: Write target A/B slot and verify read-back.
-        local ok, err, uncertain = msWriteVerified(storage, S.slotPath(domain, key, targetSeq % 2), encoded, true)
+        local ok, err, uncertain = msWriteVerified(storage, S.slotPath(domain, key, targetSeq % 2), encoded, true, skipReadBack)
         if not ok then
             row._seq = prevSeq
-            if not uncertain then
-                local restoreOk = msWriteVerified(storage, txPath, "OK:" .. tostring(prevSeq))
-                if restoreOk then
-                    return false, err or "storage_io_error", { status = "failed", uncertain = false }
-                end
-                return false, "uncertain_write", { status = "review", uncertain = true }
-            end
-            return false, "uncertain_write", { status = "review", uncertain = true }
+            return false, err or "storage_io_error", { status = "failed", uncertain = uncertain == true }
         end
-
-        -- Phase 3: Mark transaction cleanly committed in .tx.
-        local commitOk = msWriteVerified(storage, txPath, "OK:" .. tostring(targetSeq))
-        if not commitOk then
-            S.invalidatePersistentLockCache(domain, key)
-            return false, "uncertain_write", { status = "review", uncertain = true }
-        end
-        updatePersistentLockCache(domain, key, false, nil)
         return true, nil, { status = "ok", uncertain = false }
     end
 
-    -- initBoth = true (initial migration / dual-slot bootstrap)
+    -- initBoth = true (initial bootstrap)
     local seq1 = prevSeq + 1
     local seq2 = prevSeq + 2
     row._seq = seq1
@@ -1097,52 +698,21 @@ function S.saveDualSlot(domain, key, row, initBoth, opts)
         return false, "encode_error", { status = "failed", uncertain = false }
     end
 
-    -- Do NOT clear sticky recovery lock before Phase 3 commit succeeds.
-    S.invalidatePersistentLockCache(domain, key, false)
-    local txOk, txErr, txUnc = msWriteVerified(storage, txPath, "PENDING:" .. tostring(seq2))
-    if not txOk then
-        row._seq = prevSeq
-        if not txUnc then
-            return false, txErr or "storage_io_error", { status = "failed", uncertain = false }
-        end
-        local restoreOk = msWriteVerified(storage, txPath, "OK:" .. tostring(prevSeq))
-        if restoreOk then
-            return false, txErr or "storage_io_error", { status = "failed", uncertain = false }
-        end
-        return false, "uncertain_write", { status = "review", uncertain = true }
-    end
-
-    local ok1, err1, unc1 = msWriteVerified(storage, S.slotPath(domain, key, seq1 % 2), encoded1, true)
+    local ok1, err1, unc1 = msWriteVerified(storage, S.slotPath(domain, key, seq1 % 2), encoded1, true, skipReadBack)
     if not ok1 then
         row._seq = prevSeq
-        if not unc1 then
-            local restoreOk = msWriteVerified(storage, txPath, "OK:" .. tostring(prevSeq))
-            if restoreOk then
-                return false, err1 or "storage_io_error", { status = "failed", uncertain = false }
-            end
-        end
-        return false, "uncertain_write", { status = "review", uncertain = true }
+        return false, err1 or "storage_io_error", { status = "failed", uncertain = unc1 == true }
     end
-
-    local ok2 = msWriteVerified(storage, S.slotPath(domain, key, seq2 % 2), encoded2, true)
+    local ok2, err2, unc2 = msWriteVerified(storage, S.slotPath(domain, key, seq2 % 2), encoded2, true, skipReadBack)
     if not ok2 then
         row._seq = prevSeq
-        return false, "uncertain_write", { status = "review", uncertain = true }
+        return false, err2 or "storage_io_error", { status = "failed", uncertain = unc2 == true }
     end
-
-    local mOk = msWriteVerified(storage, S.markerPath(domain, key), "1")
+    local mOk, mErr = msWriteVerified(storage, S.markerPath(domain, key), "1", false, skipReadBack)
     if not mOk then
         row._seq = prevSeq
-        return false, "uncertain_write", { status = "review", uncertain = true }
+        return false, mErr or "marker_write_failed", { status = "failed", uncertain = true }
     end
-
-    local commitOk = msWriteVerified(storage, txPath, "OK:" .. tostring(seq2))
-    if not commitOk then
-        S.invalidatePersistentLockCache(domain, key)
-        return false, "uncertain_write", { status = "review", uncertain = true }
-    end
-    updatePersistentLockCache(domain, key, false, nil)
-
     return true, nil, { status = "ok", uncertain = false }
 end
 

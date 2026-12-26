@@ -85,7 +85,6 @@ end
 function S.PrepareMewCoinChange(key, delta, reason, operator)
     if not S.HasExistingPlayerAccount(key) then return nil, "AdminAccountMissing" end
     local accKey = S.AccountNameFromKey and S.AccountNameFromKey(key) or key
-    if WH_Currency.isRecoveryLocked(accKey) then return nil, "MewInvalid" end
     local data = S.PlayerDataByKey(key)
     local old = S.GetMewCoinsByKey(key)
     reason = clean(reason, 480)

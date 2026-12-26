@@ -344,9 +344,7 @@ local function ensureAuctionAuthoritative(auction, data)
         -- Winner winnings were queued before crash while auction still appears in ModData:
         -- preserve auction & lock winner account for audit instead of re-queueing or deleting.
         auction.auditLocked = true
-        if type(rec.winner) == "string" and rec.winner ~= "" then
-            pcall(WH_Currency.lockForRecovery, rec.winner, "auction_settled_moddata_lag:" .. auctionStateId)
-        end
+        -- R15-Lean: Do not auto-lock winner account on auction state lag.
         YeseMarketServer.Transmit(C.AUCTION_KEY)
         return false, "audit_locked", rec
     end
@@ -771,10 +769,7 @@ function YeseMarketServer.BidAuction(player, args)
     local bidderAccKey = YeseMarketServer.PlayerName(player)
     local hasOldBidder = (oldBidderKey ~= "" and not isSelfRaise)
     local oldAccKey = hasOldBidder and YeseMarketServer.AccountNameFromKey(oldBidderKey) or nil
-    if WH_Currency.isRecoveryLocked(bidderAccKey) then
-        auctionReply(player, action, "NoMoney"); return
-    end
-    if hasOldBidder and (WH_Currency.isRecoveryLocked(oldAccKey) or YeseMarketServer.CoinRoomByKey(oldBidderKey) < oldBid) then
+    if hasOldBidder and YeseMarketServer.CoinRoomByKey(oldBidderKey) < oldBid then
         auctionReply(player, action, "AuctionNotFound"); return
     end
     local auctionStateId = tostring(auction.id or "a")

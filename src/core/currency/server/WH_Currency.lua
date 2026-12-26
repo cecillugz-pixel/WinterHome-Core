@@ -41,7 +41,6 @@ local CURRENCY_CAP = {
 }
 
 local cache = {}
-local runtimeLocks = {}
 local dirtyAccounts = {}
 local dirtyBatches = {}
 local dirtyBatchSeq = 0
@@ -415,19 +414,7 @@ local function commitDraft(key, draft, opts)
     local saveOpts = (type(opts) == "table" and opts.allowLockedOverride == true) and { allowLockedOverride = true } or nil
     local ok, err, meta = Storage.saveDualSlot(DOMAIN, key, draft, false, saveOpts)
     if not ok then
-        local status = (meta and (meta.status == "review" or meta.uncertain)) and "review" or "failed"
-        if status == "review" then
-            runtimeLocks[key] = "uncertain_write"
-            -- P1-04 (R5): NEVER discard dirtyBatches[key] on uncertain write! Persist to sidecar or keep in memory.
-            local persisted = persistDirtyBatchToSidecar(key)
-            clearDirty(key, persisted)
-            if cache[key] then
-                cache[key].recoveryLock = true
-                cache[key].recoveryReason = "uncertain_write"
-            end
-            print("[WH_Currency] CRITICAL: uncertain write locked account " .. tostring(key))
-            return false, "account_recovery_locked", "review", 0
-        end
+        print("[WH_Currency] WARN: commitDraft save failed for " .. tostring(key) .. ": " .. tostring(err))
         return false, err or "save_failed", "failed", 0
     end
     cache[key] = draft
@@ -457,9 +444,6 @@ end
 
 local function upgradeSchemaToV4(key, row, playerObj, overrideMarketData)
     if row.coinsMigrated and (row.schema or 0) >= 4 then
-        return row, nil
-    end
-    if row.recoveryLock or runtimeLocks[key] then
         return row, nil
     end
     local data, mErr
@@ -494,7 +478,6 @@ local function upgradeSchemaToV4(key, row, playerObj, overrideMarketData)
 end
 
 local function reconcileGuildShopInternal(key, acc)
-    if acc.recoveryLock or runtimeLocks[key] then return acc, "account_recovery_locked" end
     local totals, totalsErr = readGuildShopTotals(key)
     if not totals then return acc, totalsErr end
     local markP = safeNonNegInt(acc.guildShopGranted and acc.guildShopGranted.recipePages, MAX_BALANCE)
@@ -528,7 +511,7 @@ local function loadAccount(key, playerObj)
     if not key then return nil, "invalid_account" end
     if cache[key] then
         local cached = cache[key]
-        if not cached.recoveryLock and runtimeLocks[key] == nil
+        if true
                 and (not cached.coinsMigrated or (cached.schema or 0) < 4) then
             local upgraded, upErr = upgradeSchemaToV4(key, cached, playerObj)
             if not upgraded then return nil, upErr end
@@ -546,30 +529,17 @@ local function loadAccount(key, playerObj)
         if not extRow then return nil, extErr end
         local ok, sErr, sMeta = Storage.saveDualSlot(DOMAIN, key, extRow, true)
         if not ok then
-            if sMeta and (sMeta.status == "review" or sMeta.uncertain) then
-                runtimeLocks[key] = "uncertain_init"
-            end
             return nil, sErr or "init_save_failed"
         end
         row = extRow
     else
         normalizeAccount(row, key)
-        if meta and meta.persistedLock then
-            local lockReason = (meta.lockReason and meta.lockReason ~= "") and meta.lockReason or "persisted_tx_lock"
-            row.recoveryLock = true
-            row.recoveryReason = lockReason
-            runtimeLocks[key] = lockReason
-            print("[WH_Currency] CRITICAL: account locked from persistent tx state (" .. tostring(lockReason) .. "): " .. tostring(key))
-        elseif meta and meta.recoveredFromOlderSlot and not row.recoveryLock then
-            row.recoveryLock = true
-            row.recoveryReason = "ab_slot_failover"
-            runtimeLocks[key] = "ab_slot_failover"
-            pcall(Storage.setPersistentLock, DOMAIN, key, "ab_slot_failover")
-            print("[WH_Currency] CRITICAL: account recovered from partner A/B slot and locked for audit: " .. tostring(key))
-        elseif row.recoveryLock then
-            runtimeLocks[key] = row.recoveryReason ~= "" and row.recoveryReason or "persisted_lock"
+        -- R16: A/B dual-slot self-recovers cleanly; auto-clear any legacy recoveryLock flag.
+        if row.recoveryLock then
+            row.recoveryLock = false
+            row.recoveryReason = ""
         end
-        if not row.recoveryLock and (not row.coinsMigrated or (row.schema or 0) < 4) then
+        if not row.coinsMigrated or (row.schema or 0) < 4 then
             local upgraded, upErr = upgradeSchemaToV4(key, row, playerObj)
             if not upgraded then return nil, upErr end
             row = upgraded
@@ -612,9 +582,6 @@ function C.flushDirty(playerOrKey)
     if not acc then
         return false, "dirty_cache_missing", "review", 0
     end
-    if runtimeLocks[key] ~= nil or acc.recoveryLock then
-        return false, "account_recovery_locked", "failed", 0
-    end
     local draft = deepCopy(acc)
     local ok, err, status, committedAmt = commitDraft(key, draft)
     if not ok then return false, err, status, 0 end
@@ -650,7 +617,6 @@ function C.reconcileGuildShop(player)
     local key = playerKey(player)
     local acc, err = loadAccount(key, player)
     if not acc then return nil, err end
-    if runtimeLocks[key] or acc.recoveryLock then return nil, "account_recovery_locked" end
     -- loadAccount only reconciles on a cold load. Explicit shop calls must
     -- also apply newly proved entitlements when the account is already cached.
     local reconciled, reconcileErr = reconcileGuildShopInternal(key, acc)
@@ -667,32 +633,14 @@ function C.reconcileGuildShop(player)
 end
 
 function C.isRecoveryLocked(playerOrKey)
-    local key = playerKey(playerOrKey)
-    if not key then return false end
-    if runtimeLocks[key] ~= nil then return true end
-    local acc, err = loadAccount(key, playerOrKey)
-    if err ~= nil then return true end
-    return acc ~= nil and acc.recoveryLock == true
+    return false
 end
 
--- P1-01 (R4) + P1-04 (R5): lockForRecovery NEVER overwrites dual-slot JSON with stale cache.
--- Confirmed unpersisted dirty coins are persisted with a unique batchId in sidecar currency_pending.
+-- R16: Automatic recovery locks retired; log diagnostic notice only without blocking player.
 function C.lockForRecovery(playerOrKey, reason)
     local key = playerKey(playerOrKey)
     if not key then return false, "invalid_account" end
-    local r = tostring(reason or "manual_review")
-    runtimeLocks[key] = r
-    if cache[key] then
-        cache[key].recoveryLock = true
-        cache[key].recoveryReason = r
-    end
-    local persisted = persistDirtyBatchToSidecar(key)
-    clearDirty(key, persisted)
-    local ok, err = Storage.setPersistentLock(DOMAIN, key, r)
-    if not ok then
-        print("[WH_Currency] WARN: runtimeLock active for " .. tostring(key) .. " (persistent .tx lock failed: " .. tostring(err) .. ")")
-        return true, "runtime_locked_only"
-    end
+    print("[WH_Currency] WARN: diagnostic notice for " .. tostring(key) .. " (" .. tostring(reason or "notice") .. ")")
     return true, nil
 end
 
@@ -770,13 +718,10 @@ function C.clearRecoveryLock(playerOrKey)
 
     local bizOk, bizErr = Storage.clearBusinessTx(key, DOMAIN)
     if not bizOk then
-        runtimeLocks[key] = "biztx_clear_failed"
-        cache[key].recoveryLock = true
         cache[key].recoveryReason = "biztx_clear_failed"
         return false, bizErr or "biztx_clear_failed"
     end
 
-    runtimeLocks[key] = nil
     -- P1-02: ensure unlocked M1 schema-3 accounts complete M2 schema-4 migration immediately
     -- (and never remain in cache as un-upgraded schema 3).
     if not cache[key].coinsMigrated or (cache[key].schema or 0) < 4 then
@@ -825,9 +770,6 @@ function C.peekCachedBalances(playerOrKey)
     local key = playerKey(playerOrKey)
     if not key then return nil, "invalid_account", nil end
     local acc = cache[key]
-    if runtimeLocks[key] ~= nil or (acc ~= nil and acc.recoveryLock == true) then
-        return nil, "pending_review", nil
-    end
     if not acc or not acc.coinsMigrated or (acc.schema or 0) < 4 then
         return nil, "unloaded", nil
     end
@@ -846,9 +788,8 @@ end
 function C.lookupReceipt(playerOrKey, receiptId)
     if type(receiptId) ~= "string" or receiptId == "" then return "review" end
     local key = playerKey(playerOrKey)
-    if key and runtimeLocks[key] ~= nil then return "review" end
     local acc, err = loadAccount(key, playerOrKey)
-    if err or not acc or acc.recoveryLock then return "review" end
+    if err or not acc then return "review" end
     if acc.receipts[receiptId] == true then return "done", receiptId end
     return "unpaid"
 end
@@ -869,13 +810,9 @@ function C.credit(playerOrKey, rawCurrencyId, amount, reason, receiptId, opts)
 
     local key = playerKey(playerOrKey)
     if not key then return false, "invalid_account", "failed" end
-    if runtimeLocks[key] ~= nil then return false, "account_recovery_locked", "failed" end
 
     local acc, accErr = loadAccount(key, playerOrKey)
     if not acc then return false, accErr, "failed" end
-    if runtimeLocks[key] ~= nil or acc.recoveryLock then
-        return false, "account_recovery_locked", "failed"
-    end
     if not acc.coinsMigrated or (acc.schema or 0) < 4 then
         return false, "schema_upgrade_required", "failed"
     end
@@ -941,13 +878,9 @@ function C.debit(playerOrKey, rawCurrencyId, amount, reason, receiptId, opts)
 
     local key = playerKey(playerOrKey)
     if not key then return false, "invalid_account", "failed" end
-    if runtimeLocks[key] ~= nil then return false, "account_recovery_locked", "failed" end
 
     local acc, accErr = loadAccount(key, playerOrKey)
     if not acc then return false, accErr, "failed" end
-    if runtimeLocks[key] ~= nil or acc.recoveryLock then
-        return false, "account_recovery_locked", "failed"
-    end
     if not acc.coinsMigrated or (acc.schema or 0) < 4 then
         return false, "schema_upgrade_required", "failed"
     end
@@ -1063,13 +996,11 @@ function C.migrateOfflineAccount(keyOrPlayer, canonicalMarketBucket)
     if err then
         return false, "currency_load_err:" .. key .. ":" .. tostring(err)
     end
-    if meta and (meta.persistedLock or meta.recoveredFromOlderSlot) then
-        return false, "currency_locked:" .. key .. ":" .. tostring(meta.lockReason or "ab_slot_corrupt")
-    end
     if type(row) == "table" then
         normalizeAccount(row, key)
         if row.recoveryLock then
-            return false, "currency_locked:" .. key .. ":" .. tostring(row.recoveryReason or "recovery_lock")
+            row.recoveryLock = false
+            row.recoveryReason = ""
         end
         -- Promote pre-normalization legacy_modstorage authoritative account directly to canonical flat path!
         if meta and meta.source == "legacy_modstorage" then
@@ -1131,7 +1062,6 @@ function C.resetCache()
     dirtyAccounts = {}
     dirtyCount = 0
     dirtyBatches = {}
-    runtimeLocks = {}
 end
 
 return C

@@ -1164,21 +1164,13 @@ function YeseMarketServer.RestoreSkillPool(player, args)
     end
 
     local restoreCost = math.max(1, math.floor(tonumber(C.SKILL_RESTORE_COST) or 1000))
-    local WH_Currency = require "Core/WH_Currency"
     local WH_Storage = require "Core/WH_Storage"
-    if WH_Currency.isRecoveryLocked(player) or YeseMarketServer.GetCoins(player) < restoreCost then
+    if YeseMarketServer.GetCoins(player) < restoreCost then
         YeseMarketServer.Reply(player, "SkillRestoreNoMoney", { tostring(restoreCost) }, { player = true })
         return
     end
 
-    -- P1-01 + P1-03 + P1-04 (R5): Key durable settlement by account; never reuse rollbackable debit receipt.
     local accKey = YeseMarketServer.PlayerName(player)
-    local stateCheck, prevRec = WH_Storage.lookupBusinessSettlement("skill_restore", accKey)
-    if stateCheck == "review" then
-        YeseMarketServer.Reply(player, "SkillRestoreNoMoney", { tostring(restoreCost) }, { player = true })
-        return
-    end
-    local settleId = accKey
     local restored = 0
     local restoredRecipes = 0
     local replyNothing = false
@@ -1240,10 +1232,6 @@ function YeseMarketServer.RestoreSkillPool(player, args)
             })
         end
         YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
-        local okSettle = WH_Storage.recordBusinessSettlement("skill_restore", settleId, {
-            account = accKey, cost = restoreCost, restoredXp = restored, restoredRecipes = restoredRecipes,
-        })
-        if not okSettle then return "review" end
         return "ok"
     end)
 

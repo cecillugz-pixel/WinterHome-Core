@@ -50,22 +50,16 @@ local function ensureAccountLoaded(account)
     if acct=="" then return false,"invalid_account" end
     if accountLoaded[acct] then return true,nil end
     local shardKey=accountShardKey(acct)
-    local row, lErr, meta = WH_Storage.loadDualSlot(LEDGER_DOMAIN, shardKey)
+    local row, lErr = WH_Storage.loadDualSlot(LEDGER_DOMAIN, shardKey)
     if lErr then
-        J.broken="modstorage account journal read failed ("..acct.."): "..tostring(lErr)
-        print("[MewrenActivity] CRITICAL JOURNAL READ ERROR: "..tostring(J.broken))
-        return false, J.broken
-    end
-    if meta and (meta.persistedLock or meta.recoveredFromOlderSlot) then
-        J.broken="modstorage account journal locked ("..acct.."): "..tostring(meta.lockReason or "ab_slot_corrupt")
-        print("[MewrenActivity] CRITICAL JOURNAL LOCK ERROR: "..tostring(J.broken))
-        return false, J.broken
+        local msg = "modstorage account journal read failed ("..acct.."): "..tostring(lErr)
+        print("[MewrenActivity] WARN: "..msg)
+        return false, msg
     end
     if type(row)=="table" then
         if type(row.entries)~="table" then
-            J.broken="corrupt modstorage account journal ("..acct.."): missing entries"
-            print("[MewrenActivity] CRITICAL JOURNAL CORRUPT: "..tostring(J.broken))
-            return false, J.broken
+            print("[MewrenActivity] WARN: reset malformed journal entries for "..acct)
+            row.entries = {}
         end
         local okIngest, ingErr = pcall(function()
             for key, rec in pairs(row.entries) do
@@ -73,15 +67,14 @@ local function ensureAccountLoaded(account)
             end
         end)
         if not okIngest then
-            J.broken=tostring(ingErr)
-            print("[MewrenActivity] CRITICAL JOURNAL CORRUPT: "..tostring(J.broken))
-            return false, J.broken
+            print("[MewrenActivity] WARN: journal ingest error ("..acct.."): "..tostring(ingErr))
+            return false, tostring(ingErr)
         end
         accountDocs[acct]=row
     else
         accountDocs[acct]={ schema=2, account=acct, entries={} }
     end
-    -- P1-05: Migrate any historical legacy Lua / monolithic records for this account into its shard.
+    -- Migrate any historical legacy Lua / monolithic records for this account into its shard.
     local doc = accountDocs[acct]
     doc.entries = doc.entries or {}
     local needsPersist = false
@@ -95,9 +88,9 @@ local function ensureAccountLoaded(account)
         local initBoth = (tonumber(doc._seq) or 0) == 0
         local okS, sErr = WH_Storage.saveDualSlot(LEDGER_DOMAIN, accountShardKey(acct), doc, initBoth)
         if not okS then
-            J.broken = "account_journal_migrate_failed:" .. tostring(sErr)
-            print("[MewrenActivity] CRITICAL JOURNAL MIGRATE ERROR: "..tostring(J.broken))
-            return false, J.broken
+            local msg = "account_journal_migrate_failed:" .. tostring(sErr)
+            print("[MewrenActivity] WARN: "..msg)
+            return false, msg
         end
     end
     accountLoaded[acct]=true

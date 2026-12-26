@@ -289,7 +289,7 @@ function S.RedeemCode(player,args)
             notify(player, args.token, false, "RedeemDeliveryFailed")
             return
         end
-        pcall(WH_Currency.lockForRecovery, accKey, "redeem_moddata_mismatch:" .. baseReceipt)
+        print("[YeseMarket] WARN: redeem already settled in ModStorage: " .. tostring(baseReceipt))
         busy[playerKey] = nil
         notify(player, args.token, false, "RedeemDeliveryFailed")
         return

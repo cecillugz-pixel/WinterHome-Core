@@ -1639,22 +1639,8 @@ local function claimReturnedItems(player, requestedIndex, requestedAmount, reque
     return claimed, nil
 end
 
-local function isClaimAccountLocked(player)
-    local okSt, WH_Storage = pcall(require, "Core/WH_Storage")
-    if not okSt or type(WH_Storage) ~= "table" or type(WH_Storage.isAccountRecoveryLocked) ~= "function" then
-        return true
-    end
-    local playerKey = YeseMarketServer.PlayerKey and YeseMarketServer.PlayerKey(player) or ""
-    local accKey = YeseMarketServer.AccountNameFromKey and YeseMarketServer.AccountNameFromKey(playerKey) or ""
-    return WH_Storage.isAccountRecoveryLocked(accKey) == true
-end
-
 function YeseMarketServer.ClaimPendingItems(player, args)
     args = YeseMarketServer.CommandArgs(args)
-    if isClaimAccountLocked(player) then
-        YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
-        return
-    end
     local claimed, claimErr = claimReturnedItems(player, args.id, args.amount, nil)
     if claimErr or claimed <= 0 then
         YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
@@ -1665,10 +1651,6 @@ end
 
 function YeseMarketServer.ClaimAllPendingItems(player, args)
     args = YeseMarketServer.CommandArgs(args)
-    if isClaimAccountLocked(player) then
-        YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })
-        return
-    end
     local claimed, claimErr = claimReturnedItems(player, 0, 2147483647, args.group)
     if claimErr or claimed <= 0 then
         YeseMarketServer.Reply(player, "NoPendingItems", nil, { player = true })

@@ -31,10 +31,10 @@ YeseMarketServer.EventsLoaded = true
 local P = (YeseMarket and YeseMarket.Protocol) or { Module = "YeseMarket", C2S = {} }
 local C2S = P.C2S or {}
 
-local function persistAuthoritativeBuckets()
+local function persistAuthoritativeBuckets(opts)
     local fn = YeseMarketServer.PersistDirtyBuckets or YeseMarketServer.PersistAllBuckets
     if fn then
-        local ok, pOk, pErr = pcall(fn)
+        local ok, pOk, pErr = pcall(fn, opts)
         if not ok then
             print(string.format("[YeseMarket] authoritative state persist crashed: %s", tostring(pOk)))
             return false, tostring(pOk)
@@ -42,18 +42,6 @@ local function persistAuthoritativeBuckets()
         if pOk == false then
             print(string.format("[YeseMarket] authoritative state persist failed: %s", tostring(pErr)))
             return false, tostring(pErr)
-        end
-    end
-    if YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure()
-            and YeseMarketServer.RecoverFailedShardedMeta then
-        local okM, mOk, mErr = pcall(YeseMarketServer.RecoverFailedShardedMeta)
-        if not okM then
-            print(string.format("[YeseMarket] sharded meta recovery crashed: %s", tostring(mOk)))
-            return false, tostring(mOk)
-        end
-        if mOk == false then
-            print(string.format("[YeseMarket] sharded meta recovery failed: %s", tostring(mErr)))
-            return false, tostring(mErr)
         end
     end
     return true, nil
@@ -71,9 +59,6 @@ local function expireTradeListings()
 end
 
 local function onTradeExpiryTick()
-    if YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure() then
-        return
-    end
     expireTradeListings()
 end
 
@@ -224,29 +209,9 @@ local function onClientCommand(module, command, player, args)
         lastCommandAt[bucketKey] = nowMs
     end
 
-    -- P0-02: Fail closed on mutating commands if a previous authoritative bucket persist failed.
-    local isReadOnlyCmd = (command == C2S.RequestState or command == C2S.RequestMewLedgerPage
-        or command == C2S.RequestAdminAccounts or command == C2S.RequestTradePage
-        or command == C2S.RequestManagedCatalogPage or command == C2S.RequestVehicleCatalogPage
-        or command == C2S.RequestRedeemAdmin)
-    local hasLock = (YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure()) or (YeseMarketServer.PersistFailure ~= nil)
-    if hasLock and not isReadOnlyCmd then
-        local pf = YeseMarketServer.PersistFailure or {}
-        print(string.format("[YeseMarket] blocked command '%s' due to storage persist lock (%s: %s)",
-            tostring(command), tostring(pf.key), tostring(pf.err)))
-        if YeseMarketServer.SendNotice then
-            pcall(YeseMarketServer.SendNotice, player, "IGUI_YeseMarket_StorageLocked", true)
-        end
-        return
-    end
-
     YeseMarketServer.BeginTransmitBatch()
     local needScopedState = false
     local ok, err = pcall(function()
-        YeseMarketServer.RollEconomy(false)
-
-        expireTradeListings()
-        settleAuctions()
         YeseMarketServer.CommandEconomyRolled = true
 
         local handler = handlers[command]
@@ -270,13 +235,7 @@ local function onClientCommand(module, command, player, args)
     -- Authoritative market buckets are deferred to OnSave/EveryDays; flushOk stays true unless a non-deferred path fails.
     local flushOk, flushErr = YeseMarketServer.EndTransmitBatch()
     if flushOk == false then
-        if YeseMarketServer.RecordPersistFailure and not YeseMarketServer.HasPersistFailure() then
-            YeseMarketServer.RecordPersistFailure("command:" .. tostring(command), flushErr or "batch_flush_failed")
-        end
-        print(string.format("[YeseMarket] CRITICAL: command '%s' persist failed: %s", tostring(command), tostring(flushErr)))
-        if YeseMarketServer.SendNotice then
-            pcall(YeseMarketServer.SendNotice, player, "IGUI_YeseMarket_StorageLocked", true)
-        end
+        print(string.format("[YeseMarket] WARN: command '%s' persist failed: %s", tostring(command), tostring(flushErr)))
     elseif needScopedState then
         pcall(YeseMarketServer.SendScopedState, player)
     end
@@ -362,7 +321,7 @@ local function onServerStart()
     if managedCatalogRecovered then
         YeseMarketServer.BroadcastSharedState()
     end
-    persistAuthoritativeBuckets()
+    persistAuthoritativeBuckets({ maxMs = 150 })
 end
 
 local function onInitGlobalModData(isNewGame)
@@ -399,11 +358,6 @@ local function onReceiveGlobalModData(key, data)
 end
 
 local function onMarketMaintenanceTimer()
-    if YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure() then
-        print("[YeseMarket] market maintenance paused due to global storage persist failure; retrying dirty bucket persist")
-        persistAuthoritativeBuckets()
-        return
-    end
     local ok, err = pcall(function()
         local drew = false -- lottery retired; only market maintenance remains
         expireTradeListings()
@@ -428,7 +382,7 @@ local function onMarketMaintenanceTimer()
     if not ok then
         print(string.format("[YeseMarket] market maintenance failed: %s", tostring(err)))
     end
-    persistAuthoritativeBuckets()
+    persistAuthoritativeBuckets({ maxMs = 150 })
 end
 
 if Events.OnServerStarted then
@@ -459,11 +413,6 @@ elseif Events.OnTick then
 end
 if Events.EveryDays then
     Events.EveryDays.Add(function()
-        if YeseMarketServer.HasPersistFailure and YeseMarketServer.HasPersistFailure() then
-            print("[YeseMarket] daily maintenance paused due to global storage persist failure; retrying dirty bucket persist")
-            persistAuthoritativeBuckets()
-            return
-        end
         local ok, err = pcall(function()
             YeseMarketServer.RollEconomy(true)
 
@@ -477,7 +426,7 @@ if Events.EveryDays then
         if not ok then
             print(string.format("[YeseMarket] daily broadcast failed: %s", tostring(err)))
         end
-        persistAuthoritativeBuckets()
+        persistAuthoritativeBuckets({ maxMs = 150 })
     end)
 end
 if Events.OnZombieDead then
