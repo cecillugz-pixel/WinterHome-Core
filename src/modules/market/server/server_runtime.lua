@@ -493,6 +493,18 @@ function YeseMarketServer.PersistBucket(key)
     return true, nil
 end
 
+local function persistBucketSafe(key)
+    local callOk, pOk, pErr = pcall(YeseMarketServer.PersistBucket, key)
+    if not callOk then
+        local errMsg = "persist_exception:" .. tostring(pOk)
+        YeseMarketServer.DirtyBuckets[key] = true
+        YeseMarketServer.RecordPersistFailure(key, errMsg)
+        print("[YeseMarket] CRITICAL: PersistBucket threw for " .. tostring(key) .. ": " .. tostring(pOk))
+        return false, errMsg
+    end
+    return pOk == true, pErr
+end
+
 function YeseMarketServer.PersistDirtyBuckets()
     if isClient and isClient() then return true, nil end
     if not YeseMarketServer.AuthoritativePreloadDone then return true, nil end
@@ -500,13 +512,33 @@ function YeseMarketServer.PersistDirtyBuckets()
     for key, dirty in pairs(YeseMarketServer.DirtyBuckets or {}) do
         if dirty then dirtyKeys[#dirtyKeys + 1] = key end
     end
+    if #dirtyKeys == 0 then
+        return true, nil
+    end
+    local nowMs = type(getTimestampMs) == "function" and getTimestampMs or nil
+    local totalStart = nowMs and nowMs() or 0
+    local maxKey, maxMs = "", -1
     local allOk, firstErr = true, nil
     for i = 1, #dirtyKeys do
-        local ok, err = YeseMarketServer.PersistBucket(dirtyKeys[i])
+        local key = dirtyKeys[i]
+        local bStart = nowMs and nowMs() or 0
+        local ok, err = persistBucketSafe(key)
+        if nowMs then
+            local bElapsed = math.max(0, nowMs() - bStart)
+            if bElapsed > maxMs then
+                maxMs = bElapsed
+                maxKey = key
+            end
+        end
         if not ok and allOk then
             allOk = false
             firstErr = err
         end
+    end
+    if nowMs then
+        local totalMs = math.max(0, nowMs() - totalStart)
+        print(string.format("[YeseMarket] PersistDirtyBuckets: count=%d totalMs=%d maxBucket=%s maxMs=%d ok=%s",
+            #dirtyKeys, totalMs, tostring(maxKey), maxMs, tostring(allOk)))
     end
     return allOk, firstErr
 end
@@ -519,7 +551,7 @@ function YeseMarketServer.PersistAllBuckets(forceAll)
     end
     local allOk, firstErr = true, nil
     for key in pairs(YeseMarketServer.AuthoritativeBuckets) do
-        local ok, err = YeseMarketServer.PersistBucket(key)
+        local ok, err = persistBucketSafe(key)
         if not ok and allOk then
             allOk = false
             firstErr = err
@@ -528,45 +560,45 @@ function YeseMarketServer.PersistAllBuckets(forceAll)
     return allOk, firstErr
 end
 
+-- Authoritative market buckets are marked dirty here and persisted on OnSave / EveryDays
+-- (matching pre-migration GlobalModData cadence) to avoid multi-second main-thread stalls per command.
 function YeseMarketServer.Transmit(key)
     if not key or key == "" then
         return true, nil
     end
     if YeseMarketServer.IsAuthoritativeDataKey(key) then
         YeseMarketServer.DirtyBuckets[key] = true
+        return true, nil
     end
     if (YeseMarketServer.TransmitBatchDepth or 0) > 0 then
         YeseMarketServer.PendingTransmitKeys[key] = true
         return true, nil
     end
-    local ok, err = YeseMarketServer.PersistBucket(key)
-    if ModData and ModData.transmit and not YeseMarketServer.IsAuthoritativeDataKey(key) then
+    if ModData and ModData.transmit then
         pcall(function() ModData.transmit(key) end)
     end
-    return ok, err
+    return true, nil
 end
 
 function YeseMarketServer.BeginTransmitBatch()
     YeseMarketServer.TransmitBatchDepth = math.max(0, math.floor(tonumber(YeseMarketServer.TransmitBatchDepth) or 0)) + 1
 end
 
+-- Flushes queued non-authoritative ModData transmits; authoritative market buckets remain dirty
+-- until PersistDirtyBuckets() runs on OnSave / EveryDays (returns true, nil on normal deferred path).
 function YeseMarketServer.FlushPendingTransmitKeys()
     local pending = YeseMarketServer.PendingTransmitKeys or {}
     YeseMarketServer.PendingTransmitKeys = {}
-    local allOk, firstErr = true, nil
     for key, dirty in pairs(pending) do
         if dirty and key and key ~= "" then
-            local ok, err = YeseMarketServer.PersistBucket(key)
-            if not ok and allOk then
-                allOk = false
-                firstErr = err
-            end
-            if ModData and ModData.transmit and not YeseMarketServer.IsAuthoritativeDataKey(key) then
+            if YeseMarketServer.IsAuthoritativeDataKey(key) then
+                YeseMarketServer.DirtyBuckets[key] = true
+            elseif ModData and ModData.transmit then
                 pcall(function() ModData.transmit(key) end)
             end
         end
     end
-    return allOk, firstErr
+    return true, nil
 end
 
 function YeseMarketServer.EndTransmitBatch()

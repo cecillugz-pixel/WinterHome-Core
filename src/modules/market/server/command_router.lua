@@ -252,6 +252,7 @@ local function onClientCommand(module, command, player, args)
         end
     end)
     YeseMarketServer.CommandEconomyRolled = false
+    -- Authoritative market buckets are deferred to OnSave/EveryDays; flushOk stays true unless a non-deferred path fails.
     local flushOk, flushErr = YeseMarketServer.EndTransmitBatch()
     if flushOk == false then
         if YeseMarketServer.RecordPersistFailure and not YeseMarketServer.HasPersistFailure() then
@@ -396,7 +397,6 @@ local function onMarketMaintenanceTimer()
             YeseMarketServer.BroadcastSharedState()
             YeseMarketServer.BroadcastPlayerState()
         end
-        persistAuthoritativeBuckets()
     end)
     YeseMarketServer.CommandEconomyRolled = false
     if not ok then
@@ -440,12 +440,12 @@ if Events.EveryDays then
             YeseMarketServer.BroadcastSharedState()
             YeseMarketServer.BroadcastStatsState()
             YeseMarketServer.BroadcastPlayerState()
-            persistAuthoritativeBuckets()
         end)
         YeseMarketServer.CommandEconomyRolled = false
         if not ok then
             print(string.format("[YeseMarket] daily broadcast failed: %s", tostring(err)))
         end
+        persistAuthoritativeBuckets()
     end)
 end
 if Events.OnZombieDead then

@@ -240,19 +240,15 @@ local function encodeInto(v, depth, buf)
         return
     end
 
-    local keys = {}
-    for k in pairs(v) do
-        if type(k) ~= "string" then error("WH_Json: object keys must be strings") end
-        keys[#keys + 1] = k
-    end
-    J.sortInPlace(keys)
     buf[#buf + 1] = "{"
-    for i = 1, #keys do
-        if i > 1 then buf[#buf + 1] = "," end
-        local k = keys[i]
+    local first = true
+    for k, val in pairs(v) do
+        if type(k) ~= "string" then error("WH_Json: object keys must be strings") end
+        if not first then buf[#buf + 1] = "," end
+        first = false
         buf[#buf + 1] = quote(k)
         buf[#buf + 1] = ":"
-        encodeInto(v[k], depth + 1, buf)
+        encodeInto(val, depth + 1, buf)
     end
     buf[#buf + 1] = "}"
 end

@@ -71,9 +71,17 @@ def parse_json_safe(path: Path) -> Tuple[Any | None, str | None]:
             if not piece or len(piece) >= 1048576:
                 return None, f"invalid_split_part:{i}"
             pieces.append(piece)
+        size = meta.get("size")
+        if type(size) is not int or size < 1 or size > 1048576 * count:
+            return None, "invalid_split_size"
         joined = b"".join(pieces)
-        if wh_fingerprint_bytes(joined) != f"{meta.get('sum')}_{meta.get('size')}":
-            return None, "split_checksum_mismatch"
+        if "sum" in meta and meta["sum"] is not None:
+            if not isinstance(meta["sum"], str) or meta["sum"] == "":
+                return None, "invalid_split_checksum"
+            if wh_fingerprint_bytes(joined) != f"{meta['sum']}_{size}":
+                return None, "split_checksum_mismatch"
+        elif len(joined) != size:
+            return None, "split_size_mismatch"
         return json.loads(joined.decode("utf-8")), None
     except UnicodeDecodeError:
         return None, "invalid_split_utf8"

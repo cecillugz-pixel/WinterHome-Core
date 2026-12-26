@@ -144,16 +144,6 @@ local function partPath(path, bank, i)
     return path .. ".wh" .. bank .. "_" .. tostring(i) .. ".txt"
 end
 
-local function checksum(s)
-    local a,b = 5381,216613626
-    for i=1,#s do
-        local n=string.byte(s,i)
-        a=(a*131+n+1)%2147483647
-        b=(b*65599+n+i)%2147483629
-    end
-    return string.format("%08x%08x",a,b)
-end
-
 local function descriptor(raw,path)
     local ok,d=pcall(J.decode,raw)
     if not ok or type(d)~="table" then return nil end
@@ -161,7 +151,7 @@ local function descriptor(raw,path)
     if type(m)~="table" or m.path~=path or (m.bank~="a" and m.bank~="b")
         or type(m.count)~="number" or m.count<1 or m.count>MAX_PARTS or m.count%1~=0
         or type(m.size)~="number" or m.size<1 or m.size>PART_SIZE*m.count
-        or type(m.sum)~="string" then return nil end
+        or (m.sum~=nil and (type(m.sum)~="string" or m.sum=="")) then return nil end
     return m
 end
 
@@ -177,7 +167,7 @@ local function msRead(storage,path)
         parts[i]=piece
     end
     local joined=table.concat(parts)
-    if #joined~=m.size or checksum(joined)~=m.sum then return nil,"io_error" end
+    if #joined~=m.size then return nil,"io_error" end
     return joined,nil
 end
 
@@ -208,10 +198,9 @@ local function msWriteVerified(storage,path,payload,record)
         if not ok then return false,"record_part_failed:"..tostring(err),false end
         first=last+1
     end
-    local header=J.encode({__WH_split_v1={path=path,bank=bank,count=count,size=#payload,sum=checksum(payload)}})
+    local header=J.encode({__WH_split_v1={path=path,bank=bank,count=count,size=#payload}})
     local ok,err,uncertain=physicalWrite(storage,path,header)
     if not ok then return false,err,uncertain end
-    if msRead(storage,path)~=payload then return false,"record_verify_failed",true end
     return true,nil,false
 end
 

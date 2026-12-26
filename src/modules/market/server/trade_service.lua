@@ -373,7 +373,26 @@ local function findRestockListing(trades, sellerKey, fullType, price, recordedMe
     return nil, priceMismatch
 end
 
-local function nextTradeListingId(trades)
+local MAX_SETTLEMENT_ID_PROBE = 256
+
+local function lookupDurableSettlement(storage, domain, id)
+    if type(storage) ~= "table" or type(storage.lookupBusinessSettlement) ~= "function" then
+        return "review", nil, "storage_unavailable"
+    end
+    local callOk, st, rec, err = pcall(storage.lookupBusinessSettlement, domain, tostring(id))
+    if not callOk then
+        return "review", nil, tostring(st)
+    end
+    if st == "absent" or st == "settled" or st == "review" then
+        return st, rec, err
+    end
+    return "review", nil, "invalid_settlement_state"
+end
+
+-- Resolves the next verified-absent trade listing ID without consuming it yet.
+-- Advances trades.nextId only past in-memory duplicates or confirmed "settled" IDs;
+-- aborts cleanly on "review", storage error, or excessive consecutive probes.
+local function resolveNextTradeListingId(trades, storage)
     trades.nextId = YeseMarketServer.SafeInt(trades.nextId, 1, 1, MAX_COMMAND_NUMBER)
     local seen = {}
     for _, listing in ipairs(trades.list or {}) do
@@ -381,12 +400,33 @@ local function nextTradeListingId(trades)
             seen[tostring(listing.id)] = true
         end
     end
-    while seen[tostring(trades.nextId)] do
-        trades.nextId = trades.nextId + 1
+    local candidate = trades.nextId
+    local probes = 0
+    while true do
+        if candidate > MAX_COMMAND_NUMBER then
+            return nil, nil, "id_exhausted"
+        end
+        local key = tostring(candidate)
+        if seen[key] then
+            candidate = candidate + 1
+            trades.nextId = candidate
+        else
+            probes = probes + 1
+            if probes > MAX_SETTLEMENT_ID_PROBE then
+                return nil, nil, "id_probe_limit"
+            end
+            local st, _, err = lookupDurableSettlement(storage, "trade_listing", key)
+            if st == "absent" then
+                trades.nextId = candidate
+                return key, candidate, nil
+            elseif st == "settled" then
+                candidate = candidate + 1
+                trades.nextId = candidate
+            else
+                return nil, nil, err or "settlement_review"
+            end
+        end
     end
-    local id = tostring(trades.nextId)
-    trades.nextId = trades.nextId + 1
-    return id
 end
 
 local function findTradeListing(trades, args)
@@ -2209,6 +2249,12 @@ function YeseMarketServer.ListItem(player, args)
             tradeReply(player, action, "TradeCancelFailed")
             return
         end
+        local candidateId, candidateNum, idErr = resolveNextTradeListingId(trades, WH_Storage)
+        if not candidateId then
+            print(string.format("[YeseMarket] ListItem aborted: unable to allocate listing id (%s)", tostring(idErr)))
+            tradeReply(player, action, "TradeCancelFailed")
+            return
+        end
         if not YeseMarketServer.Pay(player, fee) then
             tradeReply(player, action, "NoMoney")
             return
@@ -2236,8 +2282,9 @@ function YeseMarketServer.ListItem(player, args)
             end
             table.insert(removedSnapshots, itemSnapshots[i])
         end
+        trades.nextId = candidateNum + 1
         listing = {
-            id = nextTradeListingId(trades),
+            id = candidateId,
             seller = YeseMarketServer.PlayerName(player),
             sellerKey = sellerKey,
             item = fullType,
@@ -2836,11 +2883,106 @@ function YeseMarketServer.ExpireTradeListings()
     return changed
 end
 
-local function nextBuyOrderId(orders)
+local function reconstructActiveBuyOrder(orderId, rec)
+    if type(rec) ~= "table" or rec.state ~= "active" or type(rec.order) ~= "table" then
+        return nil
+    end
+    local orig = rec.order
+    local latestRemaining = math.floor(tonumber(rec.remaining) or tonumber(orig.remaining) or 0)
+    local latestEscrow = math.max(0, math.floor(tonumber(rec.escrow) or tonumber(orig.escrow) or 0))
+    if latestRemaining <= 0 then
+        return nil
+    end
+    local restored = {}
+    for k, v in pairs(orig) do
+        restored[k] = v
+    end
+    local latestExpiresAt = math.floor(tonumber(rec.expiresAt) or tonumber(orig.expiresAt) or 0)
+    local latestUpdatedAt = math.floor(tonumber(rec.updatedAt) or tonumber(orig.updatedAt) or 0)
+    restored.id = orderId
+    restored.remaining = latestRemaining
+    restored.escrow = latestEscrow
+    if latestExpiresAt > 0 then
+        restored.expiresAt = latestExpiresAt
+    end
+    if latestUpdatedAt > 0 then
+        restored.updatedAt = latestUpdatedAt
+    end
+    restored.cancelled = false
+    restored.completed = false
+    restored.expired = false
+    return restored
+end
+
+local function isMatchingBuyOrderRetry(rec, restored, buyerAccKey, fullType, amount, unitPrice)
+    if type(rec) ~= "table" or type(restored) ~= "table" then
+        return false
+    end
+    return tostring(rec.buyer or "") == tostring(buyerAccKey or "")
+        and tostring(restored.item or "") == tostring(fullType or "")
+        and math.floor(tonumber(restored.amount) or 0) == amount
+        and math.floor(tonumber(restored.price) or 0) == unitPrice
+end
+
+-- Resolves next verified-absent buy order ID while preserving pre-save crash recovery:
+--   * "recovered", orderId, restoredOrder -> buyer's crashed active order matched & restored (skip Pay)
+--   * "new", orderId, nil -> verified-absent ID ready for new order (any other lost active orders restored en route)
+--   * "review", nil, err -> settlement lookup failed / review / probe limit exceeded (abort before Pay)
+local function resolveBuyOrderSlot(orders, storage, buyerAccKey, fullType, amount, unitPrice)
     orders.nextId = math.max(1, math.floor(tonumber(orders.nextId) or 1))
-    local id = orders.nextId
-    orders.nextId = id + 1
-    return id
+    local seen = {}
+    for _, order in ipairs(orders.list or {}) do
+        if order and order.id ~= nil then
+            seen[tostring(order.id)] = true
+        end
+    end
+    local candidate = orders.nextId
+    local probes = 0
+    local restoredAny = false
+    while true do
+        if candidate > MAX_COMMAND_NUMBER then
+            return "review", nil, "id_exhausted", restoredAny
+        end
+        local key = tostring(candidate)
+        if seen[key] then
+            candidate = candidate + 1
+            orders.nextId = candidate
+        else
+            probes = probes + 1
+            if probes > MAX_SETTLEMENT_ID_PROBE then
+                return "review", nil, "id_probe_limit", restoredAny
+            end
+            local st, rec, err = lookupDurableSettlement(storage, "buy_order_state", key)
+            if st == "absent" then
+                orders.nextId = candidate
+                return "new", candidate, nil, restoredAny
+            elseif st == "settled" then
+                local restored = reconstructActiveBuyOrder(candidate, rec)
+                if restored then
+                    table.insert(orders.list, restored)
+                    if not ensureBuyOrderExpiry(restored) and indexBuyOrder then
+                        indexBuyOrder(restored)
+                    end
+                    local restoredExp = math.floor(tonumber(restored.expiresAt) or 0)
+                    if restoredExp > 0 and (tonumber(YeseMarketServer.NextTradeExpiryCheckAt) or 0) > restoredExp then
+                        YeseMarketServer.NextTradeExpiryCheckAt = restoredExp
+                    end
+                    seen[key] = true
+                    restoredAny = true
+                    orders.nextId = candidate + 1
+                    if isMatchingBuyOrderRetry(rec, restored, buyerAccKey, fullType, amount, unitPrice) then
+                        return "recovered", candidate, restored, true
+                    end
+                    candidate = candidate + 1
+                else
+                    candidate = candidate + 1
+                    orders.nextId = candidate
+                end
+            else
+                return "review", nil, err or "settlement_review", restoredAny
+            end
+        end
+    end
 end
 
 local function findBuyOrder(orders, id)
@@ -2875,14 +3017,34 @@ function YeseMarketServer.CreateBuyOrder(player, args)
         tradeReply(player, action, "NeedTradePrice")
         return
     end
-    local WH_Currency = require "Core/WH_Currency"
-    local WH_Storage = require "Core/WH_Storage"
+    local okCur, WH_Currency = pcall(require, "Core/WH_Currency")
+    local okSt, WH_Storage = pcall(require, "Core/WH_Storage")
+    if not okCur or type(WH_Currency) ~= "table" or type(WH_Currency.isRecoveryLocked) ~= "function"
+            or not okSt or type(WH_Storage) ~= "table" or type(WH_Storage.lookupBusinessSettlement) ~= "function" then
+        tradeReply(player, action, "NoMoney")
+        return
+    end
     local buyerAccKey = YeseMarketServer.PlayerName(player)
     if WH_Currency.isRecoveryLocked(buyerAccKey) then
         tradeReply(player, action, "NoMoney")
         return
     end
-    local orderId = nextBuyOrderId(orders)
+    local slotMode, orderId, slotPayload, restoredAny = resolveBuyOrderSlot(
+        orders, WH_Storage, buyerAccKey, fullType, amount, unitPrice
+    )
+    if restoredAny then
+        YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
+    end
+    if slotMode == "review" then
+        print(string.format("[YeseMarket] CreateBuyOrder aborted: unable to allocate order id (%s)", tostring(slotPayload)))
+        tradeReply(player, action, "NoMoney")
+        return
+    elseif slotMode == "recovered" then
+        local recoveredEscrow = (type(slotPayload) == "table" and slotPayload.escrow) or prepay
+        tradeReply(player, action, "BuyOrderCreated", { recoveredEscrow }, { player = true, trades = true })
+        YeseMarketServer.BroadcastTradeState(player)
+        return
+    end
     local order = {
         id = orderId,
         buyer = buyerAccKey,
@@ -2897,29 +3059,12 @@ function YeseMarketServer.CreateBuyOrder(player, args)
         completed = false,
     }
     local orderStateId = tostring(orderId)
-    local createState, prevOrderRec = WH_Storage.lookupBusinessSettlement("buy_order_state", orderStateId)
-    if createState == "review" then
-        tradeReply(player, action, "NoMoney")
-        return
-    elseif createState == "settled" and type(prevOrderRec) == "table" then
-        -- P1-03 (R5): If order was already created & paid before a pre-save crash, reconstruct missing active order!
-        if prevOrderRec.buyer == buyerAccKey and prevOrderRec.state == "active" and type(prevOrderRec.order) == "table" then
-            if not findBuyOrder(orders, orderId) then
-                table.insert(orders.list, prevOrderRec.order)
-                YeseMarketServer.Transmit(C.BUY_ORDER_KEY)
-            end
-            tradeReply(player, action, "BuyOrderCreated", { prevOrderRec.escrow or prepay }, { player = true, trades = true })
-            YeseMarketServer.BroadcastTradeState(player)
-            return
-        end
-        tradeReply(player, action, "NoMoney")
-        return
-    end
     local txOk = WH_Storage.runBusinessTx(buyerAccKey, "buy_order_create_" .. orderStateId, function()
         local okPay, _, payStatus = YeseMarketServer.Pay(player, prepay, "buy_order_create")
         if not okPay then
             return payStatus == "review" and "review" or "failed"
         end
+        orders.nextId = math.max(orders.nextId, orderId + 1)
         resetBuyOrderExpiry(order)
         table.insert(orders.list, order)
         local okSettle = WH_Storage.recordBusinessSettlement("buy_order_state", orderStateId, {
@@ -3245,6 +3390,7 @@ function YeseMarketServer.FulfillBuyOrder(player, args)
         local okSettle = WH_Storage.recordBusinessSettlement("buy_order_state", orderStateId, {
             state = (order.remaining <= 0) and "completed" or "active", orderId = order.id, buyer = buyerAccKey,
             lastSeller = sellerAccKey, remaining = order.remaining, escrow = order.escrow,
+            updatedAt = order.updatedAt, expiresAt = order.expiresAt,
             order = (type(prevOrderRec) == "table" and prevOrderRec.order) or order,
         })
         if not okSettle then return "review" end
