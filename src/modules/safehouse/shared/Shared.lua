@@ -50,7 +50,7 @@ function S.engine()
 end
 S.ClientAPI=setmetatable({Const=S.Config,Protocol=S.Protocol,ApplySandboxOptions=S.ApplyConfig},{__index=function(_,k)return YeseMarket and YeseMarket[k] end})
 -- Asset permissions only; claimed-animal protection is owned exclusively by Mewren_AnimalHusbandry.
-S.PERMISSION_KEYS={membersInvite=true,memberBuild=true,memberUse=true,memberMove=true,memberFarm=true}
+S.PERMISSION_KEYS={membersInvite=true}
 function S.isPermissionField(field)return S.PERMISSION_KEYS[field]==true end
 S.ApplyConfig()
 return S

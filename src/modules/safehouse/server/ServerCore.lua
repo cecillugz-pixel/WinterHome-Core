@@ -85,9 +85,6 @@ function H.Meta(h)
         if prev.purchaseKey then m.purchaseKey=prev.purchaseKey end
         d.houses[id]=m
     end
-    for _,field in ipairs({'memberBuild','memberUse','memberMove','memberFarm'}) do
-        if m[field]==nil then m[field]=true end
-    end
     m.bounds={x=h:getX(),y=h:getY(),w=h:getW(),h=h:getH()}
     return m
 end
@@ -283,8 +280,7 @@ function H.Public(h,name)
     return {id=H.Id(h),name=h:getTitle(),owner=h:getOwner(),x=h:getX(),y=h:getY(),w=h:getW(),h=h:getH(),area=h:getW()*h:getH(),
         role=h:getOwner()==name and 'owner' or H.IsMember(h,name) and 'member' or 'other',
         members=h:getPlayers():size()+(h:getPlayers():contains(h:getOwner()) and 0 or 1),created=h:getDatetimeCreated()>0 and h:getDatetimeCreated() or m.purchasedAt or 0,
-        lastVisited=last,expires=expiry,expired=expiry>0 and now()>expiry,policy={allowEnter=m.allowEnter,allowLoot=m.allowLoot,membersInvite=m.membersInvite,allowRespawn=m.allowRespawn,
-            memberBuild=m.memberBuild,memberUse=m.memberUse,memberMove=m.memberMove,memberFarm=m.memberFarm},
+        lastVisited=last,expires=expiry,expired=expiry>0 and now()>expiry,policy={allowEnter=m.allowEnter,allowLoot=m.allowLoot,membersInvite=m.membersInvite,allowRespawn=m.allowRespawn},
         relocationAvailable=h:getOwner()==name}
 end
 function H.Snapshot(p)

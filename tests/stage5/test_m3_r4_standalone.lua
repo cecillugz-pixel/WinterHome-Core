@@ -283,38 +283,6 @@ do
     print("PASS T3 + T6 + T17 (M3-R4 P1-02): Boot-time tasks auto-recover on OnServerStarted with zero new business calls")
 end
 
--- T4 + T14c (M3-R3 P1-02): MewrenSafehouse/Permissions fallback flush + zero-idle
-do
-    local sent = 0
-    package.preload["MewrenSafehouse/ServerCore"] = function()
-        return {
-            byId = { h1 = { getX = function() return 0 end, getY = function() return 0 end, getW = function() return 10 end, getH = function() return 10 end, getOwner = function() return "Owner" end } },
-            IsAdmin = function() return false end, Actor = function(p) return p.name end,
-            IsMember = function() return true end, Meta = function() return { memberBuild = false } end,
-            SendToPlayer = function() sent = sent + 1 end,
-        }
-    end
-    local Perm = require "MewrenSafehouse/Permissions"
-    assertEq(Events.OnTick.count(), 0, "T4 zero ticks at startup")
-
-    local savedTick = rawget(_G.Events, "OnTick")
-    local origMT = getmetatable(_G.Events)
-    setmetatable(_G.Events, nil)
-    _G.Events.OnTick = nil
-    assertEq(Perm.deniesAt({ name = "Guest0" }, 5, 5, Perm.BIT.BUILD, "test"), true, "T14c denied while OnTick nil")
-    assertEq(sent, 1, "T14c flushed synchronously when scheduler unavailable")
-    assertEq(Perm.hasPending, false, "T14c outbox not stuck pending")
-    _G.Events.OnTick = savedTick
-    setmetatable(_G.Events, origMT)
-
-    assertEq(Perm.deniesAt({ name = "Guest" }, 5, 5, Perm.BIT.BUILD, "test"), true, "T4 denied")
-    assertEq(Events.OnTick.count(), 1, "T4 woke")
-    Events.OnTick.fire()
-    assertEq(sent, 2, "T4 flushed")
-    assertEq(Events.OnTick.count(), 0, "T4 detached")
-    print("PASS T4 + T14c (P1-02): MewrenSafehouse/Permissions fallback flush & zero-idle verified")
-end
-
 -- T5: MAC_KillRouter
 do
     package.preload["MewrenActivity/MAC_Conditions"] = function() return { specialType = function() return nil end, isBossType = function() return false end } end

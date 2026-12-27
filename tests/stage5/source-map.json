@@ -196,11 +196,6 @@
   },
   {
     "repository": "WinterHome-Core",
-    "source": "src/modules/safehouse/server/Permissions.lua",
-    "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Permissions.lua"
-  },
-  {
-    "repository": "WinterHome-Core",
     "source": "src/modules/safehouse/server/ServerCore.lua",
     "output": "Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/ServerCore.lua"
   },

@@ -25,7 +25,6 @@ local function runSuite()
     package.loaded["MewrenSafehouse/ServerCore"] = nil
     package.loaded["MewrenSafehouse/Server"] = nil
     package.loaded["MewrenSafehouse/Transactions"] = true
-    package.loaded["MewrenSafehouse/Permissions"] = true
     package.loaded["MewrenSafehouse/SpawnPoints"] = true
     package.loaded["MewrenTrading/settings"] = true
     package.loaded["MewrenTrading/server_settings"] = true

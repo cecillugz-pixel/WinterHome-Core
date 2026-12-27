@@ -178,30 +178,26 @@ function W:buildManage(pane,pw,ph)
         if item then self:confirm(tr('RemoveConfirm',item.item),function()C.send('Remove',{houseId=self.selected,target=item.item})end) end
     end)
     self.toggles={}
-    local fields={{'membersInvite','MembersInvite'},{'memberBuild','MemberBuild'},{'memberUse','MemberUse'},{'memberMove','MemberMove'},{'memberFarm','MemberFarm'}}
+    local fields={{'membersInvite','MembersInvite'}}
     for i,f in ipairs(fields) do local key=f[1]
-        local column=math.floor((i-1)/3)
-        local line=(i-1)%3
-        local half=(pw-right)/2
-        local x=right+column*half
-        local toggle=P.CreateToggle(px(pane,x),px(pane,75+line*57),px(pane,60),self,function(_,_,value)
+        local toggle=P.CreateToggle(px(pane,right),px(pane,75+(i-1)*57),px(pane,60),self,function(_,_,value)
             -- Keep the shared toggle's clicked value until the authoritative reply.
             if not C.send('Policy',{houseId=self.selected,field=key,value=value}) then self:refreshManage() end
         end,{value=false})
         toggle:setHeight(px(pane,34));self.toggles[key]=add(pane,toggle)
     end
     -- Owner-only vanilla respawn preference; changed only by an explicit click.
-    self.ownerRespawn=add(pane,P.CreateToggle(px(pane,right),px(pane,245),px(pane,60),self,function(_,_,value)
+    self.ownerRespawn=add(pane,P.CreateToggle(px(pane,right),px(pane,132),px(pane,60),self,function(_,_,value)
         if not C.send('OwnerRespawn',{houseId=self.selected,value=value}) then self:refreshManage() end
     end,{value=false}))
     self.ownerRespawn:setHeight(px(pane,34))
-    self.renameEntry=self:entry(pane,right,290,pw-right-145,tr('NameHint'))
-    self.rename=self:button(pane,tr('Rename'),pw-135,290,135,function()C.send('Rename',{houseId=self.selected,title=self.renameEntry:getText()})end)
-    self.transferEntry=self:entry(pane,right,338,pw-right-145,tr('TransferHint'))
-    self.transfer=self:button(pane,tr('Transfer'),pw-135,338,135,function()
+    self.renameEntry=self:entry(pane,right,185,pw-right-145,tr('NameHint'))
+    self.rename=self:button(pane,tr('Rename'),pw-135,185,135,function()C.send('Rename',{houseId=self.selected,title=self.renameEntry:getText()})end)
+    self.transferEntry=self:entry(pane,right,233,pw-right-145,tr('TransferHint'))
+    self.transfer=self:button(pane,tr('Transfer'),pw-135,233,135,function()
         local target=self.transferEntry:getText();self:confirm(tr('TransferConfirm',target),function()C.send('Transfer',{houseId=self.selected,target=target,confirm=true})end)
     end)
-    self.delete=self:button(pane,tr('Delete'),right,390,180,function()
+    self.delete=self:button(pane,tr('Delete'),right,285,180,function()
         self:confirm(tr('DeleteConfirm'),function()C.send('Delete',{houseId=self.selected,confirm=true})end)
     end,'danger')
     self.ownerControls={self.members,self.online,self.inviteEntry,self.invite,self.remove,self.renameEntry,self.rename,self.transferEntry,self.transfer,self.delete,self.ownerRespawn}
@@ -216,12 +212,9 @@ function W:buildManage(pane,pw,ph)
         text(self,tr('ManageHeading',own.name),0,0,pw,colors.Action,24)
         text(self,tr('MembersHeading'),0,47,left,colors.Action,20)
         text(self,tr('PermissionsHeading'),right,47,pw-right,colors.Action,20)
-        text(self,tr('RespawnHere'),right+70,251,pw-right-78,colors.Text,18)
+        text(self,tr('RespawnHere'),right+70,138,pw-right-78,colors.Text,18)
         for i,f in ipairs(fields) do
-            local column=math.floor((i-1)/3)
-            local line=(i-1)%3
-            local half=(pw-right)/2
-            text(self,tr(f[2]),right+column*half+70,81+line*57,half-78,colors.Text,18)
+            text(self,tr(f[2]),right+70,81+(i-1)*57,pw-right-78,colors.Text,18)
         end
     end
 end

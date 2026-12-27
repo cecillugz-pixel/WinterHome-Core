@@ -4,7 +4,6 @@ local T=require 'MewrenActivity/MAC_Transport'
 local H=require 'MewrenSafehouse/ServerCore'
 local Audit=H.Audit
 require 'MewrenSafehouse/Transactions'
-require 'MewrenSafehouse/Permissions'
 local Market=YeseMarketServer
 if rawget(H,'routerReady') then return end
 H.routerReady=true
