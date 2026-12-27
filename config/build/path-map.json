@@ -2138,10 +2138,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Audit.lua"
     },
     {
-      "source": "src/modules/safehouse/server/Permissions.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Permissions.lua"
-    },
-    {
       "source": "src/modules/safehouse/server/Server.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenSafehouse/Server.lua"
     },

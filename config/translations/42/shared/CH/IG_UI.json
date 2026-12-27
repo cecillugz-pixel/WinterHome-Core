@@ -1,4 +1,4 @@
-{
+﻿{
   "IGUI_WH_tm_title": "称号管理",
   "IGUI_WH_tm_new": "新增称号",
   "IGUI_WH_tm_name": "称号文字",
@@ -3742,11 +3742,6 @@
   "IGUI_MewrenSafehouse_SafehouseRedrawClosed": "當前沒有可搬遷的安全屋。",
   "IGUI_MewrenSafehouse_SafehouseRedrawFailed": "搬遷未完成，請檢查安全屋或聯絡管理員。",
   "IGUI_MewrenSafehouse_SafehouseRedrawn": "安全屋搬遷成功，補繳 %1 冬日幣。",
-  "IGUI_MewrenSafehouse_MemberBuild": "允許成員建造與拆除",
-  "IGUI_MewrenSafehouse_MemberUse": "允許成員使用設備",
-  "IGUI_MewrenSafehouse_MemberMove": "允許成員搬動家具",
-  "IGUI_MewrenSafehouse_MemberFarm": "允許成員農耕",
-  "IGUI_MewrenSafehouse_SafehousePermissionDenied": "安全屋屋主已關閉該項成員操作權限。",
   "IGUI_WH_title_kills1": "杀戮之王",
   "IGUI_WH_title_kills2": "杀戮统领",
   "IGUI_WH_title_kills3": "杀戮精英",

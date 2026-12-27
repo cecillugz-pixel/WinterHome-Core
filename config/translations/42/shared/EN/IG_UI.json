@@ -1,4 +1,4 @@
-{
+﻿{
   "IGUI_WH_tm_title": "Title Management",
   "IGUI_WH_tm_new": "New title",
   "IGUI_WH_tm_name": "Title text",
@@ -3857,11 +3857,6 @@
   "IGUI_MewrenSafehouse_SafehouseRedrawClosed": "No owned safehouse available to relocate.",
   "IGUI_MewrenSafehouse_SafehouseRedrawFailed": "Relocation was not completed. Check the safehouse or contact an administrator.",
   "IGUI_MewrenSafehouse_SafehouseRedrawn": "Safehouse relocated. Additional payment: %1 coins.",
-  "IGUI_MewrenSafehouse_MemberBuild": "Allow member building and demolition",
-  "IGUI_MewrenSafehouse_MemberUse": "Allow member device use",
-  "IGUI_MewrenSafehouse_MemberMove": "Allow member furniture moving",
-  "IGUI_MewrenSafehouse_MemberFarm": "Allow member farming",
-  "IGUI_MewrenSafehouse_SafehousePermissionDenied": "The owner has disabled this member action.",
   "IGUI_MewrenHUD_Vehicle": "Vehicles",
   "IGUI_VCM_WindowTitle": "WinterHome Vehicle Management",
   "IGUI_MewrenHUD_Schedule": "Schedule",
