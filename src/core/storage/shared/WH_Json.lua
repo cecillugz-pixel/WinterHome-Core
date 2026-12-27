@@ -152,6 +152,9 @@ function J.decode(source, nullAsFalse)
 end
 
 local function quote(s)
+    if not string.find(s, '[\\"%z\1-\31]') then
+        return '"' .. s .. '"'
+    end
     return '"' .. string.gsub(s, '[\\"%z\1-\31]', ENCODE_ESCAPES) .. '"'
 end
 
@@ -204,15 +207,15 @@ function J.sortInPlace(values, less)
     end
 end
 
-local function encodeInto(v, depth, buf)
+local function encodeInto(v, depth, buf, n)
     if depth > MAX_DEPTH then error("WH_Json: nesting too deep") end
     local t = type(v)
     if t == "nil" then
-        buf[#buf + 1] = "null"
-        return
+        n = n + 1; buf[n] = "null"
+        return n
     elseif t == "string" then
-        buf[#buf + 1] = quote(v)
-        return
+        n = n + 1; buf[n] = quote(v)
+        return n
     elseif t == "number" then
         if v ~= v or math.abs(v) == math.huge then error("WH_Json: invalid number") end
         local token = tostring(v)
@@ -220,43 +223,44 @@ local function encodeInto(v, depth, buf)
             token = string.format("%.17g", v)
             if tonumber(token) ~= v then error("WH_Json: numeric precision loss") end
         end
-        buf[#buf + 1] = token
-        return
+        n = n + 1; buf[n] = token
+        return n
     elseif t == "boolean" then
-        buf[#buf + 1] = v and "true" or "false"
-        return
+        n = n + 1; buf[n] = v and "true" or "false"
+        return n
     elseif t ~= "table" then
         error("WH_Json: unsupported type " .. t)
     end
 
     local isArr, arrLen = isArrayTable(v)
     if isArr then
-        buf[#buf + 1] = "["
+        n = n + 1; buf[n] = "["
         for i = 1, arrLen do
-            if i > 1 then buf[#buf + 1] = "," end
-            encodeInto(v[i], depth + 1, buf)
+            if i > 1 then n = n + 1; buf[n] = "," end
+            n = encodeInto(v[i], depth + 1, buf, n)
         end
-        buf[#buf + 1] = "]"
-        return
+        n = n + 1; buf[n] = "]"
+        return n
     end
 
-    buf[#buf + 1] = "{"
+    n = n + 1; buf[n] = "{"
     local first = true
     for k, val in pairs(v) do
         if type(k) ~= "string" then error("WH_Json: object keys must be strings") end
-        if not first then buf[#buf + 1] = "," end
+        if not first then n = n + 1; buf[n] = "," end
         first = false
-        buf[#buf + 1] = quote(k)
-        buf[#buf + 1] = ":"
-        encodeInto(val, depth + 1, buf)
+        n = n + 1; buf[n] = quote(k)
+        n = n + 1; buf[n] = ":"
+        n = encodeInto(val, depth + 1, buf, n)
     end
-    buf[#buf + 1] = "}"
+    n = n + 1; buf[n] = "}"
+    return n
 end
 
 function J.encode(value)
     local buf = {}
-    encodeInto(value, 0, buf)
-    return table.concat(buf)
+    local n = encodeInto(value, 0, buf, 0)
+    return table.concat(buf, "", 1, n)
 end
 
 return J

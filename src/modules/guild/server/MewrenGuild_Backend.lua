@@ -41,12 +41,17 @@ local function db()
  t.pendingCreates=type(t.pendingCreates)=='table' and t.pendingCreates or {}
  return t
 end
-local function touch()
+local function touch(immediate)
  _guildDirty=true
- saveGuildDb()
+ if immediate==true then
+  saveGuildDb()
+ end
 end
 G.getRegistry=db
 G.saveRegistry=touch
+if Events and Events.EveryOneMinute then
+ Events.EveryOneMinute.Add(function() if _guildDirty then saveGuildDb() end end)
+end
 if Events and Events.OnSave then
  Events.OnSave.Add(function() if _guildDirty or _guildDb then saveGuildDb() end end)
 end
@@ -605,7 +610,7 @@ local function abortCreation(player,pending,message)
   if isServer() then sendServerCommand(player,G.MODULE,'abortNativeCreate',{name=pending.name}) end
   removeNative(f)
  end
- db().pendingCreates[G.username(player)]=nil
+ db().pendingCreates[G.username(player)]=nil;touch()
  reply(player,false,message)
 end
 local function finishCreation(player)
@@ -635,7 +640,7 @@ local function finishCreation(player)
  local paid,err=creationPayment(player,pending.cost)
  if not paid then abortCreation(player,pending,err);return end
  db().pendingCreates[user]=nil
- meta(f).owner=user;clearApplications(user);touch()
+ meta(f).owner=user;clearApplications(user);touch(true)
  syncNative(f);reply(player,true,G.tr('IGUI_MewrenGuild_CreateSuccess'))
 end
 local function purchaseCurrency(player,m,user,item)
@@ -936,7 +941,7 @@ local function process(player,command,args)
   local enough,err=creationFunds(player,cost)
   if not enough then reply(player,false,err);return end
   local pending={name=name,tag=tag,cost=cost,expires=(getTimestamp and getTimestamp() or 0)+90}
-  db().pendingCreates[user]=pending
+  db().pendingCreates[user]=pending;touch()
   if S._wakePendingCreates then S._wakePendingCreates() end
   if isServer() and not (Faction and Faction.createFaction) then
    -- Current B42 vanilla UI uses sendFactionCreate + sendFactionChangeTag.
@@ -964,7 +969,7 @@ local function process(player,command,args)
   end
   if not created or not G.playerFaction(player) or G.factionTag(created)~=tag then
    if created then removeNative(created) end
-   db().pendingCreates[user]=nil
+   db().pendingCreates[user]=nil;touch()
    reply(player,false,G.tr('IGUI_MewrenGuild_CreateFailed'));return
   end
   finishCreation(player);return
@@ -1027,7 +1032,7 @@ local function process(player,command,args)
   db().guilds[name]=nil
   local ids=Store.load('guild_ids',{next=0,names={}});ids.names=ids.names or {};ids.names[name]=nil;Store.save('guild_ids',ids)
   db().requests[name]=nil
-  touch();reply(player,true,G.tr('IGUI_MewrenGuild_DisbandSuccess'));return
+  touch(true);reply(player,true,G.tr('IGUI_MewrenGuild_DisbandSuccess'));return
  elseif command=='donate' then
   if not G.dayKey() then reply(player,false,G.tr("IGUI_MewrenGuild_V021_0a1b4cad715a"));return end
   local id=user
@@ -1128,7 +1133,7 @@ local function process(player,command,args)
   local ids=Store.load('guild_ids',{next=0,names={}});ids.names=ids.names or {};ids.names[name]=nil;ids.names[newName]=m.progressId;Store.save('guild_ids',ids)
   syncNative(f);db().guilds[name]=nil;db().guilds[newName]=m
   db().requests[newName]=db().requests[name];db().requests[name]=nil
-  touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_de3fe29d008e"));return
+  touch(true);reply(player,true,G.tr("IGUI_MewrenGuild_V021_de3fe29d008e"));return
  elseif command=='tag' then
   if not can(f,m,user,'settings') then reply(player,false,G.tr("IGUI_MewrenGuild_V021_9be34ee2cd78"));return end
   local tag=G.validCreateTag(args.tag)
@@ -1179,7 +1184,7 @@ local function _pollPendingCreates()
   elseif getTimestamp and getTimestamp()>pending.expires then
    local f=G.factionByName(pending.name)
    if f and G.owner(f)==user then removeNative(f) end
-   db().pendingCreates[user]=nil
+   db().pendingCreates[user]=nil;touch()
   end
  end
  local stillAny=false

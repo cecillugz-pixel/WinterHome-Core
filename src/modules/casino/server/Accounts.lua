@@ -5,6 +5,19 @@ local ActivityIdentity = require "MewrenActivity/Tasks/MAT_Core"
 local WH_Storage = require "Core/WH_Storage"
 local function fresh() return {r=0,b=0} end
 local _dbCache = {}
+local AUDIT_MAX_ROWS = 100
+local function trimAudit(audit)
+    if type(audit) ~= "table" then return end
+    local len = #audit
+    if len <= AUDIT_MAX_ROWS then return end
+    local drop = len - AUDIT_MAX_ROWS
+    for i = 1, AUDIT_MAX_ROWS do
+        audit[i] = audit[i + drop]
+    end
+    for i = AUDIT_MAX_ROWS + 1, len do
+        audit[i] = nil
+    end
+end
 function E.resetCache()
     _dbCache = {}
 end
@@ -39,17 +52,23 @@ function E.db()
             end
         end
         d.accounts = d.accounts or {}; d.seq = d.seq or 0; d.aliases = d.aliases or {}; d.audit = d.audit or {}
+        trimAudit(d.audit)
         _dbCache[storeKey] = d
     end
     return d
 end
-function E.saveDb()
+function E.saveDb(opts)
     local isSteam = C.usesSteamIdentity()
     local storeKey = isSteam and "accounts" or "accounts_character_test"
     local d = _dbCache[storeKey]
     if not d then return true end
+    trimAudit(d.audit)
     local initBoth = (tonumber(d._seq) or 0) == 0
-    return WH_Storage.saveDualSlot("casino", storeKey, d, initBoth)
+    local saveOpts = opts
+    if saveOpts == nil and not initBoth then
+        saveOpts = { skipReadBack = true }
+    end
+    return WH_Storage.saveDualSlot("casino", storeKey, d, initBoth, saveOpts)
 end
 if Events and Events.OnSave then
     Events.OnSave.Add(function() E.saveDb() end)
@@ -110,7 +129,6 @@ end
 function E.log(a,kind,r,b,ref)
     local d=E.db();local row={kind=kind,sid=a.sid,r=r or 0,b=b or 0,ref=ref,time=nowEpochSec()}
     d.audit[#d.audit+1]=row
-    if #d.audit>1000 then table.remove(d.audit,1) end
 end
 function E.account(p)
     local id=E.id(p);if not id then return nil end

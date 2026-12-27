@@ -114,53 +114,57 @@ local ENCODE_ESCAPES = {
     ["\t"] = "\\t",
 }
 local function quoteJson(s)
+    if not string.find(s, '[\\"\r\n\t]') then
+        return '"' .. s .. '"'
+    end
     return '"' .. string.gsub(s, '[\\"\r\n\t]', ENCODE_ESCAPES) .. '"'
 end
-local function encodeInto(v, depth, buf)
+local function encodeInto(v, depth, buf, bi)
     if depth > 12 then error("JSON nesting too deep") end
     local t = type(v)
     if t == "string" then
-        buf[#buf + 1] = quoteJson(v)
-        return
+        bi = bi + 1; buf[bi] = quoteJson(v)
+        return bi
     end
     if t == "number" and v == v and math.abs(v) < 1e100 then
-        buf[#buf + 1] = tostring(v)
-        return
+        bi = bi + 1; buf[bi] = tostring(v)
+        return bi
     end
     if t == "boolean" then
-        buf[#buf + 1] = v and "true" or "false"
-        return
+        bi = bi + 1; buf[bi] = v and "true" or "false"
+        return bi
     end
     if t ~= "table" then error("unsupported JSON value: " .. t) end
     local n = #v
     if n > 0 then
-        buf[#buf + 1] = "["
+        bi = bi + 1; buf[bi] = "["
         for i = 1, n do
-            if i > 1 then buf[#buf + 1] = "," end
-            encodeInto(v[i], depth + 1, buf)
+            if i > 1 then bi = bi + 1; buf[bi] = "," end
+            bi = encodeInto(v[i], depth + 1, buf, bi)
         end
-        buf[#buf + 1] = "]"
-        return
+        bi = bi + 1; buf[bi] = "]"
+        return bi
     end
-    local keys = {}
+    local keys, kn = {}, 0
     for k in pairs(v) do
         if type(k) ~= "string" then error("JSON key") end
-        keys[#keys + 1] = k
+        kn = kn + 1; keys[kn] = k
     end
     table.sort(keys)
-    buf[#buf + 1] = "{"
-    for i = 1, #keys do
-        if i > 1 then buf[#buf + 1] = "," end
+    bi = bi + 1; buf[bi] = "{"
+    for i = 1, kn do
+        if i > 1 then bi = bi + 1; buf[bi] = "," end
         local k = keys[i]
-        buf[#buf + 1] = quoteJson(k)
-        buf[#buf + 1] = ":"
-        encodeInto(v[k], depth + 1, buf)
+        bi = bi + 1; buf[bi] = quoteJson(k)
+        bi = bi + 1; buf[bi] = ":"
+        bi = encodeInto(v[k], depth + 1, buf, bi)
     end
-    buf[#buf + 1] = "}"
+    bi = bi + 1; buf[bi] = "}"
+    return bi
 end
 function MAC_JSON.encode(value)
     local buf = {}
-    encodeInto(value, 0, buf)
-    return table.concat(buf)
+    local bi = encodeInto(value, 0, buf, 0)
+    return table.concat(buf, "", 1, bi)
 end
 return MAC_JSON

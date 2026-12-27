@@ -73,7 +73,7 @@ local function persistCraps()
         print("[KnoxGamble] Craps save blocked by recovery lock: " .. tostring(lockReason))
         return false, "persisted_lock:" .. tostring(lockReason)
     end
-    local ok, err = WH_Storage.saveDualSlot("casino", "craps", crapsData, false)
+    local ok, err = WH_Storage.saveDualSlot("casino", "craps", crapsData, false, { skipReadBack = true })
     if not ok then
         print("[KnoxGamble] Craps CRITICAL save failed: " .. tostring(err))
         return false, err
