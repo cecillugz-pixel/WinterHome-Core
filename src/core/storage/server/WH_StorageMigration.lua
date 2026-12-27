@@ -1936,16 +1936,77 @@ end
 -- =============================================================================
 -- P1-02 & P1-03: Crash-Safe One-Shot Command File Processor + Startup Event Hook
 -- =============================================================================
+
+local function isSlimMarker(s)
+    if type(s) ~= "string" then return false end
+    return s:sub(1, 25) == "IN_PROGRESS:SLIM_WH_CORE:"
+        or s:sub(1, 20) == "FAILED:SLIM_WH_CORE:"
+        or (s:sub(1, 18) == "DONE:SLIM_WH_CORE:" and s:find(":ERR:", 1, true) ~= nil)
+end
+
+-- One-shot verified GlobalModData slimming (no maintenance lock, no fingerprint block).
+-- Strictly removes ONLY whitelisted migrated WinterHome-Core keys; NEVER touches VCM* or FMLR* or other mods.
+function M.slimVerifiedLegacy(opts)
+    opts = opts or {}
+    if opts.confirm ~= "CONFIRM_SLIM_2059" then
+        return nil, "missing_explicit_confirm_token"
+    end
+    if type(ModData) ~= "table" or type(ModData.remove) ~= "function" then
+        return nil, "moddata_remove_unavailable"
+    end
+    local matched, dErr, unknown = discoverLegacyGmdKeys()
+    if dErr or type(matched) ~= "table" then
+        return nil, "discover_failed:" .. tostring(dErr)
+    end
+    local hasExists = (type(ModData.exists) == "function")
+    local removed, failed = 0, 0
+    for i = 1, #matched do
+        local gKey = matched[i] and matched[i].gmdKey
+        if type(gKey) == "string" and gKey ~= "" and not isRedlineKey(gKey) and gKey:sub(1, 5) ~= "FMLR_" then
+            local okRem = pcall(ModData.remove, gKey)
+            local stillExists = false
+            if okRem and hasExists then
+                local okEx, exVal = pcall(ModData.exists, gKey)
+                stillExists = (not okEx) or (exVal == true)
+            end
+            if okRem and not stillExists then
+                removed = removed + 1
+            else
+                failed = failed + 1
+            end
+        end
+    end
+    local unknownCount = type(unknown) == "table" and #unknown or 0
+    local result = {
+        status = (failed == 0) and "slimmed" or "partial_failure",
+        removedCount = removed,
+        failedCount = failed,
+        untouchedCount = unknownCount,
+        completedAt = nowTs(),
+    }
+    pcall(writeJsonFile, "backup/slim_wh_core_result.json", result)
+    print(string.format("[WH_StorageMigration] SLIM_WH_CORE done: removed=%d failed=%d untouched=%d (VCM & FMLR untouched).",
+        removed, failed, unknownCount))
+    if failed > 0 then
+        return result, "slim_partial_failure:" .. tostring(failed)
+    end
+    return result, nil
+end
+
 function M.processCommandFile()
     local lockRaw, lockState = readStorageText(COMMAND_LOCK_PATH)
     if lockState ~= nil and lockState ~= "missing" then
         return false, "command_lock_read_error:" .. tostring(lockState)
     end
     if type(lockRaw) == "string" and lockRaw:sub(1, 12) == "IN_PROGRESS:" then
-        return false, "command_crashed_in_progress:" .. lockRaw
+        if isSlimMarker(lockRaw) then
+            print("[WH_StorageMigration] Previous SLIM_WH_CORE interrupted (non-blocking, no maintenance lock): " .. lockRaw)
+        else
+            return false, "command_crashed_in_progress:" .. lockRaw
+        end
     end
 
-    local lockHasFailure = type(lockRaw) == "string" and (
+    local lockHasFailure = type(lockRaw) == "string" and (not isSlimMarker(lockRaw)) and (
         lockRaw:sub(1, 7) == "FAILED:"
         or (lockRaw:sub(1, 5) == "DONE:" and lockRaw:find(":ERR:", 1, true) ~= nil)
     )
@@ -1961,6 +2022,10 @@ function M.processCommandFile()
 
     local trimmed = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if trimmed:sub(1, 7) == "FAILED:" or (trimmed:sub(1, 5) == "DONE:" and trimmed:find(":ERR:", 1, true) ~= nil) then
+        if isSlimMarker(trimmed) then
+            print("[WH_StorageMigration] Previous SLIM_WH_CORE failed (non-blocking, no maintenance lock): " .. trimmed)
+            return true, "previous_slim_failed_nonblocking"
+        end
         return false, "previous_command_failed:" .. trimmed
     end
     if trimmed == "" or trimmed:sub(1, 1) == "#" or trimmed:sub(1, 5) == "DONE:" then
@@ -1982,11 +2047,19 @@ function M.processCommandFile()
     if type(lockRaw) == "string" then
         local failPrefix = "FAILED:" .. cmd .. ":" .. cmdFp .. ":"
         if lockRaw:sub(1, #failPrefix) == failPrefix then
+            if cmd == "SLIM_WH_CORE" then
+                print("[WH_StorageMigration] Previous SLIM_WH_CORE failed by lock (non-blocking, no maintenance lock): " .. lockRaw)
+                return true, "previous_slim_failed_nonblocking"
+            end
             return false, "previous_command_failed_by_lock:" .. lockRaw
         end
         local lockPrefix = "DONE:" .. cmd .. ":" .. cmdFp .. ":"
         if lockRaw:sub(1, #lockPrefix) == lockPrefix then
             if lockRaw:find(":ERR:", 1, true) ~= nil then
+                if cmd == "SLIM_WH_CORE" then
+                    print("[WH_StorageMigration] Previous SLIM_WH_CORE failed by lock (non-blocking, no maintenance lock): " .. lockRaw)
+                    return true, "previous_slim_failed_nonblocking"
+                end
                 return false, "previous_command_failed_by_lock:" .. lockRaw
             end
             return true, "command_already_executed_by_lock"
@@ -1995,7 +2068,13 @@ function M.processCommandFile()
 
     local ts = nowTs()
     local okPre, preErr = writeStorageText(COMMAND_LOCK_PATH, "IN_PROGRESS:" .. cmd .. ":" .. cmdFp .. ":" .. tostring(ts))
-    if not okPre then return false, "command_prelock_write_failed:" .. tostring(preErr) end
+    if not okPre then
+        if cmd == "SLIM_WH_CORE" then
+            print("[WH_StorageMigration] SLIM_WH_CORE prelock write failed (non-blocking, no maintenance lock): " .. tostring(preErr))
+            return true, "slim_prelock_failed_nonblocking:" .. tostring(preErr)
+        end
+        return false, "command_prelock_write_failed:" .. tostring(preErr)
+    end
 
     local okExec, res, execErr
     if cmd == "DRY_RUN" then
@@ -2006,6 +2085,8 @@ function M.processCommandFile()
         okExec, res, execErr = pcall(M.runOfflineMigration, { backupId = arg1 ~= "" and arg1 or nil, autoBackup = (arg1 == "") })
     elseif cmd == "PRUNE" then
         okExec, res, execErr = pcall(M.pruneLegacy, { confirm = arg1 })
+    elseif cmd == "SLIM_WH_CORE" then
+        okExec, res, execErr = pcall(M.slimVerifiedLegacy, { confirm = arg1 })
     else
         okExec, res, execErr = true, nil, "unknown_command:" .. tostring(cmd)
     end
@@ -2017,9 +2098,17 @@ function M.processCommandFile()
     local okPostLock = writeStorageText(COMMAND_LOCK_PATH, finalMarker)
     local okMark = writeStorageText(COMMAND_PATH, finalMarker)
     if not okPostLock and not okMark then
+        if cmd == "SLIM_WH_CORE" then
+            print("[WH_StorageMigration] SLIM_WH_CORE finalize write failed (non-blocking, no maintenance lock)")
+            return true, "slim_finalize_failed_nonblocking"
+        end
         return false, "command_finalize_lock_failed"
     end
     if not succeeded then
+        if cmd == "SLIM_WH_CORE" then
+            print("[WH_StorageMigration] SLIM_WH_CORE failed (non-blocking, no maintenance lock): " .. tostring(execErr or res))
+            return true, "slim_failed_nonblocking:" .. tostring(execErr or res)
+        end
         return false, tostring(execErr or res)
     end
     return true, res

@@ -2102,10 +2102,6 @@
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Backend.lua"
     },
     {
-      "source": "src/modules/guild/server/MewrenGuild_ContributionRecovery.lua",
-      "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_ContributionRecovery.lua"
-    },
-    {
       "source": "src/modules/guild/server/MewrenGuild_Contributions.lua",
       "output": "Contents/mods/Mewren_ActivityCenter/42/media/lua/server/MewrenGuild/MewrenGuild_Contributions.lua"
     },

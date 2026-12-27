@@ -41,17 +41,12 @@ local function db()
  t.pendingCreates=type(t.pendingCreates)=='table' and t.pendingCreates or {}
  return t
 end
-local function touch(immediate)
+local function touch()
  _guildDirty=true
- if immediate==true then
-  saveGuildDb()
- end
+ saveGuildDb()
 end
 G.getRegistry=db
 G.saveRegistry=touch
-if Events and Events.EveryOneMinute then
- Events.EveryOneMinute.Add(function() if _guildDirty then saveGuildDb() end end)
-end
 if Events and Events.OnSave then
  Events.OnSave.Add(function() if _guildDirty or _guildDb then saveGuildDb() end end)
 end
@@ -610,7 +605,7 @@ local function abortCreation(player,pending,message)
   if isServer() then sendServerCommand(player,G.MODULE,'abortNativeCreate',{name=pending.name}) end
   removeNative(f)
  end
- db().pendingCreates[G.username(player)]=nil;touch()
+ db().pendingCreates[G.username(player)]=nil
  reply(player,false,message)
 end
 local function finishCreation(player)
@@ -640,7 +635,7 @@ local function finishCreation(player)
  local paid,err=creationPayment(player,pending.cost)
  if not paid then abortCreation(player,pending,err);return end
  db().pendingCreates[user]=nil
- meta(f).owner=user;clearApplications(user);touch(true)
+ meta(f).owner=user;clearApplications(user);touch()
  syncNative(f);reply(player,true,G.tr('IGUI_MewrenGuild_CreateSuccess'))
 end
 local function purchaseCurrency(player,m,user,item)
@@ -831,83 +826,10 @@ local function resumePaidDonation(player)
  if f then local m=meta(f);m.reputation=Store.load(m.progressId,{}).reputation end
  print('[MewrenGuild] resumed paid donation character='..tostring(user)..' day='..tostring(pending.day))
 end
-local ContributionRecovery=require 'MewrenGuild/MewrenGuild_ContributionRecovery'
-local function recoveryTarget(args)
- if type(args)~='table' or type(args.guild)~='string' or type(args.username)~='string' then return nil,nil,'invalid_request' end
- local f=G.factionByName(args.guild);if not f then return nil,nil,'guild_not_found' end
- local m=meta(f)
- if not G.validText(args.username,100) then return nil,nil,'invalid_request' end
- if args.guildId~=m.progressId then return nil,nil,'recovery_identity_changed' end
- return m,nil
-end
-function S.exportContributionRecovery()
- return ContributionRecovery.export(db().guilds)
-end
-function S.previewContributionRecovery(actor,args)
- if not isAdmin(actor) then return nil,'admin_required' end
- local m,id,err=recoveryTarget(args);if not m then return nil,err end
- return Contributions.preview(m,args.username,id)
-end
-local function applyContributionRecovery(args,actor)
- local m,id,err=recoveryTarget(args);if not m then return false,err end
- local request=require('MewrenActivity/Tasks/MAT_Core').copy(args)
- request.actor=actor and actor:getUsername() or 'server-approved-file'
- if request.mode=='transfer_character' or request.mode=='transfer_character_role' then return Contributions.transfer(m,args.username,request) end
- return Contributions.apply(m,args.username,id,request)
-end
-function S.applyContributionRecovery(actor,args)
- if not isAdmin(actor) then return false,'admin_required' end
- return applyContributionRecovery(args,actor)
-end
-function S.runContributionRecoveryFile(actor)
- if not isAdmin(actor) then return false,'admin_required' end
- -- Keep a fresh diagnostic backup before the explicitly requested operation.
- S.exportContributionRecovery()
- local path,report=ContributionRecovery.applyFile(function(entry)return applyContributionRecovery(entry,actor)end)
- if not path then return false,'IGUI_MewrenGuild_RecoveryFileMissing' end
- local restored,review=0,0
- for _,entry in ipairs(report.entries) do
-  if entry.ok and entry.code=='recovered' then restored=restored+1 elseif not entry.ok then review=review+1 end
- end
- print('[MewrenGuild] admin contribution recovery by '..actor:getUsername()..': '..path)
- if report.needsReview then
-  local latest=S.exportContributionRecovery()
-  print('[MewrenGuild] updated contribution diagnostics for review: '..latest)
- end
- return true,G.tr('IGUI_MewrenGuild_RecoveryDone')..' '..restored..' / '..G.tr('IGUI_MewrenGuild_RecoveryReview')..' '..review
-end
-local recoveryExported=false
-local function startContributionRecovery()
- if recoveryExported then return end
- -- Startup only exports diagnostics. It NEVER executes a recovery file.
- local ok,path=pcall(S.exportContributionRecovery)
- if not ok then print('[MewrenGuild] contribution backup failed: '..tostring(path));return end
- recoveryExported=true
- print('[MewrenGuild] contribution diagnostic backup: '..tostring(path))
-end
-local recoveryRates=setmetatable({},{__mode='k'})
-if Events.OnServerStarted then Events.OnServerStarted.Add(startContributionRecovery) end
-if Events.OnGameStart then Events.OnGameStart.Add(startContributionRecovery) end
 
 local function process(player,command,args)
  W.rotate()
  args=type(args)=='table' and args or {}
- if command=='recoveryExport' or command=='recoveryRun' then
-  if not isAdmin(player) then reply(player,false,'IGUI_MewrenGuild_RecoveryAdminOnly');return end
-  if command=='recoveryRun' and args.confirmed~=true then reply(player,false,'IGUI_MewrenGuild_RecoveryConfirmRequired');return end
-  local now=getTimestampMs()
-  if recoveryRates[player] and now-recoveryRates[player]<5000 then reply(player,false,'IGUI_MewrenGuild_RecoveryBusy');return end
-  recoveryRates[player]=now
-  local safe,ok,message=pcall(function()
-   if command=='recoveryExport' then
-    local path=S.exportContributionRecovery();print('[MewrenGuild] admin diagnostic export by '..player:getUsername()..': '..path)
-    return true,'IGUI_MewrenGuild_RecoveryExported'
-   end
-   return S.runContributionRecoveryFile(player)
-  end)
-  if not safe then print('[MewrenGuild] manual recovery failed: '..tostring(ok));ok=false;message='IGUI_MewrenGuild_RecoveryInvalid' end
-  reply(player,ok,message);return
- end
  if command=='sync' then resumePaidDonation(player);reply(player,true,'');return end
  local user=G.username(player)
  if user=='' then reply(player,false,G.tr("IGUI_MewrenGuild_V021_d1748a31f615"));return end
@@ -941,7 +863,7 @@ local function process(player,command,args)
   local enough,err=creationFunds(player,cost)
   if not enough then reply(player,false,err);return end
   local pending={name=name,tag=tag,cost=cost,expires=(getTimestamp and getTimestamp() or 0)+90}
-  db().pendingCreates[user]=pending;touch()
+  db().pendingCreates[user]=pending
   if S._wakePendingCreates then S._wakePendingCreates() end
   if isServer() and not (Faction and Faction.createFaction) then
    -- Current B42 vanilla UI uses sendFactionCreate + sendFactionChangeTag.
@@ -969,7 +891,7 @@ local function process(player,command,args)
   end
   if not created or not G.playerFaction(player) or G.factionTag(created)~=tag then
    if created then removeNative(created) end
-   db().pendingCreates[user]=nil;touch()
+   db().pendingCreates[user]=nil
    reply(player,false,G.tr('IGUI_MewrenGuild_CreateFailed'));return
   end
   finishCreation(player);return
@@ -1032,7 +954,7 @@ local function process(player,command,args)
   db().guilds[name]=nil
   local ids=Store.load('guild_ids',{next=0,names={}});ids.names=ids.names or {};ids.names[name]=nil;Store.save('guild_ids',ids)
   db().requests[name]=nil
-  touch(true);reply(player,true,G.tr('IGUI_MewrenGuild_DisbandSuccess'));return
+  touch();reply(player,true,G.tr('IGUI_MewrenGuild_DisbandSuccess'));return
  elseif command=='donate' then
   if not G.dayKey() then reply(player,false,G.tr("IGUI_MewrenGuild_V021_0a1b4cad715a"));return end
   local id=user
@@ -1133,7 +1055,7 @@ local function process(player,command,args)
   local ids=Store.load('guild_ids',{next=0,names={}});ids.names=ids.names or {};ids.names[name]=nil;ids.names[newName]=m.progressId;Store.save('guild_ids',ids)
   syncNative(f);db().guilds[name]=nil;db().guilds[newName]=m
   db().requests[newName]=db().requests[name];db().requests[name]=nil
-  touch(true);reply(player,true,G.tr("IGUI_MewrenGuild_V021_de3fe29d008e"));return
+  touch();reply(player,true,G.tr("IGUI_MewrenGuild_V021_de3fe29d008e"));return
  elseif command=='tag' then
   if not can(f,m,user,'settings') then reply(player,false,G.tr("IGUI_MewrenGuild_V021_9be34ee2cd78"));return end
   local tag=G.validCreateTag(args.tag)
@@ -1184,7 +1106,7 @@ local function _pollPendingCreates()
   elseif getTimestamp and getTimestamp()>pending.expires then
    local f=G.factionByName(pending.name)
    if f and G.owner(f)==user then removeNative(f) end
-   db().pendingCreates[user]=nil;touch()
+   db().pendingCreates[user]=nil
   end
  end
  local stillAny=false
@@ -1209,4 +1131,3 @@ print('[MewrenGuild] service initialized; native Faction + persistent ModData')
 
 -- Publish readiness only after every operation and handler is installed.
 S._booted=true
-if not isServer() and getSpecificPlayer and getSpecificPlayer(0) then startContributionRecovery() end

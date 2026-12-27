@@ -393,22 +393,6 @@ function W:confirm(command,args)
     end
     self:send(command,args)
 end
-function W:contributionRecoveryMenu()
-    if not Honor.isTitleAdmin() then return end
-    local button=self.recoveryButton
-    local menu=ISContextMenu.get(0,button:getAbsoluteX(),button:getAbsoluteY()+button:getHeight())
-    menu:addOption(tr('RecoveryExport'),nil,function()
-        if Honor.isTitleAdmin() then C.send('recoveryExport',{}) end
-    end)
-    menu:addOption(tr('RecoveryRun'),nil,function()
-        if not Honor.isTitleAdmin() then return end
-        require 'ISUI/ISModalDialog'
-        local dialog=ISModalDialog:new(0,0,440,180,tr('RecoveryConfirm'),true,nil,function(_,clicked)
-            if clicked.internal=='YES' and Honor.isTitleAdmin() then C.send('recoveryRun',{confirmed=true}) end
-        end)
-        dialog:initialise();dialog:addToUIManager()
-    end)
-end
 function W:createChildren()
     ISPanel.createChildren(self)
     local w,h=self.width,self.height
@@ -416,8 +400,6 @@ function W:createChildren()
     local ctrl=L.ControlHeight
     self.closeButton=self:button('all','',w-L.CloseMargin-L.CloseSize,L.CloseMargin,L.CloseSize,L.CloseSize,function(s)s:close()end)
     self.closeButton.guildClose=true
-    self.recoveryButton=self:button('all',tr('RecoveryTitle'),w-240,49,160,28,function(window)window:contributionRecoveryMenu()end)
-    self.recoveryButton:setVisible(Honor.isTitleAdmin())
     self.mainButtons={}
     for i,row in ipairs({{'home','Home'},{'members','Members'},{'shop','Shop'},{'manage','Manage'}}) do
         local id=row[1]
@@ -591,8 +573,6 @@ function W:visibleChildren()
     for _,x in ipairs(self.registrations) do
         x.widget:setVisible(x.where=='all' or x.where==self.view or (self.view=='manage' and x.where=='manage:'..self.section))
     end
-    self.recoveryButton:setVisible(Honor.isTitleAdmin())
-    self.recoveryButton:setEnable(Honor.isTitleAdmin())
     for id,button in pairs(self.mainButtons) do
         button.ymNavActive=id==self.view or (id=='home' and (self.view=='browse' or self.view=='manifesto'))
         button:setEnable(id=='home' or (m~=nil and (id~='manage' or m.canManage==true)))
