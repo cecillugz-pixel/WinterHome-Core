@@ -415,6 +415,23 @@ local function commitDraft(key, draft, opts)
     local ok, err, meta = Storage.saveDualSlot(DOMAIN, key, draft, false, saveOpts)
     if not ok then
         print("[WH_Currency] WARN: commitDraft save failed for " .. tostring(key) .. ": " .. tostring(err))
+        if err == "uncertain_write" then
+            local diskRow, diskErr = Storage.loadDualSlot(DOMAIN, key)
+            if not diskErr and type(diskRow) == "table" then
+                normalizeAccount(diskRow, key)
+                cache[key] = diskRow
+                if type(activeBatch) == "table" and type(activeBatch.id) == "string" and activeBatch.id ~= ""
+                        and type(diskRow.receipts) == "table" and diskRow.receipts[activeBatch.id] == true then
+                    clearDirty(key, true)
+                    if foldedNow > 0 then
+                        notifyPendingCommitted(key, foldedNow)
+                    end
+                end
+            else
+                -- Disk temporarily unreadable: drop stale pre-write RAM cache while preserving pending dirtyBatches[key].
+                cache[key] = nil
+            end
+        end
         return false, err or "save_failed", "failed", 0
     end
     cache[key] = draft
@@ -546,6 +563,11 @@ local function loadAccount(key, playerObj)
         end
     end
     cache[key] = row
+    local pendBatch = dirtyBatches[key]
+    if type(pendBatch) == "table" and type(pendBatch.id) == "string" and pendBatch.id ~= ""
+            and type(row.receipts) == "table" and row.receipts[pendBatch.id] == true then
+        clearDirty(key, true)
+    end
     cache[key] = reconcileGuildShopInternal(key, cache[key])
     return cache[key], nil
 end
@@ -553,6 +575,11 @@ end
 applyPendingDirtyToDraft = function(key, draft)
     local batch = dirtyBatches[key]
     if type(batch) ~= "table" then return 0 end
+    if type(batch.id) == "string" and batch.id ~= ""
+            and type(draft.receipts) == "table" and draft.receipts[batch.id] == true then
+        clearDirty(key, true)
+        return 0
+    end
     local amt = safeNonNegInt(batch.coins, MAX_COIN_BALANCE)
     if amt <= 0 then return 0 end
     local cur = safeNonNegInt(draft.balances.coins, MAX_COIN_BALANCE)
@@ -580,7 +607,12 @@ function C.flushDirty(playerOrKey)
     if not key or not dirtyAccounts[key] then return true, nil, "ok", 0 end
     local acc = cache[key]
     if not acc then
-        return false, "dirty_cache_missing", "review", 0
+        local loaded, loadErr = loadAccount(key)
+        if not loaded then
+            return false, loadErr or "dirty_cache_missing", "review", 0
+        end
+        acc = loaded
+        if not dirtyAccounts[key] then return true, nil, "ok", 0 end
     end
     local draft = deepCopy(acc)
     local ok, err, status, committedAmt = commitDraft(key, draft)

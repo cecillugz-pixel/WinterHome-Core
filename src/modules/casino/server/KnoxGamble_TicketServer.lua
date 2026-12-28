@@ -27,7 +27,7 @@ function TS.handle(p,cmd,args)
         rec.status="scratched";inv:Remove(item);inv:AddItem(fresh)
         if isServer() then pcall(function() sendReplaceItemInContainer(inv,item,fresh) end) end
         V.sync(p,fresh);item=fresh
-        rec.scratchedAt=getTimestamp();Quest.ticketChanged(p,id,rec)
+        rec.scratchedAt=getTimestamp();MewrenCasino.Accounts.markMetaDirty();Quest.ticketChanged(p,id,rec)
         Quest.record(p,"CASINO_TICKET_SCRATCHED",{ticketId=id,grantKey=rec.grantKey},1,id)
     end
     state(p,item,rec,id)

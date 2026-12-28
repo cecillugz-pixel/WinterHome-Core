@@ -288,7 +288,7 @@ local function reconcileBonus(p,key,g)
     -- Reconcile only exact known snapshots; never guess after conflicting activity.
     if a.b==g.before then a.b=g.after
     elseif a.b~=g.after then return false end
-    a.questGrants[key]=true;return true
+    a.questGrants[key]=true;if C.Accounts.markAccountDirty then C.Accounts.markAccountDirty(a) end;return true
 end
 local function lookup(p,key)
     local okB,book=pcall(bookFor,p)
@@ -312,7 +312,7 @@ local function lookup(p,key)
         end
         local a=C.Accounts.account(p)
         if (a.questGrants and a.questGrants[key]) or a.b==g.after then
-            a.questGrants=a.questGrants or {};a.questGrants[key]=true;g.status="done";save(book)
+            a.questGrants=a.questGrants or {};a.questGrants[key]=true;if C.Accounts.markAccountDirty then C.Accounts.markAccountDirty(a) end;g.status="done";save(book)
             return "done",receipt(key,g)
         end
         return a.b==g.before and "unpaid" or "review"
@@ -432,13 +432,13 @@ end
 function Q.restore(p)
     local ok,err=pcall(function()
         local book=bookFor(p);if not book then return end
-        local native=C.Services.ticketDB();local rank={issued=1,scratched=2,paid=3,traded=3}
+        local native=C.Services.ticketDB();local rank={issued=1,scratched=2,paying=2.5,paid=3,traded=3}
         for key,g in pairs(book.grants) do
             if g.kind=="bonus" and g.status=="done" then
                 assert(reconcileBonus(p,key,g),"bonus reconciliation requires review: "..key)
             elseif g.kind=="ticket" and g.status=="done" then
                 local current=native[g.ticketId]
-                if not current or (rank[current.status] or 0)<(rank[g.record.status] or 0) then native[g.ticketId]=copy(g.record) end
+                if not current or (rank[current.status] or 0)<(rank[g.record.status] or 0) then native[g.ticketId]=copy(g.record);if C.Accounts.markMetaDirty then C.Accounts.markMetaDirty() end end
             end
         end
         flush(p,book)
