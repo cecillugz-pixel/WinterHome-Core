@@ -104,7 +104,7 @@ local function award(id,board,week,rank,recipientRole)
  end
  h.applied[board]=week
  -- Only current award entitlements are kept, never detailed historical boards.
- for k,t in pairs(h.titles) do if t.expires<=now() and not t.pending then h.titles[k]=nil end end
+ for k,t in pairs(h.titles) do if t.expires<=now() then h.titles[k]=nil end end
  Store.save('honor_'..id,h)
 end
 local function offlineKey(name)
@@ -493,31 +493,41 @@ function W.claim(player,key,amount,currency)
  if not t or t.expires<=now() then return false,'expired' end
  if t.recipientRole and t.recipientRole~=player:getUsername() then return false,'character_only' end
  if t.claimed and not t.currencyUnconfigured then return false,'already_claimed' end
- if t.pending then return false,'review_required' end
- if amount==nil then t.claimed=true;t.currencyUnconfigured=true;Store.save('honor_'..id,h);return true,'currency_unconfigured' end
+ if amount==nil then t.claimed=true;t.currencyUnconfigured=true;t.pending=nil;Store.save('honor_'..id,h);return true,'currency_unconfigured' end
  if type(amount)~='number' or amount<0 or amount~=math.floor(amount) then return false,'reward_unconfigured' end
  local m=YeseMarketServer
  currency=currency or 'YeseMarket'
  if currency~='YeseMarket' and currency~='MewCoins' then return false,'reward_unconfigured' end
  local mew=currency=='MewCoins'
- local function balance()return mew and m.GetMewCoins(player) or m.GetCoins(player) end
  if amount>0 then
-  if not m then return false,'market_unavailable' end
-  if mew then
-   if type(m.GetMewCoins)~='function' or type(m.AddMewCoins)~='function' or type(m.MAX_ACCOUNT_BALANCE)~='number' then return false,'market_unavailable' end
-   if m.MAX_ACCOUNT_BALANCE-balance()<amount then return false,'market_unavailable' end
-  elseif not m.GetCoins or not m.AddCoins or not m.CoinRoom or m.CoinRoom(player)<amount then return false,'market_unavailable' end
-  t.pending={before=balance(),amount=amount,currency=currency};Store.save('honor_'..id,h)
-  if mew then
-   pcall(m.AddMewCoins,player,amount,'WinterHome weekly '..key,'weekly-settlement')
-   if balance()~=t.pending.before+amount then return false,'review_required' end
-  else
-   local called,newBalance,paid,err,status=pcall(m.AddCoins,player,amount)
-   if not called or paid~=true or status~='ok' then return false,'review_required' end
+  local okCur,cur=pcall(require,'Core/WH_Currency')
+  if not okCur or type(cur)~='table' or type(cur.credit)~='function' then return false,'market_unavailable' end
+  local user=player:getUsername()
+  if not t.recipientRole then
+   t.recipientRole=user
+   Store.save('honor_'..id,h)
+  end
+  local receiptId='wh_honor:'..tostring(id)..':'..tostring(key)..':'..tostring(currency)
+  local cid=mew and 'mew_coins' or 'coins'
+  local paid=false
+  if type(cur.lookupReceipt)=='function' then
+   local okL,st=pcall(cur.lookupReceipt,player,receiptId)
+   if okL and st=='done' then paid=true end
+  end
+  if not paid then
+   if not mew and m and m.CoinRoom and m.CoinRoom(player)<amount then return false,'market_unavailable' end
+   local okCall,okPaid=pcall(cur.credit,player,cid,amount,'WinterHome weekly '..key,receiptId)
+   if okCall and okPaid==true then
+    paid=true
+   elseif type(cur.lookupReceipt)=='function' then
+    local okL,st=pcall(cur.lookupReceipt,player,receiptId)
+    if okL and st=='done' then paid=true end
+   end
+   if not paid then return false,'market_unavailable' end
   end
  end
  t.claimed=true;t.currencyUnconfigured=nil;t.pending=nil;Store.save('honor_'..id,h)
- if m and m.SendPlayerState then m.SendPlayerState(player) end
+ if m and m.SendPlayerState then pcall(m.SendPlayerState,player) end
  return true
 end
 return W

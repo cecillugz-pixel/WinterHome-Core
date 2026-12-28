@@ -39,7 +39,6 @@ end
 
 function S.load(key, initial)
     if cache[key] then
-        assert(not cache[key].broken, 'ledger locked')
         return cache[key]
     end
     assert(type(key) == 'string' and key:match('^[%w_]+$'), 'invalid ledger key')
@@ -48,9 +47,8 @@ function S.load(key, initial)
     if err then
         error('corrupt WinterHome ledger ' .. key .. ': ' .. tostring(err))
     end
-    if meta and (meta.persistedLock or meta.recoveredFromOlderSlot) then
-        local reason = meta.persistedLock and tostring(meta.lockReason or 'persisted_lock') or 'ab_slot_corrupt'
-        error('ledger locked ' .. key .. ': ' .. reason)
+    if meta and meta.recoveredFromOlderSlot then
+        print('[WH_Store] recovered older A/B slot for ' .. key .. ' (lock retired; continuing)')
     end
 
     if row == nil then
@@ -73,7 +71,7 @@ function S.load(key, initial)
 end
 
 function S.save(key, row)
-    assert(type(row) == 'table' and not row.broken, 'ledger locked')
+    assert(type(row) == 'table', 'invalid ledger row')
     assert(type(key) == 'string' and key:match('^[%w_]+$'), 'invalid ledger key')
     local prevSeq = tonumber(row.seq) or 0
     row.seq = prevSeq + 1
@@ -81,7 +79,7 @@ function S.save(key, row)
     local ok, err = Storage.saveDualSlot('progression', key, row, false)
     if not ok then
         row.seq = prevSeq
-        row.broken = true
+        cache[key] = nil
         error('WH_Store save failed (' .. key .. '): ' .. tostring(err))
     end
 end
@@ -95,9 +93,8 @@ function S.loadReadOnly(key, initial)
     if err then
         return nil, 'corrupt_ledger:' .. tostring(err)
     end
-    if meta and (meta.persistedLock or meta.recoveredFromOlderSlot) then
-        local reason = meta.persistedLock and tostring(meta.lockReason or 'persisted_lock') or 'ab_slot_corrupt'
-        return nil, 'ledger_locked:' .. reason
+    if meta and meta.recoveredFromOlderSlot then
+        print('[WH_Store] read-only recovered older A/B slot for ' .. key .. ' (lock retired; continuing)')
     end
     if row == nil then
         local okLeg, leg = pcall(loadLegacyLuaSlots, key)

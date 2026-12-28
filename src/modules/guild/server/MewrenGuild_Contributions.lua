@@ -70,15 +70,27 @@ function M.donation(user,id,proofDay,legacyId)
   local sourceId=legacyId or id
   local old=sourceId and Store.load('donation_'..sourceId,{}) or {}
   if old.lastUsername==user and old.day and (not row.day or row.day<old.day) then row.day=old.day end
-  if old.pending and old.pending.username==user and not row.pending then
-   row.pending=C.copy(old.pending)
-   row.pending.reputationToken=row.pending.reputationToken or ('donation:'..sourceId..':'..tostring(row.pending.day))
-  end
   row.username=user;row.characterSchema=2;row.legacyReceipt=sourceId and {key='donation_'..sourceId,seq=old.seq} or nil;changed=true
  end
+ if row.pending~=nil then row.pending=nil;changed=true end
  if proofDay and (not row.day or row.day<proofDay)then row.day=proofDay;changed=true end
  if changed then Store.save(key,row) end
  return row,key
+end
+-- On-demand cleanup for guildless players with a legacy pending donation record.
+-- Uses read-only inspection first so guildless players without pending records never get empty files created.
+function M.cleanupLegacyDonationPending(user)
+ if type(user)~='string' or user=='' then return false end
+ local key=M.donationKey(user)
+ local ro,rErr=Store.loadReadOnly(key,nil)
+ if rErr or type(ro)~='table' or ro.pending==nil then return false end
+ local row=Store.load(key,{})
+ if row.pending==nil then return false end
+ row.pending=nil
+ row.username=row.username or user
+ row.characterSchema=2
+ Store.save(key,row)
+ return true
 end
 local function positive(p)return type(p)=='table' and (amount(p.total)>0 or amount(p.available)>0)end
 local function load(m,user,id)
@@ -180,32 +192,21 @@ function M.save(m,user,id)
  row.revision=(row.revision or 0)+1
  Store.save(route(m,user,id),saved)
 end
--- The debit and proof must be persisted in the SAME contribution row.
--- A character-wide shop journal serializes currency purchases across guilds.
-function M.debitShopCurrency(m,user,price,token)
+-- Direct contribution debit for guild currency shop (legacy pending token retired;
+-- optional 4th argument kept for signature compatibility).
+function M.debitShopCurrency(m,user,price,_)
  local value=M.open(m,user)
  local key=route(m,user)
  local saved=Store.load(key,{})
  local row=rowFor(saved,user)
- assert(not saved.broken and row and row.value==value,'currency debit account unavailable')
- assert(type(token)=='number' and token>0 and token==math.floor(token),'invalid currency debit token')
+ assert(row and row.value==value,'currency debit account unavailable')
  assert(type(price)=='number' and price>=0 and price==math.floor(price),'invalid currency debit price')
- if row.shopCurrencyDebit==token then return true end
- assert(not row.shopCurrencyDebit or row.shopCurrencyDebit<token,'stale currency debit token')
  if value.available<price then return false end
  value.available=value.available-price
- row.shopCurrencyDebit=token
+ row.shopCurrencyDebit=nil
  row.revision=(row.revision or 0)+1
  Store.save(key,saved)
  return true
-end
-function M.shopDebitStatus(key,user,token)
- local saved=Store.load(key,{})
- assert(not saved.broken and type(saved.characters)=='table','currency debit ledger unavailable')
- local row=rowFor(saved,user)
- assert(row and row.value,'currency debit character unavailable')
- assert(not row.shopCurrencyDebit or row.shopCurrencyDebit<=token,'currency debit proof out of sequence')
- return row.shopCurrencyDebit==token
 end
 function M.creditDonation(m,user,id,day,week)
  local value=M.open(m,user,id)

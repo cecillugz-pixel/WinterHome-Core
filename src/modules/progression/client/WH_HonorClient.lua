@@ -141,7 +141,7 @@ end
 function H.claimable()
  local n=0
  for _,t in pairs(H.honor and H.honor.titles or {}) do
-  if t.expires>H.serverNow() and (not t.claimed or t.currencyUnconfigured) and not t.pending then n=n+1 end
+  if t.expires>H.serverNow() and (not t.claimed or t.currencyUnconfigured) then n=n+1 end
  end
  return n
 end

@@ -15,11 +15,7 @@ function R.packKey(player)
 end
 local function rollover(key,receipts)
  if receipts.week==W.week() then return end
- receipts.pendingArchive=receipts.pendingArchive or {}
- for tier,claim in pairs(receipts.claimed or {}) do
-  if claim.status=='pending' then receipts.pendingArchive[tostring(receipts.week)..':'..tier]=claim end
- end
- receipts.week=W.week();receipts.claimed={};Store.save(key,receipts)
+ receipts.week=W.week();receipts.claimed={};receipts.legacyReview=nil;receipts.pendingArchive=nil;Store.save(key,receipts)
 end
 function R.packState(player)
  local user=player:getUsername();local key=R.packKey(player)
@@ -32,11 +28,8 @@ function R.packState(player)
    local old=Store.load('packs_'..ref.legacyId,{})
    if old.username==user then
     receipts.week=old.week or W.week();receipts.claimed=require('MewrenActivity/Tasks/MAT_Core').copy(old.claimed or {})
-    receipts.pendingArchive=require('MewrenActivity/Tasks/MAT_Core').copy(old.pendingArchive or {})
    elseif old.week==W.week() and hasEntries(old.claimed) then
-    -- Unowned historical item receipts are retained for manual attribution;
-    -- they are neither authentication nor an 'already claimed by every alt'.
-    receipts.legacyReview={week=old.week,key='packs_'..ref.legacyId,claimed=require('MewrenActivity/Tasks/MAT_Core').copy(old.claimed)}
+    -- Legacy review lock retired; do not block claims.
    end
   end
   receipts.characterSchema=2;receipts.username=user;Store.save(key,receipts)
@@ -50,7 +43,11 @@ function R.packs(player)
  local cfg=F.reload();local activity=guild.weeklyActivity(player)
  local receipts=R.packState(player)
  local rows={}
- for i,p in ipairs(cfg.packs) do rows[i]={threshold=p.threshold,unlocked=activity>=p.threshold and not (receipts.legacyReview and receipts.legacyReview.week==W.week() and receipts.legacyReview.claimed[tostring(i)]),claimed=receipts and receipts.claimed[tostring(i)]~=nil,status=receipts and receipts.claimed[tostring(i)] and receipts.claimed[tostring(i)].status,configured=#p.items>0,items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)} end
+ for i,p in ipairs(cfg.packs) do
+  local rec=receipts and receipts.claimed and receipts.claimed[tostring(i)]
+  local done=type(rec)=='table' and rec.status=='done'
+  rows[i]={threshold=p.threshold,unlocked=activity>=p.threshold,claimed=done,status=done and 'done' or nil,configured=#p.items>0,items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)}
+ end
  return rows
 end
 function R.claimPack(player,tier)
@@ -62,22 +59,37 @@ function R.claimPack(player,tier)
  if MewrenGuildServer.weeklyActivity(player)<p.threshold then return false,'tier_locked' end
  local receipts,receiptKey=R.packState(player)
  local key=tostring(tier)
- if receipts.legacyReview and receipts.legacyReview.week==W.week() and receipts.legacyReview.claimed[key] then return false,'review_required' end
- if receipts.claimed[key] then return false,receipts.claimed[key].status=='done' and 'already_claimed' or 'review_required' end
- -- Validate entire bundle before starting. Uncertain partial grants stay locked.
+ if receipts.claimed[key] and receipts.claimed[key].status=='done' then return false,'already_claimed' end
  for _,item in ipairs(p.items) do if not getScriptManager():FindItem(item.type) then return false,'missing_item' end end
  local inv=player:getInventory();if not inv then return false,'inventory_unavailable' end
- receipts.claimed[key]={status='pending',items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)}
- Store.save(receiptKey,receipts)
+ local added={}
  for _,item in ipairs(p.items) do
   for i=1,item.count do
-   local object=inv:AddItem(item.type)
-   if not object then return false,'review_required' end
-   if YeseMarketServer and YeseMarketServer.SyncInventoryAdd then YeseMarketServer.SyncInventoryAdd(player,object)
-   elseif isServer() and sendAddItemToContainer then sendAddItemToContainer(inv,object) end
+   local okAdd,object=pcall(function() return inv:AddItem(item.type) end)
+   if not okAdd or not object then
+    for _,created in ipairs(added) do pcall(function() inv:Remove(created) end) end
+    return false,'inventory_unavailable'
+   end
+   added[#added+1]=object
   end
  end
- receipts.claimed[key].status='done';Store.save(receiptKey,receipts);return true
+ receipts.claimed[key]={status='done',items=require('MewrenActivity/Tasks/MAT_Core').copy(p.items)}
+ receipts.legacyReview=nil
+ receipts.pendingArchive=nil
+ local okSave=pcall(Store.save,receiptKey,receipts)
+ if not okSave then
+  local ro=Store.loadReadOnly(receiptKey,{})
+  local persisted=type(ro)=='table' and ro.claimed and ro.claimed[key] and ro.claimed[key].status=='done'
+  if not persisted then
+   for _,created in ipairs(added) do pcall(function() inv:Remove(created) end) end
+   return false,'storage_error'
+  end
+ end
+ for _,object in ipairs(added) do
+  if YeseMarketServer and YeseMarketServer.SyncInventoryAdd then pcall(YeseMarketServer.SyncInventoryAdd,player,object)
+  elseif isServer() and sendAddItemToContainer then pcall(sendAddItemToContainer,inv,object) end
+ end
+ return true
 end
 local T=require 'MewrenActivity/MAC_Transport'
 local function reply(player,ok,code,results,request)
