@@ -297,22 +297,28 @@ local function playerKnownRecipes(player)
     local recipes = {}
     local seen = {}
     if not player or not player.getKnownRecipes then
-        return recipes
+        return recipes, false
     end
     local source = safeCall(function()
         return player:getKnownRecipes()
     end)
     if not source then
-        return recipes
+        return recipes, false
     end
     if source.size and source.get then
-        for i = 0, source:size() - 1 do
-            local recipe = tostring(source:get(i) or "")
-            if recipe ~= "" and not seen[recipe] then
-                seen[recipe] = true
-                table.insert(recipes, recipe)
+        local ok = pcall(function()
+            for i = 0, source:size() - 1 do
+                local recipe = tostring(source:get(i) or "")
+                if recipe ~= "" and not seen[recipe] then
+                    seen[recipe] = true
+                    table.insert(recipes, recipe)
+                end
             end
+        end)
+        if not ok then
+            return {}, false
         end
+        return recipes, true
     elseif type(source) == "table" then
         for _, value in ipairs(source) do
             local recipe = tostring(value or "")
@@ -321,8 +327,9 @@ local function playerKnownRecipes(player)
                 table.insert(recipes, recipe)
             end
         end
+        return recipes, true
     end
-    return recipes
+    return recipes, false
 end
 
 local function recipeKnown(player, recipe)
@@ -354,10 +361,22 @@ local function recipeKnown(player, recipe)
     return false
 end
 
-local function learnRecipe(player, recipe)
+local function playerKnownRecipeSet(player)
+    local list, ok = playerKnownRecipes(player)
+    if not ok then
+        return nil
+    end
+    local set = {}
+    for _, recipe in ipairs(list) do
+        set[recipe] = true
+    end
+    return set
+end
+
+local function learnRecipeFast(player, recipe)
     recipe = tostring(recipe or "")
-    if recipe == "" or recipeKnown(player, recipe) then
-        return false
+    if recipe == "" then
+        return
     end
     if player and player.learnRecipe then
         safeCall(function()
@@ -373,6 +392,14 @@ local function learnRecipe(player, recipe)
             end)
         end
     end
+end
+
+local function learnRecipe(player, recipe)
+    recipe = tostring(recipe or "")
+    if recipe == "" or recipeKnown(player, recipe) then
+        return false
+    end
+    learnRecipeFast(player, recipe)
     return recipeKnown(player, recipe)
 end
 
@@ -1151,12 +1178,17 @@ function YeseMarketServer.RestoreSkillPool(player, args)
         end
     end
 
-    local availableRecipes = 0
+    local knownSet = playerKnownRecipeSet(player)
+    local missingRecipes = {}
     for _, recipe in ipairs(combinedStoredRecipes(pool)) do
-        if not recipeKnown(player, recipe) then
-            availableRecipes = availableRecipes + 1
+        if recipe ~= "" then
+            local known = knownSet and knownSet[recipe] or (knownSet == nil and recipeKnown(player, recipe))
+            if not known then
+                missingRecipes[#missingRecipes + 1] = recipe
+            end
         end
     end
+    local availableRecipes = #missingRecipes
 
     if availableSkillXp <= 0.001 and availableRecipes <= 0 then
         YeseMarketServer.Reply(player, "SkillRestoreSkillsNothing", nil, { player = true })
@@ -1206,9 +1238,35 @@ function YeseMarketServer.RestoreSkillPool(player, args)
     end
 
     restoredRecipes = applyAutoRecipes(player) or 0
-    for _, recipe in ipairs(combinedStoredRecipes(pool)) do
-        if not recipeKnown(player, recipe) and learnRecipe(player, recipe) then
-            restoredRecipes = restoredRecipes + 1
+    if #missingRecipes > 0 then
+        -- Unconditionally refresh after applyAutoRecipes (checkAutoLearn may add recipes without incrementing restoredRecipes).
+        local beforeSet = playerKnownRecipeSet(player)
+        if beforeSet == nil then
+            -- Bulk read failed: fall back to original per-recipe check/learn path.
+            for _, recipe in ipairs(missingRecipes) do
+                if learnRecipe(player, recipe) then
+                    restoredRecipes = restoredRecipes + 1
+                end
+            end
+        else
+            local attempted = {}
+            local attemptedSeen = {}
+            for _, recipe in ipairs(missingRecipes) do
+                if recipe ~= "" and not beforeSet[recipe] and not attemptedSeen[recipe] then
+                    attemptedSeen[recipe] = true
+                    attempted[#attempted + 1] = recipe
+                    learnRecipeFast(player, recipe)
+                end
+            end
+            if #attempted > 0 then
+                local afterSet = playerKnownRecipeSet(player)
+                for _, recipe in ipairs(attempted) do
+                    local learned = afterSet and afterSet[recipe] or (afterSet == nil and recipeKnown(player, recipe))
+                    if learned then
+                        restoredRecipes = restoredRecipes + 1
+                    end
+                end
+            end
         end
     end
 

@@ -77,7 +77,17 @@ local function readCopy(b, side)
     return { gen = gen, lines = lines }
 end
 
--- Current complete copy; fail closed when neither copy is readable.
+local function indexBucketLines(lines)
+    local byId = {}
+    for _, line in ipairs(lines) do
+        local id, json = string.match(line, "^([^ ]+) (.*)$")
+        local nid = tonumber(id)
+        if nid and json then byId[nid] = json end
+    end
+    return byId
+end
+
+-- Current complete copy cached in RAM; fail closed when neither copy is readable.
 local function state(b)
     local bk = buckets[b]
     if bk then
@@ -86,15 +96,15 @@ local function state(b)
     end
     local a, c = readCopy(b, "a"), readCopy(b, "b")
     if a and (not c or a.gen > c.gen) then
-        bk = { gen = a.gen, side = "a" }
+        bk = { gen = a.gen, side = "a", byId = indexBucketLines(a.lines), decoded = {} }
     elseif c then
-        bk = { gen = c.gen, side = "b" }
+        bk = { gen = c.gen, side = "b", byId = indexBucketLines(c.lines), decoded = {} }
     elseif a == false or c == false then
         M.log("bucket " .. b .. ": no complete copy, records stay untouched until an admin fixes the files")
         buckets[b] = { corrupt = true }
         return nil, "CORRUPT"
     else
-        bk = { gen = 0 }
+        bk = { gen = 0, byId = {}, decoded = {} }
     end
     buckets[b] = bk
     return bk
@@ -115,27 +125,29 @@ local function find(lines, capsuleId)
     return nil
 end
 
--- Writes bucket b with `changes` (capsuleId -> record json, or false to drop it) into the older copy and reads it
--- back. Returns true, or nil plus "CORRUPT" / "WRITE_FAILED" (getFileWriter swallows I/O errors).
-local function rewrite(b, changes)
+-- Writes bucket b with `changes` (capsuleId -> record json, or false to drop it) into the older copy
+-- using the in-memory bucket cache (skipping synchronous full-file read-back on the main thread).
+local function rewrite(b, changes, decodedChanges)
     local bk, why = state(b)
     if not bk then return nil, why end
-    local lines = currentLines(b, bk)
-    if not lines then return nil, "CORRUPT" end
     local gen = bk.gen + 1
-    local out, done = { "MVC1 " .. gen }, {}
-    for _, line in ipairs(lines) do
-        local id = tonumber(string.match(line, "^([^ ]+) "))
-        local change = id and changes[id]
+    local out = { "MVC1 " .. gen }
+    local nextById = {}
+    for id, raw in pairs(bk.byId) do
+        local change = changes[id]
         if change == nil then
-            out[#out + 1] = line
-        else
-            done[id] = true
-            if change then out[#out + 1] = tostring(id) .. " " .. change end
+            nextById[id] = raw
+            out[#out + 1] = tostring(id) .. " " .. raw
+        elseif change then
+            nextById[id] = change
+            out[#out + 1] = tostring(id) .. " " .. change
         end
     end
     for id, change in pairs(changes) do
-        if change and not done[id] then out[#out + 1] = tostring(id) .. " " .. change end
+        if change and nextById[id] == nil then
+            nextById[id] = change
+            out[#out + 1] = tostring(id) .. " " .. change
+        end
     end
     out[#out + 1] = "END " .. gen .. " " .. (#out - 1)
     local text = table.concat(out, "\n")
@@ -147,8 +159,17 @@ local function rewrite(b, changes)
         w:write(text)
         w:close()
     end)
-    if not ok or readText(file) ~= text then return nil, "WRITE_FAILED" end
-    bk.gen, bk.side = gen, side
+    if not ok then return nil, "WRITE_FAILED" end
+    -- getFileWriter swallows I/O errors; verify the written side before advancing RAM state.
+    if readText(file) ~= text then return nil, "WRITE_FAILED" end
+    bk.gen, bk.side, bk.byId = gen, side, nextById
+    for id, change in pairs(changes) do
+        if change then
+            bk.decoded[id] = decodedChanges and decodedChanges[id] or nil
+        else
+            bk.decoded[id] = nil
+        end
+    end
     return true
 end
 
@@ -198,17 +219,20 @@ function Store.read(id)
     local b = Store.bucketOf(id)
     local bk, why = state(b)
     if not bk then return nil, why end
-    local lines = currentLines(b, bk)
-    if not lines then return nil, "CORRUPT" end
-    local text = find(lines, id)
+    local cached = bk.decoded[id]
+    if cached then
+        return Json.copy(cached)
+    end
+    local text = bk.byId[id]
     if not text then return nil, "NO_SNAPSHOT" end
     local snap, err = Json.decode(text)
     if type(snap) ~= "table" then
         M.log("record " .. tostring(id) .. " unreadable: " .. tostring(err))
         return nil, "CORRUPT"
     end
+    bk.decoded[id] = snap
     remember(id, snap)
-    return snap
+    return Json.copy(snap)
 end
 
 function Store.status(id)
@@ -223,12 +247,13 @@ function Store.write(id, snap)
     if type(id) ~= "number" or id ~= id or id ~= math.floor(id) then return nil, "BAD_ID" end
     local text, bad = Json.encode(snap)
     if not text then return nil, "MODDATA_UNSUPPORTED", bad end
-    local ok, why = rewrite(Store.bucketOf(id), { [id] = text })
+    local snapCopy = Json.copy(snap)
+    local ok, why = rewrite(Store.bucketOf(id), { [id] = text }, { [id] = snapCopy })
     if not ok then
         M.log("record " .. tostring(id) .. " not written: " .. tostring(why))
         return nil, why
     end
-    remember(id, snap)
+    remember(id, snapCopy)
     return true
 end
 

@@ -879,7 +879,7 @@ end
 
 killsTracker = KillTracker.new({
     entry = entry, nameOk = nameOk, safeCall = safeCall, cleanNumber = cleanNumber,
-    changed = function() dirty = true; invalidateBoardCache() end,
+    changed = function() dirty = true end,
     eligible = function(p, e)
         local staff = syncPlayerStaff(p, e)
         return not (excludeAdminsEnabled() and staff)
@@ -1006,7 +1006,6 @@ local function onDeath(c)
     e.currentHours = 0
     e.playerLevel = 0
     dirty = true
-    invalidateBoardCache()
     save()
 end
 Events.OnCharacterDeath.Add(onDeath)
@@ -1046,7 +1045,6 @@ local function recordFishCatch(character, item)
     end)
     while #fishTop > LB.TOP_LIMIT do table.remove(fishTop) end
     dirty = true
-    invalidateBoardCache()
     return true
 end
 
@@ -1179,7 +1177,6 @@ function Server.RegisterFishSource(id)
             end
         end
         dirty = true
-        invalidateBoardCache()
         return true
     end
     return fishSourceRecord
@@ -1429,7 +1426,7 @@ function Server.SetMetricValue(username, key, value)
     if not nameOk(username) or type(key) ~= "string" or key == "" then return false end
     local e = entry(username)
     e.extra[key] = cleanNumber(value)
-    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then invalidateSpeciesCache() else invalidateBoardCache() end
+    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then speciesWinnersCache = nil; speciesRowsCache = nil end
     dirty = true
     return true
 end
@@ -1438,7 +1435,7 @@ function Server.AddMetricValue(username, key, delta)
     if not nameOk(username) or type(key) ~= "string" or key == "" then return false end
     local e = entry(username)
     e.extra[key] = cleanNumber(e.extra[key]) + cleanNumber(delta)
-    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then invalidateSpeciesCache() else invalidateBoardCache() end
+    if key:sub(1, #SPECIES_PREFIX) == SPECIES_PREFIX then speciesWinnersCache = nil; speciesRowsCache = nil end
     dirty = true
     return true
 end
