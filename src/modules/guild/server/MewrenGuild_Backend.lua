@@ -755,8 +755,63 @@ local function logDonationEventFailure(user,reason)
   print('[MewrenGuild] handbook donation event failed character='..tostring(user)..' reason='..tostring(reason)..' count='..tostring(n))
  end
 end
+local function activityDayKey()
+ local srv=MewrenActivityServer
+ if type(srv)=='table' and type(srv.currentDayKey)=='function' then
+  local ok,k=pcall(srv.currentDayKey)
+  if ok and type(k)=='string' and k~='' then return k end
+ end
+ return nil
+end
+local function saveDonationPendingField(donationKey,donations,user,nextVal,phase)
+ if not donations or not donationKey then return true end
+ local prevVal=donations.activityPendingDay
+ if prevVal==nextVal then return true end
+ donations.activityPendingDay=nextVal
+ local okS,errS=pcall(Store.save,donationKey,donations)
+ if not okS then
+  donations.activityPendingDay=prevVal
+  print('[MewrenGuild] activity pending save failed character='..tostring(user)..' phase='..tostring(phase)..' err='..tostring(errS))
+  return false
+ end
+ return true
+end
+local function reportGuildDonationActivity(pl,user,donations,donationKey,expectedDay)
+ local srv=MewrenActivityServer
+ if type(srv)~='table' or type(srv.recordServerAction)~='function' then return end
+ local dayKey=expectedDay or activityDayKey()
+ local ok,recorded,reason=pcall(srv.recordServerAction,pl,'GUILD_CONTRIBUTION',1,dayKey)
+ if ok and recorded==true then
+  saveDonationPendingField(donationKey,donations,user,nil,'clear_recorded')
+ else
+  local why=not ok and tostring(recorded) or tostring(reason or 'rejected')
+  if why=='day_mismatch' then
+   saveDonationPendingField(donationKey,donations,user,nil,'clear_day_mismatch')
+  else
+   print('[MewrenGuild] activity donation report failed character='..tostring(user)..' reason='..why)
+   if dayKey then
+    saveDonationPendingField(donationKey,donations,user,dayKey,'mark_pending')
+   end
+  end
+ end
+end
+local function syncPendingDonationActivity(player,m,user)
+ if not player or not m or user=='' then return end
+ local donations,donationKey=donationAccount(m,user)
+ local pendingDay=donations and donations.activityPendingDay
+ if not pendingDay then return end
+ local curDay=activityDayKey()
+ if not curDay then return end
+ if pendingDay~=curDay then
+  saveDonationPendingField(donationKey,donations,user,nil,'prune_expired')
+  return
+ end
+ reportGuildDonationActivity(player,user,donations,donationKey,pendingDay)
+end
 local function commitDonation(target,user,donations,donationKey,day,week,info,actorPlayer)
  donations.day=day;donations.lastUsername=user;donations.lastGuild=target.progressId;donations.pending=nil
+ local actDay=activityDayKey()
+ if actDay then donations.activityPendingDay=actDay else donations.activityPendingDay=nil end
  Store.save(donationKey,donations)
  target.donations=target.donations or {};target.donations[user]=day;db().dailyAccounts[user]=day;touch()
  local okC,errC=pcall(Contributions.creditDonation,target,user,nil,day,week)
@@ -786,6 +841,7 @@ local function commitDonation(target,user,donations,donationKey,day,week,info,ac
   elseif emitted==false then
    logDonationEventFailure(user,tostring(emitErr or 'emit_failed'))
   end
+  reportGuildDonationActivity(pl,user,donations,donationKey,actDay)
  end
  return true
 end
@@ -795,8 +851,11 @@ local function process(player,command,args)
  args=type(args)=='table' and args or {}
  if command=='sync' then
   local syncUser=G.username(player)
-  if syncUser~='' and not G.playerFaction(player) then
+  local syncFaction=G.playerFaction(player)
+  if syncUser~='' and not syncFaction then
    pcall(Contributions.cleanupLegacyDonationPending,syncUser)
+  elseif syncUser~='' and syncFaction then
+   syncPendingDonationActivity(player,meta(syncFaction),syncUser)
   end
   reply(player,true,'');return
  end
@@ -928,7 +987,10 @@ local function process(player,command,args)
   local day=G.dayKey()
   if not day then reply(player,false,G.tr("IGUI_MewrenGuild_V021_0a1b4cad715a"));return end
   local donations,donationKey=donationAccount(m,user)
-  if donations.day==day or db().dailyAccounts[user]==day then reply(player,false,G.tr("IGUI_MewrenGuild_V021_a9203bea196e"));return end
+  if donations.day==day or db().dailyAccounts[user]==day then
+   syncPendingDonationActivity(player,m,user)
+   reply(player,false,G.tr("IGUI_MewrenGuild_V021_a9203bea196e"));return
+  end
   local cost,cp,rep=100,10,100
   local receiptId='guild_donate:'..Contributions.legacyKey(user)..':'..tostring(day)
   local alreadyPaid=false

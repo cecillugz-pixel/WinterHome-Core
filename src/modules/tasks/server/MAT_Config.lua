@@ -40,8 +40,4 @@ function F.write(path, text)
     if not ok then error(err) end
 end
 
--- Retired daily-task pool stubs (kept as safe no-ops for backwards compatibility).
-function F.load() return nil end
-function F.scan() return false end
-
 return F

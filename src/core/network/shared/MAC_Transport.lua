@@ -5,7 +5,7 @@ local T=MAC_Transport
 if T.loaded then return T end
 T.loaded=true
 local servers,clients={},{}
-local modules={WinterHomeProgress="WinterHome/WH_Rewards",MewrenMainline="MewrenActivity/Mainline/MML_Server",MewrenTaskCenter="MewrenActivity/Tasks/MAT_Server",
+local modules={WinterHomeProgress="WinterHome/WH_Rewards",MewrenMainline="MewrenActivity/Mainline/MML_Server",
     MewrenActivityCenter="MewrenActivity/MAC_Server",
     MewrenActivityEvents="MewrenActivity/Events/MACE_Server"}
 local warnings={}
@@ -62,8 +62,25 @@ function T.rewardAccountFromUsername(username)
         if mapped ~= nil then return mapped end
     end
     local okS, WH_Storage = pcall(require, "Core/WH_Storage")
-    if okS and type(WH_Storage) == "table" and type(WH_Storage.loadDomainTable) == "function" then
-        local data = WH_Storage.loadDomainTable("activity", "accounts", "MewrenActivityCenter_v1", nil)
+    if okS and type(WH_Storage) == "table" then
+        local data, dErr, dMeta = nil, nil, nil
+        if type(WH_Storage.loadDualSlotReadOnly) == "function" then
+            data, dErr, dMeta = WH_Storage.loadDualSlotReadOnly("activity", "accounts")
+        end
+        local incompleteFirst = (dErr == "corrupt_save") and type(dMeta) == "table"
+            and dMeta.source == "modstorage" and dMeta.migrated == false
+        if dErr and not incompleteFirst then
+            return nil
+        end
+        if type(data) ~= "table" and type(WH_Storage.loadDomainTable) == "function" then
+            local canFallback = incompleteFirst or (dErr == nil and (type(dMeta) ~= "table" or dMeta.source == "fresh"))
+            if canFallback then
+                local legacyData, _, legacyErr = WH_Storage.loadDomainTable("activity", "accounts", "MewrenActivityCenter_v1", nil)
+                if not legacyErr and type(legacyData) == "table" then
+                    data = legacyData
+                end
+            end
+        end
         local mappings = type(data) == "table" and data.usernameSteam or nil
         if type(mappings) == "table" then return mappings[lower] end
     end

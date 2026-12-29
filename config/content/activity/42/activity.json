@@ -4,6 +4,7 @@
     {
       "points": 20,
       "label": "饮用水",
+      "labelEN": "Drinking Water",
       "items": [
         {
           "item": "Base.WaterBottle",
@@ -14,6 +15,7 @@
     {
       "points": 40,
       "label": "豆子罐头",
+      "labelEN": "Canned Beans",
       "items": [
         {
           "item": "Base.TinnedBeans",
@@ -24,16 +26,18 @@
     {
       "points": 60,
       "label": "酒精棉片",
+      "labelEN": "Alcohol Wipes",
       "items": [
         {
           "item": "Base.AlcoholWipes",
-          "amount": 1
+          "amount": 2
         }
       ]
     },
     {
       "points": 80,
       "label": "9mm子弹",
+      "labelEN": "9mm Rounds",
       "items": [
         {
           "item": "Base.Bullets9mm",
@@ -44,6 +48,7 @@
     {
       "points": 100,
       "label": "冬日币",
+      "labelEN": "Winter Coins",
       "currency": {
         "type": "YeseMarket",
         "amount": 100
@@ -56,42 +61,64 @@
       "type": "SIGN_IN",
       "target": 1,
       "points": 20,
-      "label": "完成每日签到"
+      "label": "完成每日签到",
+      "labelEN": "Complete Daily Sign-in"
     },
     {
       "id": "market_trade",
       "type": "MARKET_TRANSACTION",
       "target": 1,
       "points": 10,
-      "label": "在交易站购买或出售一次"
+      "label": "在交易站购买或出售一次",
+      "labelEN": "Buy or Sell at the Trading Station"
     },
     {
-      "id": "online_15",
-      "type": "ONLINE_MINUTES",
-      "target": 15,
-      "points": 10,
-      "label": "累计在线 15 分钟"
-    },
-    {
-      "id": "online_30",
-      "type": "ONLINE_MINUTES",
+      "id": "zombie_kills_30",
+      "type": "ZOMBIE_KILLS",
       "target": 30,
-      "points": 10,
-      "label": "累计在线 30 分钟"
-    },
-    {
-      "id": "online_60",
-      "type": "ONLINE_MINUTES",
-      "target": 60,
       "points": 20,
-      "label": "累计在线 60 分钟"
+      "label": "每日击杀 30 只丧尸",
+      "labelEN": "Kill 30 Zombies"
     },
     {
-      "id": "online_120",
-      "type": "ONLINE_MINUTES",
-      "target": 120,
+      "id": "zombie_kills_100",
+      "type": "ZOMBIE_KILLS",
+      "target": 100,
+      "points": 20,
+      "label": "每日击杀 100 只丧尸",
+      "labelEN": "Kill 100 Zombies"
+    },
+    {
+      "id": "guild_donate",
+      "type": "GUILD_CONTRIBUTION",
+      "target": 1,
+      "points": 20,
+      "label": "完成一次公会捐献",
+      "labelEN": "Make a Guild Donation"
+    },
+    {
+      "id": "world_boss",
+      "type": "WORLD_BOSS",
+      "target": 1,
       "points": 30,
-      "label": "累计在线 120 分钟"
+      "label": "参与一次世界Boss讨伐",
+      "labelEN": "Participate in a World Boss Fight"
+    },
+    {
+      "id": "airdrop_claim",
+      "type": "AIRDROP",
+      "target": 1,
+      "points": 20,
+      "label": "参与一次世界空投争夺",
+      "labelEN": "Participate in a World Airdrop"
+    },
+    {
+      "id": "fishing_contest",
+      "type": "FISHING_CONTEST",
+      "target": 1,
+      "points": 20,
+      "label": "参与钓鱼大赛并钓起 1 条鱼",
+      "labelEN": "Catch a Fish in the Fishing Contest"
     }
   ]
 }

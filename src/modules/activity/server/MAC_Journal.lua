@@ -231,30 +231,36 @@ end
 
 function J.reconcile(account,month,day,row)
     J.init()
-    if J.broken then return end
-    if not ensureAccountLoaded(account) then return end
+    if J.broken then return false end
+    if not ensureAccountLoaded(account) then return false end
+    local changed=false
     for _,claim in pairs(byAccount[account] or {}) do
         if claim.account==account then
             if claim.kind=="S" and claim.period==month then
                 local key="sign:"..month..":"..tostring(claim.num)
-                local token=row.month.claims[key] or {}
-                row.month.claims[key]=token
+                local token=row.month.claims[key]
+                if not token then token={}; row.month.claims[key]=token; changed=true end
                 if claim.state=="D" then
-                    token.status="done"
-                    row.month.count=math.max(row.month.count or 0,claim.num)
-                    if claim.day>(row.month.lastDay or "") then row.month.lastDay=claim.day end
-                elseif token.status~="done" then
+                    if token.status~="done" then token.status="done"; changed=true end
+                    local nextCount=math.max(row.month.count or 0,claim.num)
+                    if nextCount~=(row.month.count or 0) then row.month.count=nextCount; changed=true end
+                    if claim.day>(row.month.lastDay or "") then row.month.lastDay=claim.day; changed=true end
+                elseif token.status~="done" and token.status~="review" then
                     -- An interrupted old payout might already have reached the market.
-                    token.status="review"
+                    token.status="review"; changed=true
                 end
             elseif claim.kind=="A" and claim.period==day then
                 local key=tostring(claim.num)
-                local token=row.day.claims[key] or {}
-                row.day.claims[key]=token
-                if claim.state=="D" then token.status="done"
-                elseif token.status~="done" then token.status="review" end
+                local token=row.day.claims[key]
+                if not token then token={}; row.day.claims[key]=token; changed=true end
+                if claim.state=="D" then
+                    if token.status~="done" then token.status="done"; changed=true end
+                elseif token.status~="done" and token.status~="review" then
+                    token.status="review"; changed=true
+                end
             end
         end
     end
+    return changed
 end
 return J

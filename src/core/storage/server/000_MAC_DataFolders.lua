@@ -4,7 +4,7 @@ local marker="_directory.txt"
 local root="MewrenActivityCenter/"
 local directories={
     "activities", "activities/definitions", "activities/texts",
-    "tasks", "tasks/daily", "tasks/daily/definitions", "tasks/daily/texts", "tasks/daily/state",
+    "tasks",
     "tasks/mainline", "tasks/mainline/chapters", "tasks/mainline/branches",
     "tasks/mainline/definitions", "tasks/mainline/texts", "tasks/mainline/stories", "tasks/mainline/state",
     "notices", "notices/images", "notices/10_settings", "notices/20_guide",

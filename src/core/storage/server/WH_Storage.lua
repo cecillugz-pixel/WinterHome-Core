@@ -163,30 +163,58 @@ local function msRead(storage,path)
     local raw,state=physicalRead(storage,path)
     if not raw or raw:sub(1,#PREFIX)~=PREFIX then return raw,state end
     local m=descriptor(raw,path)
-    if not m then return nil,"io_error" end
+    if not m then return nil,"corrupt" end
     local parts={}
     for i=1,m.count do
-        local piece=physicalRead(storage,partPath(path,m.bank,i))
-        if not piece or #piece>PART_SIZE then return nil,"io_error" end
+        local piece,pState=physicalRead(storage,partPath(path,m.bank,i))
+        if not piece then return nil, pState=="io_error" and "io_error" or "corrupt" end
+        if #piece>PART_SIZE then return nil,"corrupt" end
         parts[i]=piece
     end
     local joined=table.concat(parts)
-    if #joined~=m.size then return nil,"io_error" end
+    if #joined~=m.size then return nil,"corrupt" end
     return joined,nil
 end
 
-local function msWriteVerified(storage,path,payload,record,skipReadBack)
+local function isValidSlot(storage,path,key,slot)
+    local raw,rState=msRead(storage,path)
+    if rState or not raw or raw==TOMBSTONE_PAYLOAD then return false end
+    local ok,row=pcall(J.decode,raw)
+    return ok and type(row)=="table"
+        and tostring(row._key)==tostring(key)
+        and type(row._seq)=="number" and row._seq>=0
+        and (row._seq%2)==slot
+end
+
+local function allowCorruptRecovery(guard)
+    if guard==true then return true end
+    if type(guard)=="function" then
+        local ok,allowed=pcall(guard)
+        return ok and allowed==true
+    end
+    return false
+end
+
+local function msWriteVerified(storage,path,payload,record,skipReadBack,corruptGuard)
     if not record or #payload<=PART_SIZE then
         return physicalWrite(storage,path,payload,skipReadBack)
     end
     if #payload>PART_SIZE*MAX_PARTS then return false,"record_too_large",false end
     local previous,state=physicalRead(storage,path)
-    if state and state~="missing" then return false,"record_read_error",false end
+    if state and state~="missing" then
+        if not (state=="empty" and allowCorruptRecovery(corruptGuard)) then
+            return false,"record_read_error",false
+        end
+    end
     local bank="a"
     if previous and previous:sub(1,#PREFIX)==PREFIX then
         local prev=descriptor(previous,path)
-        if not prev then return false,"record_descriptor_corrupt",false end
-        bank=prev.bank=="a" and "b" or "a"
+        if not prev then
+            if not allowCorruptRecovery(corruptGuard) then return false,"record_descriptor_corrupt",false end
+            bank="a"
+        else
+            bank=prev.bank=="a" and "b" or "a"
+        end
     end
     local first,count=1,0
     while first<=#payload do
@@ -469,13 +497,13 @@ local function loadDualSlotAt(storage, paths, key, readOnly, sourceTag)
         end
     end
 
-    if best then
+    if best and (migrated or ioErrorCount == 0) then
         local missingEstablishedSlot = (migrated == true and missingCount > 0)
         if damageCount > 0 or missingEstablishedSlot then
             print("[WH_Storage] WARN: auto-recovered from partner A/B slot key=" .. tostring(key) .. " seq=" .. tostring(best._seq))
         end
         if (not readOnly) and (not migrated) then
-            if missingCount > 0 then
+            if missingCount > 0 or damageCount > 0 then
                 local nextSeq = (tonumber(best._seq) or 0) + 1
                 best._seq = nextSeq
                 local okEnc, enc = pcall(J.encode, best)
@@ -483,7 +511,7 @@ local function loadDualSlotAt(storage, paths, key, readOnly, sourceTag)
                     best._seq = nextSeq - 1
                     return nil, "encode_error", { source = sourceTag, migrated = false }
                 end
-                local pOk, pErr = msWriteVerified(storage, paths.slots[nextSeq % 2], enc, true)
+                local pOk, pErr = msWriteVerified(storage, paths.slots[nextSeq % 2], enc, true, false, true)
                 if not pOk then
                     best._seq = nextSeq - 1
                     return nil, pErr or "migration_incomplete", { source = sourceTag, migrated = false }
@@ -674,7 +702,10 @@ function S.saveDualSlot(domain, key, row, initBoth, opts)
             row._seq = prevSeq
             return false, "encode_error", { status = "failed", uncertain = false }
         end
-        local ok, err, uncertain = msWriteVerified(storage, S.slotPath(domain, key, targetSeq % 2), encoded, true, skipReadBack)
+        local partnerGuard = function()
+            return isValidSlot(storage, S.slotPath(domain, key, prevSeq % 2), key, prevSeq % 2)
+        end
+        local ok, err, uncertain = msWriteVerified(storage, S.slotPath(domain, key, targetSeq % 2), encoded, true, skipReadBack, partnerGuard)
         if not ok then
             row._seq = prevSeq
             return false, err or "storage_io_error", { status = "failed", uncertain = uncertain == true }
@@ -698,12 +729,16 @@ function S.saveDualSlot(domain, key, row, initBoth, opts)
         return false, "encode_error", { status = "failed", uncertain = false }
     end
 
-    local ok1, err1, unc1 = msWriteVerified(storage, S.slotPath(domain, key, seq1 % 2), encoded1, true, skipReadBack)
+    local unmigratedGuard = function()
+        local mk, mkErr = msExists(storage, S.markerPath(domain, key))
+        return (not mkErr) and (mk == false)
+    end
+    local ok1, err1, unc1 = msWriteVerified(storage, S.slotPath(domain, key, seq1 % 2), encoded1, true, skipReadBack, unmigratedGuard)
     if not ok1 then
         row._seq = prevSeq
         return false, err1 or "storage_io_error", { status = "failed", uncertain = unc1 == true }
     end
-    local ok2, err2, unc2 = msWriteVerified(storage, S.slotPath(domain, key, seq2 % 2), encoded2, true, skipReadBack)
+    local ok2, err2, unc2 = msWriteVerified(storage, S.slotPath(domain, key, seq2 % 2), encoded2, true, skipReadBack, unmigratedGuard)
     if not ok2 then
         row._seq = prevSeq
         return false, err2 or "storage_io_error", { status = "failed", uncertain = unc2 == true }
@@ -865,6 +900,7 @@ function S.readText(path)
     local raw, rState = msRead(storage, path)
     if rState == "missing" then return nil, "missing" end
     if rState == "io_error" then return nil, "storage_io_error" end
+    if rState == "corrupt" then return nil, "corrupt_save" end
     return raw or "", nil
 end
 

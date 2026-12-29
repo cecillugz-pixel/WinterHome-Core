@@ -24,18 +24,15 @@ local function interested(kind,identifier)
     -- The bus is loaded by authoritative server modules. Standalone test
     -- harnesses still support the historical direct-module fallback.
     if MAC_ActionCore then return MAC_ActionCore.hasInterest(kind,identifier) end
-    return (MACE_Server and MACE_Server.hasBehaviorInterest(kind,identifier))
-        or (MAT_Server and MAT_Server.hasBehaviorInterest(kind,identifier))
+    return MACE_Server and MACE_Server.hasBehaviorInterest(kind,identifier)
 end
 local function emit(player,kind,id,amount)
     if not authority() or amount<=0 then return end
     if MAC_ActionCore then return MAC_ActionCore.recordBehavior(player,kind,id,amount) end
     -- Fallback only before the authoritative action bus has loaded.
-    for _,server in ipairs({MACE_Server or false,MAT_Server or false}) do
-        if server then
-            local ok,err=pcall(server.recordBehavior,player,kind,id,amount)
-            if not ok then warn(kind,"count failed: "..tostring(err)) end
-        end
+    if MACE_Server then
+        local ok,err=pcall(MACE_Server.recordBehavior,player,kind,id,amount)
+        if not ok then warn(kind,"count failed: "..tostring(err)) end
     end
 end
 local function replace(class,name,factory)

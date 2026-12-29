@@ -1042,7 +1042,19 @@ local function inspectKeyMigrationReadOnly(rule, legacyData)
     end
 
     -- P0-01 & P0-03: Inner-record verification for activity/events, activity/accounts, character/profiles, character/npc_services, progression/appearance_config
-    local row, err, src = WH_Storage.loadSingleCanonicalReadOnly(rule.domain, rule.key)
+    local row, err, src
+    if rule.kind == "activity_accounts" and type(WH_Storage.loadDualSlotCanonicalReadOnly) == "function" then
+        local dRow, dErr, dMeta = WH_Storage.loadDualSlotCanonicalReadOnly(rule.domain, rule.key)
+        local incompleteFirst = (dErr == "corrupt_save") and type(dMeta) == "table" and dMeta.migrated == false
+        if dErr and not incompleteFirst then res.status = "error"; res.reason = dErr; return res end
+        if type(dRow) == "table" and type(dMeta) == "table" and dMeta.migrated == true then
+            row, err, src = dRow, nil, dMeta.source or "modstorage"
+        else
+            row, err, src = WH_Storage.loadSingleCanonicalReadOnly(rule.domain, rule.key)
+        end
+    else
+        row, err, src = WH_Storage.loadSingleCanonicalReadOnly(rule.domain, rule.key)
+    end
     if err then res.status = "error"; res.reason = err; return res end
     if type(row) ~= "table" or src ~= "modstorage" then
         res.status = "unmigrated"; res.reason = "canonical_single_missing:" .. rule.domain .. "/" .. rule.key; return res
@@ -1322,11 +1334,27 @@ local function migrateSingleRule(rule, legacyData)
         return true, nil
     end
 
-    -- Single-file business domains with inner-record merging
-    local row, err, src = WH_Storage.loadSingleCanonicalReadOnly(rule.domain, rule.key)
+    -- Single-file business domains with inner-record merging (activity/accounts uses dual-slot)
+    local row, err, src
+    local useDual = (rule.kind == "activity_accounts" and type(WH_Storage.loadDualSlotCanonicalReadOnly) == "function"
+        and type(WH_Storage.saveDualSlot) == "function")
+    local hadDual = false
+    if useDual then
+        local dRow, dErr, dMeta = WH_Storage.loadDualSlotCanonicalReadOnly(rule.domain, rule.key)
+        local incompleteFirst = (dErr == "corrupt_save") and type(dMeta) == "table" and dMeta.migrated == false
+        if dErr and not incompleteFirst then return false, dErr end
+        if type(dRow) == "table" then
+            row, err, src = dRow, nil, (type(dMeta) == "table" and dMeta.source) or "modstorage"
+            hadDual = (type(dMeta) == "table" and dMeta.migrated == true)
+        else
+            row, err, src = WH_Storage.loadSingleCanonicalReadOnly(rule.domain, rule.key)
+        end
+    else
+        row, err, src = WH_Storage.loadSingleCanonicalReadOnly(rule.domain, rule.key)
+    end
     if err then return false, err end
     local target = (type(row) == "table" and src == "modstorage") and deepCopyPlain(row) or {}
-    local changed = (src ~= "modstorage")
+    local changed = (src ~= "modstorage") or (useDual and not hadDual)
     local containers = nil
     if rule.kind == "activity_events" then containers = ACTIVITY_EVENT_CONTAINERS
     elseif rule.kind == "activity_accounts" then containers = ACTIVITY_ACCOUNT_CONTAINERS
@@ -1340,8 +1368,14 @@ local function migrateSingleRule(rule, legacyData)
         if mergeMissingKeys(target, legacyData) then changed = true end
     end
     if changed then
-        local okS, sErr = WH_Storage.saveSingle(rule.domain, rule.key, target)
-        if not okS then return false, "single_save_err:" .. rule.domain .. "/" .. rule.key .. ":" .. tostring(sErr) end
+        if useDual then
+            local initBoth = (not hadDual) or ((tonumber(target._seq) or 0) == 0)
+            local okS, sErr = WH_Storage.saveDualSlot(rule.domain, rule.key, target, initBoth)
+            if not okS then return false, "dual_save_err:" .. rule.domain .. "/" .. rule.key .. ":" .. tostring(sErr) end
+        else
+            local okS, sErr = WH_Storage.saveSingle(rule.domain, rule.key, target)
+            if not okS then return false, "single_save_err:" .. rule.domain .. "/" .. rule.key .. ":" .. tostring(sErr) end
+        end
     end
     return true, nil
 end

@@ -102,21 +102,18 @@ local function validate(root)
     check(type(act.actions)=="table" and #act.actions>=1 and #act.actions<=conf.max_activity_actions,
         "activity.json action count exceeds limit")
     local ids={}
-    local dailyTasks=false
     for i,a in ipairs(act.actions) do
         check(str(a.id,64) and a.id:match("^[%w_]+$") and not ids[a.id],
             "activity.json invalid/duplicate action id "..i)
         ids[a.id]=true
         check(a.type=="ZOMBIE_KILLS" or a.type=="ONLINE_MINUTES" or a.type=="SIGN_IN"
-            or a.type=="MARKET_TRANSACTION" or a.type=="DAILY_TASKS_COMPLETED", "activity.json unsupported action type")
+            or a.type=="MARKET_TRANSACTION"
+            or a.type=="GUILD_CONTRIBUTION" or a.type=="WORLD_BOSS"
+            or a.type=="AIRDROP" or a.type=="FISHING_CONTEST", "activity.json unsupported action type")
         check(int(a.target,1,100000) and int(a.points,1,conf.target_activity),
             "activity.json invalid target or points")
         if a.type=="SIGN_IN" or a.type=="MARKET_TRANSACTION" then
             check(a.target==1,"activity.json sign-in and market actions require target=1")
-        end
-        if a.type=="DAILY_TASKS_COMPLETED" then
-            check(a.target==2 and not dailyTasks,"activity.json allows at most one daily-task action with target=2")
-            dailyTasks=true
         end
         check(str(a.label,180),getText("IGUI_WinterHome0844_929ef1ff19c2"))
     end

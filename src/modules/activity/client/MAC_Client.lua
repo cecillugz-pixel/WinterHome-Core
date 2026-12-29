@@ -94,7 +94,9 @@ end
 texture.digits={}
 for i=0,9 do texture.digits[i]=makeTexture("Digit_"..i) end
 local actionTexture={ONLINE_MINUTES=texture.UI_Online,ZOMBIE_KILLS=texture.UI_Kills,
-    SIGN_IN=texture.UI_Calendar,MARKET_TRANSACTION=texture.UI_Coin}
+    SIGN_IN=texture.UI_Calendar,MARKET_TRANSACTION=texture.UI_Coin,
+    GUILD_CONTRIBUTION=texture.UI_Coin,WORLD_BOSS=texture.UI_Kills,
+    AIRDROP=texture.UI_Gift,FISHING_CONTEST=texture.UI_Star}
 
 local W=1240
 -- The lobby poster fills the body to a uniform 20px inset on the left,

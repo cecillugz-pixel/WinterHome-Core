@@ -23,13 +23,53 @@ local attentionSent={}
 local function log(message) print("[MewrenActivity] "..tostring(message)) end
 local function clock() return getTimestamp() end
 local function config() return MAC_Config.get() end
-local WH_Storage=require "Core/WH_Storage"
-local function saveBucket()
-    if not db then return true end
-    return WH_Storage.saveDomainTable("activity", "accounts", db)
+local function hasOnlineAction()
+    local cfg=config()
+    if not cfg or type(cfg.actions)~="table" then return false end
+    for _,a in ipairs(cfg.actions) do if a.type=="ONLINE_MINUTES" then return true end end
+    return false
 end
-S.saveDb = saveBucket
-S.resetCache = function() db = nil end
+local WH_Storage=require "Core/WH_Storage"
+local dirty=false
+local dualInitialized=false
+local lastSaveAt=0
+local SAVE_INTERVAL_SECONDS=60
+local SERVER_ACTION_FIELDS={
+    GUILD_CONTRIBUTION="guildContributions",
+    WORLD_BOSS="worldBoss",
+    AIRDROP="airdrop",
+    FISHING_CONTEST="fishingContest",
+}
+local function saveBucket(force)
+    if not db then return true end
+    if not dirty and not force then return true end
+    local initBoth=(not dualInitialized) or ((tonumber(db._seq) or 0)==0)
+    local ok,err=WH_Storage.saveDualSlot("activity", "accounts", db, initBoth)
+    if ok then
+        dirty=false
+        dualInitialized=true
+        lastSaveAt=clock()
+    else
+        dirty=true
+        log("ERROR: saveBucket failed: "..tostring(err))
+    end
+    return ok,err
+end
+S.saveDb = function() return saveBucket(true) end
+S.flushDirty = function() return saveBucket(false) end
+S.resetCache = function(discardUnsaved)
+    if dirty and db and not discardUnsaved then
+        local ok,err=saveBucket(false)
+        if not ok then
+            log("ERROR: resetCache aborted due to save failure: "..tostring(err))
+            return false,err
+        end
+    end
+    db = nil; dirty = false; dualInitialized = false; lastSaveAt = 0
+    killRowCache = setmetatable({}, {__mode="k"})
+    session = {}; attentionSent = {}; attentionRate = {}
+    return true
+end
 local bucket
 function S.getUsernameSteam(lowerName)
     if type(lowerName) ~= "string" or lowerName == "" then return nil end
@@ -40,20 +80,51 @@ function S.getUsernameSteam(lowerName)
 end
 bucket = function()
     if not db then
-        local loaded, srcTag, err = WH_Storage.loadDomainTable("activity", "accounts", DATA_KEY, function()
-            return { accounts = {} }
-        end)
-        if err or type(loaded) ~= "table" then
-            error("activity_storage_load_failed: " .. tostring(err))
+        local loaded, err, meta = WH_Storage.loadDualSlot("activity", "accounts")
+        if err then
+            local incompleteFirst = (err == "corrupt_save") and type(meta) == "table"
+                and meta.source == "modstorage" and meta.migrated == false
+            if not incompleteFirst then
+                error("activity_storage_load_failed: " .. tostring(err))
+            end
+            local legacyLoaded, srcTag, legacyErr = WH_Storage.loadDomainTable("activity", "accounts", DATA_KEY, nil)
+            if legacyErr or type(legacyLoaded) ~= "table" or (srcTag ~= "modstorage" and srcTag ~= "legacy_gmd") then
+                error("activity_storage_load_failed: " .. tostring(err))
+            end
+            log("WARN: incomplete first dual-slot migration detected; recovering from legacy source=" .. tostring(srcTag))
+            db = legacyLoaded
+            dualInitialized = false
+            if type(db.accounts) ~= "table" then db.accounts = {} end
+            dirty = true
+            saveBucket(true)
+            return db
         end
-        db = loaded
-        if type(db.accounts) ~= "table" then db.accounts = {} end
-        if srcTag == "legacy_gmd" then saveBucket() end
+        if type(loaded) == "table" then
+            db = loaded
+            dualInitialized = type(meta) == "table" and meta.source == "modstorage" and meta.migrated == true
+            if type(db.accounts) ~= "table" then db.accounts = {}; dirty = true end
+            if not dualInitialized then dirty = true; saveBucket(true) end
+        else
+            local legacyLoaded, srcTag, legacyErr = WH_Storage.loadDomainTable("activity", "accounts", DATA_KEY, function()
+                return { accounts = {} }
+            end)
+            if legacyErr or type(legacyLoaded) ~= "table" then
+                error("activity_storage_load_failed: " .. tostring(legacyErr))
+            end
+            db = legacyLoaded
+            dualInitialized = false
+            if type(db.accounts) ~= "table" then db.accounts = {} end
+            if srcTag == "modstorage" or srcTag == "legacy_gmd" then
+                dirty = true; saveBucket(true)
+            end
+        end
     end
     return db
 end
-if Events and Events.OnSave then
-    Events.OnSave.Add(function() saveBucket() end)
+if Events then
+    if Events.OnSave then Events.OnSave.Add(function() saveBucket(false) end) end
+    if Events.OnServerFinishSaving then Events.OnServerFinishSaving.Add(function() saveBucket(false) end) end
+    if Events.OnPlayerDisconnect then Events.OnPlayerDisconnect.Add(function() saveBucket(false) end) end
 end
 local today
 local legacyConflictLogged={}
@@ -130,6 +201,7 @@ local function validateMigrationRow(row,monthKey,dayKey)
             migrationNumber(d.onlineSeconds,86400,"online seconds")
             migrationNumber(d.kills,100000,"daily kills")
             migrationNumber(d.marketTransactions,100000000,"market transactions")
+            for _,field in pairs(SERVER_ACTION_FIELDS) do migrationNumber(d[field],100000,field) end
             if d.samples~=nil then
                 if type(d.samples)~="table" then error("invalid kill samples") end
                 for id,value in pairs(d.samples) do
@@ -158,7 +230,10 @@ local function migrateLegacyAccount(player,account)
         return false
     end
     if prior==account then
-        store.usernameSteam[name]=account
+        if store.usernameSteam[name]~=account then
+            store.usernameSteam[name]=account
+            dirty=true
+        end
         return true
     end
     local now=clock()
@@ -188,6 +263,7 @@ local function migrateLegacyAccount(player,account)
         d.onlineSeconds=migrationNumber(d.onlineSeconds,86400,"online seconds")
         d.kills=migrationNumber(d.kills,100000,"daily kills")
         d.marketTransactions=migrationNumber(d.marketTransactions,100000000,"market transactions")
+        for _,field in pairs(SERVER_ACTION_FIELDS) do d[field]=migrationNumber(d[field],100000,field) end
         d.samples=d.samples or {};d.claims=d.claims or {}
         for id,value in pairs(d.samples) do d.samples[id]=migrationNumber(value,100000000,"kill sample") end
         if legacy then
@@ -203,6 +279,9 @@ local function migrateLegacyAccount(player,account)
                 d.onlineSeconds=math.min(86400,d.onlineSeconds+migrationNumber(oldDay.onlineSeconds,86400,"online seconds"))
                 d.kills=math.min(100000,d.kills+migrationNumber(oldDay.kills,100000,"daily kills"))
                 d.marketTransactions=math.max(d.marketTransactions,migrationNumber(oldDay.marketTransactions,100000000,"market transactions"))
+                for _,field in pairs(SERVER_ACTION_FIELDS) do
+                    d[field]=math.min(100000,(d[field] or 0)+migrationNumber(oldDay[field],100000,field))
+                end
                 for id,value in pairs(oldDay.samples or {}) do
                     d.samples[id]=math.max(tonumber(d.samples[id]) or 0,tonumber(value) or 0)
                 end
@@ -228,6 +307,7 @@ local function migrateLegacyAccount(player,account)
     store.legacyMigration[username]=account
     store.usernameSteam[name]=account
     migrationFailures[username]=nil
+    dirty=true
     log("MIGRATED "..username.." -> "..account.." for "..monthKey.."/"..dayKey)
     return true
 end
@@ -254,16 +334,18 @@ local function periodsByAccount(a,now)
     local dayKey,monthKey=today(now)
     if not row.month or tostring(row.month.key)<monthKey then
         row.month={key=monthKey,count=0,lastDay="",claims={}}
+        dirty=true
     end
     if not row.day or tostring(row.day.key)<dayKey then
         row.day={key=dayKey,onlineSeconds=0,kills=0,marketTransactions=0,samples={},claims={}}
         session[a]=nil
+        dirty=true
     end
     if row.month.key~=monthKey or row.day.key~=dayKey then
         -- A wall-clock rollback is not allowed to resurrect old rewards.
         return nil
     end
-    MAC_Journal.reconcile(a,monthKey,dayKey,row)
+    if MAC_Journal.reconcile(a,monthKey,dayKey,row) then dirty=true end
     return row,a,dayKey
 end
 local function periods(player,now)
@@ -302,7 +384,10 @@ function S.recordMarketTransactionKey(key,direction,kind,amount,coins,timestamp)
     if stamp~=stamp or stamp<0 or stamp>now or today(stamp)~=today(now) then return false end
     local row=periodsByAccount(marketAccount(key),now)
     if not row then return false end
-    row.day.marketTransactions=1 -- Only one completed transaction is needed each day.
+    if (row.day.marketTransactions or 0)<1 then
+        row.day.marketTransactions=1 -- Only one completed transaction is needed each day.
+        dirty=true
+    end
     return true
 end
 local function installMarketHook()
@@ -378,14 +463,35 @@ local function sampleOnline(player,now)
         if now>state.last then
             -- Server wall-clock seconds only. Ignore a long disconnect or clock jump.
             local elapsed=math.min(120,now-state.last)
-            day.onlineSeconds=math.min(86400,day.onlineSeconds+elapsed)
+            local updated=math.min(86400,day.onlineSeconds+elapsed)
+            if updated~=day.onlineSeconds then day.onlineSeconds=updated; dirty=true end
         end
         state.last=now
     end
     return row,state
 end
+local lastTrackOnline=nil
+local function syncOnlineTrackState(now)
+    local trackOnline=hasOnlineAction()
+    if lastTrackOnline==false and trackOnline==true then
+        -- Re-establish online sampling baseline when ONLINE_MINUTES is re-enabled.
+        for _,st in pairs(session) do if type(st)=="table" then st.last=now end end
+    end
+    lastTrackOnline=trackOnline
+    return trackOnline
+end
 local function sample(player,now)
-    local row,state=sampleOnline(player,now)
+    local row,state
+    if syncOnlineTrackState(now) then
+        row,state=sampleOnline(player,now)
+    else
+        local a
+        row,a=periods(player,now)
+        if row and a then
+            state=session[a] or {day=row.day.key,last=now,player=player}
+            session[a]=state
+        end
+    end
     if not row then return end
     local day=row.day
     recoverMarketTrade(player,row,state,now)
@@ -394,11 +500,12 @@ local function sample(player,now)
     if KillRouter.marketEnabled() then
         -- Confirmed kills update day.kills synchronously; do not sample native
         -- lifetime counters as that would double-count or miss kills.
-        day.killSource="market"
+        if day.killSource~="market" then day.killSource="market"; dirty=true end
     else
         if day.killSource=="market" then
             day.samples={}
             day.killSource="native"
+            dirty=true
         end
         current=kills(player)
         ident=identity(player)
@@ -407,14 +514,14 @@ local function sample(player,now)
         local prior=day.samples[ident]
         if prior==nil then
             -- First server sample is a baseline; never credit pre-existing lifetime kills.
-            day.samples[ident]=current
+            day.samples[ident]=current; dirty=true
         elseif current>prior then
             local delta=current-prior
             if delta<=5000 then day.kills=math.min(100000,day.kills+delta) end
-            day.samples[ident]=current
+            day.samples[ident]=current; dirty=true
         elseif current<prior then
             -- Character kill counter reset: rebase rather than treating it as fresh kills.
-            day.samples[ident]=current
+            day.samples[ident]=current; dirty=true
         end
     end
     return row
@@ -435,24 +542,10 @@ function S.recordConfirmedKill(player,zombie)
     if not row then return end
     row.day.kills=math.min(100000,math.max(0,tonumber(row.day.kills) or 0)+1)
     row.day.killSource="market"
+    dirty=true
 end
 
-local function dailyTaskCount(player)
-    if not player then return 0 end
-    local tasks=MAT_Server
-    if type(tasks)~="table" or type(tasks.completedDailyCount)~="function" then
-        local ok,loaded=pcall(require,"MewrenActivity/Tasks/MAT_Server")
-        if not ok then return 0 end
-        tasks=loaded
-    end
-    if type(tasks)~="table" or type(tasks.completedDailyCount)~="function" then return 0 end
-    local ok,count=pcall(tasks.completedDailyCount,player)
-    if not ok or type(count)~="number" or count~=math.floor(count) or count<0 or count==math.huge then return 0 end
-    -- The task service permits three claims. This activity requires at least
-    -- two: the third claim must never undo an already satisfied condition.
-    return math.min(count,2)
-end
-local function currentCount(row,kind,cfg,player)
+local function currentCount(row,kind,cfg)
     local day=row.day
     if kind=="ZOMBIE_KILLS" then return day.kills or 0 end
     if kind=="ONLINE_MINUTES" then return math.floor((day.onlineSeconds or 0)/60) end
@@ -462,23 +555,22 @@ local function currentCount(row,kind,cfg,player)
         return (row.month.lastDay==day.key or row.month.count>=28) and 1 or 0
     end
     if kind=="MARKET_TRANSACTION" then return day.marketTransactions or 0 end
-    if kind=="DAILY_TASKS_COMPLETED" then return dailyTaskCount(player) end
+    local field=SERVER_ACTION_FIELDS[kind]
+    if field then return day[field] or 0 end
     return 0
 end
-local function score(row,cfg,player)
-    local total,bonus=0,0
+local function score(row,cfg)
+    local total=0
     local actions={}
     for i,a in ipairs(cfg.actions) do
-        local raw=currentCount(row,a.type,cfg,player)
+        local raw=currentCount(row,a.type,cfg)
         local progressed=math.min(a.target,raw)
         local done=raw>=a.target
-        if done then
-            if a.type=="DAILY_TASKS_COMPLETED" then bonus=bonus+a.points else total=total+a.points end
-        end
+        if done then total=total+a.points end
         actions[#actions+1]={id=a.id,label=a.label,
             current=progressed,target=a.target,points=a.points,done=done,type=a.type}
     end
-    return math.min(cfg.options.target_activity,total)+bonus,actions
+    return math.min(cfg.options.target_activity,total),actions
 end
 local function hasClaimable(row,cfg,activity,player)
     if not cfg.options.enabled then return false end
@@ -591,7 +683,8 @@ local Banner=require "Core/WH_NotifyServer"
 local function fulfill(player,token,reward,account,claimKind,period,num,day)
     if token.status=="done" then return true,"already_claimed" end
     if token.status=="review" or token.currencyState=="attempting" or token.itemState=="attempting" then
-        token.status="review"; return false,"review_required"
+        if token.status~="review" then token.status="review"; dirty=true; saveBucket(false) end
+        return false,"review_required"
     end
     local ready,why=preflight(player,reward,token)
     if not ready then return false,why end
@@ -607,7 +700,7 @@ local function fulfill(player,token,reward,account,claimKind,period,num,day)
         local before=currencyBalance(market,player,reward.currency.type)
         if not before then return false,"market_unavailable" end
         local amount=reward.currency.amount
-        token.currencyState="attempting"
+        token.currencyState="attempting"; dirty=true
         local ok,result,paid,err,status
         if isMew then
             -- The market's native API writes both its balance and Mew Coin ledger.
@@ -621,17 +714,17 @@ local function fulfill(player,token,reward,account,claimKind,period,num,day)
         local success=(isMew and readOk and after==before+amount) or (not isMew and ok and paid==true and status=="ok")
         local failed=(isMew and readOk and after==before and (not ok or result==false)) or (not isMew and ok and paid==false and status=="failed")
         if success then
-            token.currencyState="done"
+            token.currencyState="done"; dirty=true
             if not isMew and type(market.RecordPlayerFlow)=="function" then
                 pcall(market.RecordPlayerFlow,player,"in","activity_center",reward.id or "daily",1,amount,
                     {label="Activity Center reward"})
             end
             if not isMew and type(market.SendPlayerState)=="function" then pcall(market.SendPlayerState,player) end
         elseif failed then
-            token.currencyState=nil
+            token.currencyState=nil; dirty=true; saveBucket(false)
             return false,"market_unavailable"
         else
-            token.status="review"
+            token.status="review"; dirty=true; saveBucket(false)
             log("REVIEW REQUIRED account reward="..tostring(reward.id).." before="..tostring(before).." after="..tostring(after).." result="..tostring(result))
             return false,"review_required"
         end
@@ -639,7 +732,7 @@ local function fulfill(player,token,reward,account,claimKind,period,num,day)
     if reward.items and token.itemState~="done" then
         local inventory=player:getInventory()
         local added={}
-        token.itemState="attempting"
+        token.itemState="attempting"; dirty=true
         local ok,err=pcall(function()
             for _,item in ipairs(reward.items) do
                 for _=1,item.amount do
@@ -663,18 +756,19 @@ local function fulfill(player,token,reward,account,claimKind,period,num,day)
             end
             if rollback then token.itemState=nil else token.itemState="attempting" end
             if not rollback then token.status="review" end
+            dirty=true; saveBucket(false)
             log("Item grant failed: "..tostring(err))
             return false,rollback and "inventory_error" or "review_required"
         end
-        token.itemState="done"
+        token.itemState="done"; dirty=true
     end
     if not MAC_Journal.complete(account,claimKind,period,num,day) then
-        token.status="review"
+        token.status="review"; dirty=true; saveBucket(false)
         log("CRITICAL: reward paid but journal COMPLETE failed for "..claimId)
         return false,"review_required"
     end
     activeClaims[claimId]=nil
-    token.status="done"
+    token.status="done"; dirty=true
     Banner.reward(player,reward,"activity:"..claimId)
     return true,"claimed"
 end
@@ -696,13 +790,14 @@ local function claim(player,kind,value)
         local token=m.claims[id]
         if not token then
             token={status="pending",reward={currency=r.currency,items=r.items,id=id}}
-            m.claims[id]=token
+            m.claims[id]=token; dirty=true
         elseif token.status=="pending" and not token.currencyState and not token.itemState then
-            token.reward={currency=r.currency,items=r.items,id=id}
+            token.reward={currency=r.currency,items=r.items,id=id}; dirty=true
         end
         local ok,code=fulfill(player,token,token.reward,account,"S",m.key,num,dayKey)
         if not ok then return false,code end
         m.count=num;m.lastDay=dayKey
+        dirty=true;saveBucket(false)
         log("CLAIM "..id.." "..account)
         return true,"claimed"
     end
@@ -719,12 +814,13 @@ local function claim(player,kind,value)
         if token and token.status=="done" then return false,"already_claimed" end
         if not token then
             token={status="pending",reward={currency=reward.currency,items=reward.items,id="activity:"..dayKey..":"..id}}
-            row.day.claims[id]=token
+            row.day.claims[id]=token; dirty=true
         elseif token.status=="pending" and not token.currencyState and not token.itemState then
-            token.reward={currency=reward.currency,items=reward.items,id="activity:"..dayKey..":"..id}
+            token.reward={currency=reward.currency,items=reward.items,id="activity:"..dayKey..":"..id}; dirty=true
         end
         local ok,code=fulfill(player,token,token.reward,account,"A",dayKey,goal,dayKey)
         if not ok then return false,code end
+        dirty=true;saveBucket(false)
         log("CLAIM activity:"..dayKey..":"..id.." "..account)
         return true,"claimed"
     end
@@ -767,39 +863,95 @@ local function onClientCommand(module,command,player,args)
     status(player)
 end
 local nextAttentionTick=0
+local function actionCap(kind)
+    local cfg=config()
+    if not cfg or type(cfg.actions)~="table" then return 100000 end
+    local cap=0
+    for _,a in ipairs(cfg.actions) do
+        if a.type==kind then
+            local t=tonumber(a.target) or 0
+            if t>cap then cap=t end
+        end
+    end
+    return cap>0 and math.min(100000,math.floor(cap)) or 100000
+end
+local function flushDirtyIfDue()
+    if not dirty or not db then return end
+    local now=clock()
+    if now-lastSaveAt>=SAVE_INTERVAL_SECONDS or now<lastSaveAt then
+        saveBucket(false)
+    end
+end
 local function poll()
     local now=clock()
-    installMarketHook()
-    if now<nextTick then return end
-    nextTick=now+10
-    local doFull=(now>=nextAttentionTick or now<nextAttentionTick-60)
-    if doFull then nextAttentionTick=now+60 end
-    local seen={}
-    local players=Transport.players()
-    if players then
-        for i=0,players:size()-1 do
-            local p=players:get(i)
-            local a=accountId(p)
-            if a then
-                seen[a]=true
-                if doFull then
-                    local row=sample(p,now)
-                    if row and config() then sendAttention(p,row,config(),false) end
-                else
-                    sampleOnline(p,now)
+    local trackOnline=syncOnlineTrackState(now)
+    local okPoll,pollErr=pcall(function()
+        installMarketHook()
+        local doFull=(now>=nextAttentionTick or now<nextAttentionTick-60)
+        if not trackOnline and not doFull then return end
+        if trackOnline and now<nextTick and not doFull then return end
+        nextTick=now+10
+        if doFull then nextAttentionTick=now+60 end
+        local seen={}
+        local players=Transport.players()
+        if players then
+            for i=0,players:size()-1 do
+                local p=players:get(i)
+                local a=accountId(p)
+                if a then
+                    seen[a]=true
+                    if doFull then
+                        local row=sample(p,now)
+                        if row and config() then sendAttention(p,row,config(),false) end
+                    elseif trackOnline then
+                        sampleOnline(p,now)
+                    end
                 end
             end
         end
-    end
-    for a in pairs(session) do if not seen[a] then session[a]=nil end end
-    for a in pairs(attentionSent) do
-        if not seen[a] then attentionSent[a]=nil;attentionRate[a]=nil end
-    end
+        for a in pairs(session) do if not seen[a] then session[a]=nil end end
+        for a in pairs(attentionSent) do
+            if not seen[a] then attentionSent[a]=nil;attentionRate[a]=nil end
+        end
+    end)
+    if not okPoll then log("ERROR: poll failed: "..tostring(pollErr)) end
+    flushDirtyIfDue()
 end
-function S.recordServerAction(player,kind,amount)
-    -- Further action kinds require a trusted server adapter. Client commands
-    -- cannot report sign-ins, online time or successful market transactions.
-    return false,"not_enabled_in_initial_release"
+function S.currentDayKey()
+    local dayKey=today(clock())
+    return dayKey
+end
+function S.recordServerAction(player,kind,amount,expectedDayKey,opts)
+    -- Trusted server adapters only. Client commands cannot invoke this API.
+    if not player then return false,"invalid_player" end
+    local field=SERVER_ACTION_FIELDS[kind]
+    if not field then return false,"unsupported_action" end
+    local delta=amount==nil and 1 or tonumber(amount)
+    if not delta or delta~=delta or delta<1 or delta>100000 or delta~=math.floor(delta) then
+        return false,"invalid_amount"
+    end
+    local row,_,dayKey=periods(player,clock())
+    if not row then return false,"account_unavailable" end
+    if expectedDayKey~=nil and tostring(expectedDayKey)~=dayKey then
+        return false,"day_mismatch"
+    end
+    local deferSave=type(opts)=="table" and opts.deferSave==true
+    local cap=actionCap(kind)
+    local cur=tonumber(row.day[field]) or 0
+    if cur>=cap then
+        if not deferSave and dirty and not saveBucket(false) then return false,"save_failed" end
+        return true,"already_completed"
+    end
+    local nextVal=math.min(cap,cur+delta)
+    if nextVal==cur then return true,"already_completed" end
+    row.day[field]=nextVal
+    dirty=true
+    if config() then pcall(sendAttention,player,row,config(),false) end
+    if not deferSave then
+        local saved=saveBucket(false)
+        if not saved then return false,"save_failed" end
+    end
+    return true,"recorded"
 end
 local function initialize()
     if S.initialized then return end
@@ -825,6 +977,11 @@ if Events.OnInitGlobalModData then Events.OnInitGlobalModData.Add(initialize)
 elseif Events.OnServerStarted then Events.OnServerStarted.Add(initialize) end
 Events.OnClientCommand.Add(onClientCommand)
 if Events.EveryOneMinute then Events.EveryOneMinute.Add(poll) end
+local okRt, rt = pcall(require, "Core/WH_Runtime")
+if okRt and type(rt) == "table" and type(rt.registerPausedTask) == "function" then
+    local function registerSaveTask() return rt.registerPausedTask("mac_server_save", 15000, flushDirtyIfDue) end
+    if type(rt.onStartupRetry) == "function" then rt.onStartupRetry(registerSaveTask) else registerSaveTask() end
+end
 if Events.OnPlayerLogin then Events.OnPlayerLogin.Add(function(player)
     if not config() then MAC_Config.load(true) end
     if player then local a=accountId(player);if a then session[a]=nil end;status(player) end

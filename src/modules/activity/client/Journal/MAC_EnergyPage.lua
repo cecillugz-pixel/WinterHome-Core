@@ -11,7 +11,8 @@ MAC_EnergyPage=Journal.Base:derive("MAC_EnergyPage")
 local Page=MAC_EnergyPage
 local function tx(key) return getText("IGUI_MewrenActivity_"..key) end
 local ACTION_ICONS={ONLINE_MINUTES="UI_Online",ZOMBIE_KILLS="UI_Kills",SIGN_IN="UI_Calendar",
-    MARKET_TRANSACTION="UI_Coin",DAILY_TASKS_COMPLETED="UI_List"}
+    MARKET_TRANSACTION="UI_Coin",
+    GUILD_CONTRIBUTION="UI_Coin",WORLD_BOSS="UI_Kills",AIRDROP="UI_Gift",FISHING_CONTEST="UI_Star"}
 
 function Page:new(owner) return Journal.Base.new(self,owner) end
 function Page:clear()

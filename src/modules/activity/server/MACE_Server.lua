@@ -545,7 +545,11 @@ end
 local WH_Storage = require "Core/WH_Storage"
 local function saveEventData()
     if not data then return true end
-    return WH_Storage.saveDomainTable("activity", "events", data)
+    local ok, err = WH_Storage.saveDomainTable("activity", "events", data)
+    if not ok then
+        log("ERROR: saveEventData failed: " .. tostring(err))
+    end
+    return ok, err
 end
 local function ensureLoaded()
     if data then return end
@@ -557,9 +561,11 @@ local function ensureLoaded()
     end
     data = loaded
     if srcTag == "legacy_gmd" then saveEventData() end
-    if not S._maceSaveHooked and Events and Events.OnSave then
+    if not S._maceSaveHooked and Events then
         S._maceSaveHooked = true
-        Events.OnSave.Add(function() saveEventData() end)
+        if Events.OnSave then Events.OnSave.Add(function() saveEventData() end) end
+        if Events.OnServerFinishSaving then Events.OnServerFinishSaving.Add(function() saveEventData() end) end
+        if Events.OnPlayerDisconnect then Events.OnPlayerDisconnect.Add(function() saveEventData() end) end
     end
     if type(data.claims) ~= "table" then data.claims = {} end
     if type(data.manual) ~= "table" then data.manual = {} end

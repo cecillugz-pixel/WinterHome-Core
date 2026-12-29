@@ -177,7 +177,6 @@ local function stepScan()
         scan.fileCursor=scan.fileCursor+1;return
     end
     Assets.setReferences("notices","notice",scan.imageNames)
-    if MAT_Server and MAT_Server.refreshImageReferences then MAT_Server.refreshImageReferences() end
     publish(scan)
     S.scan=nil
     if S.refreshAgain then
