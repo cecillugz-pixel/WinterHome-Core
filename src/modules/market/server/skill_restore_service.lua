@@ -194,6 +194,97 @@ local function perkName(perkType, perkDef, fallback)
     return tostring(fallback or perkType or "")
 end
 
+-- 体格（Fitness）与力量（Strength）不纳入经验恢复：
+-- 原版被动技能达到阈值会自动覆盖建号特质，将其排除在经验恢复之外可避免
+-- 重生换职业/点负面特质白嫖特质点并与特质商店冲突；后续体格力量成长交由人体改造系统承载。
+local EXCLUDED_RESTORE_PERK_IDS = {
+    fitness = true,
+    strength = true,
+}
+
+local function isExcludedRestorePerkId(id)
+    id = string.lower(tostring(id or ""))
+    return EXCLUDED_RESTORE_PERK_IDS[id] == true
+end
+
+local function isExcludedRestorePerk(perkType, id)
+    if perkType ~= nil and Perks ~= nil then
+        if (Perks.Fitness ~= nil and perkType == Perks.Fitness)
+                or (Perks.Strength ~= nil and perkType == Perks.Strength) then
+            return true
+        end
+    end
+    if id ~= nil and isExcludedRestorePerkId(id) then
+        return true
+    end
+    if perkType ~= nil and isExcludedRestorePerkId(perkId(perkType)) then
+        return true
+    end
+    return false
+end
+
+local function isExcludedRestoreKey(rawKey)
+    local id = tostring(rawKey or "")
+    if type(rawKey) ~= "string" and isExcludedRestorePerk(rawKey, id) then
+        return true
+    end
+    if isExcludedRestorePerkId(id) then
+        return true
+    end
+    local resolved = id ~= "" and perkFromId(id) or nil
+    return resolved ~= nil and isExcludedRestorePerk(resolved, id)
+end
+
+-- 弱表缓存已清理干净的媒体经验表，避免后续热路径重复遍历与 perkFromId 解析
+local prunedMediaPerks = setmetatable({}, { __mode = "k" })
+
+local function hasExcludedMediaPerks(perks)
+    if type(perks) ~= "table" or prunedMediaPerks[perks] then
+        return false
+    end
+    for rawKey in pairs(perks) do
+        if isExcludedRestoreKey(rawKey) then
+            return true
+        end
+    end
+    prunedMediaPerks[perks] = true
+    return false
+end
+
+local function pruneExcludedMediaPerks(perks)
+    if type(perks) ~= "table" then
+        local empty = {}
+        prunedMediaPerks[empty] = true
+        return empty, false
+    end
+    if prunedMediaPerks[perks] then
+        return perks, false
+    end
+    if not hasExcludedMediaPerks(perks) then
+        return perks, false
+    end
+    local clean = {}
+    for rawKey, value in pairs(perks) do
+        if not isExcludedRestoreKey(rawKey) then
+            clean[rawKey] = value
+        end
+    end
+    prunedMediaPerks[clean] = true
+    return clean, true
+end
+
+local function pruneLegacyMediaLedgerIfPresent(pdata)
+    local ledger = type(pdata) == "table" and type(pdata.skillRestoreMediaXp) == "table" and pdata.skillRestoreMediaXp or nil
+    if not ledger or type(ledger.perks) ~= "table" then
+        return false
+    end
+    local clean, changed = pruneExcludedMediaPerks(ledger.perks)
+    if changed then
+        ledger.perks = clean
+    end
+    return changed
+end
+
 local function forEachStoredPerk(callback)
     if not callback or not Perks or not PerkFactory then
         return
@@ -206,7 +297,7 @@ local function forEachStoredPerk(callback)
                 local parent = safeCall(function()
                     return perkDef:getParent()
                 end)
-                if parent and parent ~= Perks.None then
+                if parent and parent ~= Perks.None and not isExcludedRestorePerk(perkType) then
                     callback(perkType, perkDef)
                 end
             end
@@ -220,7 +311,7 @@ local function forEachStoredPerk(callback)
             local parent = perkDef and safeCall(function()
                 return perkDef:getParent()
             end) or nil
-            if perkType and parent and parent ~= Perks.None then
+            if perkType and parent and parent ~= Perks.None and not isExcludedRestorePerk(perkType) then
                 callback(perkType, perkDef)
             end
         end
@@ -247,22 +338,18 @@ local normalizedPools = setmetatable({}, { __mode = "k" })
 
 function YeseMarketServer.NormalizeSkillRestorePool(pool)
     pool = type(pool) == "table" and pool or {}
-    pool.skills = type(pool.skills) == "table" and pool.skills or {}
-    pool.skillOrder = normalizeStringList(pool.skillOrder)
+    local rawSkills = type(pool.skills) == "table" and pool.skills or {}
+    local rawOrder = normalizeStringList(pool.skillOrder)
     pool.recipes = normalizeStringList(pool.recipes)
     pool.autoRecipes = normalizeStringList(pool.autoRecipes)
 
-    local ordered = {}
-    local orderSeen = {}
-    for _, id in ipairs(pool.skillOrder) do
-        if pool.skills[id] and not orderSeen[id] then
-            orderSeen[id] = true
-            table.insert(ordered, id)
-        end
-    end
-    for id, row in pairs(pool.skills) do
-        id = tostring(id or "")
-        if id ~= "" and type(row) == "table" then
+    local removedExcluded = false
+    local cleanSkills = {}
+    for rawKey, row in pairs(rawSkills) do
+        local id = tostring(rawKey or "")
+        if isExcludedRestoreKey(rawKey) then
+            removedExcluded = true
+        elseif id ~= "" and type(row) == "table" then
             row.id = id
             row.name = tostring(row.name or id)
             row.level = math.max(0, math.floor(tonumber(row.level) or 0))
@@ -270,25 +357,38 @@ function YeseMarketServer.NormalizeSkillRestorePool(pool)
             row.remainingXp = row.totalXp
             row.masteryXp = math.max(0, tonumber(row.masteryXp) or 0)
             row.remainingMasteryXp = row.masteryXp
-            pool.skills[id] = row
-            if not orderSeen[id] then
-                orderSeen[id] = true
-                table.insert(ordered, id)
-            end
-        else
-            pool.skills[id] = nil
+            cleanSkills[id] = row
         end
     end
+
+    local ordered = {}
+    local orderSeen = {}
+    for _, id in ipairs(rawOrder) do
+        if isExcludedRestoreKey(id) then
+            removedExcluded = true
+        elseif cleanSkills[id] and not orderSeen[id] then
+            orderSeen[id] = true
+            table.insert(ordered, id)
+        end
+    end
+    for id in pairs(cleanSkills) do
+        if not orderSeen[id] then
+            orderSeen[id] = true
+            table.insert(ordered, id)
+        end
+    end
+
+    pool.skills = cleanSkills
     pool.skillOrder = ordered
     pool.storedDay = math.floor(tonumber(pool.storedDay) or 0)
     pool.version = YeseMarket.Version or pool.version or 1
     normalizedPools[pool] = true
-    return pool
+    return pool, removedExcluded
 end
 
 function YeseMarketServer.EnsureNormalizedSkillRestorePool(pool)
     if type(pool) == "table" and normalizedPools[pool] then
-        return pool
+        return pool, false
     end
     return YeseMarketServer.NormalizeSkillRestorePool(pool)
 end
@@ -899,20 +999,29 @@ local function mediaXpPerks(player, pdata)
     end
     local ledger = type(pdata.skillRestoreMediaXp) == "table" and pdata.skillRestoreMediaXp or nil
     local lastHours = ledger and tonumber(ledger.hours) or 0
+    local mediaChanged = false
     if not ledger or hours < lastHours then
-        ledger = { hours = hours, perks = {} }
+        if ledger and type(ledger.perks) == "table" and hasExcludedMediaPerks(ledger.perks) then
+            mediaChanged = true
+        end
+        local freshPerks = {}
+        prunedMediaPerks[freshPerks] = true
+        ledger = { hours = hours, perks = freshPerks }
+    else
+        local prunedPerks, prunedChanged = pruneExcludedMediaPerks(ledger.perks)
+        ledger.perks = prunedPerks
+        mediaChanged = prunedChanged
     end
     ledger.hours = math.max(hours, lastHours)
-    ledger.perks = type(ledger.perks) == "table" and ledger.perks or {}
     pdata.skillRestoreMediaXp = ledger
-    return ledger.perks
+    return ledger.perks, mediaChanged
 end
 
 local broadcastContext = false
 
 local function recordBroadcastXp(player, perkType, amount)
     amount = tonumber(amount) or 0
-    if amount <= 0 or not perkType then
+    if amount <= 0 or not perkType or isExcludedRestorePerk(perkType) then
         return
     end
     if not YeseMarketServer.IsPlayerObject(player) then
@@ -1078,16 +1187,24 @@ local function mergeSkillRestorePool(player, pdata)
 end
 
 local function skillRestoreState(player, pool, pdata)
-    pool = YeseMarketServer.EnsureNormalizedSkillRestorePool(pool)
+    local poolChanged = false
+    pool, poolChanged = YeseMarketServer.EnsureNormalizedSkillRestorePool(pool)
     local creationLevels = creationBaseline(player)
-    local mediaPerks = pdata and excludeMediaXpEnabled() and mediaXpPerks(player, pdata) or nil
+    local mediaPerks, mediaChanged = nil, false
+    if pdata then
+        if excludeMediaXpEnabled() then
+            mediaPerks, mediaChanged = mediaXpPerks(player, pdata)
+        else
+            mediaChanged = pruneLegacyMediaLedgerIfPresent(pdata)
+        end
+    end
     local rows = {}
     local totalSkillXp = 0
     local remainingSkillXp = 0
     for _, id in ipairs(pool.skillOrder or {}) do
         local row = pool.skills[id]
-        if row then
-            local perkType = perkFromId(id)
+        local perkType = row and perkFromId(id) or nil
+        if row and not isExcludedRestorePerk(perkType, id) then
             local earned, startXp, multi = 0, 0, 1
             if perkType then
                 earned, startXp, multi = earnedNormalizedXp(player, perkType, creationLevels, id, mediaPerks)
@@ -1126,16 +1243,21 @@ local function skillRestoreState(player, pool, pdata)
         remainingRecipes = remainingRecipes,
         autoRecipes = #(pool.autoRecipes or {}),
         skills = rows,
-    }
+    }, (poolChanged or mediaChanged)
 end
 
 function YeseMarketServer.SkillRestorePlayerState(player, pdata)
     pdata = pdata or YeseMarketServer.PlayerData(player)
-    pdata.skillRestorePool = YeseMarketServer.EnsureNormalizedSkillRestorePool(pdata.skillRestorePool)
+    local poolChanged = false
+    pdata.skillRestorePool, poolChanged = YeseMarketServer.EnsureNormalizedSkillRestorePool(pdata.skillRestorePool)
     -- 旧版快照基线字段已废弃（创建起点改为定义重算）
     pdata.skillRestoreBaseline = nil
     pdata.skillRestoreCharDead = nil
-    return skillRestoreState(player, pdata.skillRestorePool, pdata)
+    local state, stateChanged = skillRestoreState(player, pdata.skillRestorePool, pdata)
+    if (poolChanged or stateChanged) and player and YeseMarketServer.Transmit and YeseMarketServer.PlayerKey then
+        YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
+    end
+    return state
 end
 
 function YeseMarketServer.StoreSkillRestorePool(player, args)
@@ -1154,17 +1276,23 @@ function YeseMarketServer.RestoreSkillPool(player, args)
         return
     end
     local data = YeseMarketServer.PlayerData(player)
-    local pool = YeseMarketServer.EnsureNormalizedSkillRestorePool(data.skillRestorePool)
+    local pool, poolChanged = YeseMarketServer.EnsureNormalizedSkillRestorePool(data.skillRestorePool)
     data.skillRestorePool = pool
     local creationLevels = creationBaseline(player)
-    local mediaPerks = excludeMediaXpEnabled() and mediaXpPerks(player, data) or nil
+    local mediaPerks, mediaChanged = nil, false
+    if excludeMediaXpEnabled() then
+        mediaPerks, mediaChanged = mediaXpPerks(player, data)
+    else
+        mediaChanged = pruneLegacyMediaLedgerIfPresent(data)
+    end
+    local dirty = poolChanged or mediaChanged
     local multipliers = {}
     local current = {}
     local currentMastery = {}
     local availableSkillXp = 0
     for _, id in ipairs(pool.skillOrder or {}) do
         local perkType = perkFromId(id)
-        if perkType then
+        if perkType and not isExcludedRestorePerk(perkType, id) then
             local earned, _, multi = earnedNormalizedXp(player, perkType, creationLevels, id, mediaPerks)
             current[id] = earned
             multipliers[id] = multi
@@ -1191,6 +1319,9 @@ function YeseMarketServer.RestoreSkillPool(player, args)
     local availableRecipes = #missingRecipes
 
     if availableSkillXp <= 0.001 and availableRecipes <= 0 then
+        if dirty and YeseMarketServer.Transmit and YeseMarketServer.PlayerKey then
+            YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
+        end
         YeseMarketServer.Reply(player, "SkillRestoreSkillsNothing", nil, { player = true })
         return
     end
@@ -1198,6 +1329,9 @@ function YeseMarketServer.RestoreSkillPool(player, args)
     local restoreCost = math.max(1, math.floor(tonumber(C.SKILL_RESTORE_COST) or 1000))
     local WH_Storage = require "Core/WH_Storage"
     if YeseMarketServer.GetCoins(player) < restoreCost then
+        if dirty and YeseMarketServer.Transmit and YeseMarketServer.PlayerKey then
+            YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
+        end
         YeseMarketServer.Reply(player, "SkillRestoreNoMoney", { tostring(restoreCost) }, { player = true })
         return
     end
@@ -1214,7 +1348,7 @@ function YeseMarketServer.RestoreSkillPool(player, args)
     for _, id in ipairs(pool.skillOrder or {}) do
         local row = pool.skills[id]
         local perkType = perkFromId(id)
-        if row and perkType then
+        if row and perkType and not isExcludedRestorePerk(perkType, id) then
             local missing = math.max(0, (row.totalXp or 0) - (current[id] or 0))
             if missing > 0.001 then
                 -- 存的是无加成等效经验，恢复时按当前角色加成系数乘回
@@ -1299,6 +1433,9 @@ function YeseMarketServer.RestoreSkillPool(player, args)
         return
     end
     if not txOk then
+        if dirty and YeseMarketServer.Transmit and YeseMarketServer.PlayerKey then
+            YeseMarketServer.Transmit(YeseMarketServer.PlayerKey(player))
+        end
         YeseMarketServer.Reply(player, "SkillRestoreNoMoney", { tostring(restoreCost) }, { player = true })
         return
     end
