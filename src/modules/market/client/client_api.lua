@@ -669,3 +669,175 @@ end
 function YeseMarket.Say(player, messageKey)
     YeseMarket.ShowRadioNotice(player, YeseMarket.Text(messageKey))
 end
+
+YeseMarket.EmoteEntitlements = YeseMarket.EmoteEntitlements or {
+    unlocked = {},
+    count = 0,
+    synced = false,
+    version = 0,
+}
+YeseMarket.MewPendingPurchase = nil
+
+local function clientNowMs()
+    if type(getTimestampMs) == "function" then
+        local ok, ms = pcall(getTimestampMs)
+        if ok and type(ms) == "number" then return math.floor(ms) end
+    end
+    if type(getTimestamp) == "function" then
+        local ok, ts = pcall(getTimestamp)
+        if ok and type(ts) == "number" then return math.floor(ts * 1000) end
+    end
+    return 0
+end
+
+function YeseMarket.ResetEmoteEntitlements()
+    local state = YeseMarket.EmoteEntitlements
+    local hadUnlocked = (tonumber(state.count) or 0) > 0
+    state.unlocked = {}
+    state.count = 0
+    state.synced = false
+    YeseMarket.MewPendingPurchase = nil
+    if hadUnlocked then
+        state.version = (tonumber(state.version) or 0) + 1
+    end
+    if TooManyEmotes ~= nil and type(TooManyEmotes.ResetEntitlements) == "function" then
+        pcall(TooManyEmotes.ResetEntitlements)
+    end
+end
+
+-- Accepts either a packet table { ok, unlocked, err } or (list, okFlag).
+-- Never overwrites confirmed session entitlements when ok == false (P1-02).
+-- Returns true only when entitlements or synced state actually changed (P2-01).
+function YeseMarket.ApplyEmoteEntitlements(payloadOrList, okFlag)
+    local ok = okFlag
+    local list = payloadOrList
+    if type(payloadOrList) == "table" and (payloadOrList.ok ~= nil or payloadOrList.unlocked ~= nil or payloadOrList.err ~= nil) then
+        ok = payloadOrList.ok
+        list = payloadOrList.unlocked
+    end
+    if ok == false then
+        return false
+    end
+    local state = YeseMarket.EmoteEntitlements
+    local prevMap = type(state.unlocked) == "table" and state.unlocked or {}
+    local prevCount = tonumber(state.count) or 0
+    local wasSynced = state.synced == true
+    local nextMap = {}
+    local cleanList = {}
+    if type(list) == "table" then
+        for i = 1, #list do
+            local id = list[i]
+            if type(id) == "string" and id ~= "" and not nextMap[id] then
+                nextMap[id] = true
+                cleanList[#cleanList + 1] = id
+            end
+        end
+    end
+    local nextCount = #cleanList
+    local changed = (nextCount ~= prevCount)
+    if not changed then
+        for i = 1, nextCount do
+            if prevMap[cleanList[i]] ~= true then
+                changed = true
+                break
+            end
+        end
+    end
+    state.synced = true
+    if changed then
+        state.unlocked = nextMap
+        state.count = nextCount
+        state.version = (tonumber(state.version) or 0) + 1
+    end
+    if TooManyEmotes ~= nil and type(TooManyEmotes.SetUnlockedEmotes) == "function" then
+        pcall(TooManyEmotes.SetUnlockedEmotes, cleanList, true)
+    end
+    return changed or (not wasSynced)
+end
+
+function YeseMarket.ApplyEmoteUnlocked(emoteId)
+    if type(emoteId) ~= "string" or emoteId == "" then
+        return false
+    end
+    local state = YeseMarket.EmoteEntitlements
+    state.unlocked = type(state.unlocked) == "table" and state.unlocked or {}
+    local added = state.unlocked[emoteId] ~= true
+    if added then
+        state.unlocked[emoteId] = true
+        state.count = (tonumber(state.count) or 0) + 1
+        state.version = (tonumber(state.version) or 0) + 1
+    end
+    if TooManyEmotes ~= nil and type(TooManyEmotes.AddUnlockedEmote) == "function" then
+        pcall(TooManyEmotes.AddUnlockedEmote, emoteId)
+    end
+    return added
+end
+
+function YeseMarket.StartMewPendingPurchase(pending)
+    if type(pending) ~= "table" then
+        YeseMarket.MewPendingPurchase = nil
+        return
+    end
+    pending.sentAtMs = tonumber(pending.sentAtMs) or clientNowMs()
+    YeseMarket.MewPendingPurchase = pending
+end
+
+function YeseMarket.ClearMewPendingPurchase()
+    YeseMarket.MewPendingPurchase = nil
+end
+
+-- Settled strictly by authoritative result, unlocked entitlement, rotated nonce, or timeout (never by current UI tab/filter).
+function YeseMarket.GetMewPendingPurchase(currentNonce)
+    local pending = YeseMarket.MewPendingPurchase
+    if type(pending) ~= "table" then
+        return nil
+    end
+    local now = clientNowMs()
+    if now > 0 and tonumber(pending.sentAtMs) and pending.sentAtMs > 0 and (now - pending.sentAtMs) > 15000 then
+        YeseMarket.MewPendingPurchase = nil
+        return nil
+    end
+    if pending.isEmote == true and YeseMarket.IsEmoteUnlocked(pending.id) then
+        YeseMarket.MewPendingPurchase = nil
+        return nil
+    end
+    if type(currentNonce) == "string" and currentNonce ~= ""
+        and type(pending.token) == "string" and pending.token ~= ""
+        and currentNonce ~= pending.token then
+        YeseMarket.MewPendingPurchase = nil
+        return nil
+    end
+    return pending
+end
+
+-- Client-level MewMarketResult settlement (P1-04): runs even when mew_market.lua is closed.
+function YeseMarket.SettleMewMarketResult(player, args)
+    args = type(args) == "table" and args or {}
+    local pdata = YeseMarket.PlayerData and YeseMarket.PlayerData(player) or nil
+    if pdata and type(args.nonce) == "string" and args.nonce ~= "" then
+        pdata.mewCheckoutNonce = args.nonce
+    end
+    local pending = YeseMarket.MewPendingPurchase
+    if type(pending) == "table" then
+        if not pending.token or not args.token or pending.token == args.token then
+            YeseMarket.MewPendingPurchase = nil
+        end
+    end
+    local healed = false
+    if type(args.emoteId) == "string" and args.emoteId ~= ""
+        and (args.ok == true or args.key == "MewShopEmoteUnlocked" or args.key == "MewShopEmoteAlreadyOwned") then
+        healed = YeseMarket.ApplyEmoteUnlocked(args.emoteId) == true
+    end
+    return healed
+end
+
+function YeseMarket.IsEmoteUnlocked(emoteId)
+    if type(emoteId) ~= "string" or emoteId == "" then
+        return false
+    end
+    if TooManyEmotes ~= nil and type(TooManyEmotes.IsEmoteUnlocked) == "function" then
+        return TooManyEmotes.IsEmoteUnlocked(emoteId) == true
+    end
+    local state = YeseMarket.EmoteEntitlements
+    return type(state) == "table" and type(state.unlocked) == "table" and state.unlocked[emoteId] == true
+end

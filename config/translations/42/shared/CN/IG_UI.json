@@ -4391,5 +4391,18 @@
   "IGUI_WH_Notify_complete": "任务已完成：",
   "IGUI_WH_Notify_reward": "领取奖励：",
   "IGUI_WH_Notify_info": "",
-  "IGUI_WH_Notify_separator": "、"
+  "IGUI_WH_Notify_separator": "、",
+  "IGUI_YeseMarket_MewTabGeneral": "综合商品",
+  "IGUI_YeseMarket_MewTabEmotes": "人物动作",
+  "IGUI_YeseMarket_MewEmoteUnlocked": "已解锁",
+  "IGUI_YeseMarket_MewEmoteUnlockedHint": "当前账号已永久解锁该动作",
+  "IGUI_YeseMarket_MewEmotePermanentHint": "一次购买，全账号永久解锁（含全部动画变体与乐器分支）",
+  "IGUI_YeseMarket_MewEmoteRotationBanner": "第 %1 / %2 组 | 下次轮换：%3 (北京时间)",
+  "IGUI_YeseMarket_MewShopEmoteUnlocked": "购买成功，已永久解锁该人物动作",
+  "IGUI_YeseMarket_MewShopEmoteAlreadyOwned": "当前账号已解锁该动作，无需重复购买",
+  "IGUI_YeseMarket_MewShopPendingConfirm": "交易结果待确认，请稍后刷新商城查看，请勿重复操作",
+  "IGUI_YeseMarket_CatalogAdmin_CategoryEmote": "人物动作",
+  "IGUI_YeseMarket_CatalogAdmin_EmoteInfo": "人物动作按10周循环轮换上架，一次购买全账号永久解锁（不支持库存与回收）",
+  "IGUI_YeseMarket_CatalogAdmin_RotationGroupsLabel": "轮换组 (1-10，逗号分隔，留空下架)",
+  "IGUI_YeseMarket_ManagedCatalogInvalidRotationGroups": "轮换组格式无效，请填写 1-10 的整数（可用逗号分隔）"
 }

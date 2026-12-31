@@ -115,6 +115,15 @@ local function isExtraLifeServiceRow(row)
         and ManagedCatalog.IsExtraLifeServiceId(row.serviceId)
 end
 
+local function isEmoteRow(row)
+    return type(row) == "table"
+        and (row.isEmote == true or ManagedCatalog.IsEmoteProductId(row.emoteId or row.fullType))
+end
+
+local function isMewOnlyRow(row)
+    return isExtraLifeServiceRow(row) or isEmoteRow(row)
+end
+
 local function rowIdentity(row)
     if type(row) ~= "table" then
         return ""
@@ -208,6 +217,12 @@ local function itemTexture(row)
             end
         end
         return extraLifeTexture
+    end
+    if isEmoteRow(row) then
+        if ManagedCatalog ~= nil and type(ManagedCatalog.GetEmoteIcon) == "function" then
+            return ManagedCatalog.GetEmoteIcon(row.emoteId or row.fullType)
+        end
+        return nil
     end
     local scriptItem = row and row.scriptItem or nil
     if scriptItem == nil then
@@ -347,6 +362,9 @@ local function createPage(context)
         raw = string.gsub(raw, "%s+$", "")
         if raw == "" then
             raw = "other"
+        end
+        if string.lower(raw) == "emote" then
+            return root.text("CatalogAdmin_CategoryEmote")
         end
         if normalizedCategory(raw) == "service" then
             return root.text("Black_Category_service")
@@ -639,7 +657,9 @@ local function createPage(context)
         end
         local source = tostring(row.marketChannel or "none")
         local price = tostring(row.marketPrice or row.basePrice or "")
-        local stock = isExtraLifeServiceRow(row) and "" or tostring(row.marketStock or row.dailyStock or "")
+        local stock = isEmoteRow(row)
+            and tostring(row.rotationGroupsText or (ManagedCatalog.FormatRotationGroups and ManagedCatalog.FormatRotationGroups(row.rotationGroups)) or "")
+            or (isMewOnlyRow(row) and "" or tostring(row.marketStock or row.dailyStock or ""))
         local recyclePrice = ""
         local recycleValue = tonumber(row.recyclePrice)
         if row.recycleEnabled == true and recycleValue ~= nil and recycleValue > 0 and recycleValue == math.floor(recycleValue) then
@@ -676,7 +696,7 @@ local function createPage(context)
             })
         end
         local alwaysAvailable = ""
-        if not isExtraLifeServiceRow(row) then
+        if not isMewOnlyRow(row) then
             alwaysAvailable = row.alwaysAvailable == true and label("Yes") or label("No")
         end
         local alwaysText = context.primitives.FitText(alwaysAvailable, TABLE_FONT,
@@ -756,6 +776,8 @@ local function createPage(context)
     root.basePriceErrorLabel = createEditorLabel("Empty", context.theme.Colors.Danger)
     root.dailyStockLabel = createEditorLabel("DailyStockLabel")
     root.dailyStockErrorLabel = createEditorLabel("Empty", context.theme.Colors.Danger)
+    root.rotationGroupsLabel = createEditorLabel("RotationGroupsLabel")
+    root.rotationGroupsErrorLabel = createEditorLabel("Empty", context.theme.Colors.Danger)
     root.recyclePriceLabel = createEditorLabel("RecyclePriceLabel")
     root.recyclePriceErrorLabel = createEditorLabel("Empty", context.theme.Colors.Danger)
     root.recycleEnabledLabel = createEditorLabel("RecycleEnabled")
@@ -767,6 +789,7 @@ local function createPage(context)
     root.basePriceEntry:setOnlyNumbers(true)
     root.dailyStockEntry = createTextEntry("", root.editorViewport)
     root.dailyStockEntry:setOnlyNumbers(true)
+    root.rotationGroupsEntry = createTextEntry("", root.editorViewport)
     root.recyclePriceEntry = createTextEntry("", root.editorViewport)
     root.recyclePriceEntry:setOnlyNumbers(true)
 
@@ -785,6 +808,7 @@ local function createPage(context)
     for field, entry in pairs({
         basePrice = root.basePriceEntry,
         dailyStock = root.dailyStockEntry,
+        rotationGroups = root.rotationGroupsEntry,
         recyclePrice = root.recyclePriceEntry,
     }) do
         entry.target = root
@@ -807,7 +831,7 @@ local function createPage(context)
         local previous = target.editPriceCurrency or "coins"
         target.editChannel = selectedChannel(target)
         local currency = target.editChannel == "none" and previous or ManagedCatalog.ChannelCurrency(target.editChannel)
-        if isExtraLifeServiceRow(target.selected) and target.editChannel == "goods" then
+        if isMewOnlyRow(target.selected) and target.editChannel == "goods" then
             target.channelCombo:selectData("none"); target.editChannel="none"
             target.editorErrorKey="ManagedCatalogServiceMewOnly"
         end
@@ -1153,6 +1177,10 @@ local function createPage(context)
                 if patch.basePrice ~= nil or patch.marketChannel ~= nil then
                     table.insert(rows, { serviceId = row.serviceId, basePrice = patch.basePrice, marketChannel = patch.marketChannel })
                 end
+            elseif isEmoteRow(row) then
+                if patch.basePrice ~= nil or patch.marketChannel ~= nil then
+                    table.insert(rows, { fullType = row.fullType, basePrice = patch.basePrice, marketChannel = patch.marketChannel })
+                end
             else
                 local payload = { fullType = row.fullType }
                 for key, value in pairs(patch) do
@@ -1480,16 +1508,21 @@ local function createPage(context)
         end
         setEditorLabelText(self.recyclePriceLabel, recycleLabel .. " / " .. recycleUnit)
         setEditorLabelText(self.basePriceErrorLabel, self.fieldErrors.basePrice and self.text(self.fieldErrors.basePrice) or "")
+        setEditorLabelText(self.rotationGroupsLabel, self.text("CatalogAdmin_RotationGroupsLabel"))
         setEditorLabelText(self.dailyStockErrorLabel, self.fieldErrors.dailyStock and self.text(self.fieldErrors.dailyStock) or "")
+        setEditorLabelText(self.rotationGroupsErrorLabel, self.fieldErrors.rotationGroups and self.text(self.fieldErrors.rotationGroups) or "")
         setEditorLabelText(self.recyclePriceErrorLabel, self.fieldErrors.recyclePrice and self.text(self.fieldErrors.recyclePrice) or "")
         self.basePriceEntry:setError(self.fieldErrors.basePrice ~= nil)
         self.dailyStockEntry:setError(self.fieldErrors.dailyStock ~= nil)
+        self.rotationGroupsEntry:setError(self.fieldErrors.rotationGroups ~= nil)
         self.recyclePriceEntry:setError(self.fieldErrors.recyclePrice ~= nil)
     end
 
     function root:updateEditorEnabledState()
         local selected = self.selected
-        local service = isExtraLifeServiceRow(selected)
+        local isService = isExtraLifeServiceRow(selected)
+        local isEmote = isEmoteRow(selected)
+        local service = isService or isEmote
         local queueLocked = self.commitQueue ~= nil
         local quarantined = selected ~= nil and self.quarantinedIdentity == rowIdentity(selected)
         local waiting = self.requestPending == true
@@ -1500,17 +1533,22 @@ local function createPage(context)
         if self.basePriceEntry ~= nil and self.basePriceEntry.getText ~= nil then
             priceDraft = tostring(self.basePriceEntry:getText() or "") ~= ""
         end
-        self.channelCombo:setThemeEnabled(editable)
+        self.channelCombo:setVisible(not isEmote)
+        self.channelCombo:setThemeEnabled(editable and not isEmote)
         self.recycleToggle:setThemeEnabled(editable and not service)
         self.alwaysAvailableToggle:setThemeEnabled(editable and not service)
         self.basePriceEntry:setThemeEnabled(editable)
         self.dailyStockEntry:setThemeEnabled(sales and not service)
+        self.rotationGroupsEntry:setThemeEnabled(editable and isEmote)
         self.recyclePriceEntry:setThemeEnabled(recycle)
         self.saveButton:setEnable(not queueLocked and not waiting and not quarantined and editable and (sales or recycle or priceDraft or service))
-        self.removeButton:setEnable(not service and not waiting and not quarantined and not queueLocked and selected ~= nil and selected.configured == true)
+        self.removeButton:setEnable(not isService and not waiting and not quarantined and not queueLocked and selected ~= nil and (selected.configured == true or isEmote))
         self.dailyStockLabel:setVisible(not service)
         self.dailyStockEntry:setVisible(not service)
         self.dailyStockErrorLabel:setVisible(not service)
+        self.rotationGroupsLabel:setVisible(isEmote)
+        self.rotationGroupsEntry:setVisible(isEmote)
+        self.rotationGroupsErrorLabel:setVisible(isEmote)
         self.recyclePriceLabel:setVisible(not service)
         self.recyclePriceEntry:setVisible(not service)
         self.recyclePriceErrorLabel:setVisible(not service)
@@ -1530,8 +1568,10 @@ local function createPage(context)
             reason = label("SelectFirst")
         elseif editable ~= true then
             reason = label("UnavailableScript")
-        elseif service then
+        elseif isService then
             reason = self.text("CatalogAdmin_ServiceInfo")
+        elseif isEmote then
+            reason = self.text("CatalogAdmin_EmoteInfo")
         elseif not sales and not recycle and not priceDraft then
             reason = label("NoEnabledPurpose")
         elseif sales and recycle then
@@ -1572,7 +1612,8 @@ local function createPage(context)
     function root:setSelection(row)
         self.selected = row
         self.pendingRemoveIdentity = nil
-        local service = isExtraLifeServiceRow(row)
+        local isEmote = isEmoteRow(row)
+        local service = isMewOnlyRow(row)
         self.editChannel = row and tostring(row.marketChannel or "none") or "none"
         self.editPriceCurrency = row and row.priceCurrency or (service and "mew" or "coins")
         self.editRecycleEnabled = not service and row and row.recycleEnabled == true or false
@@ -1583,6 +1624,7 @@ local function createPage(context)
         self.alwaysAvailableToggle:setValue(self.editAlwaysAvailable, false)
         self.basePriceEntry:setText(fieldText(row, "basePrice"))
         self.dailyStockEntry:setText(service and "" or fieldText(row, "dailyStock"))
+        self.rotationGroupsEntry:setText(isEmote and tostring(row and (row.rotationGroupsText or ManagedCatalog.FormatRotationGroups(row.rotationGroups)) or "") or "")
         self.recyclePriceEntry:setText(service and "" or fieldText(row, "recyclePrice"))
         self.fieldErrors = {}
         if row ~= nil and self.quarantinedIdentity == rowIdentity(row) then
@@ -1606,6 +1648,7 @@ local function createPage(context)
         self.alwaysAvailableToggle:setValue(false, false)
         self.basePriceEntry:setText("")
         self.dailyStockEntry:setText("")
+        self.rotationGroupsEntry:setText("")
         self.recyclePriceEntry:setText("")
         self.fieldErrors = {}
         self.editorErrorKey = nil
@@ -1635,6 +1678,33 @@ local function createPage(context)
                 basePrice = normalized.basePrice,
                 marketChannel = selectedChannel(self),
                 priceCurrency = normalized.priceCurrency,
+            }, nil
+        end
+        if isEmoteRow(self.selected) then
+            -- Emote listing status is determined solely by rotationGroups (non-empty => mew, empty => delisted).
+            local rawPrice = tostring(self.basePriceEntry:getText() or "")
+            local rawGroups = tostring(self.rotationGroupsEntry:getText() or "")
+            local normalized, errorKey = ManagedCatalog.NormalizeEmoteRecord(self.selected.fullType, {
+                basePrice = rawPrice ~= "" and tonumber(rawPrice) or nil,
+                rotationGroups = rawGroups,
+                priceCurrency = "mew",
+            })
+            if errorKey ~= nil then
+                if errorKey == "ManagedCatalogInvalidRotationGroups" then
+                    self.fieldErrors.rotationGroups = errorKey
+                else
+                    self.fieldErrors.basePrice = errorKey
+                end
+                self.editorErrorKey = errorKey
+                return nil, errorKey
+            end
+            self.editorErrorKey = nil
+            return {
+                fullType = self.selected.fullType,
+                basePrice = normalized and normalized.basePrice or nil,
+                marketChannel = normalized and normalized.marketChannel or "none",
+                rotationGroups = normalized and normalized.rotationGroups or {},
+                priceCurrency = "mew",
             }, nil
         end
         self.editChannel = selectedChannel(self)
@@ -2316,7 +2386,7 @@ local function createPage(context)
     function root:relayoutEditorFields()
         local innerWidth = math.max(0, self.editorViewport:getWidth())
         local contentWidth = math.max(0, innerWidth - 12)
-        local service = isExtraLifeServiceRow(self.selected)
+        local service = isMewOnlyRow(self.selected)
         local labelHeight = Metrics.SmallFontHeight
         local controlHeight = Metrics.FormControlHeight
         local fieldGap = 8
@@ -2348,6 +2418,9 @@ local function createPage(context)
         setBounds(self.dailyStockLabel, 0, dailyLabelY, contentWidth, labelHeight, innerWidth, contentHeight)
         setBounds(self.dailyStockEntry, 0, dailyEntryY, contentWidth, controlHeight, innerWidth, contentHeight)
         setBounds(self.dailyStockErrorLabel, 0, dailyErrorY, contentWidth, labelHeight, innerWidth, contentHeight)
+        setBounds(self.rotationGroupsLabel, 0, dailyLabelY, contentWidth, labelHeight, innerWidth, contentHeight)
+        setBounds(self.rotationGroupsEntry, 0, dailyEntryY, contentWidth, controlHeight, innerWidth, contentHeight)
+        setBounds(self.rotationGroupsErrorLabel, 0, dailyErrorY, contentWidth, labelHeight, innerWidth, contentHeight)
         setBounds(self.recyclePriceLabel, 0, recycleLabelY, contentWidth, labelHeight, innerWidth, contentHeight)
         setBounds(self.recyclePriceEntry, 0, recycleEntryY, contentWidth, controlHeight, innerWidth, contentHeight)
         setBounds(self.recyclePriceErrorLabel, 0, recycleErrorY, contentWidth, labelHeight, innerWidth, contentHeight)

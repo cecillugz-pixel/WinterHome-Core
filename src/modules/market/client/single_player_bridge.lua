@@ -87,10 +87,14 @@ local function buildHandlers()
         [C2S.RequestAdminAccounts] = YeseMarketServer.RequestAdminAccounts,
         [C2S.RequestState] = function(player)
             YeseMarketServer.SendScopedState(player)
+            if YeseMarketServer.SendEmoteEntitlements then
+                YeseMarketServer.SendEmoteEntitlements(player)
+            end
         end,
         [C2S.RequestTradePage] = YeseMarketServer.RequestTradePage,
         [C2S.BuyGoods] = YeseMarketServer.BuyGoods,
     [C2S.BuyMewMarket] = YeseMarketServer.BuyMewMarket,
+    [C2S.RequestEmoteEntitlements] = YeseMarketServer.SendEmoteEntitlements,
         [C2S.Recycle] = YeseMarketServer.Recycle,
         [C2S.RecycleAllToday] = YeseMarketServer.RecycleAllToday,
         [C2S.BuyVehicle] = YeseMarketServer.BuyVehicle,

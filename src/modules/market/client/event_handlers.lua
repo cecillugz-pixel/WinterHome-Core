@@ -550,11 +550,16 @@ local function onStart()
     if YeseMarket.ManagedCatalog and YeseMarket.ManagedCatalog.RefreshEligibleFullTypes then
         YeseMarket.ManagedCatalog.RefreshEligibleFullTypes()
     end
+    if YeseMarket.ResetEmoteEntitlements then
+        YeseMarket.ResetEmoteEntitlements()
+    end
     local player = getSpecificPlayer and getSpecificPlayer(0) or nil
     if YeseMarket.IsSinglePlayer and YeseMarket.IsSinglePlayer() and YeseMarket.InitializeSinglePlayerBackend then
         YeseMarket.InitializeSinglePlayerBackend(player)
+        YeseMarket.SendMarketCommand(C2S.RequestEmoteEntitlements)
         return
     end
+    -- Server RequestState includes EmoteEntitlements in the same login sync (avoids P1-01 throttle collision).
     YeseMarket.SendMarketCommand(C2S.RequestState)
 end
 
@@ -627,6 +632,9 @@ local function applySharedState(args)
     end
     if args.furnitureCatalog ~= nil then
         YeseMarket.FurnitureGoods = args.furnitureCatalog or {}
+    end
+    if args.emoteRotation ~= nil then
+        YeseMarket.EmoteRotation = args.emoteRotation
     end
     YeseMarket.SetDynamicMarket(args.goods or YeseMarket.DynamicGoods or {}, args.recycleGoods or YeseMarket.DynamicRecycleGoods or {}, econ.day, args.mewGoods or YeseMarket.DynamicMewGoods or {})
     YeseMarket.AdminPriceOverrides = type(args.priceOverrides) == "table" and args.priceOverrides or YeseMarket.AdminPriceOverrides or {
@@ -988,9 +996,14 @@ function YeseMarket.HandleServerCommand(command, args, player)
         refreshWindowState("redeem")
         refreshWindowState("redeemAdmin")
     elseif command == S2C.MewMarketResult then
+        local payload = type(args) == "table" and args or {}
+        local healed = YeseMarket.SettleMewMarketResult and YeseMarket.SettleMewMarketResult(player, payload) or false
         local page = YeseMarket.ActiveMewMarketPage
-        if page and page.onPurchaseResult then page:onPurchaseResult(args or {}) end
-        if YeseMarket.ShowRadioNotice then YeseMarket.ShowRadioNotice(player, YeseMarket.Text(args and args.key or "MewShopInvalidRequest")) end
+        if page and page.onPurchaseResult then page:onPurchaseResult(payload) end
+        if healed then
+            refreshWindowState("emoteEntitlements")
+        end
+        if YeseMarket.ShowRadioNotice then YeseMarket.ShowRadioNotice(player, YeseMarket.Text(payload.key or "MewShopInvalidRequest")) end
     elseif command == S2C.MewLedgerPage then
         YeseMarket.MewLedgerPage = type(args) == "table" and args or {}
         refreshWindowState("mewLedger")
@@ -1030,6 +1043,14 @@ function YeseMarket.HandleServerCommand(command, args, player)
         YeseMarket.HandleMysteryBoxRollResult(player, args or {})
     elseif command == S2C.RepairToolUses and YeseMarket.ApplyVehicleRepairToolUses then
         YeseMarket.ApplyVehicleRepairToolUses(player, args or {})
+    elseif command == S2C.EmoteEntitlements and YeseMarket.ApplyEmoteEntitlements then
+        if YeseMarket.ApplyEmoteEntitlements(args) then
+            refreshWindowState("emoteEntitlements")
+        end
+    elseif command == S2C.EmoteUnlocked and YeseMarket.ApplyEmoteUnlocked then
+        if YeseMarket.ApplyEmoteUnlocked(args and args.emoteId or "") then
+            refreshWindowState("emoteEntitlements")
+        end
     elseif command == S2C.Message and args and args.key then
         local tradePage = YeseMarket.ActiveTradePage
         if tradePage and args.tradeRequestId then tradePage:onTradeResult(args) end
@@ -1093,4 +1114,15 @@ if Events.OnTick then
 end
 if Events.OnServerCommand then
     Events.OnServerCommand.Add(onServerCommand)
+end
+local function onSessionReset()
+    if YeseMarket.ResetEmoteEntitlements then
+        YeseMarket.ResetEmoteEntitlements()
+    end
+end
+if Events.OnDisconnect then
+    Events.OnDisconnect.Add(onSessionReset)
+end
+if Events.OnMainMenuEnter then
+    Events.OnMainMenuEnter.Add(onSessionReset)
 end

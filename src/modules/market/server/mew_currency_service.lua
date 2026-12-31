@@ -132,6 +132,9 @@ function S.CommitMewCoinChange(plan)
     if not ok then
         return false, err or "MewInvalid", status or "failed"
     end
+    if err == "duplicate_receipt" then
+        return true, "duplicate_receipt", "ok"
+    end
     plan.global.rows[plan.globalSlot]=row
     plan.personal.rows[plan.personalSlot]=row
     if data.mewLedgerId~=plan.accountId then index.nextAccount=plan.accountId+1 end

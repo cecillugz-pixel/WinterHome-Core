@@ -830,6 +830,31 @@ function C.hasReceipt(playerOrKey, receiptId)
     return C.lookupReceipt(playerOrKey, receiptId) == "done"
 end
 
+-- Bounded tri-state receipt check for a fixed candidate ID list (avoids scanning all historical receipts).
+-- Returns: ok (boolean), ownedList (table|nil), err (string|nil).
+function C.listOwnedReceipts(playerOrKey, prefix, candidateIds)
+    if type(prefix) ~= "string" or prefix == "" or type(candidateIds) ~= "table" then
+        return false, nil, "invalid_args"
+    end
+    local key = playerKey(playerOrKey)
+    if not key then
+        return false, nil, "invalid_account"
+    end
+    local acc, err = loadAccount(key, playerOrKey)
+    if err or not acc or type(acc.receipts) ~= "table" then
+        return false, nil, err or "account_load_failed"
+    end
+    local receipts = acc.receipts
+    local out = {}
+    for i = 1, #candidateIds do
+        local id = candidateIds[i]
+        if type(id) == "string" and id ~= "" and receipts[prefix .. id] == true then
+            out[#out + 1] = id
+        end
+    end
+    return true, out, nil
+end
+
 -- Unified tri-state return: ok (bool), err (string|nil), status ("ok" | "failed" | "review")
 -- opts.deferredFlush=true is permitted ONLY for receipt-less high-frequency coins inflows (e.g. zombie kills).
 function C.credit(playerOrKey, rawCurrencyId, amount, reason, receiptId, opts)

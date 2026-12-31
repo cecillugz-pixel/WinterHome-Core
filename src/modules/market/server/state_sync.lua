@@ -218,6 +218,8 @@ local function computeSharedStateKey(economy)
     local stockData = YeseMarketServer.ManagedStockData and YeseMarketServer.ManagedStockData() or nil
     local stockDay = stockData and stockData.day or 0
     local stockRev = stockData and stockData.revision or 0
+    local M = YeseMarket and YeseMarket.ManagedCatalog
+    local emoteWeek = (M and type(M.CurrentRotationWeekIndex) == "function") and M.CurrentRotationWeekIndex() or 0
     return tostring(sharedStateInvalidationRev)
         .. ":" .. tostring(curDay)
         .. ":" .. tostring(economy and economy.day or 0)
@@ -226,6 +228,7 @@ local function computeSharedStateKey(economy)
         .. ":" .. tostring(catalogVer)
         .. ":" .. tostring(stockDay)
         .. ":" .. tostring(stockRev)
+        .. ":" .. tostring(emoteWeek)
         .. ":" .. tostring(C.MEW_MARKET_ENABLED ~= false)
 end
 
@@ -258,6 +261,8 @@ local function buildSharedState()
         goods = YeseMarketServer.ManagedPublicRows("goods"),
         recycleGoods = YeseMarketServer.ManagedRecycleRows(),
         mewGoods = C.MEW_MARKET_ENABLED ~= false and YeseMarketServer.ManagedPublicRows("mew") or {},
+        emoteRotation = (YeseMarket and YeseMarket.ManagedCatalog and type(YeseMarket.ManagedCatalog.CurrentRotationMeta) == "function")
+            and YeseMarket.ManagedCatalog.CurrentRotationMeta() or nil,
         vehicles = vehiclePool,
         vehicleServices = {},
         vehicleGoods = vehicleDisplayRows(YeseMarketServer.VehicleMarketRows()),
@@ -284,6 +289,7 @@ local function shallowSharedEnvelope(payload)
         goods = payload.goods,
         recycleGoods = payload.recycleGoods,
         mewGoods = payload.mewGoods,
+        emoteRotation = payload.emoteRotation,
         vehicles = payload.vehicles,
         vehicleServices = payload.vehicleServices,
         vehicleGoods = payload.vehicleGoods,

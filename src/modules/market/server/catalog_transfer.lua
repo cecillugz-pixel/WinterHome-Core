@@ -11,11 +11,12 @@ YeseMarketServer.ManagedCatalogTransferLoaded = true
 local TEMPLATE_FILE = "ManagedCatalog.txt"
 
 local FORMAT_NAME = "managed_catalog"
-local FORMAT_VERSION = 3
+local FORMAT_VERSION = 4
 local LEGACY_FORMAT_VERSION = 1
 local LEGACY_HEADER = "FullType\tMarketChannel\tBasePrice\tDailyStock\tRecycleEnabled\tRecyclePrice"
 local V2_HEADER = LEGACY_HEADER .. "\tAlwaysAvailable"
-local HEADER = V2_HEADER .. "\tPriceCurrency"
+local V3_HEADER = V2_HEADER .. "\tPriceCurrency"
+local HEADER = V3_HEADER .. "\tRotationGroups"
 local MAX_BYTES = 2 * 1024 * 1024
 local MAX_LINES = 20003
 local MAX_LINE_LENGTH = 4096
@@ -150,6 +151,10 @@ local function copyRecord(record)
         local serviceRecord = M.NormalizeExtraLifeServiceRecord(record.serviceId, record)
         return serviceRecord
     end
+    if M.IsEmoteProductId(record.emoteId or record.fullType) then
+        local emoteRecord = M.NormalizeEmoteRecord(record.emoteId or record.fullType, record)
+        return emoteRecord
+    end
     return {
         fullType = record.fullType,
         marketChannel = record.marketChannel,
@@ -163,6 +168,20 @@ local function copyRecord(record)
 end
 
 local function recordLine(record)
+    if M.IsEmoteProductId(record.emoteId or record.fullType) then
+        local emoteRecord = M.NormalizeEmoteRecord(record.emoteId or record.fullType, record)
+        return table.concat({
+            emoteRecord.fullType,
+            emoteRecord.marketChannel or "none",
+            emoteRecord.basePrice and tostring(emoteRecord.basePrice) or "",
+            "",
+            "false",
+            "",
+            "false",
+            "mew",
+            M.FormatRotationGroups(emoteRecord.rotationGroups),
+        }, "\t")
+    end
     if M.IsExtraLifeServiceId(record.serviceId) then
         local serviceRecord = M.NormalizeExtraLifeServiceRecord(record.serviceId, record)
         return table.concat({
@@ -174,6 +193,7 @@ local function recordLine(record)
             "",
             "false",
             serviceRecord.priceCurrency or "mew",
+            "",
         }, "\t")
     end
     local channel = record.marketChannel or "none"
@@ -190,6 +210,7 @@ local function recordLine(record)
         recyclePrice,
         record.alwaysAvailable == true and "true" or "false",
         record.priceCurrency or M.ChannelCurrency(record.marketChannel),
+        "",
     }, "\t")
 end
 
@@ -220,12 +241,12 @@ local function parseCatalog(lines)
     local format = splitTsv(lines[1])
     local version = strictInteger(format[2])
     if format[1] ~= FORMAT_NAME or #format ~= 2 then return nil,nil,nil,"ManagedCatalogTransferInvalidFormat" end
-    if version ~= 1 and version ~= 2 and version ~= FORMAT_VERSION then return nil,nil,nil,"ManagedCatalogTransferUnsupportedVersion" end
+    if version ~= 1 and version ~= 2 and version ~= 3 and version ~= FORMAT_VERSION then return nil,nil,nil,"ManagedCatalogTransferUnsupportedVersion" end
     local gen = splitTsv(lines[2])
     local generation = gen[1] == "Generation" and #gen == 2 and strictInteger(gen[2]) or nil
     if not generation then return nil,nil,nil,"ManagedCatalogTransferInvalidFormat" end
     local scope,headerLine = "all",3
-    if version == FORMAT_VERSION then
+    if version >= 3 then
         local fields = splitTsv(lines[3])
         scope = fields[2]
         if #fields ~= 2 or fields[1] ~= "Scope" or (scope ~= "all" and scope ~= "goods" and scope ~= "mew" and scope ~= "none") then
@@ -233,13 +254,14 @@ local function parseCatalog(lines)
         end
         headerLine=4
     end
-    local expected = version==1 and LEGACY_HEADER or (version==2 and V2_HEADER or HEADER)
+    local expected = version==1 and LEGACY_HEADER or (version==2 and V2_HEADER or (version==3 and V3_HEADER or HEADER))
     if lines[headerLine] ~= expected then return nil,nil,nil,"ManagedCatalogTransferInvalidFormat" end
     local records,seen,pruned = {},{},0
     local counts={goods=0,mew=0,none=0,services=0}
+    local expectedFields = version==1 and 6 or (version==2 and 7 or (version==3 and 8 or 9))
     for i=headerLine+1,#lines do
         local f=splitTsv(lines[i])
-        if #f ~= (version==1 and 6 or (version==2 and 7 or 8)) then return nil,nil,nil,"ManagedCatalogTransferInvalidFormat" end
+        if #f ~= expectedFields then return nil,nil,nil,"ManagedCatalogTransferInvalidFormat" end
         local id=f[1]
         if id=="" or #id>128 or id:match("^%s*(.-)%s*$")~=id then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
         if seen[id] then return nil,nil,nil,"ManagedCatalogTransferDuplicateFullType" end
@@ -247,8 +269,8 @@ local function parseCatalog(lines)
         local oldChannel=f[2]
         local channel=M.CanonicalChannel(oldChannel)
         if channel~=nil and not M.IsMarketChannel(channel) then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
-        if version<FORMAT_VERSION and channel=="mew" then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
-        local currency=version==FORMAT_VERSION and f[8] or "coins"
+        if version<3 and channel=="mew" then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
+        local currency=version>=3 and f[8] or "coins"
         if currency~="coins" and currency~="mew" then return nil,nil,nil,"ManagedCatalogInvalidCurrency" end
         local price=f[3]~="" and strictInteger(f[3],MAX_PRICE) or nil
         if f[3]~="" and not price then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
@@ -257,16 +279,26 @@ local function parseCatalog(lines)
             if f[7]~="true" and f[7]~="false" then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
             always=f[7]=="true"
         end
+        local rawRotationGroups = version>=4 and f[9] or nil
         local record,why
         if M.IsExtraLifeServiceId(id) then
-            if f[4]~="" or f[5]~="false" or f[6]~="" or always then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
-            if version<FORMAT_VERSION then
+            if f[4]~="" or f[5]~="false" or f[6]~="" or always or (version>=4 and f[9]~="") then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
+            if version<3 then
                 if oldChannel~="black" or not price then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
                 channel=nil -- legacy Winter price retained as an unlisted draft
             end
             record,why=M.NormalizeExtraLifeServiceRecord(id,{marketChannel=channel,basePrice=price,priceCurrency=currency})
             counts.services=counts.services+1
+        elseif M.IsEmoteProductId(id) then
+            if f[4]~="" or f[5]~="false" or f[6]~="" then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
+            record,why=M.NormalizeEmoteRecord(id,{
+                marketChannel=channel,
+                basePrice=price,
+                priceCurrency="mew",
+                rotationGroups=rawRotationGroups,
+            })
         else
+            if version>=4 and f[9]~="" then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
             local stock=f[4]~="" and strictInteger(f[4],MAX_STOCK) or nil
             if (channel~=nil and (not price or not stock)) or (channel==nil and f[4]~="") then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
             if f[5]~="true" and f[5]~="false" then return nil,nil,nil,"ManagedCatalogTransferInvalidValue" end
@@ -295,11 +327,26 @@ end
 
 local function currentRecords()
     local records = {}
+    local seen = {}
     local data = YeseMarketServer.ManagedCatalogData()
+    local resolver = YeseMarketServer.ManagedCatalogRecordForTransfer or YeseMarketServer.ManagedCatalogRecord
     for fullType, _ in pairs(data.items) do
-        local record = YeseMarketServer.ManagedCatalogRecord(fullType)
+        local record = resolver(fullType)
         if record ~= nil then
+            seen[fullType] = true
             table.insert(records, record)
+        end
+    end
+    -- Low-frequency admin export: include all 297 static-default emotes with their effective config.
+    local allEmotes = M.AllPaidEmoteIds and M.AllPaidEmoteIds() or {}
+    for i = 1, #allEmotes do
+        local emoteId = allEmotes[i]
+        if not seen[emoteId] then
+            local record = resolver(emoteId)
+            if record ~= nil then
+                seen[emoteId] = true
+                table.insert(records, record)
+            end
         end
     end
     return records
@@ -319,6 +366,7 @@ local function catalogFingerprint()
             tostring(raw.recycleEnabled == true),
             tostring(raw.recyclePrice or ""),
             tostring(raw.alwaysAvailable == true),
+            M.FormatRotationGroups(raw.rotationGroups),
         }, "\t"))
     end
     YeseMarketServer.SortRowsByTextKey(parts, function(part)
@@ -345,6 +393,7 @@ local PLAYER_ERROR_KEYS = {
     ManagedCatalogInvalidItem = "CatalogAdmin_ImportFailedFormat",
     ManagedCatalogInvalidChannel = "CatalogAdmin_ImportFailedFormat",
     ManagedCatalogInvalidBasePrice = "CatalogAdmin_ImportFailedFormat",
+    ManagedCatalogInvalidRotationGroups = "CatalogAdmin_ImportFailedFormat",
     ManagedCatalogInvalidDailyStock = "CatalogAdmin_ImportFailedFormat",
     ManagedCatalogInvalidRecyclePrice = "CatalogAdmin_ImportFailedFormat",
     ManagedCatalogRecyclePriceTooHigh = "CatalogAdmin_ImportFailedFormat",

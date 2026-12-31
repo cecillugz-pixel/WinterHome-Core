@@ -84,10 +84,14 @@ local handlers = {
 
     [C2S.RequestState] = function(player)
         YeseMarketServer.SendScopedState(player)
+        if YeseMarketServer.SendEmoteEntitlements then
+            YeseMarketServer.SendEmoteEntitlements(player)
+        end
     end,
     [C2S.RequestTradePage] = YeseMarketServer.RequestTradePage,
     [C2S.BuyGoods] = YeseMarketServer.BuyGoods,
     [C2S.BuyMewMarket] = YeseMarketServer.BuyMewMarket,
+    [C2S.RequestEmoteEntitlements] = YeseMarketServer.SendEmoteEntitlements,
     [C2S.Recycle] = YeseMarketServer.Recycle,
     [C2S.RecycleAllToday] = YeseMarketServer.RecycleAllToday,
     [C2S.BuyVehicle] = YeseMarketServer.BuyVehicle,
@@ -190,6 +194,9 @@ local function onClientCommand(module, command, player, args)
             bucketKey = throttleKey .. ":redeemAdmin"
             minInterval = 600
         elseif command == C2S.RequestState then
+            minInterval = REQUEST_STATE_MIN_INTERVAL_MS
+        elseif command == C2S.RequestEmoteEntitlements then
+            bucketKey = throttleKey .. ":emoteEntitlements"
             minInterval = REQUEST_STATE_MIN_INTERVAL_MS
         elseif command == C2S.RequestMewLedgerPage then
             bucketKey = throttleKey .. ":mewLedger"

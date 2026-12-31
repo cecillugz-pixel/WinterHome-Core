@@ -227,6 +227,7 @@ function Store.Snapshot(player)
         goods = dynamicRows(YeseMarket.GetMarketGoods, YeseMarket.DynamicGoods, day),
         recycleGoods = dynamicRows(YeseMarket.GetRecycleGoods, YeseMarket.DynamicRecycleGoods, day),
         mewGoods = dynamicRows(YeseMarket.GetMewMarketGoods, YeseMarket.DynamicMewGoods, day),
+        emoteRotation = copyValue(YeseMarket.EmoteRotation or (YeseMarket.ManagedCatalog and YeseMarket.ManagedCatalog.CurrentRotationMeta and YeseMarket.ManagedCatalog.CurrentRotationMeta()) or nil),
         vehicles = copyValue(YeseMarket.Vehicles or {}),
         vehicleServices = copyValue(YeseMarket.VehicleServices or {}),
         vehicleGoods = copyValue(YeseMarket.VehicleGoods or {}),
@@ -252,6 +253,19 @@ end
 
 function Store.Copy(value)
     return copyValue(value)
+end
+
+
+function Store.IsEmoteUnlocked(emoteId)
+    if YeseMarket.IsEmoteUnlocked then
+        return YeseMarket.IsEmoteUnlocked(emoteId) == true
+    end
+    return false
+end
+
+function Store.EmoteEntitlementsVersion()
+    local state = YeseMarket.EmoteEntitlements
+    return type(state) == "table" and (tonumber(state.version) or 0) or 0
 end
 
 return Store

@@ -4105,5 +4105,18 @@
   "IGUI_WH_Notify_complete": "Task Complete: ",
   "IGUI_WH_Notify_reward": "Reward Claimed: ",
   "IGUI_WH_Notify_info": "",
-  "IGUI_WH_Notify_separator": ", "
+  "IGUI_WH_Notify_separator": ", ",
+  "IGUI_YeseMarket_MewTabGeneral": "General Goods",
+  "IGUI_YeseMarket_MewTabEmotes": "Character Emotes",
+  "IGUI_YeseMarket_MewEmoteUnlocked": "Unlocked",
+  "IGUI_YeseMarket_MewEmoteUnlockedHint": "Permanently unlocked on this account",
+  "IGUI_YeseMarket_MewEmotePermanentHint": "One-time purchase, permanent account unlock (all variants & band instruments included)",
+  "IGUI_YeseMarket_MewEmoteRotationBanner": "Group %1 / %2 | Next Rotation: %3 (UTC+8)",
+  "IGUI_YeseMarket_MewShopEmoteUnlocked": "Purchase successful. Emote permanently unlocked.",
+  "IGUI_YeseMarket_MewShopEmoteAlreadyOwned": "This emote is already unlocked on your account.",
+  "IGUI_YeseMarket_MewShopPendingConfirm": "Purchase result is pending confirmation. Please refresh the market shortly.",
+  "IGUI_YeseMarket_CatalogAdmin_CategoryEmote": "Character Emotes",
+  "IGUI_YeseMarket_CatalogAdmin_EmoteInfo": "Emotes rotate on a 10-week cycle and unlock permanently per account (no stock or recycle).",
+  "IGUI_YeseMarket_CatalogAdmin_RotationGroupsLabel": "Rotation Groups (1-10, comma-separated, blank to delist)",
+  "IGUI_YeseMarket_ManagedCatalogInvalidRotationGroups": "Invalid rotation groups; enter integers 1-10 (comma-separated)."
 }

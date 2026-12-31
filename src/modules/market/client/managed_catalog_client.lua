@@ -50,7 +50,7 @@ Client.previewExpiresAt = nil
 
 local FINGERPRINT_FIELDS = {
     "id", "item", "fullType", "serviceId", "isExtraLifeService", "displayName", "category", "marketChannel", "priceCurrency",
-    "basePrice", "dailyStock", "recycleEnabled", "recyclePrice", "alwaysAvailable",
+    "basePrice", "dailyStock", "rotationGroupsText", "recycleEnabled", "recyclePrice", "alwaysAvailable",
     "marketPrice", "marketStock", "scriptAvailable", "unavailable", "configured",
 }
 
@@ -176,6 +176,9 @@ local function copyConfig(target, source)
     target.recycleEnabled = source.recycleEnabled == true
     target.recyclePrice = tonumber(source.recyclePrice)
     target.alwaysAvailable = source.alwaysAvailable == true
+    target.rotationGroups = type(source.rotationGroups) == "table" and source.rotationGroups or {}
+    target.rotationGroupsText = type(source.rotationGroupsText) == "string" and source.rotationGroupsText
+        or (ManagedCatalog.FormatRotationGroups and ManagedCatalog.FormatRotationGroups(target.rotationGroups) or "")
     target.marketPrice = tonumber(source.marketPrice)
     target.marketStock = tonumber(source.marketStock)
     return target
@@ -204,6 +207,14 @@ local function hydratePageRows(sourceRows)
         end
         if ManagedCatalog.IsExtraLifeServiceId(row.serviceId) or row.isExtraLifeService == true then
             row.displayName = YeseMarket.Text("ExtraLifeServiceName")
+        elseif ManagedCatalog.IsEmoteProductId(fullType) or row.isEmote == true then
+            local emoteId = tostring(row.emoteId or fullType)
+            row.emoteId = emoteId
+            row.isEmote = true
+            row.category = ManagedCatalog.EMOTE_CATEGORY
+            row.displayName = ManagedCatalog.GetEmoteDisplayName(emoteId)
+            row.scriptAvailable = ManagedCatalog.IsEmoteAvailable(emoteId)
+            row.unavailable = not row.scriptAvailable
         elseif fullType ~= "" and row.scriptAvailable ~= false then
             local scriptItem = clientScriptItem(fullType)
             if scriptItem ~= nil then
@@ -430,6 +441,8 @@ local function clearConfig(row)
     row.recycleEnabled = false
     row.recyclePrice = nil
     row.alwaysAvailable = false
+    row.rotationGroups = {}
+    row.rotationGroupsText = ""
     row.marketPrice = nil
     row.marketStock = nil
     row.configured = false
@@ -1055,6 +1068,9 @@ local function commitPublishedState(target, staged)
     target.recycleEnabled = staged.recycleEnabled == true
     target.recyclePrice = staged.recyclePrice
     target.alwaysAvailable = staged.alwaysAvailable == true
+    target.rotationGroups = type(staged.rotationGroups) == "table" and staged.rotationGroups or {}
+    target.rotationGroupsText = type(staged.rotationGroupsText) == "string" and staged.rotationGroupsText
+        or (ManagedCatalog.FormatRotationGroups and ManagedCatalog.FormatRotationGroups(target.rotationGroups) or "")
     target.marketPrice = staged.marketPrice
     target.marketStock = staged.marketStock
     target.configured = staged.configured == true

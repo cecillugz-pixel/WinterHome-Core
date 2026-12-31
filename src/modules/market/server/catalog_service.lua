@@ -205,6 +205,50 @@ function YeseMarketServer.ManagedStockData()
     return data
 end
 
+local emoteRotationCache = { version = -1, byGroup = {} }
+
+local function invalidateEmoteRotationCache()
+    emoteRotationCache.version = -1
+    emoteRotationCache.byGroup = {}
+end
+
+local function ensureEmoteRotationCache()
+    local data = YeseMarketServer.ManagedCatalogData()
+    local ver = tonumber(data and data.catalogVersion) or 0
+    if emoteRotationCache.version == ver then
+        return emoteRotationCache.byGroup
+    end
+    local byGroup = {}
+    for g = 1, M.EMOTE_ROTATION_GROUP_COUNT do
+        byGroup[g] = {}
+    end
+    local allIds = M.AllPaidEmoteIds()
+    for i = 1, #allIds do
+        local emoteId = allIds[i]
+        local record = YeseMarketServer.ManagedCatalogRecord(emoteId)
+        if record ~= nil and record.marketChannel == "mew" and M.IsEmoteAvailable(emoteId) and type(record.rotationGroups) == "table" then
+            for j = 1, #record.rotationGroups do
+                local g = record.rotationGroups[j]
+                if byGroup[g] ~= nil then
+                    byGroup[g][#byGroup[g] + 1] = emoteId
+                end
+            end
+        end
+    end
+    for g = 1, M.EMOTE_ROTATION_GROUP_COUNT do
+        YeseMarketServer.SortRowsByTextKey(byGroup[g], function(value) return value end)
+    end
+    emoteRotationCache.version = ver
+    emoteRotationCache.byGroup = byGroup
+    return byGroup
+end
+
+function YeseMarketServer.ActiveRotationEmoteIds(nowSec)
+    local byGroup = ensureEmoteRotationCache()
+    local group = M.CurrentRotationGroup(nowSec)
+    return byGroup[group] or {}
+end
+
 function YeseMarketServer.ReplaceManagedCatalogFromTransfer(items, catalogVersion, scope)
     if type(items) ~= "table" then
         return false
@@ -221,6 +265,7 @@ function YeseMarketServer.ReplaceManagedCatalogFromTransfer(items, catalogVersio
 
     local replacement = {}
     local serviceSeen = false
+    local hasEmoteInInput = false
     for key, raw in pairs(items) do
         if type(raw) ~= "table" then
             return false
@@ -241,6 +286,16 @@ function YeseMarketServer.ReplaceManagedCatalogFromTransfer(items, catalogVersio
             end
             replacement[M.EXTRA_LIFE_SERVICE_ID] = serviceRecord
             serviceSeen = true
+        elseif M.IsEmoteProductId(type(key) == "string" and key or raw.fullType) then
+            hasEmoteInInput = true
+            local emoteId = type(key) == "string" and key or raw.fullType
+            local record, errorKey = M.NormalizeEmoteRecord(emoteId, raw)
+            if errorKey ~= nil or record == nil then
+                return false
+            end
+            if not M.IsDefaultEmoteOverrideRedundant(emoteId, record) then
+                replacement[emoteId] = record
+            end
         else
             local fullType = type(key) == "string" and key or raw.fullType
             local resolvedType, scriptItem = resolveManagedItem(fullType)
@@ -261,8 +316,18 @@ function YeseMarketServer.ReplaceManagedCatalogFromTransfer(items, catalogVersio
 
     local data = YeseMarketServer.ManagedCatalogData()
     local previousItems = data.items
+    -- Preserve existing emote overrides when importing a non-emote scope (e.g. goods-only or legacy TSV).
+    -- Check raw input presence (before sparse default pruning) so importing defaults clears stale overrides.
+    if (scope == "goods" or scope == "none" or (not hasEmoteInInput and scope ~= "mew")) and type(previousItems) == "table" then
+        for k, raw in pairs(previousItems) do
+            if M.IsEmoteProductId(k) and replacement[k] == nil and type(raw) == "table" then
+                replacement[k] = raw
+            end
+        end
+    end
     data.items = replacement
     data.catalogVersion = math.max(0, math.floor(tonumber(catalogVersion) or 0))
+    invalidateEmoteRotationCache()
 
     local stock = YeseMarketServer.DataBucket(C.MANAGED_STOCK_KEY)
     local sameStockDay = tonumber(stock.day) == math.floor(YeseMarketServer.CurrentDay())
@@ -290,12 +355,40 @@ function YeseMarketServer.ManagedCatalogRecord(fullType)
         local record = M.NormalizeExtraLifeServiceRecord(fullType, raw)
         return record
     end
+    if M.IsEmoteProductId(fullType) then
+        if not M.IsEmoteAvailable(fullType) then
+            return nil
+        end
+        if type(raw) == "table" then
+            local record = M.NormalizeEmoteRecord(fullType, raw)
+            return record
+        end
+        return M.DefaultEmoteRecord(fullType)
+    end
     local resolvedType, scriptItem = resolveManagedItem(fullType)
     if type(raw) ~= "table" or scriptItem == nil or resolvedType ~= fullType then
         return nil
     end
     local record = M.NormalizeRecord(fullType, raw, scriptItem)
     return record
+end
+
+-- Low-frequency admin export helper: resolves effective emote record (override or static default)
+-- even if ServerGameplayExpansion is temporarily unloaded so admin configs are never lost.
+function YeseMarketServer.ManagedCatalogRecordForTransfer(fullType)
+    fullType = normalizedFullType(fullType)
+    if fullType == "" then
+        return nil
+    end
+    if M.IsEmoteProductId(fullType) then
+        local raw = YeseMarketServer.ManagedCatalogData().items[fullType]
+        if type(raw) == "table" then
+            local record = M.NormalizeEmoteRecord(fullType, raw)
+            return record
+        end
+        return M.DefaultEmoteRecord(fullType)
+    end
+    return YeseMarketServer.ManagedCatalogRecord(fullType)
 end
 
 function YeseMarketServer.ExtraLifeManagedPrice()
@@ -400,6 +493,51 @@ local function extraLifePublicRow(record)
     }
 end
 
+local function emotePublicRow(record)
+    local emoteId = record.emoteId or record.fullType
+    return {
+        id = emoteId,
+        fullType = emoteId,
+        emoteId = emoteId,
+        category = M.EMOTE_CATEGORY,
+        currency = "mew",
+        marketPrice = record.basePrice,
+        marketVisible = true,
+        isEmote = true,
+        rotationGroups = record.rotationGroups,
+    }
+end
+
+local function emoteAdminRow(emoteId, record)
+    local configured = type(record) == "table"
+    local displayName = M.GetEmoteDisplayName(emoteId)
+    local groups = configured and type(record.rotationGroups) == "table" and record.rotationGroups or {}
+    local isOverride = type(YeseMarketServer.ManagedCatalogData().items[emoteId]) == "table"
+    return {
+        id = emoteId,
+        item = emoteId,
+        fullType = emoteId,
+        emoteId = emoteId,
+        isEmote = true,
+        category = M.EMOTE_CATEGORY,
+        displayName = displayName ~= "" and displayName or emoteId,
+        scriptAvailable = M.IsEmoteAvailable(emoteId),
+        marketChannel = configured and record.marketChannel or nil,
+        priceCurrency = "mew",
+        basePrice = configured and record.basePrice or nil,
+        rotationGroups = groups,
+        rotationGroupsText = M.FormatRotationGroups(groups),
+        dailyStock = nil,
+        recycleEnabled = false,
+        recyclePrice = nil,
+        alwaysAvailable = false,
+        marketPrice = configured and record.marketChannel == "mew" and record.basePrice or nil,
+        marketStock = nil,
+        configured = configured,
+        isOverride = isOverride,
+    }
+end
+
 local function sanitizedRotationCollections(rotation, eligible)
     local changed = false
     local seen = {}
@@ -469,16 +607,20 @@ local function managedMarketCandidates(channel)
     local rotatingEligible = {}
     local permanent = {}
     for fullType, _ in pairs(YeseMarketServer.ManagedCatalogData().items) do
-        if not M.IsExtraLifeServiceId(fullType) or channel == "mew" then
-            local record = YeseMarketServer.ManagedCatalogRecord(fullType)
-            local resolvedType, scriptItem = resolveManagedItem(fullType)
-            if record ~= nil and record.marketChannel == channel
-                    and ((scriptItem ~= nil and resolvedType == record.fullType) or M.IsExtraLifeServiceId(fullType)) then
-                if channel == "goods" and record.alwaysAvailable == true then
-                    table.insert(permanent, fullType)
-                else
-                    table.insert(rotating, fullType)
-                    rotatingEligible[fullType] = true
+        if not M.IsEmoteProductId(fullType) then
+            local isService = M.IsExtraLifeServiceId(fullType)
+            if (not isService) or channel == "mew" then
+                local record = YeseMarketServer.ManagedCatalogRecord(fullType)
+                if record ~= nil and record.marketChannel == channel then
+                    local resolvedType, scriptItem = resolveManagedItem(fullType)
+                    if (scriptItem ~= nil and resolvedType == record.fullType) or isService then
+                        if channel == "goods" and record.alwaysAvailable == true then
+                            table.insert(permanent, fullType)
+                        else
+                            table.insert(rotating, fullType)
+                            rotatingEligible[fullType] = true
+                        end
+                    end
                 end
             end
         end
@@ -500,16 +642,24 @@ local function marketRotationState(channel)
     return data.marketRotation[channel], permanent
 end
 
-function YeseMarketServer.IsManagedMarketActive(channel, fullType)
+function YeseMarketServer.IsManagedMarketActive(channel, fullType, nowSec)
     if channel ~= "goods" and channel ~= "mew" then
         return false
     end
     fullType = normalizedFullType(fullType)
     if fullType == "" then return false end
     local record = YeseMarketServer.ManagedCatalogRecord(fullType)
+    if record == nil or record.marketChannel ~= channel then
+        return false
+    end
+    if M.IsEmoteProductId(fullType) then
+        if channel ~= "mew" or not M.IsEmoteAvailable(fullType) then
+            return false
+        end
+        return M.HasRotationGroup(record.rotationGroups, M.CurrentRotationGroup(nowSec))
+    end
     local resolvedType, scriptItem = resolveManagedItem(fullType)
-    if record == nil or record.marketChannel ~= channel
-            or (not M.IsExtraLifeServiceId(fullType) and (scriptItem == nil or resolvedType ~= record.fullType)) then
+    if not M.IsExtraLifeServiceId(fullType) and (scriptItem == nil or resolvedType ~= record.fullType) then
         return false
     end
     if channel == "goods" and record.alwaysAvailable == true then
@@ -529,7 +679,7 @@ function YeseMarketServer.IsManagedMarketActive(channel, fullType)
     return true
 end
 
-function YeseMarketServer.ManagedPublicRows(channel)
+function YeseMarketServer.ManagedPublicRows(channel, nowSec)
     if channel ~= "goods" and channel ~= "mew" then
         return {}
     end
@@ -537,10 +687,11 @@ function YeseMarketServer.ManagedPublicRows(channel)
     local rotation, permanent = marketRotationState(channel)
     for _, fullType in ipairs(permanent) do
         local record = YeseMarketServer.ManagedCatalogRecord(fullType)
-        local resolvedType, scriptItem = resolveManagedItem(fullType)
-        if record ~= nil and record.marketChannel == channel and record.alwaysAvailable == true
-                and scriptItem ~= nil and resolvedType == record.fullType then
-            table.insert(rows, publicRow(fullType, record, scriptItem))
+        if record ~= nil and record.marketChannel == channel and record.alwaysAvailable == true then
+            local resolvedType, scriptItem = resolveManagedItem(fullType)
+            if scriptItem ~= nil and resolvedType == record.fullType then
+                table.insert(rows, publicRow(fullType, record, scriptItem))
+            end
         end
     end
     for _, fullType in ipairs(rotation.today) do
@@ -554,6 +705,16 @@ function YeseMarketServer.ManagedPublicRows(channel)
             end
         end
     end
+    if channel == "mew" then
+        local activeEmotes = YeseMarketServer.ActiveRotationEmoteIds(nowSec)
+        for i = 1, #activeEmotes do
+            local emoteId = activeEmotes[i]
+            local record = YeseMarketServer.ManagedCatalogRecord(emoteId)
+            if record ~= nil and record.marketChannel == "mew" and M.IsEmoteAvailable(emoteId) then
+                table.insert(rows, emotePublicRow(record))
+            end
+        end
+    end
     return rows
 end
 
@@ -563,7 +724,7 @@ local function managedRecycleCandidates()
     local eligible = {}
     local permanent = {}
     for fullType, _ in pairs(YeseMarketServer.ManagedCatalogData().items) do
-        if not M.IsExtraLifeServiceId(fullType) then
+        if not M.IsExtraLifeServiceId(fullType) and not M.IsEmoteProductId(fullType) then
             local record = YeseMarketServer.ManagedCatalogRecord(fullType)
             local resolvedType, scriptItem = resolveManagedItem(fullType)
             if record ~= nil and scriptItem ~= nil and resolvedType == record.fullType
@@ -891,6 +1052,12 @@ local function managedCatalogPageRow(fullType)
     if M.IsExtraLifeServiceId(fullType) then
         return record and extraLifeAdminRow(record) or nil
     end
+    if M.IsEmoteProductId(fullType) then
+        if M.IsEmoteAvailable(fullType) or record ~= nil then
+            return emoteAdminRow(fullType, record)
+        end
+        return nil
+    end
     local resolvedType, scriptItem = resolveManagedItem(fullType)
     if scriptItem ~= nil and resolvedType == fullType then
         local row = publicRow(fullType, record, scriptItem)
@@ -936,8 +1103,26 @@ requestManagedCatalogPage = function(player, args, result)
         local resolvedType, scriptItem = resolveManagedItem(fullType)
         if scriptItem ~= nil and resolvedType == fullType then append(fullType, scriptItem, YeseMarketServer.ManagedCatalogRecord(fullType)) end
     end
+    for _, emoteEntry in ipairs(M.GetPaidEmotes()) do
+        local emoteId = emoteEntry and emoteEntry.id or ""
+        if emoteId ~= "" and seen[emoteId] ~= true then
+            seen[emoteId] = true
+            if categorySeen[M.EMOTE_CATEGORY] ~= true then
+                categorySeen[M.EMOTE_CATEGORY] = true
+                table.insert(categories, M.EMOTE_CATEGORY)
+            end
+            local record = YeseMarketServer.ManagedCatalogRecord(emoteId)
+            local meta = {
+                category = M.EMOTE_CATEGORY,
+                displayName = M.GetEmoteDisplayName(emoteId) .. " " .. tostring(emoteEntry.label or "") .. " " .. tostring(emoteEntry.name or ""),
+            }
+            if managedCatalogPageMatches(emoteId, meta, record, request) then
+                table.insert(matchedIds, emoteId)
+            end
+        end
+    end
     for fullType, raw in pairs(YeseMarketServer.ManagedCatalogData().items) do
-        if not M.IsExtraLifeServiceId(fullType) and seen[fullType] ~= true and type(raw) == "table" then append(fullType, nil, YeseMarketServer.ManagedCatalogRecord(fullType)) end
+        if not M.IsExtraLifeServiceId(fullType) and not M.IsEmoteProductId(fullType) and seen[fullType] ~= true and type(raw) == "table" then append(fullType, nil, YeseMarketServer.ManagedCatalogRecord(fullType)) end
     end
     local serviceId = M.EXTRA_LIFE_SERVICE_ID
     local service = YeseMarketServer.ManagedCatalogRecord(serviceId)
@@ -989,6 +1174,25 @@ local function applyManagedCatalogSave(args)
         return { ok = true, fullType = serviceId, touchedStock = false }
     end
 
+    local rawFullType = normalizedFullType(args.fullType)
+    if M.IsEmoteProductId(rawFullType) then
+        if not M.IsEmoteAvailable(rawFullType) then
+            return { ok = false, errorKey = "ManagedCatalogInvalidItem", fullType = rawFullType, touchedStock = false }
+        end
+        local record, errorKey = M.NormalizeEmoteRecord(rawFullType, args)
+        if errorKey ~= nil then
+            return { ok = false, errorKey = errorKey, fullType = rawFullType, touchedStock = false }
+        end
+        local data = YeseMarketServer.ManagedCatalogData()
+        if record == nil or M.IsDefaultEmoteOverrideRedundant(rawFullType, record) then
+            data.items[rawFullType] = nil
+        else
+            data.items[rawFullType] = record
+        end
+        invalidateEmoteRotationCache()
+        return { ok = true, fullType = rawFullType, touchedStock = false }
+    end
+
     local fullType, scriptItem = resolveManagedItem(args.fullType)
     if scriptItem == nil then
         return { ok = false, errorKey = "ManagedCatalogInvalidItem", fullType = fullType, touchedStock = false }
@@ -1014,6 +1218,23 @@ local function applyManagedCatalogRemove(args)
         return { ok = false, errorKey = "ManagedCatalogInvalidItem", fullType = M.EXTRA_LIFE_SERVICE_ID, touchedStock = false }
     end
     local data = YeseMarketServer.ManagedCatalogData()
+    if M.IsEmoteProductId(fullType) then
+        if not M.IsEmoteAvailable(fullType) then
+            return { ok = false, errorKey = "ManagedCatalogInvalidItem", fullType = fullType, touchedStock = false }
+        end
+        local current = YeseMarketServer.ManagedCatalogRecord(fullType)
+        local delisted, errKey = M.NormalizeEmoteRecord(fullType, {
+            marketChannel = "none",
+            rotationGroups = {},
+            basePrice = current and current.basePrice or nil,
+        })
+        if errKey ~= nil or delisted == nil then
+            return { ok = false, errorKey = errKey or "ManagedCatalogInvalidItem", fullType = fullType, touchedStock = false }
+        end
+        data.items[fullType] = delisted
+        invalidateEmoteRotationCache()
+        return { ok = true, fullType = fullType, touchedStock = false }
+    end
     if fullType == "" or type(data.items[fullType]) ~= "table" then
         return { ok = false, errorKey = "ManagedCatalogInvalidItem", fullType = fullType, touchedStock = false }
     end
@@ -1083,6 +1304,41 @@ local function applyManagedCatalogBatchSave(row)
         if errorKey ~= nil or record == nil then return { ok=false, errorKey=errorKey, fullType=serviceId } end
         YeseMarketServer.ManagedCatalogData().items[serviceId] = record
         return { ok=true, fullType=serviceId, touchedStock=false }
+    end
+
+    local rawBatchId = normalizedFullType(row.fullType)
+    if M.IsEmoteProductId(rawBatchId) then
+        if not M.IsEmoteAvailable(rawBatchId) then
+            return { ok = false, errorKey = "ManagedCatalogInvalidItem", fullType = rawBatchId, touchedStock = false }
+        end
+        if row.recycleEnabled == true or row.recyclePrice ~= nil or row.dailyStock ~= nil then
+            return { ok = false, errorKey = "ManagedCatalogRecycleSaleConflict", fullType = rawBatchId, touchedStock = false }
+        end
+        local current = YeseMarketServer.ManagedCatalogRecord(rawBatchId) or {}
+        local nextGroups = current.rotationGroups
+        if row.marketChannel == "none" then
+            nextGroups = {}
+        elseif row.rotationGroups ~= nil then
+            nextGroups = row.rotationGroups
+        end
+        local merged = {
+            marketChannel = row.marketChannel == "none" and "none" or (row.marketChannel ~= nil and tostring(row.marketChannel) or current.marketChannel),
+            rotationGroups = nextGroups,
+            basePrice = row.basePrice ~= nil and row.basePrice or current.basePrice,
+            priceCurrency = "mew",
+        }
+        local record, errorKey = M.NormalizeEmoteRecord(rawBatchId, merged)
+        if errorKey ~= nil then
+            return { ok = false, errorKey = errorKey, fullType = rawBatchId, touchedStock = false }
+        end
+        local data = YeseMarketServer.ManagedCatalogData()
+        if record == nil or M.IsDefaultEmoteOverrideRedundant(rawBatchId, record) then
+            data.items[rawBatchId] = nil
+        else
+            data.items[rawBatchId] = record
+        end
+        invalidateEmoteRotationCache()
+        return { ok = true, fullType = rawBatchId, touchedStock = false }
     end
 
     local fullType, scriptItem = resolveManagedItem(row.fullType)
