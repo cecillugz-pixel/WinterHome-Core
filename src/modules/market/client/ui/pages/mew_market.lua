@@ -76,8 +76,6 @@ local function create(context)
         if type(meta) == "table" then
             container.rotationBannerText = context.text(
                 "MewEmoteRotationBanner",
-                tostring(meta.group or 1),
-                tostring(meta.totalGroups or 10),
                 tostring(meta.nextRotationText or "")
             )
         else
@@ -112,7 +110,6 @@ local function create(context)
                                 category = "emote",
                                 categoryName = ctx.text("MewTabEmotes"),
                                 badge = unlocked and ctx.text("MewEmoteUnlocked") or nil,
-                                description = unlocked and ctx.text("MewEmoteUnlockedHint") or ctx.text("MewEmotePermanentHint"),
                                 valid = not unlocked,
                                 unlocked = unlocked,
                             }

@@ -953,6 +953,35 @@ do
     check("T52: V4-P1-01 Active pending purchase + 60 prerenders + 12s retryReady + nonce clear trigger 0 Store.Snapshot() calls",
         sentOk == true and stillPendingBefore12s and retryReadyAt12s and clearedOnNonce and snapshotCalls == 0,
         "snapshotCalls=" .. tostring(snapshotCalls))
+
+    -- UX hotfix: action cards contain no purchase/ownership description; retain unlock badge,
+    -- price and purchase availability. The banner receives only the next rotation timestamp.
+    local bannerArgs = nil
+    ctx.text = function(k, ...)
+        if k == "MewEmoteRotationBanner" then
+            bannerArgs = {...}
+            return tostring(bannerArgs[1] or "")
+        end
+        return tostring(k)
+    end
+    ctx.store.IsEmoteUnlocked = function(id) return id == "TME_gangnam_style" end
+    container.activeSubTab = "emotes"
+    local nextRotationText = "2027-01-04 00:00"
+    local views = capturedGridOpts.rows({
+        emoteRotation = { group = 2, totalGroups = 10, nextRotationText = nextRotationText },
+        mewGoods = {
+            { id = "TME_backflip", isEmote = true, marketPrice = 50 },
+            { id = "TME_gangnam_style", isEmote = true, marketPrice = 80 },
+        },
+    }, ctx)
+    check("T56: Emote cards omit description and preserve price, lock state and ownership badge",
+        #views == 2 and views[1].description == nil and views[2].description == nil
+        and views[1].price == 50 and views[1].valid == true and views[1].badge == nil
+        and views[2].price == 80 and views[2].valid == false and views[2].badge == "MewEmoteUnlocked")
+    check("T57: Emote banner receives exactly the next rotation time, not group numbers",
+        bannerArgs ~= nil and #bannerArgs == 1 and bannerArgs[1] == nextRotationText
+        and container.rotationBannerText == nextRotationText)
+
 end
 
 -- T53, T54, T55 (P2-01): Full default TSV import clears stale overrides & delists, while legacy goods-only import preserves them

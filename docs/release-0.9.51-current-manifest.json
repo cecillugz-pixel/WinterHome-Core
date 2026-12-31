@@ -1,6 +1,6 @@
 {
   "version": "0.9.51",
-  "source_delivery": "Mew emote marketplace V4 (56 offline regression cases); reconcile already-reviewed skill restoration v3 from main 53cf4ce2",
+  "source_delivery": "Emote storefront UX: retire description copy and show only next rotation time; no server or entitlement changes",
   "files": [
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/MewrenCasino_poster.png",
@@ -2034,8 +2034,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/mew_market.lua",
-      "bytes": 15638,
-      "sha256": "e899a0758e3c0cb7508b1531ec6cedf0ac6c895c077aa248f8d83a11e5dffcb5"
+      "bytes": 15415,
+      "sha256": "433f3024671920f2ad37ed359f1fe51d97cab7116120ee4ce6576bd84c8a54e6"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/client/MewrenTrading/ui/pages/recycle.lua",
@@ -3374,8 +3374,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/IG_UI.json",
-      "bytes": 314402,
-      "sha256": "e6f1e3f2be64928a122716d3a2881654b5bfac0103edc7e523a5edf3998f80ab"
+      "bytes": 314162,
+      "sha256": "bbc19ae85427871f1f0c2dc21941a7163a01d1883ab146a501566f06877b7d0d"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/CN/ItemName.json",
@@ -3409,8 +3409,8 @@
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/IG_UI.json",
-      "bytes": 295906,
-      "sha256": "34d954ba0b3c7e376d2c3065dedcd13afadb989e85bd68ebd93576e95640a95f"
+      "bytes": 295667,
+      "sha256": "0fc492b54336e9b14f32a5fa45232bb35abc6858ea916cabcc2d41718a70664b"
     },
     {
       "path": "01_Workshop_Upload_Mewren_ActivityCenter/Contents/mods/Mewren_ActivityCenter/42/media/lua/shared/Translate/EN/ItemName.json",
